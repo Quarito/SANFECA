@@ -185,7 +185,7 @@ const camposConValor = computed(() => (institucion.value
 
 .procedencia-ficha {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: 6px 14px;
     margin: 12px 0 0;
     padding: 10px 12px;
@@ -207,13 +207,15 @@ const camposConValor = computed(() => (institucion.value
 }
 
 .procedencia-dato dt {
-    flex: none;
+    flex: 0 1 auto;
+    overflow-wrap: anywhere;
     margin: 0;
     color: #163b61;
     font-weight: 700;
 }
 
 .procedencia-dato dd {
+    min-width: 0;
     margin: 0;
     color: #102e4c;
     overflow-wrap: anywhere;

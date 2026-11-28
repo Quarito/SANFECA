@@ -101,7 +101,7 @@ leer "select datname || ' · ' || pg_size_pretty(pg_database_size(datname)) from
 leer "select count(*) from pg_database where datname = '$BD_8090'" | sed "s/^/Bases con el nombre $BD_8090 (debe ser 0): /"
 leer "select rolname || case when rolcanlogin then ' (login)' else '' end || case when rolcreatedb then ' createdb' else '' end from pg_roles where rolname !~ '^pg_' order by 1"
 
-paso "8. Estructura real frente a la referencia (36 tablas, 173 atributos, 36 PK, 35 FK, 36 secuencias)"
+paso "8. Estructura real frente a la referencia (37 tablas, 185 atributos, 37 PK, 37 FK, 37 secuencias)"
 leer "select 'tablas '||(select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE')
    ||' · atributos '||(select count(*) from information_schema.columns c join information_schema.tables t using (table_schema, table_name) where c.table_schema='public' and t.table_type='BASE TABLE')
    ||' · PK '||(select count(*) from pg_constraint where contype='p' and connamespace='public'::regnamespace)

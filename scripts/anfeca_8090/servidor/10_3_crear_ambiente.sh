@@ -7,7 +7,7 @@
 # =====================================================================================================================
 set -uo pipefail
 EJECUTAR=0; [ "${1:-}" = "--ejecutar" ] && EJECUTAR=1
-RAMA="${RAMA:-integracion/anfeca-definitivo-8090}"
+RAMA="${RAMA:-integracion/work-anfeca-8090}"
 REPO="${REPO:-/home/servidorweb/anfeca_8088_codigo}"          # checkout existente: solo se lee su URL de origen
 APP="${APP:-/var/www/ANFECA_8090}"
 APP8088="${APP8088:-/var/www/ANFECA_8088}"                      # origen de los expedientes (solo lectura)
@@ -19,7 +19,8 @@ BD="${BD:-certificacion_anfeca_8090}"; ROL_BD="${ROL_BD:-anfeca_8090}"
 PHP_BIN="${PHP_BIN:-/usr/bin/php}"; PHP_FPM_BIN="${PHP_FPM_BIN:-/usr/sbin/php-fpm}"
 FPM_SERVICIO="php-fpm-anfeca8090"; USUARIO_WEB="${USUARIO_WEB:-apache}"
 MANIFIESTO="${MANIFIESTO:-}"                                     # origen_archivos_privados.sha256 del respaldo 10.2
-SQL_VIGENTE_SHA256="0d45c625d4cb714a50e4a5b702d8a2317e5b3d8f21d6955ee726e4a647667d6a"
+COMMIT_8090="${COMMIT_8090:-}"
+SQL_VIGENTE_SHA256="3c044d7293592323f9d07406e165b9d0f7ea61af2319030ee203dfa035a14ea2"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 paso() { printf '\n==> %s\n' "$*"; }
 run()  { printf '    $ %s\n' "$*"; [ "$EJECUTAR" = 1 ] && { eval "$@" || alto "Falló: $*"; }; return 0; }
@@ -27,6 +28,9 @@ alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
 
 paso "0. Comprobaciones previas (solo lectura)"
 [ "$(id -u)" = 0 ] || [ "$EJECUTAR" = 0 ] || alto "Ejecute con sudo -E."
+[[ "$COMMIT_8090" =~ ^[0-9a-f]{40}$ ]] || alto "Indique COMMIT_8090 con el SHA completo del candidato."
+[[ "$APP" = /var/www/ANFECA_8090 && "$PUERTO_WEB" = 8090 && "$BD" = certificacion_anfeca_8090 && "$ROL_BD" = anfeca_8090 ]] ||
+    alto "La ruta, puerto web, base o rol no corresponden a 8090."
 [ -e "$APP" ] && alto "$APP ya existe: no se sobrescribe."
 ss -ltn "( sport = :$PUERTO_WEB )" | grep -q LISTEN && alto "El puerto $PUERTO_WEB ya está en uso."
 systemctl list-unit-files | grep -q "^$FPM_SERVICIO" && alto "Ya existe la unidad $FPM_SERVICIO."
@@ -34,6 +38,10 @@ systemctl list-unit-files | grep -q "^$FPM_SERVICIO" && alto "Ya existe la unida
 "$PHP_BIN" -v | head -1 | grep -q '^PHP 8\.5\.' || alto "Se requiere PHP 8.5 ($PHP_BIN)."
 [ -n "$MANIFIESTO" ] && [ -f "$MANIFIESTO" ] || alto "Indique MANIFIESTO=<respaldo 10.2>/origen_archivos_privados.sha256 para copiar y verificar los expedientes."
 ORIGEN=$(git -C "$REPO" remote get-url origin) || alto "No se pudo leer el origen de $REPO."
+if command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
+    getsebool httpd_can_network_connect_db | grep -q ' on$' ||
+        alto "SELinux impide la conexión de PHP-FPM a PostgreSQL. La política requiere revisión institucional."
+fi
 echo "Rama $RAMA desde $ORIGEN · IP $IP_SERVIDOR · base $BD (rol $ROL_BD) en el puerto $PG_PUERTO"
 read -rsp "Contraseña del rol $ROL_BD (definida en 10.2): " CLAVE_ROL; echo
 PGPASSWORD="$CLAVE_ROL" "$PG_BIN/psql" -X -h 127.0.0.1 -p "$PG_PUERTO" -U "$ROL_BD" -d "$BD" -Atc "select current_database()" | grep -qx "$BD" \
@@ -41,8 +49,9 @@ PGPASSWORD="$CLAVE_ROL" "$PG_BIN/psql" -X -h 127.0.0.1 -p "$PG_PUERTO" -U "$ROL_
 
 paso "1. Código de la rama en $APP (directorio nuevo)"
 run "git clone --branch '$RAMA' --single-branch '$ORIGEN' '$APP'"
-run "git -C '$APP' log -1 --oneline | tee /dev/stderr > /dev/null"
-run "cd '$APP' && echo '$SQL_VIGENTE_SHA256  database/sql/oficial/anfeca_modelo_36_tablas_vigente.sql' | sha256sum -c -"
+run "test \"\$(git -C '$APP' rev-parse HEAD)\" = '$COMMIT_8090'"
+run "git -C '$APP' log -1 --oneline"
+run "cd '$APP' && echo '$SQL_VIGENTE_SHA256  database/modelo_actual_8088/esquema.sql' | sha256sum -c -"
 
 paso "2. Dependencias y compilación (Vite). Requiere salida a packagist, npm y fonts.bunny.net SOLO durante la compilación"
 run "cd '$APP' && '$PHP_BIN' \$(command -v composer) install --no-dev --optimize-autoloader --no-interaction"
@@ -65,7 +74,7 @@ run "(cd '$APP/storage/app/private' && sha256sum -c --quiet '$MANIFIESTO') && ec
 paso "5. Permisos y SELinux (storage y bootstrap/cache escribibles solo en 8090)"
 run "chown -R root:$USUARIO_WEB '$APP' && chmod -R g+rwX '$APP/storage' '$APP/bootstrap/cache' && chmod 640 '$APP/.env'"
 run "semanage fcontext -a -t httpd_sys_content_t '$APP(/.*)?' && semanage fcontext -a -t httpd_sys_rw_content_t '$APP/(storage|bootstrap/cache)(/.*)?' && restorecon -R '$APP'"
-run "getsebool httpd_can_network_connect_db | grep -q ' on$' || setsebool -P httpd_can_network_connect_db on"
+run "cd '$APP' && sudo -u $USUARIO_WEB '$PHP_BIN' artisan anfeca:verificar-esquema"
 run "cd '$APP' && sudo -u $USUARIO_WEB '$PHP_BIN' artisan config:cache && sudo -u $USUARIO_WEB '$PHP_BIN' artisan view:cache"
 
 paso "6. PHP-FPM exclusivo ($FPM_SERVICIO, socket /run/anfeca8090/php-fpm.sock)"
@@ -86,10 +95,9 @@ fi
 run "apachectl configtest && systemctl reload httpd"
 
 paso "8. Validación y aislamiento"
-run "curl -s -o /dev/null -w 'login → %{http_code} (200)\\n' http://127.0.0.1:$PUERTO_WEB/login"
+run "test \"\$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:$PUERTO_WEB/login)\" = 200"
 run "curl -s -o /dev/null -w '.env → %{http_code} (403/404)\\n' http://127.0.0.1:$PUERTO_WEB/.env"
 run "curl -s -H 'Accept: application/json' -o /dev/null -w 'sesión → %{http_code}\\n' http://127.0.0.1:$PUERTO_WEB/sesion/estado"
-run "cd '$APP' && sudo -u $USUARIO_WEB '$PHP_BIN' artisan anfeca:verificar-esquema; echo \"verificación: código \$? (0 coincide; 2 diferencias pendientes de decisión)\""
 run "grep -E '^(APP_URL|DB_DATABASE|DB_USERNAME|SESSION_COOKIE|CACHE_PREFIX|MAIL_MAILER)=' '$APP/.env'"
 echo
 [ "$EJECUTAR" = 1 ] && echo "Ambiente 8090 creado: http://$IP_SERVIDOR:$PUERTO_WEB" || echo "SIMULACIÓN: no se ejecutó nada. Revise y repita con --ejecutar."

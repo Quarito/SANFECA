@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pruebas de aceptación de extremo a extremo por HTTP del ambiente 8088 (36 tablas oficiales).
+Pruebas de aceptación de extremo a extremo por HTTP del ambiente 8088 (37 tablas físicas).
 
 Uso (solo contra la instancia AISLADA del 8088 con base limpia y catálogos cargados):
   ANFECA_URL=http://127.0.0.1:8088 PGHOST=127.0.0.1 PGPORT=5488 PGDATABASE=certificacion_anfeca \
@@ -412,7 +412,7 @@ def principal():
                and docu.headers.get('Content-Type', '').startswith('image/png'), f'folios={list(folios)}')
         ind = nac.get('/coordinacion/api/indicadores', headers={'Accept': 'application/json'})
         seg = nac.get('/coordinacion/api/seguimiento', headers={'Accept': 'application/json'})
-        prueba(16, 'Dashboard (indicadores) y seguimiento de registros responden con datos de las 36 tablas',
+        prueba(16, 'Dashboard (indicadores) y seguimiento de registros responden con datos de las 37 tablas',
                ind.ok and seg.ok and 'tarjetas' in ind.json(), f'indicadores={ind.status_code} seguimiento={seg.status_code}')
         z7 = Cliente()
         z7.post('/login', {'email': COORDINACION['zona7'][0], 'password': COORDINACION['zona7'][1]}, desde='/login')
