@@ -44,7 +44,7 @@ scp ANFECA_8090_<id>.tar ANFECA_8090_<id>.tar.sha256 servidorweb@192.168.7.130:~
 ## 1 · Verificación del paquete, copia de trabajo y diagnóstico consolidado (solo lectura)
 
 ```bash
-P=ANFECA_8090_<id>; mkdir -p ~/anfeca_paquetes && cd ~/anfeca_paquetes && sha256sum -c $P.tar.sha256 && tar -xf $P.tar && cd $P && sha256sum --strict -c SHA256SUMS && git bundle verify repositorio.bundle >/dev/null && export PAQUETE_8090=$PWD COMMIT_8090=$(sed -n 's/^commit=//p' manifiesto.txt) && R=$HOME/anfeca_trabajo/cierre-8090-${COMMIT_8090:0:12} && git clone -q --branch integracion/anfeca-8090-cierre repositorio.bundle "$R" && git -C "$R" checkout -q --detach "$COMMIT_8090" && git -C "$R" remote set-url origin https://github.com/Quarito/SANFECA.git && cd "$R" && git log -1 --oneline && sudo bash scripts/anfeca_8090/servidor/10_0_diagnostico_consolidado.sh
+P=ANFECA_8090_<id>; mkdir -p ~/anfeca_paquetes && cd ~/anfeca_paquetes && sha256sum -c $P.tar.sha256 && tar -xf $P.tar && cd $P && sha256sum --strict -c SHA256SUMS && export PAQUETE_8090=$PWD COMMIT_8090=$(sed -n 's/^commit=//p' manifiesto.txt) && R=$HOME/anfeca_trabajo/cierre-8090-${COMMIT_8090:0:12} && git clone -q --branch integracion/anfeca-8090-cierre repositorio.bundle "$R" && git -C "$R" checkout -q --detach "$COMMIT_8090" && git -C "$R" remote set-url origin https://github.com/Quarito/SANFECA.git && cd "$R" && git log -1 --oneline && sudo bash scripts/anfeca_8090/servidor/10_0_diagnostico_consolidado.sh
 ```
 
 Revisa:

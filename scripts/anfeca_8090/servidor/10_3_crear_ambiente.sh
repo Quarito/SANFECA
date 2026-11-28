@@ -64,7 +64,7 @@ if [ -n "$PAQUETE_8090" ]; then
         alto "Las huellas del paquete $PAQUETE_8090 no coinciden."
     [[ "$(sed -n 's/^commit=//p' "$PAQUETE_8090/manifiesto.txt")" = "$COMMIT_8090" ]] || alto "El paquete no corresponde a COMMIT_8090."
     [[ "$(sed -n 's/^rama=//p' "$PAQUETE_8090/manifiesto.txt")" = "$RAMA" ]] || alto "El paquete no es de la rama $RAMA."
-    git bundle verify "$PAQUETE_8090/repositorio.bundle" > /dev/null 2>&1 || alto "El bundle del paquete no es válido."
+    git -c safe.directory="$REPO" -C "$REPO" bundle verify "$PAQUETE_8090/repositorio.bundle" > /dev/null 2>&1 || alto "El bundle del paquete no es válido."
     ORIGEN="$PAQUETE_8090/repositorio.bundle"
 else
 ORIGEN=$(git -c safe.directory="$REPO" -C "$REPO" remote get-url origin) || alto "No se pudo leer el origen de $REPO."
