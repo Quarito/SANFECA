@@ -1,0 +1,17 @@
+ - Tabla adicional: certificacion
+ - convocatoria: columna adicional conv_anio
+ - convocatoria: columna adicional conv_id_certificacion
+ - estudio_profesional: columna adicional espr_id_area_certificacion
+ - evaluacion: columna adicional eval_folio_evaluacion
+ - historico_certificado: columna adicional hice_nombre
+ - historico_certificado: columna adicional hice_apaterno
+ - historico_certificado: columna adicional hice_amaterno
+ - institucion: columna adicional inst_campus
+ - institucion: columna adicional inst_sede
+ - institucion.inst_numero_afiliacion: nulos permitidos, esperado not null
+ - institucion.inst_facultad: nulos permitidos, esperado not null
+ - institucion.inst_zona: nulos permitidos, esperado not null
+ - solicitud_documento: columna adicional sodo_url
+ - tipo_convocatoria.tico_tipo_convocatoria: longitud 150, esperada 50
+ - FK adicional: fk_convocatoria_certificacion
+ - FK adicional: fk_estudio_area_certificacion

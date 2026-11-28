@@ -29,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 })
         ->withExceptions(function (Exceptions $exceptions): void {
+        // El token de recuperación nunca se guarda en la sesión al devolver errores de validación.
+        $exceptions->dontFlash(['token', 'password', 'password_confirmation', 'current_password']);
         // Respuestas de sesión: el cuerpo y el código originales de Laravel NO se modifican; solo se agrega la cabecera
         // X-Anfeca-Sesion cuando la causa es verificable, para que el aviso distinga cada caso:
         //   419 sin sesión autenticada → «expirada» · 419 con sesión vigente → «token» (la página expiró)

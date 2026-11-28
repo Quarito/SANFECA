@@ -60,8 +60,8 @@ if [[ "$PARTE" == *B* ]]; then
     rsync -a --exclude .git --exclude node_modules --exclude storage "$PREPARACION/" "$PRUEBAS/"
     mkdir -p "$PRUEBAS/storage/framework/"{cache/data,sessions,views} "$PRUEBAS/storage/logs" "$PRUEBAS/storage/app/private/catalogos"
     sed -e "s/^APP_ENV=.*/APP_ENV=local/" -e "s/^APP_DEBUG=.*/APP_DEBUG=false/" -e "s#^APP_URL=.*#APP_URL=http://127.0.0.1:8189#" \
-        -e "s/^DB_DATABASE=.*/DB_DATABASE=$BD_PRUEBAS/" -e "s/^LOG_CHANNEL=.*/LOG_CHANNEL=single/" -e "s/^MAIL_MAILER=.*/MAIL_MAILER=log/" \
-        -e "/^ANFECA_CATALOGO_.*_RUTA=/d" -e "/^ANFECA_CATALOGO_.*_SHA256=/d" "$PREPARACION/.env" > "$PRUEBAS/.env"; chmod 600 "$PRUEBAS/.env"
+        -e "s/^DB_DATABASE=.*/DB_DATABASE=$BD_PRUEBAS/" -e "s/^LOG_CHANNEL=.*/LOG_CHANNEL=single/" -e "s/^MAIL_MAILER=.*/MAIL_MAILER=log/" -e "/^MAIL_LOG_CHANNEL=/d" \
+        -e "/^ANFECA_CATALOGO_.*_RUTA=/d" -e "/^ANFECA_CATALOGO_.*_SHA256=/d" "$PREPARACION/.env" > "$PRUEBAS/.env"; echo "MAIL_LOG_CHANNEL=correo_pruebas" >> "$PRUEBAS/.env"; chmod 600 "$PRUEBAS/.env"
     grep -q "^DB_DATABASE=$BD_PRUEBAS$" "$PRUEBAS/.env" || alto "La copia de prueba no apunta a $BD_PRUEBAS."
     (cd "$PRUEBAS" && "$PHP" artisan key:generate --force -q && "$PHP" artisan config:clear -q)
     paso "B3 · Datos de prueba: SEPOMEX, catálogos, datos ficticios y coordinación ficticia"
@@ -81,7 +81,7 @@ if [[ "$PARTE" == *B* ]]; then
     echo $! > "$SALIDA/php_s.pid"; popd >/dev/null
     sleep 2
     COPIA="$PRUEBAS" URL=http://127.0.0.1:8189 PHP="$PHP" PSQL="$PG_BIN/psql" PGDATABASE="$BD_PRUEBAS" PGUSER="$ROL_APP" CREDENCIALES="$CRED" \
-        SALIDA="$SALIDA/bateria" \
+        SALIDA="$SALIDA/bateria" REGISTRO_SERVIDOR="$SALIDA/php_s.log" \
         bash "$PRUEBAS/scripts/anfeca_8088/pruebas/ejecutar_bateria.sh"
     pkill -P "$(cat "$SALIDA/php_s.pid")" 2>/dev/null; kill "$(cat "$SALIDA/php_s.pid")" 2>/dev/null
     echo "La copia $PRUEBAS y la base $BD_PRUEBAS se conservan como evidencia; retirarlas requiere autorización."

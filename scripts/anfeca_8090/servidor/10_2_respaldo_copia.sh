@@ -3,7 +3,8 @@
 # ANFECA 8090 · FASE 10.2 · RESPALDO DE 8088 Y COPIA INDEPENDIENTE certificacion_anfeca_8090 (restauración controlada).
 # Lee 8088 (pg_dump, consultas, archivos) sin modificarlo. Escribe SOLO: el directorio de respaldo, un rol NUEVO
 # (anfeca_8090) y una base NUEVA (certificacion_anfeca_8090). Se detiene si la base o el rol ya existen.
-# No usa migraciones ni seeders: la copia es la restauración del volcado (36 tablas, datos, llaves, índices, secuencias).
+# No usa migraciones ni seeders: la copia es la restauración del volcado (estructura real de 8088: 37 tablas, datos,
+# llaves, índices y secuencias; ver COMPARACION_36_37_TABLAS.md).
 # Uso: CONFIRMAR=si sudo -E bash 10_2_respaldo_copia.sh
 # =====================================================================================================================
 set -uo pipefail
