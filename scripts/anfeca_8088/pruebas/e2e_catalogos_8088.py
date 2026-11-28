@@ -48,63 +48,58 @@ def principal():
     sufijo = str(int(time.time()))[-6:]
     inst = uno("select inst_id_institucion from institucion where inst_numero_afiliacion = 'LAB0001'")
 
-    importados = os.environ.get('ANFECA_PROBAR_ESTUDIOS_IMPORTADOS') == '1'
-    if importados:
-        for titulo, nivel in [
-            ('Licenciatura Ficticia en Administración', 'Licenciatura'),
-            ('Maestría Ficticia en Dirección de Empresas', 'Maestría'),
-        ]:
-            assert uno("select count(*) from estudio_profesional e join nivel_profesional n on n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional "
-                       "where lower(e.espr_nombre)=lower(%s) and n.nipr_nivel_profesional=%s and e.espr_estado='ACT'", titulo, nivel) == '1'
+    # Fuente única: ESTUDIO_PROFESIONAL (programas sintéticos de estudios_sinteticos.sql en la base de prueba).
+    def ep(nombre, nivel):
+        return 'EP-' + uno("select e.espr_id_estudio_profesional from estudio_profesional e join nivel_profesional n on "
+                           "n.nipr_id_nivel_profesional = e.espr_id_nivel_profesional where e.espr_nombre = %s and n.nipr_nivel_profesional = %s "
+                           "and e.espr_estado = 'ACT'", nombre, nivel)
+    lic, mae = 'Licenciatura Ficticia en Administración', 'Maestría Ficticia en Dirección de Empresas'
+    clave_lic, clave_mae = ep(lic, 'Licenciatura'), ep(mae, 'Maestría')
+    programas_antes = uno("select count(*) || '/' || md5(string_agg(t::text, ',' order by t::text)) from estudio_profesional t")
 
     c = Cliente()
     persona, sol = preparar(c, 'e2' + sufijo, 'Administración')
+    b1 = c.get('/registro/catalogos/licenciaturas?q=ficticia&area=Administraci%C3%B3n', headers={'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}).json()
+    nombres = [t['titulo'] for t in b1.get('titulos', [])]
+    prueba(9, 'Búsqueda de licenciaturas en ESTUDIO_PROFESIONAL filtrada por área (incluye programas sin área, excluye otras áreas)',
+           lic in nombres and 'Licenciatura Ficticia sin Área Asignada' in nombres and 'Licenciatura Ficticia en Contaduría Pública' not in nombres
+           and all(t['clave'].startswith('EP-') for t in b1.get('titulos', [])), str(nombres))
+    b2 = c.get('/registro/catalogos/posgrados?nivel=Maestr%C3%ADa&area=Administraci%C3%B3n', headers={'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}).json()
+    nombres2 = [t['titulo'] for t in b2.get('titulos', [])]
+    prueba(9, 'Posgrados por nivel y área desde ESTUDIO_PROFESIONAL', mae in nombres2 and 'Maestría Ficticia en Auditoría y Tributación' not in nombres2
+           and 'Maestría Ficticia sin Área Asignada' in nombres2, str(nombres2))
     captura = {
-        'nivel_origen': 'Licenciatura', 'modo_titulo_origen': 'catalogo', 'clave_licenciatura_catalogo': 'LIC-00000000000B',
+        'nivel_origen': 'Licenciatura', 'modo_titulo_origen': 'catalogo', 'clave_licenciatura_catalogo': clave_lic,
         'cuenta_con_posgrado': '1', 'nivel_ultimo_grado': 'Maestría', 'titulo_ultimo_grado': 'Administración',
-        'modo_titulo_ultimo_grado': 'catalogo', 'clave_posgrado_catalogo': 'MAE-00000000000A', 'institucion_afiliada_id': inst,
+        'modo_titulo_ultimo_grado': 'catalogo', 'clave_posgrado_catalogo': clave_mae, 'institucion_afiliada_id': inst,
     }
     archivos = {'titulo_origen_archivo': pdf('t1'), 'cedula_origen_archivo': pdf('c1'), 'titulo_ultimo_grado_archivo': pdf('t2'),
                 'cedula_ultimo_grado_archivo': png('c2')}
-    if importados and reparar_fixture:
-        fallida = c.post('/registro/formacion-academica', captura, archivos, desde='/registro/formacion-academica', json_=True)
-        prueba(9, 'DOCUMENTO faltante produce 422 y evita escrituras parciales',
-               fallida.status_code == 422 and 'titulo_origen_archivo' in fallida.json().get('errors', {})
-               and estudios(persona) == []
-               and uno('select count(*) from solicitud_documento where socu_id_solicitud = %s', sol) == '0')
-        import subprocess
-        import tempfile
-        with tempfile.TemporaryDirectory() as temporal:
-            env = dict(os.environ, APP_CONFIG_CACHE=os.path.join(temporal, 'config.php'))
-            subprocess.run(['php', 'artisan', 'anfeca:catalogos', '--solo-documentos'], env=env, check=True)
+    malo = c.post('/registro/formacion-academica', dict(captura, clave_licenciatura_catalogo='EP-999999999'), archivos, desde='/registro/formacion-academica')
+    cruzado = c.post('/registro/formacion-academica', dict(captura, clave_posgrado_catalogo=clave_lic), archivos, desde='/registro/formacion-academica')
+    prueba(9, 'Validación del servidor: clave inexistente o de otro nivel rechazadas sin guardar', estudios(persona) == [], f'{malo.status_code} {cruzado.status_code}')
     r = c.post('/registro/formacion-academica', captura, archivos, desde='/registro/formacion-academica')
     est = estudios(persona)
     f = formacion_pantalla(c)
-    lic = 'LICENCIATURA FICTICIA EN ADMINISTRACIÓN' if importados else 'Licenciatura Ficticia en Administración'
-    mae = 'MAESTRÍA FICTICIA EN DIRECCIÓN DE EMPRESAS' if importados else 'Maestría Ficticia en Dirección de Empresas'
-    prueba(9, 'Catálogos activos · escenario 2: títulos guardados y recuperados con su clave',
-           r.status_code == 302 and est == [[lic, 'Licenciatura', 'ACT' if importados else 'CAL'],
-                                             [mae, 'Maestría', 'ACT' if importados else 'CAU']]
-           and f.get('clave_licenciatura_catalogo') == 'LIC-00000000000B' and f.get('clave_posgrado_catalogo') == 'MAE-00000000000A'
+    prueba(9, 'Programas del catálogo guardados por su ID (ACT) y recuperados con su clave',
+           r.status_code == 302 and est == [[lic, 'Licenciatura', 'ACT'], [mae, 'Maestría', 'ACT']]
+           and f.get('clave_licenciatura_catalogo') == clave_lic and f.get('clave_posgrado_catalogo') == clave_mae
            and f.get('origen_titulo_origen') == 'catalogo' and f.get('cuenta_con_posgrado') == '1', f'{est} {r.headers.get("Location")}')
     a = c.post('/registro/formacion-academica/autorizar', {'confirmacion_formacion': '1'}, desde='/registro/formacion-academica')
-    prueba(9, 'Catálogos activos · escenario 2 autorizado (4 documentos académicos)', '/registro/documentos-probatorios' in a.headers.get('Location', '')
+    prueba(9, 'Formación autorizada (4 documentos académicos)', '/registro/documentos-probatorios' in a.headers.get('Location', '')
            and uno("select count(*) from estado_solicitud where esso_id_solicitud = %s and esso_siglas = 'FA'", sol) == '1')
-
-    if importados:
-        for titulo in [lic, mae]:
-            prueba(9, 'Reutiliza ACT sin duplicar el título',
-                   uno('select count(*) from estudio_profesional where lower(espr_nombre) = lower(%s)', titulo) == '1', titulo)
-        r = flujo_documentos(c, sol)
-        prueba(10, 'Documentos probatorios registrados', r.status_code == 302
-               and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='DP'", sol) == '1')
-        c.post('/registro/completado/confirmar', {}, desde='/registro/compromiso')
-        prueba(11, 'Envío requiere compromiso', uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='EN'", sol) == '0')
-        c.post('/registro/compromiso/guardar', {'compromiso_aceptado': '1'}, desde='/registro/compromiso')
-        c.post('/registro/completado/confirmar', {}, desde='/registro/completado')
-        acuse = c.get('/registro/acuse/' + str(sol))
-        prueba(12, 'Envío y acuse PDF', acuse.status_code == 200 and acuse.content.startswith(b'%PDF')
-               and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='EN'", sol) == '1')
+    prueba(9, 'ESTUDIO_PROFESIONAL intacto: ningún programa creado ni modificado al seleccionar del catálogo',
+           uno("select count(*) || '/' || md5(string_agg(t::text, ',' order by t::text)) from estudio_profesional t") == programas_antes)
+    r = flujo_documentos(c, sol)
+    prueba(10, 'Documentos probatorios registrados', r.status_code == 302
+           and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='DP'", sol) == '1')
+    c.post('/registro/completado/confirmar', {}, desde='/registro/compromiso')
+    prueba(11, 'Envío requiere compromiso', uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='EN'", sol) == '0')
+    c.post('/registro/compromiso/guardar', {'compromiso_aceptado': '1'}, desde='/registro/compromiso')
+    c.post('/registro/completado/confirmar', {}, desde='/registro/completado')
+    acuse = c.get('/registro/acuse/' + str(sol))
+    prueba(12, 'Envío y acuse PDF', acuse.status_code == 200 and acuse.content.startswith(b'%PDF')
+           and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='EN'", sol) == '1')
 
     c1 = Cliente()
     persona1, sol1 = preparar(c1, 'e1' + sufijo, 'Contaduría Pública')

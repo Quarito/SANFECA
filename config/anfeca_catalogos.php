@@ -13,12 +13,21 @@
 */
 
 return [
+    // Fuente ÚNICA de programas académicos: public.estudio_profesional (sin JSON ni catálogos externos ANUIES).
+    // Valor real de ESPR_ESTADO de los programas vigentes del catálogo.
+    'estado_activo' => env('ANFECA_ESTUDIOS_ESTADO_ACTIVO', 'ACT'),
+
+    // Área de certificación (descripción real, resuelta por Catalogo::areaInterna) → categoría de título de la pantalla.
+    'categoria_por_area' => [
+        'Contaduría Pública' => 'Contaduría',
+        'Administración' => 'Administración',
+        'Informática Administrativa' => 'Informática',
+        'Negocios Internacionales' => 'Negocios Internacionales',
+        'Disciplinas vinculadas al ámbito económico-administrativo' => 'Otro',
+    ],
+
     'posgrados' => [
-        'activo' => (bool) env('ANFECA_CATALOGO_POSGRADOS', false),
-        'ruta' => env('ANFECA_CATALOGO_POSGRADOS_RUTA', storage_path('app/private/catalogos/posgrados_anuies_2025.json')),
-        // Huella esperada del JSON instalado (opcional pero recomendada): si no coincide, el catálogo no se usa.
-        'sha256' => env('ANFECA_CATALOGO_POSGRADOS_SHA256'),
-        'version' => env('ANFECA_CATALOGO_POSGRADOS_VERSION', 'ANUIES-2025'),
+        'activo' => (bool) env('ANFECA_CATALOGO_POSGRADOS', true),
         // Límites del endpoint y de la captura manual.
         'maximo_resultados' => 400,
         'titulo_manual_maximo' => 200,   // cabe también en titulo_ultimo_grado_otro (varchar 200)
@@ -31,10 +40,7 @@ return [
      * La clasificación es administrativa (no es equivalencia normativa ni criterio de elegibilidad).
      */
     'licenciaturas' => [
-        'activo' => (bool) env('ANFECA_CATALOGO_LICENCIATURAS', false),
-        'ruta' => env('ANFECA_CATALOGO_LICENCIATURAS_RUTA', storage_path('app/private/catalogos/licenciaturas_anuies.json')),
-        'sha256' => env('ANFECA_CATALOGO_LICENCIATURAS_SHA256'),
-        'version' => env('ANFECA_CATALOGO_LICENCIATURAS_VERSION', 'ANUIES-2000-2026-LIC-PRELIMINAR'),
+        'activo' => (bool) env('ANFECA_CATALOGO_LICENCIATURAS', true),
         'maximo_resultados' => 60,
         'busqueda_minima' => 3,
         'titulo_manual_maximo' => 200,

@@ -43,7 +43,7 @@ class TituloUltimoGrado
             'titulo_ultimo_grado_otro' => ['prohibited'],
             'modo_titulo_ultimo_grado' => ['required', Rule::in(['catalogo', 'manual'])],
             'clave_posgrado_catalogo' => ['required_if:modo_titulo_ultimo_grado,catalogo', 'prohibited_unless:modo_titulo_ultimo_grado,catalogo',
-                'nullable', 'string', 'regex:/^(ESP|MAE|DOC)-[0-9A-F]{12}$/'],
+                'nullable', 'string', 'regex:'.CatalogoLicenciaturas::PATRON_CLAVE],
             'titulo_ultimo_grado_manual' => ['required_if:modo_titulo_ultimo_grado,manual', 'prohibited_unless:modo_titulo_ultimo_grado,manual',
                 'nullable', 'string', "min:{$min}", "max:{$max}", 'not_regex:/[<>]/'],
         ];

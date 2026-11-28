@@ -5,16 +5,65 @@ namespace App\Services\Catalogos;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Programas académicos ANUIES ya cargados en el modelo oficial (ESTUDIO_PROFESIONAL con ESPR_ESTADO = 'ACT',
- * nivel en NIVEL_PROFESIONAL). Consulta directa a PostgreSQL, sin JSON ni columnas fuera del modelo:
- * no usa estudio_profesional.espr_id_area_certificacion (P-03, no autorizada).
+ * FUENTE ÚNICA de programas académicos: public.estudio_profesional (ya cargada en 8088; no se importa ni se
+ * modifica), con su nivel (nivel_profesional) y su área (area_certificacion por espr_id_area_certificacion, relación
+ * física de la base real). Consulta directa a PostgreSQL: sin JSON ni catálogos externos.
  *
- * El modelo oficial no relaciona programas con AREA_CERTIFICACION (solo SOLICITUD lo hace): la búsqueda es por
- * nivel y texto. El área de certificación sigue siendo la de la solicitud y es la que rige las reglas de elegibilidad.
+ * El área del programa es un criterio de BÚSQUEDA; el área de certificación de la SOLICITUD es la que rige la
+ * elegibilidad. Programas sin área asignada se ofrecen en todas las áreas (no se les infiere una).
  */
 final class ProgramasAnuiesPostgres
 {
     public const ESTADO = 'ACT';
+    public const PREFIJO_CLAVE = 'EP-';
+
+    public static function estadoActivo(): string
+    {
+        return (string) config('anfeca_catalogos.estado_activo', self::ESTADO);
+    }
+
+    /** Categoría de título de la pantalla para el área de certificación de un programa (null = sin área). */
+    public static function categoria(?string $areaDescripcion): ?string
+    {
+        if ($areaDescripcion === null) {
+            return null;
+        }
+        $interna = \App\Services\Anfeca\Catalogo::areaInterna($areaDescripcion);
+
+        return config("anfeca_catalogos.categoria_por_area.{$interna}");
+    }
+
+    /**
+     * Programas activos de los niveles indicados, con la forma que consumen las pantallas.
+     * @return list<array{clave:string, id:int, titulo:string, nivel:string, area:?string, area_id:?int}>
+     */
+    public function titulos(array $niveles): array
+    {
+        return DB::table('estudio_profesional as e')
+            ->join('nivel_profesional as n', 'n.nipr_id_nivel_profesional', '=', 'e.espr_id_nivel_profesional')
+            ->leftJoin('area_certificacion as a', 'a.area_id_area_certificacion', '=', 'e.espr_id_area_certificacion')
+            ->where('e.espr_estado', self::estadoActivo())
+            ->whereIn(DB::raw(self::normalizarSql('n.nipr_nivel_profesional')), array_map(self::normalizar(...), $niveles))
+            ->orderBy('e.espr_nombre')->orderBy('e.espr_id_estudio_profesional')
+            ->get(['e.espr_id_estudio_profesional as id', 'e.espr_nombre as titulo', 'n.nipr_nivel_profesional as nivel',
+                'a.area_id_area_certificacion as area_id', 'a.area_descripcion as area_descripcion'])
+            ->map(fn ($f) => ['clave' => self::PREFIJO_CLAVE.$f->id, 'id' => (int) $f->id, 'titulo' => $f->titulo,
+                'nivel' => self::nivelCanonico($f->nivel), 'area' => self::categoria($f->area_descripcion),
+                'area_id' => $f->area_id !== null ? (int) $f->area_id : null])
+            ->all();
+    }
+
+    /** Nombre del nivel como lo usan las reglas (Licenciatura, Especialidad, Maestría, Doctorado). */
+    public static function nivelCanonico(string $nivel): string
+    {
+        foreach (['Licenciatura', 'Especialidad', 'Maestría', 'Doctorado'] as $canonico) {
+            if (self::normalizar($canonico) === self::normalizar($nivel)) {
+                return $canonico;
+            }
+        }
+
+        return $nivel;
+    }
     private const DE = 'ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑáàäâéèëêíìïîóòöôúùüûñ';
     private const A = 'AAAAEEEEIIIIOOOOUUUUNaaaaeeeeiiiioooouuuun';
 
@@ -40,7 +89,7 @@ final class ProgramasAnuiesPostgres
         $nivelesNorm = array_map(self::normalizar(...), $niveles);
         $q = DB::table('estudio_profesional as e')
             ->join('nivel_profesional as n', 'n.nipr_id_nivel_profesional', '=', 'e.espr_id_nivel_profesional')
-            ->where('e.espr_estado', self::ESTADO)
+            ->where('e.espr_estado', self::estadoActivo())
             ->whereIn(DB::raw(self::normalizarSql('n.nipr_nivel_profesional')), $nivelesNorm);
         foreach ($palabras as $p) {
             $q->whereRaw(self::normalizarSql('e.espr_nombre')." like ?", ['%'.addcslashes($p, '%_\\').'%']);
@@ -57,7 +106,7 @@ final class ProgramasAnuiesPostgres
     {
         $f = DB::table('estudio_profesional as e')
             ->join('nivel_profesional as n', 'n.nipr_id_nivel_profesional', '=', 'e.espr_id_nivel_profesional')
-            ->where('e.espr_id_estudio_profesional', $id)->where('e.espr_estado', self::ESTADO)
+            ->where('e.espr_id_estudio_profesional', $id)->where('e.espr_estado', self::estadoActivo())
             ->first(['e.espr_id_estudio_profesional as id', 'e.espr_nombre as nombre', 'n.nipr_nivel_profesional as nivel']);
         if (!$f || !in_array(self::normalizar($f->nivel), array_map(self::normalizar(...), $niveles), true)) {
             return null;

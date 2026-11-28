@@ -6,15 +6,15 @@ use App\Exceptions\Catalogos\CatalogoNoDisponible;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Catálogo PRELIMINAR de denominaciones de licenciatura (Anuario Estadístico ANUIES), clasificado de forma
- * administrativa en las 5 áreas. Fuente única para el endpoint de búsqueda y las validaciones del servidor.
- * La clasificación NO es equivalencia normativa ni criterio de elegibilidad.
+ * Licenciaturas para «Formación Académica de Origen»: consulta directa de public.estudio_profesional (activos de nivel
+ * Licenciatura) con su área (espr_id_area_certificacion). Sin JSON ni catálogos externos ANUIES.
  * El navegador nunca recibe el catálogo completo: solo resultados de búsqueda acotados.
  */
 class CatalogoLicenciaturas
 {
     public const AREAS = CatalogoPosgrados::AREAS;
-    public const PATRON_CLAVE = '/^LIC-[0-9A-F]{12}$/';
+    public const PATRON_CLAVE = '/^EP-[1-9][0-9]{0,9}$/';   // EP-<espr_id_estudio_profesional>
+    public const VERSION = 'estudio_profesional';
     public const COLUMNAS = ['titulo_origen_especifico', 'origen_titulo_origen', 'clave_licenciatura_catalogo', 'version_catalogo_licenciaturas'];
 
     private ?array $datos = null;
@@ -23,45 +23,27 @@ class CatalogoLicenciaturas
     private ?array $indice = null;
     private static ?bool $persistencia = null;
 
-    /** @throws CatalogoNoDisponible */
+    /** Licenciaturas activas de ESTUDIO_PROFESIONAL (fuente única). @throws CatalogoNoDisponible */
     public function datos(): array
     {
         if ($this->datos !== null) {
             return $this->datos;
         }
-        $ruta = (string) config('anfeca_catalogos.licenciaturas.ruta');
-        if ($ruta === '' || !is_file($ruta) || !is_readable($ruta)) {
-            throw new CatalogoNoDisponible('El catálogo de licenciaturas no existe o no es legible en la ruta configurada.');
-        }
-        $contenido = (string) file_get_contents($ruta);
-        $esperada = config('anfeca_catalogos.licenciaturas.sha256');
-        if (filled($esperada) && !hash_equals(strtolower((string) $esperada), hash('sha256', $contenido))) {
-            throw new CatalogoNoDisponible('La huella SHA-256 del catálogo de licenciaturas no coincide con la configurada.');
-        }
-        $json = json_decode($contenido, true);
-        if (!is_array($json) || !is_array($json['titulos'] ?? null) || $json['titulos'] === []) {
-            throw new CatalogoNoDisponible('El catálogo de licenciaturas está dañado o vacío.');
-        }
-        if (($json['version'] ?? null) !== config('anfeca_catalogos.licenciaturas.version')) {
-            throw new CatalogoNoDisponible('La versión del catálogo de licenciaturas no coincide con la configurada.');
+        $titulos = app(ProgramasAnuiesPostgres::class)->titulos(['Licenciatura']);
+        if ($titulos === []) {
+            throw new CatalogoNoDisponible('ESTUDIO_PROFESIONAL no tiene licenciaturas activas.');
         }
         $claves = [];
         $indice = [];
-        foreach ($json['titulos'] as $t) {
-            if (!is_string($t['clave'] ?? null) || !preg_match(self::PATRON_CLAVE, $t['clave'])
-                || !in_array($t['area'] ?? null, self::AREAS, true)
-                || !is_string($t['titulo'] ?? null) || trim($t['titulo']) === '' || mb_strlen($t['titulo']) > 300
-                || isset($claves[$t['clave']])) {
-                throw new CatalogoNoDisponible('El catálogo de licenciaturas contiene un registro inválido o una clave repetida.');
-            }
+        foreach ($titulos as $t) {
             $claves[$t['clave']] = $t;
             $indice[] = [CatalogoPosgrados::normalizar($t['titulo']), $t['clave'], $t['titulo']];
         }
-        usort($indice, fn ($a, $b) => strcmp($a[0], $b[0]));
+        usort($indice, fn ($a, $b) => strcmp($a[0], $b[0]) ?: strcmp($a[1], $b[1]));
         $this->porClave = $claves;
         $this->indice = $indice;
 
-        return $this->datos = $json;
+        return $this->datos = ['version' => self::VERSION, 'titulos' => $titulos];
     }
 
     public function version(): string
@@ -131,7 +113,8 @@ class CatalogoLicenciaturas
         $total = 0;
         $titulos = [];
         foreach ($this->indice as [$n, $clave, $titulo]) {
-            if ($area !== null && ($this->porClave[$clave]['area'] ?? null) !== $area) {
+            $areaTitulo = $this->porClave[$clave]['area'] ?? null;
+            if ($area !== null && $areaTitulo !== null && $areaTitulo !== $area) {   // sin área: se ofrece en todas
                 continue;
             }
             foreach ($palabras as $p) {

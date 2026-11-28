@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Catálogo de posgrados (ANUIES 2025) clasificado administrativamente en 5 áreas.
- * FUENTE ÚNICA para Vue (vía endpoint) y para las validaciones del servidor.
- * La clasificación es administrativa (facilita la captura): no es equivalencia académica ni elegibilidad.
+ * Posgrados (Especialidad, Maestría, Doctorado) para «Último grado»: consulta directa de public.estudio_profesional
+ * con su área (espr_id_area_certificacion). Sin JSON ni catálogos externos ANUIES. La clasificación por área facilita
+ * la captura; no es equivalencia académica ni elegibilidad (esa la rige el área de la solicitud).
  */
 class CatalogoPosgrados
 {
@@ -22,41 +22,19 @@ class CatalogoPosgrados
     private ?array $porClave = null;
     private static ?bool $persistencia = null;
 
-    /** Datos validados del catálogo. @throws CatalogoNoDisponible */
+    /** Especialidades, maestrías y doctorados activos de ESTUDIO_PROFESIONAL (fuente única). @throws CatalogoNoDisponible */
     public function datos(): array
     {
         if ($this->datos !== null) {
             return $this->datos;
         }
-        $ruta = (string) config('anfeca_catalogos.posgrados.ruta');
-        if ($ruta === '' || !is_file($ruta) || !is_readable($ruta)) {
-            throw new CatalogoNoDisponible('El catálogo de posgrados no existe o no es legible en la ruta configurada.');
+        $titulos = app(ProgramasAnuiesPostgres::class)->titulos(self::NIVELES);
+        if ($titulos === []) {
+            throw new CatalogoNoDisponible('ESTUDIO_PROFESIONAL no tiene posgrados activos.');
         }
-        $contenido = (string) file_get_contents($ruta);
-        $esperada = config('anfeca_catalogos.posgrados.sha256');
-        if (filled($esperada) && !hash_equals(strtolower((string) $esperada), hash('sha256', $contenido))) {
-            throw new CatalogoNoDisponible('La huella SHA-256 del catálogo no coincide con la configurada.');
-        }
-        $json = json_decode($contenido, true);
-        if (!is_array($json) || !is_array($json['titulos'] ?? null) || $json['titulos'] === []) {
-            throw new CatalogoNoDisponible('El catálogo de posgrados está dañado o vacío.');
-        }
-        if (($json['version'] ?? null) !== config('anfeca_catalogos.posgrados.version')) {
-            throw new CatalogoNoDisponible('La versión del catálogo no coincide con la configurada.');
-        }
-        $claves = [];
-        foreach ($json['titulos'] as $t) {
-            if (!is_string($t['clave'] ?? null) || !preg_match('/^(ESP|MAE|DOC)-[0-9A-F]{12}$/', $t['clave'])
-                || !in_array($t['nivel'] ?? null, self::NIVELES, true) || !in_array($t['area'] ?? null, self::AREAS, true)
-                || !is_string($t['titulo'] ?? null) || trim($t['titulo']) === '' || mb_strlen($t['titulo']) > 300
-                || isset($claves[$t['clave']])) {
-                throw new CatalogoNoDisponible('El catálogo contiene un registro inválido o una clave repetida.');
-            }
-            $claves[$t['clave']] = $t;
-        }
-        $this->porClave = $claves;
+        $this->porClave = array_column($titulos, null, 'clave');
 
-        return $this->datos = $json;
+        return $this->datos = ['version' => CatalogoLicenciaturas::VERSION, 'titulos' => $titulos];
     }
 
     public function version(): string
@@ -131,7 +109,7 @@ class CatalogoPosgrados
     {
         $t = is_string($clave) ? $this->porClave($clave) : null;
 
-        return $t !== null && $t['nivel'] === $nivel && $t['area'] === $area ? $t : null;
+        return $t !== null && $t['nivel'] === $nivel && ($t['area'] === $area || $t['area'] === null) ? $t : null;
     }
 
     /** Títulos por nivel y área, en orden alfabético; búsqueda opcional sin acentos ni mayúsculas, por palabras. */
@@ -139,7 +117,7 @@ class CatalogoPosgrados
     {
         $palabras = array_filter(explode(' ', self::normalizar((string) $busqueda)));
         $resultado = collect($this->datos()['titulos'])
-            ->filter(fn ($t) => $t['nivel'] === $nivel && $t['area'] === $area)
+            ->filter(fn ($t) => $t['nivel'] === $nivel && ($t['area'] === $area || $t['area'] === null))   // sin área: en todas
             ->filter(function ($t) use ($palabras) {
                 $n = self::normalizar($t['titulo']);
 

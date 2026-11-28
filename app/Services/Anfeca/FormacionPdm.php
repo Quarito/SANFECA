@@ -101,10 +101,11 @@ final class FormacionPdm
             $datos['nivel_ultimo_grado'] = $fila->nipr_nivel_profesional;
         }
         if ($fila->espr_estado === 'ACT') {
-            $coincidencia = $this->tituloActivo($nombre, $fila->nipr_nivel_profesional);
+            // El registro vinculado se identifica por su ID real (no por el nombre): resuelve homónimos.
+            $coincidencia = $this->tituloPorId((int) $fila->espr_id_estudio_profesional, $fila->nipr_nivel_profesional);
             $datos["titulo_{$sufijo}_especifico"] = $nombre;
             if ($coincidencia !== null) {
-                $datos["titulo_{$sufijo}"] = $coincidencia['area'];
+                $datos["titulo_{$sufijo}"] = $coincidencia['area'];   // null si el programa no tiene área asignada
                 $datos["titulo_{$sufijo}_otro"] = $coincidencia['area'] === 'Otro' ? $nombre : null;
                 $datos["origen_titulo_{$sufijo}"] = 'catalogo';
                 $datos[$sufijo === 'origen' ? 'clave_licenciatura_catalogo' : 'clave_posgrado_catalogo'] = $coincidencia['clave'];
@@ -187,6 +188,19 @@ final class FormacionPdm
         return [$nombre, $nivel, $tipo.$letra.self::ROLES[$sufijo === 'origen' ? 'origen' : 'ultimo']];
     }
 
+    /** Registro del catálogo por su identificador real (resuelve homónimos). */
+    private function tituloPorId(int $id, string $nivel): ?array
+    {
+        try {
+            $catalogo = app($nivel === 'Licenciatura' ? CatalogoLicenciaturas::class : CatalogoPosgrados::class);
+            $t = $catalogo->porClave('EP-'.$id);
+
+            return $t === null ? null : $t + ['version' => $catalogo->version()];
+        } catch (CatalogoNoDisponible) {
+            return null;
+        }
+    }
+
     private function tituloActivo(string $nombre, string $nivel): ?array
     {
         $licenciatura = $nivel === 'Licenciatura';
@@ -209,6 +223,19 @@ final class FormacionPdm
     private function estudioProfesional(string $nombre, string $nivel, string $estado, string $sufijo, array $datos): int
     {
         $nivelId = Catalogo::nivel($nivel);
+        // Selección del catálogo (clave EP-<id>): se usa ese registro de ESTUDIO_PROFESIONAL, validado en el servidor
+        // (activo, mismo nivel, mismo nombre y área compatible). No se crea ni se modifica ningún programa.
+        $clave = $datos[$sufijo === 'origen' ? 'clave_licenciatura_catalogo' : 'clave_posgrado_catalogo'] ?? null;
+        if ($estado[0] === 'C' && is_string($clave) && preg_match('/^EP-([1-9][0-9]{0,9})$/', $clave, $m)) {
+            $catalogo = app($sufijo === 'origen' ? CatalogoLicenciaturas::class : CatalogoPosgrados::class);
+            $t = $catalogo->porClave($clave);
+            if ($t === null || $t['nivel'] !== $nivel || mb_strtolower(trim($t['titulo'])) !== mb_strtolower(trim($nombre))
+                || ($t['area'] !== null && $t['area'] !== ($datos["titulo_{$sufijo}"] ?? null))) {
+                throw ValidationException::withMessages(["titulo_{$sufijo}" => 'El programa seleccionado no corresponde al catálogo, al nivel o al área elegidos.']);
+            }
+
+            return (int) $m[1];
+        }
         $existentes = DB::table('estudio_profesional')->where('espr_id_nivel_profesional', $nivelId);
         // La comparación Unicode de títulos no depende del locale del clúster PostgreSQL.
         $activos = (clone $existentes)->where('espr_estado', 'ACT')
@@ -220,7 +247,7 @@ final class FormacionPdm
             if ($activos->count() !== 1 || $titulo === null || $estado[0] !== 'C'
                 || ($sufijo !== 'origen' && $nivel === 'Licenciatura')
                 || $titulo['clave'] !== ($datos[$clave] ?? null)
-                || $titulo['area'] !== ($datos["titulo_{$sufijo}"] ?? null)) {
+                || ($titulo['area'] !== null && $titulo['area'] !== ($datos["titulo_{$sufijo}"] ?? null))) {
                 throw ValidationException::withMessages(["titulo_{$sufijo}" =>
                     'El estudio ya existe como activo. Seleccione su coincidencia inequívoca en el catálogo para conservar su clasificación.']);
             }

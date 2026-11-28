@@ -12,7 +12,7 @@
 #   PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD   conexión a la BASE DE PRUEBA
 #   CREDENCIALES  archivo con las cuentas de coordinación ficticias (anfeca:coordinador-alta --credenciales)
 #   SALIDA     directorio de resultados
-# Opcionales: PHP (php), PSQL (psql), CATALOGO_LIC_VERSION, CATALOGO_POS_VERSION
+# Opcionales: PHP (php), PSQL (psql)
 # =====================================================================================================
 set -uo pipefail
 : "${COPIA:?}" "${URL:?}" "${PGDATABASE:?}" "${CREDENCIALES:?}" "${SALIDA:?}"

@@ -100,6 +100,16 @@ class TituloOrigen
                 if ($t === null) {
                     throw ValidationException::withMessages(['clave_licenciatura_catalogo' => 'El título de licenciatura seleccionado no existe en el catálogo vigente.']);
                 }
+                if ($t['area'] === null) {
+                    // Programa sin área asignada en ESTUDIO_PROFESIONAL: no se le infiere una. La categoría del formulario
+                    // es la que admite el área de certificación de la solicitud (igual que en la captura manual).
+                    if (count($admitidas) !== 1) {
+                        throw ValidationException::withMessages(['clave_licenciatura_catalogo' => sprintf(
+                            '«%s» no tiene área asignada en el catálogo y la certificación en %s admite varias; elija «No encuentro mi título» y escriba el nombre.',
+                            $t['titulo'], $solicitud->area_certificacion)]);
+                    }
+                    $t['area'] = $admitidas[0];
+                }
                 if (!in_array($t['area'], $admitidas, true)) {
                     throw ValidationException::withMessages(['clave_licenciatura_catalogo' => sprintf(
                         'En el catálogo, «%s» está clasificado de forma preliminar en el área %s; la certificación en %s admite títulos del área %s. '
