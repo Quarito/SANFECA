@@ -4,7 +4,7 @@
 # Nada se elimina definitivamente:
 #  - el código y los expedientes de /var/www/ANFECA_8090 se MUEVEN a /var/backups/anfeca8090/retirado_<fecha>;
 #  - la base certificacion_anfeca_8090 se respalda (pg_dump -Fc) y se RENOMBRA (…_retirada_<fecha>) con CONNECT revocado;
-#  - el rol anfeca_8090 queda con NOLOGIN.
+#  - el rol operativo anfeca_8090 queda con NOLOGIN (el propietario anfeca_8090_propietario ya es NOLOGIN).
 # No toca 8086, 8088, 8008 ni producción: solo los objetos con nombre «8090» creados por 10.2/10.3.
 # Por omisión SIMULA. Ejecutar:   sudo -E bash 10_10_revertir_8090.sh --ejecutar     (+ RETIRAR_BD=si para la base)
 # =====================================================================================================================
@@ -40,7 +40,8 @@ run "systemctl disable --now $FPM_SERVICIO 2>/dev/null || true"
 run "systemctl daemon-reload"
 
 paso "3. Firewall (la etiqueta SELinux del puerto se conserva: es inofensiva sin servicio)"
-run "firewall-cmd --permanent --remove-port=$PUERTO_WEB/tcp 2>/dev/null; firewall-cmd --permanent --list-rich-rules | grep 'port=\"$PUERTO_WEB\"' | while read -r r; do firewall-cmd --permanent --remove-rich-rule=\"\$r\"; done; firewall-cmd --reload"
+# En loopback (opción por omisión de 10.3) no hay regla que retirar; con RED_PERMITIDA se retira la regla rica de 8090.
+run "firewall-cmd --permanent --list-rich-rules 2>/dev/null | grep 'port=\"$PUERTO_WEB\"' | while read -r r; do firewall-cmd --permanent --remove-rich-rule=\"\$r\"; firewall-cmd --remove-rich-rule=\"\$r\"; done; true"
 
 paso "4. Código, .env y expedientes de la copia: se mueven (no se borran)"
 [ -d "$APP" ] && run "mv '$APP' '$DESTINO/ANFECA_8090'"

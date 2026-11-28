@@ -68,6 +68,6 @@ puntos de la tabla anterior.
   `/var/www/ANFECA_ENSAYO` y del release activo coincide con `0d3ad60`. Si aparecen archivos `DISTINTO` o `SOLO_8086`
   ajenos a esta tabla (cambios hechos directamente en el servidor), se incorporan a la rama antes de liberar.
 - La validación de las pantallas autenticadas contra 8086 la hace una persona desde el navegador
-  (`GUIA_PRUEBAS_NAVEGADOR_8090.md`), porque no se inicia sesión en 8086 desde scripts.
+  (`MATRIZ_MANUAL_8090.md`), porque no se inicia sesión en 8086 desde scripts.
 - «X innecesaria» del acuse: no se identificó. El acuse es idéntico al de 8086 y su «X» marca los documentos recibidos.
   Queda como **ajuste visual pendiente de validación desde navegador** (no bloquea).

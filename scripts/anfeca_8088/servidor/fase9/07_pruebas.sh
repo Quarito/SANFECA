@@ -59,7 +59,7 @@ if [[ "$PARTE" == *B* ]]; then
     [ -e "$PRUEBAS" ] && alto "$PRUEBAS ya existe."
     rsync -a --exclude .git --exclude node_modules --exclude storage "$PREPARACION/" "$PRUEBAS/"
     mkdir -p "$PRUEBAS/storage/framework/"{cache/data,sessions,views} "$PRUEBAS/storage/logs" "$PRUEBAS/storage/app/private/catalogos"
-    sed -e "s/^APP_ENV=.*/APP_ENV=local/" -e "s/^APP_DEBUG=.*/APP_DEBUG=false/" -e "s#^APP_URL=.*#APP_URL=http://127.0.0.1:8189#" \
+    sed -e "s/^APP_ENV=.*/APP_ENV=testing/" -e "s/^APP_DEBUG=.*/APP_DEBUG=false/" -e "s#^APP_URL=.*#APP_URL=http://127.0.0.1:8189#" \
         -e "s/^DB_DATABASE=.*/DB_DATABASE=$BD_PRUEBAS/" -e "s/^LOG_CHANNEL=.*/LOG_CHANNEL=single/" -e "s/^MAIL_MAILER=.*/MAIL_MAILER=log/" -e "/^MAIL_LOG_CHANNEL=/d" \
         -e "/^ANFECA_CATALOGO_.*_RUTA=/d" -e "/^ANFECA_CATALOGO_.*_SHA256=/d" "$PREPARACION/.env" > "$PRUEBAS/.env"; echo "MAIL_LOG_CHANNEL=correo_pruebas" >> "$PRUEBAS/.env"; chmod 600 "$PRUEBAS/.env"
     grep -q "^DB_DATABASE=$BD_PRUEBAS$" "$PRUEBAS/.env" || alto "La copia de prueba no apunta a $BD_PRUEBAS."

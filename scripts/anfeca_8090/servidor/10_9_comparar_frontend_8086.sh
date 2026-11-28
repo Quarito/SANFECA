@@ -21,7 +21,7 @@ if [ -z "${ORIGENES:-}" ]; then
     ACTIVO=$(readlink -f /var/www/ANFECA_8086/current 2>/dev/null || ls -dt /var/www/ANFECA_8086/releases/* 2>/dev/null | head -1)
     [ -n "$ACTIVO" ] && ORIGENES="$ORIGENES $ACTIVO"
 fi
-git -C "$REPO" fetch -q origin 2>/dev/null
+[ "${SIN_FETCH:-}" = si ] || git -C "$REPO" fetch -q origin 2>/dev/null
 C=$(git -C "$REPO" rev-parse --short "$COMMIT") || { echo "DETENIDO: no se encontró $COMMIT en $REPO"; exit 1; }
 echo "Commit de 8090: $C · orígenes 8086: $ORIGENES" | tee "$SALIDA/resumen.txt"
 

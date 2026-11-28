@@ -7,7 +7,7 @@
 # =====================================================================================================================
 set -euo pipefail
 EJECUTAR=0; [ "${1:-}" = "--ejecutar" ] && EJECUTAR=1
-RAMA="${RAMA:-integracion/work-anfeca-8090}"
+RAMA="${RAMA:-integracion/anfeca-8090-cierre}"
 REPO="${REPO:-/home/servidorweb/anfeca_8088_codigo}"          # checkout existente: solo se lee su URL de origen
 APP="${APP:-/var/www/ANFECA_8090}"
 PUERTO_WEB="${PUERTO_WEB:-8090}"
