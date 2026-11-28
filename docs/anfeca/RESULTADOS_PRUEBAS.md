@@ -1,4 +1,29 @@
-# Resultados de pruebas · Fase 10 (arquitectura directa sobre la estructura real de 8088)
+# Resultados de pruebas · candidato 8090 (rama `integracion/anfeca-8090-cierre`)
+
+## Corrida de cierre (laboratorio; copia de prueba servida en `APP_ENV=production`, igual que el candidato)
+
+Bases nuevas desde `esquema.sql` + `catalogos.sql`: 37 tablas, 185 atributos, 37 PK, 37 FK, 37 secuencias, 97 índices,
+sin cambios. Usa solo datos ficticios, PHP 8.5.12 y PostgreSQL 18.6 nativos. Las evidencias están en `evidencias_fase10/cierre/`.
+
+| Grupo | Resultado |
+|---|---|
+| Flujo E2E: registro desde cero con domicilio SEPOMEX, autorización, certificación, primera vez y refrendo, formación, documentos, compromiso, envío, folio, acuse, coordinación nacional y regional (404 fuera de zona) | 34/34 |
+| Estudios profesionales desde `estudio_profesional` (catálogo intacto) | 15/15 |
+| SEPOMEX en navegador: CP con cero inicial, autocompletado de entidad y municipio, colonias del CP, CP inexistente, cambio de CP, guardado, recuperación, modificación, autorización y bloqueo | 12/12 |
+| Sesión en servidor (120 min, 401/419) | 22/22 |
+| Sesión en navegador (aviso de 15 s, margen de 5 s) | 13/13 |
+| Recuperación de contraseña: concurrencia, caducidad, enumeración, CURP, límites, registros, cierre de sesiones | 10/10 |
+| Pantallas de solicitante y coordinación a 1366, 768 y 390 px | 29/29 |
+| **Total** | **135/135** |
+| CI nativa: sintaxis, dependencias prohibidas, restauración, dos referencias de esquema y programas | 13/13 |
+| Verificador de esquema con dos referencias | 16/16 |
+| Carga postal 10.7 en una copia 8090 (37 tablas): primera carga y repetición sin duplicados ni cambio de estructura | 32 entidades · 2 478 municipios · 158 507 colonias |
+| Paquete fuera de línea: huellas, bundle, commit, Vite, Laravel y verificador físico | Correcto |
+
+Nada se ejecutó en el servidor ni en 8086, 8088 u 8008.
+
+## Corridas anteriores (fase 10, arquitectura directa)
+
 
 Entorno: laboratorio aislado de esta sesión. PostgreSQL 18.6 y PHP 8.5.12 nativos (no institucionales), Chromium con
 Playwright. Bases **nuevas y desechables**, creadas desde `database/modelo_actual_8088/esquema.sql` + `catalogos.sql`.

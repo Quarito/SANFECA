@@ -1,0 +1,31 @@
+APROBADA Login (/login)
+APROBADA Registro (/registro/datos-personales)
+APROBADA Recuperación de contraseña (/recuperar)
+APROBADA Recuperación enviada (/recuperacion-enviada)
+APROBADA Restablecer sin enlace válido (/restablecer)
+APROBADA Sesión finalizada (/sesion-finalizada)
+APROBADA Registro de un solicitante ficticio desde cero — http://127.0.0.1:8189/mis-datos
+APROBADA Panel principal (/panel)
+APROBADA Mis datos (antes de autorizar) (/mis-datos)
+APROBADA Autorización de datos personales lleva a Certificación — http://127.0.0.1:8189/registro/certificacion
+APROBADA Certificación (/registro/certificacion)
+APROBADA Refrendo (sin certificado validado) (/registro/refrendo → /registro/certificacion)
+APROBADA Selección de certificación de primera vez — HTTP 302 → http://127.0.0.1:8189/registro/formacion-academica
+APROBADA Formación académica (/registro/formacion-academica)
+APROBADA Documentación probatoria (antes de autorizar formación) (/registro/documentos-probatorios → /registro/formacion-academica)
+APROBADA Aceptación y compromiso (antes de documentos) (/registro/compromiso)
+APROBADA Guía (/guia)
+APROBADA Finalización (solicitud enviada) (/registro/completado)
+APROBADA Mis datos (autorizados, bloqueados) (/mis-datos)
+APROBADA Formación académica (enviada) (/registro/formacion-academica → /registro/certificacion)
+APROBADA Acuse PDF de la solicitud enviada — HTTP 200 application/pdf
+APROBADA Coordinación · inicio (6 tarjetas, 4 paneles de distribución) (/coordinacion)
+APROBADA Coordinación · bandeja de solicitudes (numeración y filtros) (/coordinacion/solicitudes)
+APROBADA Coordinación · detalle de solicitud (fichas y documentos) (/coordinacion/solicitudes/8)
+APROBADA Coordinación · seguimiento de registros (/coordinacion/seguimiento)
+APROBADA Coordinación · seguimiento (borradores) (/coordinacion/seguimiento?estado=borrador)
+APROBADA Coordinación regional (zona 6) · inicio (/coordinacion)
+APROBADA Coordinación regional: la solicitud de otra zona no aparece en la bandeja y su detalle responde 404 — detalle HTTP 404 · folios visibles=1
+APROBADA Acceso por rol: un solicitante no accede a coordinación — HTTP 403
+
+Resultado: 29/29 verificaciones aprobadas.

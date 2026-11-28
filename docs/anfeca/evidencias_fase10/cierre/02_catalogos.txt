@@ -1,0 +1,17 @@
+APROBADA [9] Búsqueda de licenciaturas en ESTUDIO_PROFESIONAL filtrada por área (incluye programas sin área, excluye otras áreas) — ['Licenciatura Ficticia en Administración', 'Licenciatura Ficticia en Administración Pública', 'Licenciatura Ficticia sin Área Asignada']
+APROBADA [9] Posgrados por nivel y área desde ESTUDIO_PROFESIONAL — ['Maestría Ficticia en Dirección de Empresas', 'Maestría Ficticia sin Área Asignada']
+APROBADA [9] Validación del servidor: clave inexistente o de otro nivel rechazadas sin guardar — 302 302
+APROBADA [9] Programas del catálogo guardados por su ID (ACT) y recuperados con su clave — [['Licenciatura Ficticia en Administración', 'Licenciatura', 'ACT'], ['Maestría Ficticia en Dirección de Empresas', 'Maestría', 'ACT']] http://127.0.0.1:8189/registro/formacion-academica
+APROBADA [9] Formación autorizada (4 documentos académicos)
+APROBADA [9] ESTUDIO_PROFESIONAL intacto: ningún programa creado ni modificado al seleccionar del catálogo
+APROBADA [10] Documentos probatorios registrados
+APROBADA [11] Envío requiere compromiso
+APROBADA [12] Envío y acuse PDF
+APROBADA [9] Especialidad: selección por ID, recuperación y autorización con documentos
+APROBADA [9] Doctorado: selección por ID, recuperación y autorización con documentos
+APROBADA [9] La captura manual no puede crear programas ni asociar estudios
+APROBADA [9] Solo licenciatura sin área asignada: conserva el ID, autoriza con dos documentos y no cambia la clasificación — [['Licenciatura Ficticia sin Área Asignada', 'Licenciatura', 'ACT']] http://127.0.0.1:8189/registro/documentos-probatorios
+APROBADA [9] Área que exige posgrado: se rechaza «solo licenciatura» y no se guarda nada
+APROBADA [9] El catálogo permanece idéntico después de solicitudes válidas y manipuladas
+
+Resultado: 15/15 verificaciones aprobadas.

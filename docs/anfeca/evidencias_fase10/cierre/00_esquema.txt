@@ -1,0 +1,45 @@
+MODELO OFICIAL AUTORIZADO (36 tablas) · anfeca_modelo_36_tablas_vigente.sql (sha256 0d45c625d4cb714a50e4a5b702d8a2317e5b3d8f21d6955ee726e4a647667d6a) contra la base f10_prod_r1 (127.0.0.1/32:55499, PostgreSQL 18.6).
+Tablas 37/36 · atributos 185/173 · FK 37/35 · índices 97 (60 explícitos + 37 de PK) · secuencias 37
+17 diferencias:
+ - Tabla adicional: certificacion
+ - convocatoria: columna adicional conv_anio
+ - convocatoria: columna adicional conv_id_certificacion
+ - estudio_profesional: columna adicional espr_id_area_certificacion
+ - evaluacion: columna adicional eval_folio_evaluacion
+ - historico_certificado: columna adicional hice_nombre
+ - historico_certificado: columna adicional hice_apaterno
+ - historico_certificado: columna adicional hice_amaterno
+ - institucion: columna adicional inst_campus
+ - institucion: columna adicional inst_sede
+ - institucion.inst_numero_afiliacion: nulos permitidos, esperado not null
+ - institucion.inst_facultad: nulos permitidos, esperado not null
+ - institucion.inst_zona: nulos permitidos, esperado not null
+ - solicitud_documento: columna adicional sodo_url
+ - tipo_convocatoria.tico_tipo_convocatoria: longitud 150, esperada 50
+ - FK adicional: fk_convocatoria_certificacion
+ - FK adicional: fk_estudio_area_certificacion
+Clasificación (AMPLIACIONES_MODELO.md; documentar una diferencia NO la autoriza):
+ · A-01 ampliación física pendiente de autorización Tabla adicional: certificacion
+ · A-03 ampliación física pendiente de autorización convocatoria: columna adicional conv_anio
+ · A-02 ampliación física pendiente de autorización convocatoria: columna adicional conv_id_certificacion
+ · A-04 dependencia operativa del modelo físico; pendiente de resolución estructural estudio_profesional: columna adicional espr_id_area_certificacion
+ · A-07 ampliación física pendiente de confirmar evaluacion: columna adicional eval_folio_evaluacion
+ · A-06 ampliación física pendiente de confirmar historico_certificado: columna adicional hice_nombre
+ · A-06 ampliación física pendiente de confirmar historico_certificado: columna adicional hice_apaterno
+ · A-06 ampliación física pendiente de confirmar historico_certificado: columna adicional hice_amaterno
+ · A-05 ampliación física pendiente de autorización institucion: columna adicional inst_campus
+ · A-05 ampliación física pendiente de autorización institucion: columna adicional inst_sede
+ · T-01 diferencia técnica de restricción pendiente de decisión institucion.inst_numero_afiliacion: nulos permitidos, esperado not null
+ · T-01 diferencia técnica de restricción pendiente de decisión institucion.inst_facultad: nulos permitidos, esperado not null
+ · T-01 diferencia técnica de restricción pendiente de decisión institucion.inst_zona: nulos permitidos, esperado not null
+ · A-08 ampliación física pendiente de confirmar solicitud_documento: columna adicional sodo_url
+ · T-02 diferencia técnica de longitud pendiente de decisión tipo_convocatoria.tico_tipo_convocatoria: longitud 150, esperada 50
+ · A-02 llave física pendiente de autorización FK adicional: fk_convocatoria_certificacion
+ · A-04 llave física; dependencia operativa pendiente de resolución estructural FK adicional: fk_estudio_area_certificacion
+ Documentadas: 17 · no documentadas: 0
+Modelo físico restaurado (esquema.sql): la base COINCIDE (compatibilidad técnica, no autorización)
+código 2
+MODELO FÍSICO RESTAURADO (referencia técnica, NO constituye autorización) · esquema.sql (sha256 3c044d7293592323f9d07406e165b9d0f7ea61af2319030ee203dfa035a14ea2) contra la base f10_prod_r1 (127.0.0.1/32:55499, PostgreSQL 18.6).
+Tablas 37/37 · atributos 185/185 · FK 37/37 · índices 97 (60 explícitos + 37 de PK) · secuencias 37
+Sin diferencias: el esquema físico coincide exactamente con la referencia.
+código 0
