@@ -34,19 +34,15 @@ paso "0. Comprobaciones previas (solo lectura)"
 ss -ltn "( sport = :$PUERTO_WEB )" | grep -q LISTEN && alto "El puerto $PUERTO_WEB ya está en uso."
 systemctl list-unit-files | grep -q "^$FPM_SERVICIO" && alto "Ya existe la unidad $FPM_SERVICIO."
 [ -e /etc/httpd/conf.d/anfeca-8090.conf ] && alto "Ya existe /etc/httpd/conf.d/anfeca-8090.conf."
-"$PHP_BIN" -v | head -1 | grep -q '^PHP 8\.5\.' || alto "Se requiere PHP 8.5 ($PHP_BIN)."
+[[ "$("$PHP_BIN" -r 'echo PHP_VERSION;')" = 8.5.12 ]] || alto "Se requiere PHP CLI 8.5.12 ($PHP_BIN)."
+version_fpm=$("$PHP_FPM_BIN" -v)
+[[ "$version_fpm" = "PHP 8.5.12 (fpm-fcgi)"* ]] || alto "Se requiere PHP-FPM 8.5.12 ($PHP_FPM_BIN)."
 [[ "$RESPALDO_8090" =~ ^/var/backups/anfeca8090/10_2_[0-9]{8}_[0-9]{6}$ ]] ||
     alto "Indique RESPALDO_8090 con el directorio generado por 10.2."
 [ -f "$RESPALDO_8090/SHA256SUMS" ] || alto "Faltan las huellas verificadas de 10.2."
 (cd "$RESPALDO_8090" && sha256sum --strict --check --quiet SHA256SUMS) || alto "Las huellas del respaldo no coinciden."
-MODO_DATOS=$(cat "$RESPALDO_8090/modo.txt")
-case "$MODO_DATOS" in
-    catalogos) ;;
-    expedientes)
-        [ "${COPIA_EXPEDIENTES_AUTORIZADA:-}" = si ] || alto "Se requiere autorización expresa para instalar expedientes reales."
-        ;;
-    *) alto "Modo de respaldo no reconocido." ;;
-esac
+[[ "$(cat "$RESPALDO_8090/modo.txt")" = catalogos ]] ||
+    alto "El candidato 8090 requiere respaldo selectivo de estructura y catálogos."
 LISTEN="127.0.0.1:$PUERTO_WEB"
 ACCESO="Require local"
 if [ -n "$RED_PERMITIDA" ]; then
@@ -64,6 +60,9 @@ fi
 ORIGEN=$(git -c safe.directory="$REPO" -C "$REPO" remote get-url origin) || alto "No se pudo leer el origen de $REPO."
 [[ "$ORIGEN" = https://github.com/Quarito/SANFECA.git || "$ORIGEN" = git@github.com:Quarito/SANFECA.git ]] ||
     alto "El origen debe ser la URL del repositorio Quarito/SANFECA sin credenciales embebidas."
+git -c safe.directory="$REPO" -C "$REPO" show "$COMMIT_8090:database/modelo_actual_8088/esquema.sql" |
+    sha256sum --check --status <(printf '%s  -\n' "$SQL_VIGENTE_SHA256") ||
+    alto "El commit indicado no existe en la copia de trabajo o su esquema no coincide."
 if command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
     getsebool httpd_can_network_connect_db | grep -q ' on$' ||
         alto "SELinux impide la conexión de PHP-FPM a PostgreSQL. La política requiere revisión institucional."
@@ -83,7 +82,8 @@ PGPASSWORD="$CLAVE_ROL" "$PG_BIN/psql" -X -h 127.0.0.1 -p "$PG_PUERTO" -U "$ROL_
 
 
 paso "1. Código de la rama en $APP (directorio nuevo)"
-run "git clone --branch '$RAMA' --single-branch '$ORIGEN' '$APP'"
+run "git clone --branch '$RAMA' --single-branch --no-checkout '$ORIGEN' '$APP'"
+run "git -C '$APP' merge-base --is-ancestor '$COMMIT_8090' HEAD && git -C '$APP' checkout --detach '$COMMIT_8090'"
 run "test \"\$(git -C '$APP' rev-parse HEAD)\" = '$COMMIT_8090'"
 run "git -C '$APP' log -1 --oneline"
 run "cd '$APP' && echo '$SQL_VIGENTE_SHA256  database/modelo_actual_8088/esquema.sql' | sha256sum -c -"
@@ -101,13 +101,8 @@ p = sys.argv[1]; c = os.environ["CLAVE_ROL"].replace("\\", "\\\\").replace("\"",
 s = open(p).read(); open(p, "w").write(re.sub(r"(?m)^DB_PASSWORD=.*$", lambda m: "DB_PASSWORD=\"" + c + "\"", s))' "$APP/.env" || alto "No se escribió DB_PASSWORD."; }
 run "cd '$APP' && '$PHP_BIN' artisan key:generate --force"
 
-paso "4. Expedientes: copia desde el respaldo privado de 10.2 si fue autorizada"
+paso "4. Almacenamiento privado independiente para datos ficticios"
 run "install -d -m 2770 -o root -g $USUARIO_WEB '$APP/storage/app/private'"
-if [ "$MODO_DATOS" = expedientes ]; then
-    run "rsync -a '$RESPALDO_8090/archivos_privados/' '$APP/storage/app/private/'"
-    run "(cd '$APP/storage/app/private' && sha256sum --strict -c --quiet '$RESPALDO_8090/archivos_privados.sha256')"
-fi
-
 paso "5. Permisos y SELinux (storage y bootstrap/cache escribibles solo en 8090)"
 run "chown -R root:$USUARIO_WEB '$APP' && chmod -R g+rwX '$APP/storage' '$APP/bootstrap/cache' && chmod 640 '$APP/.env'"
 run "semanage fcontext -a -t httpd_sys_content_t '$APP(/.*)?' && semanage fcontext -a -t httpd_sys_rw_content_t '$APP/(storage|bootstrap/cache)(/.*)?' && restorecon -R '$APP'"

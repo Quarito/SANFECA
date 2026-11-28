@@ -18,7 +18,7 @@ Si el diagnóstico confirma que la base y los roles de 8090 están disponibles, 
 sudo env CONFIRMAR=si bash scripts/anfeca_8090/servidor/10_2_respaldo_copia.sh
 ```
 
-El volcado y las huellas de filas se obtienen desde la misma instantánea PostgreSQL. El script compara el DDL, la información y las secuencias del volcado con la restauración. Comprueba privilegios efectivos antes de habilitar el rol. Por defecto el respaldo excluye las filas de expedientes y la carpeta privada de 8088. Las pruebas con expedientes requieren datos ficticios en un laboratorio. La opción excepcional `--expedientes` requiere `COPIA_EXPEDIENTES_AUTORIZADA=si`, compara las huellas de archivos antes y después de la copia, y valida las referencias documentales restauradas. Una diferencia detiene el proceso y el rol queda sin login. Los respaldos se conservan en el servidor.
+El volcado y las huellas de filas se obtienen desde la misma instantánea PostgreSQL. El script compara el DDL, la información y las secuencias del volcado con la restauración. Comprueba privilegios efectivos antes de habilitar el rol. Por defecto el respaldo excluye las filas de expedientes y la carpeta privada de 8088. La instalación de este candidato exige ese respaldo selectivo. Una diferencia detiene el proceso y el rol queda sin login. Los respaldos se conservan en el servidor.
 
 Usar como `RESPALDO_8090` el directorio que reportó 10.2. Revisar el plan sin `--ejecutar`:
 
@@ -56,6 +56,26 @@ El modelo no persiste código postal, municipio ni colonia en el domicilio. Un d
 
 - PHP 8.5.12, PostgreSQL 18.6 y Vite. La inspección física coincidió con el SQL vigente.
 - El flujo de estudios compara las huellas de `estudio_profesional` antes y después. Cubre licenciatura, especialidad, maestría, doctorado, áreas, selecciones manipuladas, documentos, solo licenciatura y el requisito de posgrado.
-- Chromium comprobó 13 pantallas disponibles en tres resoluciones (1366, 768 y 390 px), con datos ficticios. Incluye Formación, dashboard, bandeja, expediente y seguimiento de once etapas. El cotejo de archivos parte de los commits de referencia y queda pendiente frente a los cambios locales del servidor.
+- Regresión del candidato: 34/34 verificaciones HTTP y 15/15 de estudios. Chromium comprobó 13 pantallas en tres resoluciones (1366, 768 y 390 px) y abrió documentos PDF, JPG y PNG. Los tres visores rechazaron versiones obsoletas con HTTP 409. Los archivos de Coordinación cotejados coinciden con `desarrollo/modulo-coordinacion` (`ddd4c8d`). Queda pendiente el cotejo con los cambios locales de 8086.
+- Sesiones: 22/22 comprobaciones HTTP y 13/13 en Chromium. Se constató el plazo efectivo de 120 minutos y se repitió el ciclo completo con un minuto en copias aisladas. La expiración intencional por inactividad y la eliminación controlada de una sesión de prueba reprodujeron el mensaje. Un token inválido con sesión vigente produjo 419 con marca `token`. Una prueba con dos aplicaciones en el mismo host comprobó cookies separadas, rechazo de CSRF cruzado y cierre independiente.
 - La restauración selectiva preservó catálogos y excluyó una persona ficticia del volcado. Una escritura concurrente ficticia después de `pg_dump` no alteró las huellas de la instantánea. Un permiso de escritura deliberado en la base origen impidió habilitar el rol.
 - Con `APP_ENV=production` en laboratorio, la autorización del domicilio y el envío de un borrador previamente autorizado quedaron bloqueados.
+
+## Verificación y perfiles de 8090
+
+En la terminal remota, desde la misma copia del candidato:
+
+```bash
+sudo bash scripts/anfeca_8090/servidor/10_5_verificar_ambiente.sh
+```
+
+Después, si se requiere preparar las cuentas y antecedentes ficticios, usar el mismo respaldo en modo catálogos:
+
+```bash
+sudo env CONFIRMAR_PERFILES_8090=si RESPALDO_8090=/var/backups/anfeca8090/10_2_FECHA \
+  bash scripts/anfeca_8090/servidor/10_4_perfiles_ficticios.sh
+```
+
+El comando se detiene si el destino contiene personas, usuarios, solicitudes o históricos. Los datos ficticios incluyen tres coordinadores (nacional, zona 6 y zona 7) y cuatro folios para tres perfiles de refrendo. Primera vez y posgrado comienzan con un registro nuevo. Las contraseñas quedan en `coordinacion-ficticia.tsv`, protegido y fuera de Git. La [matriz de navegador](MATRIZ_MANUAL_8090.md) señala qué casos pueden probarse en 8090 y cuáles dependen del domicilio o del laboratorio de flujo completo.
+
+No cambiar la sesión de 120 minutos del sitio para ensayar la expiración. Los escenarios de un minuto se ejecutan en copias aisladas. El aviso dura 15 segundos, empieza 20 segundos antes del límite e incluye un margen de cinco segundos. El cierre del servidor ocurre al cumplir los 120 minutos de inactividad.
