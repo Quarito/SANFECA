@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     institucionGuardada: { type: Object, default: null },
@@ -69,11 +69,17 @@ watch(() => numero.value.trim(), (afiliacion, _, limpiar) => {
 
 const campos = [
     ['nombre', 'Institución'],
-    ['escuela_facultad', 'Escuela o Facultad'],
+    ['escuela_facultad', 'Escuela o facultad'],
     ['campus', 'Campus'],
     ['sede', 'Sede'],
     ['zona_anfeca', 'Zona ANFECA'],
+    ['coordinacion_regional', 'Coordinación regional'],
 ];
+// Ficha dinámica: solo los atributos con información (no se reservan espacios ni se inventan valores).
+const camposConValor = computed(() => (institucion.value
+    ? campos.filter(([clave]) => String(institucion.value[clave] ?? '').trim() !== '')
+        .map(([clave, etiqueta]) => [clave, etiqueta, String(institucion.value[clave]).trim()])
+    : []));
 </script>
 
 <template>
@@ -101,11 +107,14 @@ const campos = [
                 </p>
             </div>
 
-            <dl v-for="[clave, etiqueta] in campos" :key="clave" class="procedencia-campo">
-                <dt>{{ etiqueta }}</dt>
-                <dd>{{ institucion ? (institucion[clave]?.trim() || 'No disponible') : '—' }}</dd>
-            </dl>
         </div>
+        <dl v-if="camposConValor.length" class="procedencia-ficha">
+            <div v-for="[clave, etiqueta, valor] in camposConValor" :key="clave" class="procedencia-dato"
+                :class="{ 'procedencia-dato-amplio': clave === 'nombre' || clave === 'escuela_facultad' }">
+                <dt>{{ etiqueta }}:</dt>
+                <dd>{{ valor }}</dd>
+            </div>
+        </dl>
 
         <p id="aviso-afiliacion" class="procedencia-aviso"
             :class="{ 'procedencia-error': ['invalida', 'error'].includes(estado) }" role="status">
@@ -133,7 +142,7 @@ const campos = [
 
 .procedencia-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 260px);
     gap: 12px;
 }
 
@@ -174,7 +183,37 @@ const campos = [
     border-color: #a52535;
 }
 
-.procedencia-campo dd {
+.procedencia-ficha {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 6px 14px;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border: 1px solid #c8d9ec;
+    border-radius: 7px;
+    background: #f8fbff;
+}
+
+.procedencia-dato {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+    font-size: 13px;
+}
+
+.procedencia-dato-amplio {
+    grid-column: 1 / -1;
+}
+
+.procedencia-dato dt {
+    flex: none;
+    margin: 0;
+    color: #163b61;
+    font-weight: 700;
+}
+
+.procedencia-dato dd {
     margin: 0;
     color: #102e4c;
     overflow-wrap: anywhere;

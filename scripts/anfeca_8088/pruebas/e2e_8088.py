@@ -11,7 +11,7 @@ Requiere: anfeca:catalogos --convocatoria-anio=<año>, anfeca:laboratorio (datos
 coordinación ficticias indicadas en COORDINACION (creadas con anfeca:coordinador-alta).
 Una prueba solo se aprueba si, además de la respuesta HTTP, los datos se encuentran en la tabla y fila correctas.
 """
-import json, os, re, subprocess, sys, time, random
+import glob, json, os, re, subprocess, sys, time, random
 import requests
 
 URL = os.environ.get('ANFECA_URL', 'http://127.0.0.1:8088').rstrip('/')
@@ -81,12 +81,17 @@ def curp_ficticia():
     return f'FICT{d}MDFCTA{random.randint(0, 9)}{random.randint(0, 9)}'
 
 
+def total_enlaces():
+    archivos = sorted(glob.glob(LOG)) or sorted(glob.glob(os.path.join(os.path.dirname(LOG), 'laravel*.log')))
+    return sum(open(a, encoding='utf-8', errors='ignore').read().count('/restablecer/') for a in archivos)
+
+
 def ultimo_enlace_restablecer(correo):
     import glob
     archivos = sorted(glob.glob(LOG)) or sorted(glob.glob(os.path.join(os.path.dirname(LOG), 'laravel*.log')), key=os.path.getmtime)
     texto = ''.join(open(a, encoding='utf-8', errors='ignore').read() for a in archivos)
-    enlaces = re.findall(r'(/restablecer/[A-Za-z0-9]+\?email=' + re.escape(requests.utils.quote(correo, safe='')) + r')', texto)
-    enlaces += re.findall(r'(/restablecer/[A-Za-z0-9]+\?email=' + re.escape(correo) + r')', texto)
+    enlaces = re.findall(r'(/restablecer/[A-Za-z0-9._-]+\?email=' + re.escape(requests.utils.quote(correo, safe='')) + r')', texto)
+    enlaces += re.findall(r'(/restablecer/[A-Za-z0-9._-]+\?email=' + re.escape(correo) + r')', texto)
     return enlaces[-1] if enlaces else None
 
 
@@ -316,19 +321,33 @@ def principal():
     prueba(15, 'Seguimiento: panel y finalización muestran el folio y el estado enviado',
            f'<strong>{solicitud}</strong>' in menu and 'Formación Académica' in panel)
 
-    # ------------------------------------------------------------------ 2 · Recuperación de contraseña
+    # ------------------------------------------------------------------ 2 · Recuperación de contraseña (sin Password Broker)
     rc = Cliente()
-    rc.post('/recuperar', {'curp': curp, 'email': correo}, desde='/recuperar')
+    previos = total_enlaces()
+    rc.post('/recuperar', {'curp': 'XXXX000000HDFXXX00', 'email': correo}, desde='/recuperar')
+    sin_enlace_curp_ajena = total_enlaces() == previos
+    resp = rc.post('/recuperar', {'curp': curp, 'email': correo}, desde='/recuperar')
     enlace = ultimo_enlace_restablecer(correo)
-    restablecida = False
+    restablecida = reuso = alterado = sesion_cerrada = False
     if enlace:
         token = enlace.split('/restablecer/')[1].split('?')[0]
         nueva = 'NuevaClaveFicticia#2026'
+        malo = token[:-1] + ('A' if token[-1] != 'A' else 'B')
+        alterado = rc.get(f'/restablecer/{malo}?email=' + requests.utils.quote(correo, safe='')).status_code == 302
         rr = rc.post('/restablecer', {'token': token, 'email': correo, 'password': nueva, 'password_confirmation': nueva}, desde=enlace)
         log = Cliente().post('/login', {'email': correo, 'password': nueva}, desde='/login')
         restablecida = rr.status_code == 302 and '/login' in rr.headers.get('Location', '') and log.status_code == 302 and '/login' not in log.headers.get('Location', '')
+        otra = 'OtraClaveFicticia#2026'
+        r2 = Cliente().post('/restablecer', {'token': token, 'email': correo, 'password': otra, 'password_confirmation': otra}, desde=enlace)
+        reuso = r2.status_code == 302 and '/login' not in r2.headers.get('Location', '') and \
+            Cliente().post('/login', {'email': correo, 'password': otra}, desde='/login').headers.get('Location', '').endswith('/login')
+        sesion_cerrada = c.get('/mis-datos').status_code in (302, 401)
         clave = nueva
-    prueba(2, 'Recuperación por CURP + correo: token en caché de archivos, nueva contraseña en USUARIO', restablecida, enlace or 'sin enlace')
+        c = Cliente()
+        c.post('/login', {'email': correo, 'password': clave}, desde='/login')   # nueva sesión con la contraseña restablecida
+    prueba(2, 'Recuperación sin Password Broker: CURP + correo, token firmado de un solo uso, alterado y reutilizado rechazados, '
+              'CURP ajena sin enlace, sesión anterior cerrada', restablecida and reuso and alterado and sin_enlace_curp_ajena and sesion_cerrada,
+           f'restablecida={restablecida} reuso_rechazado={reuso} alterado_rechazado={alterado} curp_ajena_sin_enlace={sin_enlace_curp_ajena} sesion_cerrada={sesion_cerrada}')
 
     # ------------------------------------------------------------------ 8 · Refrendo histórico
     cr = Cliente()
@@ -434,13 +453,21 @@ def principal():
         (select count(*) from solicitud s left join persona p on p.pers_id_persona = s.soli_id_persona where p.pers_id_persona is null) +
         (select count(*) from solicitud_documento d left join solicitud s on s.soli_id_solicitud = d.socu_id_solicitud where s.soli_id_solicitud is null)''')
     fks = uno("select count(*) from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace and convalidated")
-    prueba(18, 'Integridad: 35 FK validadas y sin registros huérfanos', fks == '35' and huerfanos == '0', f'fk={fks} huerfanos={huerfanos}')
+    prueba(18, 'Integridad: 37 FK validadas (estructura real de 8088) y sin registros huérfanos', fks == '37' and huerfanos == '0', f'fk={fks} huerfanos={huerfanos}')
 
     # ------------------------------------------------------------------ 20 · Ausencia de tablas adicionales
+    TABLAS_8088 = ('acta', 'alcaldia_municipio', 'area_certificacion', 'articulo_subindice', 'c_estado_solicitud', 'certificacion', 'certificado',
+                   'colonia', 'comunicacion', 'convocatoria', 'dictamen', 'documento', 'domicilio', 'entidad_federativa', 'estado_documento',
+                   'estado_solicitud', 'estado_solicitud_documento', 'estudio_profesional', 'evaluacion', 'historico_certificado', 'institucion',
+                   'nivel_profesional', 'pago', 'persona', 'persona_estudio_profesional', 'privilegio', 'refrendo_certificado', 'rol',
+                   'rol_privilegio', 'sede', 'solicitud', 'solicitud_documento', 'tipo_comunicacion', 'tipo_convocatoria', 'tipo_dictamen',
+                   'tipo_personal_academico', 'usuario')
     tablas = uno("select count(*) from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema')")
+    ajenas = uno("select coalesce(string_agg(table_name, ','), '') from information_schema.tables where table_schema = 'public' and table_name not in ("
+                 + ', '.join("'" + t + "'" for t in TABLAS_8088) + ")") or ''
     esquemas = uno("select string_agg(nspname, ',') from pg_namespace where nspname !~ '^pg_' and nspname <> 'information_schema'")
-    prueba(20, 'Solo 36 tablas en el esquema public (sin sessions, cache, jobs, users, migrations ni esquemas extra)',
-           tablas == '36' and esquemas == 'public', f'tablas={tablas} esquemas={esquemas}')
+    prueba(20, 'Solo las 37 tablas físicas de 8088 en public (sin users, sessions, cache, jobs, password_reset_tokens, migrations ni esquemas extra)',
+           tablas == '37' and ajenas == '' and esquemas == 'public', f'tablas={tablas} ajenas={ajenas or "ninguna"} esquemas={esquemas}')
 
     aprobadas = sum(1 for r in resultados if r[2])
     print(f'\nResultado: {aprobadas}/{len(resultados)} verificaciones aprobadas.')
