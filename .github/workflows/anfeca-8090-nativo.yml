@@ -1,0 +1,65 @@
+name: ANFECA 8090 - CI nativa (PHP y PostgreSQL 18 sin contenedores)
+
+# Alternativa NATIVA al flujo pdm-postgresql18.yml, que se conserva intacto (sus controles siguen vigentes).
+# PostgreSQL 18 se instala desde el repositorio oficial PGDG y PHP 8.5 directamente en el runner: no hay Docker,
+# Podman ni contenedores de servicio. Las pruebas están en scripts/anfeca_8090/ci/ci_nativa.sh (también ejecutable en
+# laboratorio) y usan solo una base y un rol desechables del runner.
+
+on:
+  pull_request:
+    branches: ['integracion/anfeca-definitivo-8090']
+  push:
+    branches: ['integracion/anfeca-definitivo-8090']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nativa:
+    name: PHP 8.5 / PostgreSQL 18 nativos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Recuperar código
+        uses: actions/checkout@v4
+
+      - name: PostgreSQL 18 nativo (PGDG)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-18
+          sudo pg_ctlcluster 18 main start
+          # El runner puede traer otra versión registrada en 5432: se usa el puerto real del clúster 18.
+          PUERTO=$(pg_lsclusters -h | awk '$1 == "18" {print $3}')
+          echo "PGPORT=$PUERTO" >> "$GITHUB_ENV"
+          sudo -u postgres /usr/lib/postgresql/18/bin/psql -p "$PUERTO" -qc "ALTER ROLE postgres PASSWORD 'solo_runner_desechable'"
+          /usr/lib/postgresql/18/bin/psql --version
+
+      - name: PHP 8.5 nativo
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, pgsql, mbstring, intl, gd, zip
+          coverage: none
+
+      - name: Versiones exactas usadas
+        run: php -r 'echo "PHP ", PHP_VERSION, PHP_EOL;'
+
+      - name: Dependencias PHP
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Node y compilación de recursos
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts && npm run build
+
+      - name: Pruebas de CI nativa
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: solo_runner_desechable
+          PSQL: /usr/lib/postgresql/18/bin/psql
+        run: bash scripts/anfeca_8090/ci/ci_nativa.sh

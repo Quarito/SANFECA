@@ -106,7 +106,10 @@ run "install -d -m 2770 -o root -g $USUARIO_WEB '$APP/storage/app/private'"
 paso "5. Permisos y SELinux (storage y bootstrap/cache escribibles solo en 8090)"
 run "chown -R root:$USUARIO_WEB '$APP' && chmod -R g+rwX '$APP/storage' '$APP/bootstrap/cache' && chmod 640 '$APP/.env'"
 run "semanage fcontext -a -t httpd_sys_content_t '$APP(/.*)?' && semanage fcontext -a -t httpd_sys_rw_content_t '$APP/(storage|bootstrap/cache)(/.*)?' && restorecon -R '$APP'"
-run "cd '$APP' && sudo -u $USUARIO_WEB '$PHP_BIN' artisan anfeca:verificar-esquema"
+# Compuerta: la copia debe coincidir EXACTAMENTE con el modelo físico restaurado de 8088 (37 tablas). La comparación con el
+# modelo oficial de 36 tablas es informativa (17 diferencias documentadas; documentarlas no las autoriza).
+run "cd '$APP' && sudo -u $USUARIO_WEB '$PHP_BIN' artisan anfeca:verificar-esquema --referencia=fisica"
+run "cd '$APP' && { sudo -u $USUARIO_WEB '$PHP_BIN' artisan anfeca:verificar-esquema --referencia=oficial | grep -E 'Documentadas|Modelo físico'; true; }"
 run "cd '$APP' && sudo -u $USUARIO_WEB '$PHP_BIN' artisan config:cache && sudo -u $USUARIO_WEB '$PHP_BIN' artisan view:cache"
 
 paso "6. PHP-FPM exclusivo ($FPM_SERVICIO, socket /run/anfeca8090/php-fpm.sock)"

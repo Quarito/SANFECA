@@ -20,12 +20,17 @@ use Illuminate\Support\Str;
  *  - uso único: al restablecer, el hash de la contraseña cambia y todo token emitido antes deja de ser válido
  *    (también si la persona cambia su contraseña por otra vía);
  *  - no se guarda en ninguna parte (ni base, ni caché, ni archivos), así que no puede filtrarse desde el servidor;
- *  - los intentos se limitan con los limitadores «recuperacion» y «restablecer» (AppServiceProvider).
+ *  - los intentos se limitan con los limitadores «recuperacion» y «restablecer» (AppServiceProvider);
+ *  - el enlace lleva el token en el fragmento (#t=…): no aparece en registros de Apache/Laravel ni en Referer;
+ *  - concurrencia: restablecer() bloquea la fila de USUARIO (SELECT … FOR UPDATE) y vuelve a firmar con el hash leído
+ *    tras el bloqueo; de dos usos simultáneos del mismo token solo el primero cambia la contraseña.
  * Limitación documentada: varios enlaces solicitados dentro de su vigencia son válidos hasta que uno se use.
  */
 final class RecuperacionCuentas
 {
     public const MINUTOS = 60;
+
+    public const PATRON_CURP = '/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]$/';
 
     public function enviar(string $curp, string $email): void
     {
@@ -34,7 +39,10 @@ final class RecuperacionCuentas
             return;   // misma respuesta pública: no se revela si existe la cuenta
         }
         $token = $this->emitir($cuenta, $email, now()->addMinutes(self::MINUTOS)->getTimestamp());
-        $cuenta->notify(new EnlaceRecuperacion(route('password.reset', ['token' => $token, 'email' => $email]), self::MINUTOS));
+        // Token y correo en el FRAGMENTO: el navegador no los envía al servidor (no quedan en registros ni en Referer).
+        $enlace = route('password.reset').'#'.http_build_query(['t' => $token, 'e' => $email], '', '&', PHP_QUERY_RFC3986);
+        // Se envía al terminar la respuesta: el tiempo de respuesta no distingue cuentas existentes de inexistentes.
+        \Illuminate\Support\defer(fn () => $cuenta->notify(new EnlaceRecuperacion($enlace, self::MINUTOS)));
     }
 
     public function restablecer(#[\SensitiveParameter] array $datos): bool

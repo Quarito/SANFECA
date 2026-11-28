@@ -174,11 +174,20 @@ Route::middleware('guest')->group(function () {
         }
     )->name('password.sent');
 
-    // Pantalla 3: Establecer nueva contraseña
+    // Pantalla 3: Establecer nueva contraseña. El enlace lleva el token en el FRAGMENTO (#t=…&e=…), que el navegador
+    // nunca envía al servidor: no queda en los registros de Apache ni de Laravel ni en cabeceras Referer.
     Route::get(
-        '/restablecer/{token}',
+        '/restablecer',
         [RecuperacionPasswordController::class, 'mostrarNuevaPassword']
     )->name('password.reset');
+
+    // Comprobación del enlace (POST, sin registrar el token) antes de mostrar el formulario
+    Route::post(
+        '/restablecer/validar',
+        [RecuperacionPasswordController::class, 'validarEnlace']
+    )
+    ->middleware('throttle:restablecer')
+    ->name('password.validar');
 
     // Guardar nueva contraseña
     Route::post(

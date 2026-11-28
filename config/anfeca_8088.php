@@ -13,11 +13,36 @@
 
 return [
 
-    // Archivo aprobado y su huella. anfeca:verificar-esquema compara la base contra este archivo.
-    // Referencia ESTRUCTURAL vigente: la base real de 8088 exportada con pg_dump (37 tablas). El modelo PowerDesigner
-    // de 36 tablas (con la corrección C-01) se conserva como referencia histórica: anfeca:verificar-esquema --referencia=pdm
-    'esquema_referencia' => database_path('modelo_actual_8088/esquema.sql'),
+    // Dos referencias estructurales, claramente diferenciadas (anfeca:verificar-esquema):
+    //  · sql_oficial: MODELO OFICIAL AUTORIZADO de 36 tablas (export PowerDesigner + corrección autorizada C-01).
+    //    Referencia por omisión. Es la única que acredita autorización.
+    //  · esquema_referencia: MODELO FÍSICO RESTAURADO desde la base real de 8088 (pg_dump, 37 tablas). Acredita
+    //    compatibilidad técnica, NO autorización de sus ampliaciones (anfeca:verificar-esquema --referencia=fisica).
     'sql_oficial' => database_path('sql/oficial/anfeca_modelo_36_tablas_vigente.sql'),
+    'esquema_referencia' => database_path('modelo_actual_8088/esquema.sql'),
+
+    // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado
+    // (docs/anfeca/AMPLIACIONES_MODELO.md y COMPARACION_36_37_TABLAS.md). Solo CLASIFICA la salida del verificador:
+    // ninguna entrada autoriza una ampliación ni cambia el código de salida.
+    'diferencias_documentadas' => array_map(fn ($d) => ['diferencia' => $d[0], 'id' => $d[1], 'estado' => $d[2]], [
+        ['Tabla adicional: certificacion', 'A-01', 'ampliación física pendiente de autorización'],
+        ['convocatoria: columna adicional conv_anio', 'A-03', 'ampliación física pendiente de autorización'],
+        ['convocatoria: columna adicional conv_id_certificacion', 'A-02', 'ampliación física pendiente de autorización'],
+        ['estudio_profesional: columna adicional espr_id_area_certificacion', 'A-04', 'dependencia operativa del modelo físico; pendiente de resolución estructural'],
+        ['evaluacion: columna adicional eval_folio_evaluacion', 'A-07', 'ampliación física pendiente de confirmar'],
+        ['historico_certificado: columna adicional hice_nombre', 'A-06', 'ampliación física pendiente de confirmar'],
+        ['historico_certificado: columna adicional hice_apaterno', 'A-06', 'ampliación física pendiente de confirmar'],
+        ['historico_certificado: columna adicional hice_amaterno', 'A-06', 'ampliación física pendiente de confirmar'],
+        ['institucion: columna adicional inst_campus', 'A-05', 'ampliación física pendiente de autorización'],
+        ['institucion: columna adicional inst_sede', 'A-05', 'ampliación física pendiente de autorización'],
+        ['institucion.inst_numero_afiliacion: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
+        ['institucion.inst_facultad: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
+        ['institucion.inst_zona: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
+        ['solicitud_documento: columna adicional sodo_url', 'A-08', 'ampliación física pendiente de confirmar'],
+        ['tipo_convocatoria.tico_tipo_convocatoria: longitud 150, esperada 50', 'T-02', 'diferencia técnica de longitud pendiente de decisión'],
+        ['FK adicional: fk_convocatoria_certificacion', 'A-02', 'llave física pendiente de autorización'],
+        ['FK adicional: fk_estudio_area_certificacion', 'A-04', 'llave física; dependencia operativa pendiente de resolución estructural'],
+    ]),
 
     // Disco y carpeta de los expedientes. Ruta de cada archivo: {carpeta}/{SOLI_ID}/{SOCU_ID}.{ext}
     'disco' => env('ANFECA_DISCO_EXPEDIENTES', 'local'),

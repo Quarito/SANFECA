@@ -1,0 +1,17 @@
+APROBADA código 0 · ESQUEMA · COINCIDE con el modelo oficial (36 tablas, 173 atributos, 35 FK).
+APROBADA código 2 · ESQUEMA · Modelo físico restaurado (esquema.sql): la base COINCIDE (compatibilidad técnica, no autorización)
+APROBADA código 3 · ESQUEMA · ERROR DE CONEXIÓN con PostgreSQL (revisar .env, contraseña, pg_hba o puerto).
+APROBADA código 3 · ESQUEMA · ERROR DE CONEXIÓN con PostgreSQL (revisar .env, contraseña, pg_hba o puerto).
+APROBADA código 4 · ESQUEMA · SIN REFERENCIA: no se pudo leer el SQL oficial.
+APROBADA código 0 · ESQUEMA · COINCIDE con el modelo FÍSICO restaurado de 8088 (37 tablas): compatibilidad técnica, NO autorización.
+APROBADA la referencia física se declara no autorizada
+APROBADA 17 diferencias documentadas y compatibles con el modelo físico
+APROBADA código 2 · ESQUEMA · Modelo físico restaurado (esquema.sql): la base NO coincide
+APROBADA detecta la diferencia no documentada
+APROBADA código 5 · ESQUEMA · COMANDO INEXISTENTE: esta versión no tiene anfeca:verificar-esquema.
+APROBADA código 2 · ESQUEMA · DIFERENCIAS respecto a la referencia: 1 (detalle arriba y en $S/verif10/prueba_esquema/esquema_version_anterior_180112.txt).
+APROBADA código 3 · ESQUEMA · ERROR DE CONEXIÓN con PostgreSQL (revisar .env, contraseña, pg_hba o puerto).
+APROBADA el bloque se detiene con diferencias
+APROBADA continúa solo con la lista autorizada idéntica
+APROBADA se detiene si la lista autorizada no coincide
+Resultado: 16/16 verificaciones aprobadas.

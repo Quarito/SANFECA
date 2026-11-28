@@ -45,12 +45,18 @@ exigir_respaldo() {
 # Estructura con anfeca:verificar-esquema, clasificada. $1 = artisan (aplicación desplegada) o artisan_prep (preparación).
 # Devuelve 0 coincide · 2 diferencias · 3 sin conexión · 4 sin SQL de referencia · 5 comando inexistente · otro = error.
 # Las versiones anteriores del comando devolvían 1 en todos los casos: se clasifican por su salida.
+# REFERENCIA_ESQUEMA=oficial (por omisión: modelo oficial AUTORIZADO de 36 tablas) o fisica (modelo físico restaurado de
+# 8088: compatibilidad técnica, no autorización). Las versiones que no admiten --referencia usan su referencia única.
 verificar_esquema() {
     local ejecutor="$1" rc salida="$SALIDA/esquema_${1}_$(date +%H%M%S).txt"
     if ! $ejecutor list --raw 2>/dev/null | grep -q '^anfeca:verificar-esquema\b'; then
         echo "ESQUEMA · COMANDO INEXISTENTE: esta versión no tiene anfeca:verificar-esquema."; return 5
     fi
-    $ejecutor anfeca:verificar-esquema > "$salida" 2>&1; rc=$?
+    local opcion=""
+    if [ -n "${REFERENCIA_ESQUEMA:-}" ] && $ejecutor anfeca:verificar-esquema --help 2>/dev/null | grep -q -- '--referencia'; then
+        opcion="--referencia=$REFERENCIA_ESQUEMA"
+    fi
+    $ejecutor anfeca:verificar-esquema $opcion > "$salida" 2>&1; rc=$?
     cat "$salida"
     if [ "$rc" = 1 ]; then
         if grep -q 'diferencias:' "$salida"; then rc=2
@@ -58,8 +64,11 @@ verificar_esquema() {
         elif grep -qiE 'No such file|failed to open stream' "$salida"; then rc=4; fi
     fi
     case "$rc" in
-        0) echo "ESQUEMA · COINCIDE con el modelo oficial (36 tablas, 173 atributos, 35 FK).";;
-        2) echo "ESQUEMA · DIFERENCIAS respecto al modelo oficial: $(grep -c '^ - ' "$salida") (detalle arriba y en $salida).";;
+        0) if grep -q 'MODELO FÍSICO RESTAURADO' "$salida"; then
+               echo "ESQUEMA · COINCIDE con el modelo FÍSICO restaurado de 8088 (37 tablas): compatibilidad técnica, NO autorización."
+           else echo "ESQUEMA · COINCIDE con el modelo oficial (36 tablas, 173 atributos, 35 FK)."; fi;;
+        2) echo "ESQUEMA · DIFERENCIAS respecto a la referencia: $(grep -c '^ - ' "$salida") (detalle arriba y en $salida)."
+           grep -E '^ *Documentadas:|^Modelo físico restaurado' "$salida" | sed 's/^ */ESQUEMA · /';;
         3) echo "ESQUEMA · ERROR DE CONEXIÓN con PostgreSQL (revisar .env, contraseña, pg_hba o puerto).";;
         4) echo "ESQUEMA · SIN REFERENCIA: no se pudo leer el SQL oficial.";;
         *) echo "ESQUEMA · ERROR INESPERADO (código $rc).";;

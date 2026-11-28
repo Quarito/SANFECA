@@ -7,18 +7,27 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Códigos de salida (los bloques de operación los distinguen):
- *   0 = el esquema coincide con el SQL oficial · 2 = hay diferencias · 3 = no hay conexión con PostgreSQL
- *   4 = no se pudo leer el SQL oficial de referencia. (Laravel devuelve 1 si el comando no existe.)
+ *   0 = el esquema coincide con la referencia · 2 = hay diferencias · 3 = no hay conexión con PostgreSQL
+ *   4 = no se pudo leer el SQL de referencia. (Laravel devuelve 1 si el comando no existe.)
  *
- * Compara el esquema físico de la base conectada con el SQL oficial PowerDesigner (solo lectura):
+ * Dos referencias claramente diferenciadas:
+ *   --referencia=oficial (por omisión; alias pdm): MODELO OFICIAL AUTORIZADO de 36 tablas (SQL PowerDesigner vigente con
+ *       la corrección autorizada C-01). Es la única referencia que acredita autorización.
+ *   --referencia=fisica: MODELO FÍSICO RESTAURADO desde database/modelo_actual_8088/esquema.sql (37 tablas). Acredita
+ *       compatibilidad técnica con la base real de 8088, NO autorización de sus ampliaciones.
+ * Con la referencia oficial, cada diferencia se clasifica contra el inventario documentado (AMPLIACIONES_MODELO.md) y se
+ * informa si la base coincide además con el modelo físico restaurado. Las diferencias documentadas siguen siendo
+ * diferencias (código 2): documentarlas no las autoriza.
+ *
+ * Compara el esquema físico de la base conectada con la referencia elegida (solo lectura):
  * tablas, atributos, tipos, longitudes, nulos, PK, FK (columnas y reglas), índices y secuencias,
  * y verifica que no exista ningún otro objeto (tablas, vistas, esquemas, funciones).
  */
 class VerificarEsquemaOficial extends Command
 {
-    protected $signature = 'anfeca:verificar-esquema {--json : Salida JSON} {--referencia=fisica : fisica (base real de 8088, vigente) o pdm (PowerDesigner, histórica)}';
+    protected $signature = 'anfeca:verificar-esquema {--json : Salida JSON} {--referencia=oficial : oficial|pdm (modelo autorizado de 36 tablas) o fisica (modelo físico restaurado de 8088, no autorizado)}';
 
-    protected $description = 'Compara la base con la referencia vigente de 36 tablas: SQL oficial + correcciones autorizadas (solo lectura).';
+    protected $description = 'Compara la base con el modelo oficial autorizado (36 tablas) o con el modelo físico restaurado de 8088 (solo lectura).';
 
     private const TIPOS = [
         'SERIAL' => 'integer', 'INT4' => 'integer', 'VARCHAR' => 'character varying', 'BOOL' => 'boolean',
@@ -32,20 +41,17 @@ class VerificarEsquemaOficial extends Command
 
     public function handle(): int
     {
-        require_once base_path('scripts/anfeca_8088/ModeloOficial.php');
-        require_once base_path('scripts/anfeca_8088/ModeloFisico.php');
-        $fisica = $this->option('referencia') !== 'pdm';
-        $ruta = (string) config($fisica ? 'anfeca_8088.esquema_referencia' : 'anfeca_8088.sql_oficial');
+        $referencia = strtolower((string) $this->option('referencia'));
+        if (!in_array($referencia, ['oficial', 'pdm', 'fisica'], true)) {
+            $this->error("Referencia desconocida «{$referencia}»: use oficial (o pdm) o fisica.");
+
+            return self::SIN_REFERENCIA;
+        }
+        $fisica = $referencia === 'fisica';
         try {
-            if (!is_file($ruta) || !is_readable($ruta)) {
-                throw new \RuntimeException("No se puede leer {$ruta}.");
-            }
-            $modelo = $fisica ? \ModeloFisico::leer($ruta) : \ModeloOficial::leer($ruta);
-            if (count($modelo['tablas']) === 0) {
-                throw new \RuntimeException("{$ruta} no contiene tablas.");
-            }
+            [$ruta, $modelo] = $this->leerModelo($fisica);
         } catch (\Throwable $e) {
-            $this->error('SQL oficial de referencia no disponible: '.$e->getMessage());
+            $this->error('SQL de referencia no disponible: '.$e->getMessage());
 
             return self::SIN_REFERENCIA;
         }
@@ -57,6 +63,84 @@ class VerificarEsquemaOficial extends Command
 
             return self::SIN_CONEXION;
         }
+        [$dif, $resumen] = $this->comparar($modelo, $ruta, $fisica);
+
+        if (!$fisica && $dif !== []) {
+            $resumen['clasificacion'] = $this->clasificar($dif);
+            try {
+                [$rutaFisica, $modeloFisico] = $this->leerModelo(true);
+                $resumen['compatible_con_modelo_fisico'] = $this->comparar($modeloFisico, $rutaFisica, true)[0] === [];
+            } catch (\Throwable) {
+                $resumen['compatible_con_modelo_fisico'] = null;
+            }
+        }
+
+        if ($this->option('json')) {
+            $this->line(json_encode($resumen, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        } else {
+            $this->imprimir($resumen, $dif);
+        }
+
+        return $dif === [] ? self::SIN_DIFERENCIAS : self::CON_DIFERENCIAS;
+    }
+
+    /** @return array{0: string, 1: array} */
+    private function leerModelo(bool $fisica): array
+    {
+        require_once base_path('scripts/anfeca_8088/ModeloOficial.php');
+        require_once base_path('scripts/anfeca_8088/ModeloFisico.php');
+        $ruta = (string) config($fisica ? 'anfeca_8088.esquema_referencia' : 'anfeca_8088.sql_oficial');
+        if (!is_file($ruta) || !is_readable($ruta)) {
+            throw new \RuntimeException("No se puede leer {$ruta}.");
+        }
+        $modelo = $fisica ? \ModeloFisico::leer($ruta) : \ModeloOficial::leer($ruta);
+        if (count($modelo['tablas']) === 0) {
+            throw new \RuntimeException("{$ruta} no contiene tablas.");
+        }
+
+        return [$ruta, $modelo];
+    }
+
+    /** Clasifica cada diferencia contra el inventario documentado (no autoriza nada). */
+    private function clasificar(array $dif): array
+    {
+        $inventario = collect(config('anfeca_8088.diferencias_documentadas', []))->keyBy('diferencia');
+
+        return array_map(function (string $d) use ($inventario) {
+            $e = $inventario->get($d);
+
+            return $e
+                ? ['diferencia' => $d, 'id' => $e['id'], 'estado' => $e['estado']]
+                : ['diferencia' => $d, 'id' => null, 'estado' => 'NO DOCUMENTADA'];
+        }, $dif);
+    }
+
+    private function imprimir(array $resumen, array $dif): void
+    {
+        $this->info(($resumen['fisica'] ? 'MODELO FÍSICO RESTAURADO (referencia técnica, NO constituye autorización)' : 'MODELO OFICIAL AUTORIZADO (36 tablas)')
+            ." · {$resumen['sql_oficial']} (sha256 {$resumen['sha256']}) contra la base {$resumen['base']} "
+            ."({$resumen['servidor']->h}:{$resumen['servidor']->p}, PostgreSQL {$resumen['servidor']->v}).");
+        $this->line("Tablas {$resumen['tablas']['fisicas']}/{$resumen['tablas']['oficial']} · atributos {$resumen['atributos']['fisicos']}/{$resumen['atributos']['oficial']} · FK {$resumen['fk']['fisicas']}/{$resumen['fk']['oficial']}"
+            ." · índices {$resumen['indices']['fisicos']} ({$resumen['indices']['oficial_explicitos']} explícitos + {$resumen['indices']['de_pk']} de PK) · secuencias {$resumen['secuencias']}");
+        $dif ? $this->error(count($dif).' diferencias:') : $this->info('Sin diferencias: el esquema físico coincide exactamente con la referencia.');
+        foreach ($dif as $d) {
+            $this->line(" - {$d}");
+        }
+        if (isset($resumen['clasificacion'])) {
+            $this->line('Clasificación (AMPLIACIONES_MODELO.md; documentar una diferencia NO la autoriza):');
+            foreach ($resumen['clasificacion'] as $c) {
+                $this->line('   · '.str_pad($c['id'] ?? '¿?', 5).' '.$c['estado'].' ← '.$c['diferencia']);
+            }
+            $nd = count(array_filter($resumen['clasificacion'], fn ($c) => $c['id'] === null));
+            $this->line("   Documentadas: ".(count($dif) - $nd)." · no documentadas: {$nd}");
+            $f = $resumen['compatible_con_modelo_fisico'];
+            $this->line('Modelo físico restaurado (esquema.sql): '.($f === null ? 'no disponible' : ($f ? 'la base COINCIDE (compatibilidad técnica, no autorización)' : 'la base NO coincide')));
+        }
+    }
+
+    /** @return array{0: array<int, string>, 1: array} */
+    private function comparar(array $modelo, string $ruta, bool $fisica): array
+    {
         $dif = [];
 
         $tablasBd = collect(DB::select("select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"))->pluck('table_name')->all();
@@ -147,7 +231,8 @@ class VerificarEsquemaOficial extends Command
         $secuencias = (int) DB::selectOne("select count(*) as n from pg_sequences where schemaname = 'public'")->n;
 
         $resumen = [
-            'referencia' => $fisica ? 'física (base real de 8088)' : 'PowerDesigner (histórica)',
+            'referencia' => $fisica ? 'modelo físico restaurado (esquema.sql de 8088; no constituye autorización)' : 'modelo oficial autorizado (36 tablas, PowerDesigner vigente con C-01)',
+            'fisica' => $fisica,
             'sql_oficial' => basename($ruta),
             'sha256' => hash_file('sha256', $ruta),
             'base' => DB::selectOne('select current_database() as b')->b,
@@ -162,19 +247,6 @@ class VerificarEsquemaOficial extends Command
             'secuencias' => $secuencias,
             'diferencias' => $dif,
         ];
-        if ($this->option('json')) {
-            $this->line(json_encode($resumen, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-        } else {
-            $this->info("Referencia {$resumen['referencia']}: {$resumen['sql_oficial']} (sha256 {$resumen['sha256']}) contra la base {$resumen['base']} "
-                ."({$resumen['servidor']->h}:{$resumen['servidor']->p}, PostgreSQL {$resumen['servidor']->v}).");
-            $this->line("Tablas {$resumen['tablas']['fisicas']}/{$resumen['tablas']['oficial']} · atributos {$resumen['atributos']['fisicos']}/{$columnas} · FK {$resumen['fk']['fisicas']}/{$resumen['fk']['oficial']}"
-                ." · índices {$resumen['indices']['fisicos']} ({$resumen['indices']['oficial_explicitos']} explícitos + {$resumen['indices']['de_pk']} de PK) · secuencias {$secuencias}");
-            $dif ? $this->error(count($dif).' diferencias:') : $this->info('Sin diferencias: el esquema físico coincide exactamente con la referencia.');
-            foreach ($dif as $d) {
-                $this->line(" - {$d}");
-            }
-        }
-
-        return $dif === [] ? self::SIN_DIFERENCIAS : self::CON_DIFERENCIAS;
+        return [$dif, $resumen];
     }
 }

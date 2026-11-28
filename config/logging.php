@@ -58,6 +58,15 @@ return [
             'ignore_exceptions' => false,
         ],
 
+        // Solo para ambientes de PRUEBA con MAIL_MAILER=log (8090): los correos (con enlaces de recuperación vigentes)
+        // se escriben aparte, con permisos 0600, y nunca en laravel.log. Producción usa SMTP.
+        'correo_pruebas' => [
+            'driver' => 'single',
+            'permission' => 0600,
+            'path' => storage_path('logs/correo_pruebas.log'),
+            'level' => 'debug',
+        ],
+
         'single' => [
             'driver' => 'single',
             // Grupo (apache) y CLI (servidorweb) comparten el log: rw para ambos.

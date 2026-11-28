@@ -12,7 +12,7 @@
 #   PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD   conexión a la BASE DE PRUEBA
 #   CREDENCIALES  archivo con las cuentas de coordinación ficticias (anfeca:coordinador-alta --credenciales)
 #   SALIDA     directorio de resultados
-# Opcionales: PHP (php), PSQL (psql)
+# Opcionales: PHP (php), PSQL (psql), REGISTRO_SERVIDOR (registro de peticiones del servidor de prueba, para R8)
 # =====================================================================================================
 set -uo pipefail
 : "${COPIA:?}" "${URL:?}" "${PGDATABASE:?}" "${CREDENCIALES:?}" "${SALIDA:?}"
@@ -33,7 +33,9 @@ COORD=$(python3 -c "
 import json;l=dict(x.split('\t') for x in open('$CREDENCIALES').read().split('\n') if x)
 print(json.dumps({k:[c,l[c]] for k,c in [('nacional','coord.nacional@example.test'),('zona7','coord.zona7@example.test'),('zona6','coord.zona6@example.test')]}))")
 
-echo "== 0. Esquema"; (cd "$COPIA" && "$PHP" artisan anfeca:verificar-esquema) | tee "$SALIDA/00_esquema.txt" | tail -1
+echo "== 0. Esquema (dos referencias: oficial autorizada de 36 tablas y física restaurada de 8088, no autorizada)"
+(cd "$COPIA" && "$PHP" artisan anfeca:verificar-esquema --referencia=oficial; echo "código $?"; "$PHP" artisan anfeca:verificar-esquema --referencia=fisica; echo "código $?") > "$SALIDA/00_esquema.txt" 2>&1
+grep -E '^MODELO|^Sin diferencias|diferencias:$|Documentadas:|^Modelo físico|^código' "$SALIDA/00_esquema.txt" | cut -c1-160
 
 echo "== 1. Flujo completo con estudios profesionales de prueba"
 fijar SESSION_LIFETIME 120; fijar ANFECA_DECLARACION_POSGRADO true; limpiar
@@ -57,6 +59,15 @@ limpiar
 ANFECA_CORREO="${LUIS%%:*}" ANFECA_CLAVE='NuevaClaveFicticia#2026' ANFECA_SESIONES="$COPIA/storage/framework/sessions" ANFECA_CAPTURAS="$SALIDA/capturas" \
     node "$DIR/prueba_control_sesion_navegador.cjs" > "$SALIDA/05_sesion_navegador.txt" 2>&1; tail -1 "$SALIDA/05_sesion_navegador.txt"
 
+echo "== 6. Seguridad de la recuperación de contraseña (concurrencia, caducidad, enumeración, límites, registros)"
+fijar SESSION_LIFETIME 120; fijar MAIL_LOG_CHANNEL correo_pruebas; limpiar
+ANFECA_COPIA="$COPIA" ANFECA_LOG="$COPIA/storage/logs/laravel.log" ANFECA_REGISTRO_SERVIDOR="${REGISTRO_SERVIDOR:-}" ANFECA_SALIDA="$SALIDA/06_recuperacion.json" \
+    python3 "$DIR/prueba_recuperacion_seguridad.py" > "$SALIDA/06_recuperacion.txt" 2>&1; tail -1 "$SALIDA/06_recuperacion.txt"
+
+echo "== 7. Pantallas desde navegador (solicitante y coordinación, 1366/768/390 px)"
+fijar SESSION_LIFETIME 120; limpiar
+ANFECA_COORDINACION="$COORD" ANFECA_SOLICITANTE="${ANA%%:*}:NuevaClaveFicticia#2026:${ANA##*:}" ANFECA_CAPTURAS="$SALIDA/capturas_pantallas" node "$DIR/prueba_pantallas_navegador.cjs" > "$SALIDA/07_pantallas.txt" 2>&1; tail -1 "$SALIDA/07_pantallas.txt"
+
 echo "== Totales"
-grep -h "^Resultado" "$SALIDA"/0[1-5]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
-grep -h "^FALLIDA" "$SALIDA"/0[1-5]_*.txt || true
+grep -h "^Resultado" "$SALIDA"/0[1-7]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
+grep -h "^FALLIDA" "$SALIDA"/0[1-7]_*.txt || true

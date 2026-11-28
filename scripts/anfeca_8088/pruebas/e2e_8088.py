@@ -81,18 +81,24 @@ def curp_ficticia():
     return f'FICT{d}MDFCTA{random.randint(0, 9)}{random.randint(0, 9)}'
 
 
+# Registros donde el transporte «log» de PRUEBA escribe los correos (laravel*.log o correo_pruebas.log).
+def _registros_correo():
+    d = os.path.dirname(LOG)
+    return sorted(set(glob.glob(LOG) + glob.glob(os.path.join(d, 'laravel*.log')) + glob.glob(os.path.join(d, 'correo_pruebas*.log'))), key=os.path.getmtime)
+
+
+ENLACE = re.compile(r'/restablecer#t=([A-Za-z0-9._-]+)&(?:amp;)?e=([A-Za-z0-9%._@+-]+)')
+
+
 def total_enlaces():
-    archivos = sorted(glob.glob(LOG)) or sorted(glob.glob(os.path.join(os.path.dirname(LOG), 'laravel*.log')))
-    return sum(open(a, encoding='utf-8', errors='ignore').read().count('/restablecer/') for a in archivos)
+    return sum(len(ENLACE.findall(open(a, encoding='utf-8', errors='ignore').read())) for a in _registros_correo())
 
 
 def ultimo_enlace_restablecer(correo):
-    import glob
-    archivos = sorted(glob.glob(LOG)) or sorted(glob.glob(os.path.join(os.path.dirname(LOG), 'laravel*.log')), key=os.path.getmtime)
-    texto = ''.join(open(a, encoding='utf-8', errors='ignore').read() for a in archivos)
-    enlaces = re.findall(r'(/restablecer/[A-Za-z0-9._-]+\?email=' + re.escape(requests.utils.quote(correo, safe='')) + r')', texto)
-    enlaces += re.findall(r'(/restablecer/[A-Za-z0-9._-]+\?email=' + re.escape(correo) + r')', texto)
-    return enlaces[-1] if enlaces else None
+    """(token, enlace) del último correo de recuperación para «correo». El token viaja en el fragmento (#t=…&e=…)."""
+    texto = ''.join(open(a, encoding='utf-8', errors='ignore').read() for a in _registros_correo())
+    propios = [(t, e) for t, e in ENLACE.findall(texto) if requests.utils.unquote(e) == correo]
+    return propios[-1][0] if propios else None
 
 
 def registrar(c, curp, correo, clave, telefono_particular='5511112222'):
@@ -357,13 +363,14 @@ def principal():
     rc.post('/recuperar', {'curp': 'XXXX000000HDFXXX00', 'email': correo}, desde='/recuperar')
     sin_enlace_curp_ajena = total_enlaces() == previos
     resp = rc.post('/recuperar', {'curp': curp, 'email': correo}, desde='/recuperar')
-    enlace = ultimo_enlace_restablecer(correo)
+    token = ultimo_enlace_restablecer(correo)
     restablecida = reuso = alterado = sesion_cerrada = False
-    if enlace:
-        token = enlace.split('/restablecer/')[1].split('?')[0]
+    if token:
+        enlace = '/restablecer'
         nueva = 'NuevaClaveFicticia#2026'
         malo = token[:-1] + ('A' if token[-1] != 'A' else 'B')
-        alterado = rc.get(f'/restablecer/{malo}?email=' + requests.utils.quote(correo, safe='')).status_code == 302
+        alterado = rc.post('/restablecer/validar', {'token': malo, 'email': correo}, desde=enlace, json_=True).json().get('valido') is False \
+            and rc.post('/restablecer/validar', {'token': token, 'email': correo}, desde=enlace, json_=True).json().get('valido') is True
         rr = rc.post('/restablecer', {'token': token, 'email': correo, 'password': nueva, 'password_confirmation': nueva}, desde=enlace)
         log = Cliente().post('/login', {'email': correo, 'password': nueva}, desde='/login')
         restablecida = rr.status_code == 302 and '/login' in rr.headers.get('Location', '') and log.status_code == 302 and '/login' not in log.headers.get('Location', '')

@@ -17,32 +17,41 @@ class RecuperacionPasswordController extends Controller
 
     public function enviarEnlace(Request $request)
     {
+        $request->merge([
+            'curp' => Str::upper(trim((string) $request->input('curp'))),
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
         $datos = $request->validate([
-            'curp' => ['required', 'string', 'size:18'],
+            'curp' => ['required', 'string', 'size:18', 'regex:'.RecuperacionCuentas::PATRON_CURP],
             'email' => ['required', 'email', 'max:255'],
+        ], [
+            'curp.regex' => 'La CURP no tiene un formato válido.',
+            'curp.size' => 'La CURP debe tener 18 caracteres.',
         ]);
 
-        $curp = Str::upper(trim($datos['curp']));
-        $email = Str::lower(trim($datos['email']));
-
-        // Solo la cuenta vinculada a ambos datos recibe el enlace.
-        app(RecuperacionCuentas::class)->enviar($curp, $email);
+        // Solo la cuenta vinculada a ambos datos recibe el enlace. La respuesta es la misma exista o no la cuenta y
+        // el envío del correo ocurre después de responder, para que el tiempo de respuesta no revele si existe.
+        app(RecuperacionCuentas::class)->enviar($datos['curp'], $datos['email']);
 
         return redirect()->route('password.sent');
 
     }
 
-    public function mostrarNuevaPassword(Request $request, string $token)
+    public function mostrarNuevaPassword()
     {
-        // Un enlace caducado, alterado o ya utilizado no muestra el formulario.
-        if (!app(RecuperacionCuentas::class)->validar($token, Str::lower(trim((string) $request->query('email', ''))))) {
-            return redirect()->route('password.request')->withErrors(['email' => 'El enlace es inválido o ha expirado. Solicite uno nuevo.']);
-        }
+        // El token llega en el fragmento de la URL: el formulario lo lee en el navegador, lo valida con
+        // password.validar y solo entonces se muestra. Sin token válido no se muestra el formulario.
+        return response()->view('auth.nueva-password')->header('Referrer-Policy', 'no-referrer')
+            ->header('Cache-Control', 'no-store, private');
+    }
 
-        return view('auth.nueva-password', [
-            'token' => $token,
-            'email' => $request->query('email', ''),
-        ]);
+    public function validarEnlace(Request $request)
+    {
+        $token = (string) $request->input('token', '');
+        $email = Str::lower(trim((string) $request->input('email', '')));
+        $valido = $token !== '' && app(RecuperacionCuentas::class)->validar($token, $email) !== null;
+
+        return response()->json(['valido' => $valido])->header('Cache-Control', 'no-store, private');
     }
 
     public function guardarNuevaPassword(Request $request)
@@ -63,9 +72,9 @@ class RecuperacionPasswordController extends Controller
     private function resultado(bool $restablecida)
     {
         if (! $restablecida) {
-            return back()
+            return redirect()->route('password.request')
                 ->withErrors([
-                    'email' => 'El enlace es inválido o ha expirado.',
+                    'email' => 'El enlace es inválido, ya fue utilizado o ha expirado. Solicite uno nuevo.',
                 ]);
         }
 

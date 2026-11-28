@@ -4,7 +4,8 @@ set -euo pipefail
 APP=/var/www/ANFECA_8090
 PHP_BIN="${PHP_BIN:-/usr/bin/php}"
 cd "$APP"
-sudo -u apache "$PHP_BIN" artisan anfeca:verificar-esquema
+sudo -u apache "$PHP_BIN" artisan anfeca:verificar-esquema --referencia=fisica      # 37 tablas exactas de 8088
+sudo -u apache "$PHP_BIN" artisan anfeca:verificar-esquema --referencia=oficial | grep -E 'Documentadas|Modelo físico' || true   # informativo
 sudo -u apache "$PHP_BIN" -r '
 require "vendor/autoload.php";
 $app = require "bootstrap/app.php";
