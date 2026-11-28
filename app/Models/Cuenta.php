@@ -4,9 +4,7 @@ namespace App\Models;
 
 use App\Models\Pdm\Usuario;
 use Illuminate\Auth\Authenticatable;
-use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
-use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 use Illuminate\Notifications\Notifiable;
 
 /**
@@ -17,9 +15,9 @@ use Illuminate\Notifications\Notifiable;
  *  - autorización de datos → USUA_ESTATUS = DATOS_AUTORIZADOS
  * Sin «recordarme»: el modelo no tiene columna para el token persistente.
  */
-class Cuenta extends Usuario implements AuthenticatableContract, CanResetPasswordContract
+class Cuenta extends Usuario implements AuthenticatableContract
 {
-    use Authenticatable, CanResetPassword, Notifiable;
+    use Authenticatable, Notifiable;
 
     public const ROL_SOLICITANTE = 'solicitante';
     public const ROL_COORDINADOR_NACIONAL = 'coordinador_nacional';
@@ -48,10 +46,6 @@ class Cuenta extends Usuario implements AuthenticatableContract, CanResetPasswor
         return (string) $this->usua_nombre;
     }
 
-    public function getEmailForPasswordReset()
-    {
-        return mb_strtolower($this->email);
-    }
 
     public function routeNotificationForMail(): string
     {

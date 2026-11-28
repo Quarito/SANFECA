@@ -17,7 +17,6 @@ return [
 
     'defaults' => [
         'guard' => 'web',
-        'passwords' => 'cuentas',
     ],
 
     /*
@@ -88,16 +87,7 @@ return [
     |
     */
 
-    'passwords' => [
-        // Tokens de recuperación en caché de archivos: no se crea password_reset_tokens.
-        'cuentas' => [
-            'driver' => 'cache',
-            'provider' => 'cuentas',
-            'store' => 'recuperacion',
-            'expire' => 60,
-            'throttle' => 60,
-        ],
-    ],
+    // Sin Password Broker: la recuperación es directa (App\Services\Anfeca\Autenticacion\RecuperacionCuentas).
 
     /*
     |--------------------------------------------------------------------------

@@ -28,12 +28,17 @@ class RecuperacionPasswordController extends Controller
         // Solo la cuenta vinculada a ambos datos recibe el enlace.
         app(RecuperacionCuentas::class)->enviar($curp, $email);
 
-	return redirect()->route('password.sent');
+        return redirect()->route('password.sent');
 
     }
 
     public function mostrarNuevaPassword(Request $request, string $token)
     {
+        // Un enlace caducado, alterado o ya utilizado no muestra el formulario.
+        if (!app(RecuperacionCuentas::class)->validar($token, Str::lower(trim((string) $request->query('email', ''))))) {
+            return redirect()->route('password.request')->withErrors(['email' => 'El enlace es inválido o ha expirado. Solicite uno nuevo.']);
+        }
+
         return view('auth.nueva-password', [
             'token' => $token,
             'email' => $request->query('email', ''),

@@ -33,10 +33,6 @@ return [
     */
 
     'stores' => [
-        'recuperacion' => [
-            'driver' => 'file',
-            'path' => storage_path('framework/cache/recuperacion'),
-        ],
 
         'array' => [
             'driver' => 'array',

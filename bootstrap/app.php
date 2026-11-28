@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ]);
         // Control de inactividad (usa la sesión existente; sin tablas ni servicios).
         $middleware->appendToGroup('web', \App\Http\Middleware\ControlInactividad::class);
+        // Tras restablecer la contraseña, las sesiones abiertas con la contraseña anterior se cierran (sesiones en archivos).
+        $middleware->appendToGroup('web', \Illuminate\Session\Middleware\AuthenticateSession::class);
         // Debe ejecutarse antes de la autenticación: así identifica la sesión vencida o perdida antes de que auth responda.
         $middleware->prependToPriorityList(
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
