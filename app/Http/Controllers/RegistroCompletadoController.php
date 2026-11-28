@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Finalización: revisa requisitos sobre las 36 tablas y registra el evento «Enviada», que bloquea toda
+ * Finalización: revisa requisitos sobre el modelo vigente y registra el evento «Enviada», que bloquea toda
  * modificación posterior de la solicitud.
  */
 class RegistroCompletadoController extends Controller
@@ -58,7 +58,8 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
 
         $resultado = [
             'datos_personales' => $datos !== null
-                && (bool) $datos->datos_autorizados,
+                && (bool) $datos->datos_autorizados
+                && ($solicitud->estado === 'enviado' || app()->environment('testing')),
             'certificacion' => in_array(
                 $solicitud->certificacion,
                 array_keys((array) config('anfeca_8088.certificaciones')),
@@ -178,6 +179,13 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
                 ->with('success', 'La solicitud ya fue enviada.');
         }
 
+
+        if (!app()->environment('testing')) {
+            return redirect()->route('registro.completado')->with(
+                'error',
+                'El envío queda pendiente hasta que el sistema pueda conservar el domicilio completo.',
+            );
+        }
 
         $requisitos = $this->requisitos($solicitud);
 

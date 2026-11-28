@@ -130,6 +130,23 @@ def flujo_formacion(c, persona, institucion, solicitud, sufijo, refrendo=False):
         archivos.update({'titulo_origen_archivo': pdf('titulo_lic_' + sufijo), 'cedula_origen_archivo': pdf('cedula_lic_' + sufijo)})
     r = c.post('/registro/formacion-academica', datos, archivos, desde='/registro/formacion-academica')
     guardada = r.status_code == 302 and r.headers.get('Location', '').endswith('/registro/formacion-academica')
+    if refrendo:
+        def origen_registrado():
+            return sql("select p.pees_id_estuido_profesional,p.pees_url_titulo,p.pees_url_cedula "
+                       "from persona_estudio_profesional p join estudio_profesional e "
+                       "on e.espr_id_estudio_profesional=p.pees_id_estuido_profesional join nivel_profesional n "
+                       "on n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional "
+                       "where p.pees_id_persona=%s and n.nipr_nivel_profesional='Licenciatura'", persona)
+        antes = origen_registrado()
+        datos.pop('clave_licenciatura_catalogo', None)
+        otra = clave_estudio('Licenciatura Ficticia en Administración Pública', 'Licenciatura')
+        rechazado = c.post('/registro/formacion-academica', dict(datos, clave_licenciatura_catalogo=otra),
+                           desde='/registro/formacion-academica', json_=True)
+        conservado = c.post('/registro/formacion-academica', datos, desde='/registro/formacion-academica', json_=True)
+        prueba(8, 'Refrendo: protege el ID y los archivos de la licenciatura previamente registrada',
+               len(antes) == 1 and all(antes[0]) and rechazado.status_code == 422
+               and 'clave_licenciatura_catalogo' in rechazado.json().get('errors', {})
+               and conservado.status_code == 302 and origen_registrado() == antes)
     r2 = c.post('/registro/formacion-academica/autorizar', {'confirmacion_formacion': '1'}, desde='/registro/formacion-academica')
     autorizada = r2.status_code == 302 and '/registro/documentos-probatorios' in r2.headers.get('Location', '')
     fa = uno("select count(*) from estado_solicitud where esso_id_solicitud = %s and esso_siglas = 'FA'", solicitud)

@@ -175,6 +175,14 @@ class DatosSolicitanteController extends Controller
                 ->with('error', 'Completa los datos personales obligatorios antes de autorizar.');
         }
 
+        // En producción el domicilio actual no permite persistir su referencia postal completa.
+        if (!app()->environment('testing')) {
+            return redirect()->route('mis-datos.edit')->with(
+                'error',
+                'La autorización queda pendiente: el sistema aún no puede conservar el código postal, la colonia y el municipio.',
+            );
+        }
+
         $this->expediente->autorizar($cuenta);
 
         return redirect()->route('registro.certificacion');

@@ -101,6 +101,22 @@ def principal():
     prueba(12, 'Envío y acuse PDF', acuse.status_code == 200 and acuse.content.startswith(b'%PDF')
            and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='EN'", sol) == '1')
 
+    for nivel, nombre in (
+        ('Especialidad', 'Especialidad Ficticia en Gestión Organizacional'),
+        ('Doctorado', 'Doctorado Ficticio en Administración Estratégica'),
+    ):
+        cliente_nivel = Cliente()
+        persona_nivel, solicitud_nivel = preparar(cliente_nivel, nivel.lower() + sufijo, 'Administración')
+        datos_nivel = dict(captura, nivel_ultimo_grado=nivel, clave_posgrado_catalogo=ep(nombre, nivel))
+        cliente_nivel.post('/registro/formacion-academica', datos_nivel, archivos, desde='/registro/formacion-academica')
+        autorizacion = cliente_nivel.post('/registro/formacion-academica/autorizar', {'confirmacion_formacion': '1'},
+                                          desde='/registro/formacion-academica')
+        prueba(9, f'{nivel}: selección por ID, recuperación y autorización con documentos',
+               estudios(persona_nivel) == [[lic, 'Licenciatura', 'ACT'], [nombre, nivel, 'ACT']]
+               and formacion_pantalla(cliente_nivel).get('clave_posgrado_catalogo') == datos_nivel['clave_posgrado_catalogo']
+               and '/registro/documentos-probatorios' in autorizacion.headers.get('Location', '')
+               and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='FA'", solicitud_nivel) == '1')
+
     c1 = Cliente()
     persona1, sol1 = preparar(c1, 'e1' + sufijo, 'Contaduría Pública')
     solo_licenciatura = {'nivel_origen': 'Licenciatura', 'cuenta_con_posgrado': '0', 'institucion_afiliada_id': inst}
