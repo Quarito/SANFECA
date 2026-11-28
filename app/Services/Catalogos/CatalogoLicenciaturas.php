@@ -14,14 +14,11 @@ class CatalogoLicenciaturas
 {
     public const AREAS = CatalogoPosgrados::AREAS;
     public const PATRON_CLAVE = '/^EP-[1-9][0-9]{0,9}$/';   // EP-<espr_id_estudio_profesional>
-    public const VERSION = 'estudio_profesional';
-    public const COLUMNAS = ['titulo_origen_especifico', 'origen_titulo_origen', 'clave_licenciatura_catalogo', 'version_catalogo_licenciaturas'];
 
     private ?array $datos = null;
     private ?array $porClave = null;
     /** [[normalizado, clave, titulo], …] ordenado alfabéticamente. */
     private ?array $indice = null;
-    private static ?bool $persistencia = null;
 
     /** Licenciaturas activas de ESTUDIO_PROFESIONAL (fuente única). @throws CatalogoNoDisponible */
     public function datos(): array
@@ -43,37 +40,11 @@ class CatalogoLicenciaturas
         $this->porClave = $claves;
         $this->indice = $indice;
 
-        return $this->datos = ['version' => self::VERSION, 'titulos' => $titulos];
+        return $this->datos = ['titulos' => $titulos];
     }
 
-    public function version(): string
-    {
-        return (string) $this->datos()['version'];
-    }
-
-    public static function persistenciaDisponible(): bool
-    {
-        // La formación se persiste en ESTUDIO_PROFESIONAL/PERSONA_ESTUDIO_PROFESIONAL (App\Services\Anfeca\FormacionPdm),
-        // que conserva título específico, origen y declaración de posgrado sin columnas adicionales.
-        return self::$persistencia ??= true;
-    }
-
-    public static function olvidarPersistencia(): void
-    {
-        self::$persistencia = null;
-    }
-
-    /** 'desactivado' | 'activo' | 'error' (nunca una lista vacía silenciosa). */
     public function estado(): array
     {
-        if (config('anfeca_catalogos.licenciaturas.activo') !== true) {
-            return ['estado' => 'desactivado', 'motivo' => null];
-        }
-        if (!self::persistenciaDisponible()) {
-            Log::warning('Catálogo de licenciaturas activado sin la migración aditiva aplicada; se usa el formulario anterior.');
-
-            return ['estado' => 'error', 'motivo' => 'persistencia'];
-        }
         try {
             $this->datos();
         } catch (CatalogoNoDisponible $e) {
@@ -82,7 +53,7 @@ class CatalogoLicenciaturas
             return ['estado' => 'error', 'motivo' => 'catalogo'];
         }
 
-        return ['estado' => 'activo', 'motivo' => null, 'version' => $this->version()];
+        return ['estado' => 'activo', 'motivo' => null];
     }
 
     public function activo(): bool
@@ -95,7 +66,11 @@ class CatalogoLicenciaturas
         if (!is_string($clave) || !preg_match(self::PATRON_CLAVE, $clave)) {
             return null;
         }
-        $this->datos();
+        try {
+            $this->datos();
+        } catch (CatalogoNoDisponible) {
+            return null;
+        }
 
         return $this->porClave[$clave] ?? null;
     }

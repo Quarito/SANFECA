@@ -78,9 +78,7 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         $camposAcademicos = RequisitosFormacion::campos($formacion);
 
         foreach ($camposAcademicos as $campo) {
-            $valor = $formacion?->{$campo};
-
-            if ($valor === null || trim((string) $valor) === '') {
+            if (!RequisitosFormacion::campoCompleto($formacion, $campo)) {
                 $resultado['formacion_academica'] = false;
             }
         }

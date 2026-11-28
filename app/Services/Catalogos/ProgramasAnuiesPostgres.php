@@ -19,7 +19,7 @@ final class ProgramasAnuiesPostgres
 
     public static function estadoActivo(): string
     {
-        return (string) config('anfeca_catalogos.estado_activo', self::ESTADO);
+        return self::ESTADO;
     }
 
     /** Categoría de título de la pantalla para el área de certificación de un programa (null = sin área). */
@@ -42,7 +42,7 @@ final class ProgramasAnuiesPostgres
         return DB::table('estudio_profesional as e')
             ->join('nivel_profesional as n', 'n.nipr_id_nivel_profesional', '=', 'e.espr_id_nivel_profesional')
             ->leftJoin('area_certificacion as a', 'a.area_id_area_certificacion', '=', 'e.espr_id_area_certificacion')
-            ->where('e.espr_estado', self::estadoActivo())
+            ->where('e.espr_estado', self::estadoActivo())->whereRaw("btrim(e.espr_nombre) <> ''")
             ->whereIn(DB::raw(self::normalizarSql('n.nipr_nivel_profesional')), array_map(self::normalizar(...), $niveles))
             ->orderBy('e.espr_nombre')->orderBy('e.espr_id_estudio_profesional')
             ->get(['e.espr_id_estudio_profesional as id', 'e.espr_nombre as titulo', 'n.nipr_nivel_profesional as nivel',
@@ -67,7 +67,7 @@ final class ProgramasAnuiesPostgres
     private const DE = 'ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑáàäâéèëêíìïîóòöôúùüûñ';
     private const A = 'AAAAEEEEIIIIOOOOUUUUNaaaaeeeeiiiioooouuuun';
 
-    private static function normalizarSql(string $expr): string
+    public static function normalizarSql(string $expr): string
     {
         return "lower(translate({$expr}, '".self::DE."', '".self::A."'))";
     }
@@ -89,7 +89,7 @@ final class ProgramasAnuiesPostgres
         $nivelesNorm = array_map(self::normalizar(...), $niveles);
         $q = DB::table('estudio_profesional as e')
             ->join('nivel_profesional as n', 'n.nipr_id_nivel_profesional', '=', 'e.espr_id_nivel_profesional')
-            ->where('e.espr_estado', self::estadoActivo())
+            ->where('e.espr_estado', self::estadoActivo())->whereRaw("btrim(e.espr_nombre) <> ''")
             ->whereIn(DB::raw(self::normalizarSql('n.nipr_nivel_profesional')), $nivelesNorm);
         foreach ($palabras as $p) {
             $q->whereRaw(self::normalizarSql('e.espr_nombre')." like ?", ['%'.addcslashes($p, '%_\\').'%']);
@@ -104,9 +104,13 @@ final class ProgramasAnuiesPostgres
     /** Validación del servidor: el ID elegido existe, es ANUIES (ACT) y pertenece a uno de los niveles permitidos. */
     public function validar(int $id, array $niveles): ?array
     {
+        if ($id < 1 || $id > 2147483647) {
+            return null;
+        }
+
         $f = DB::table('estudio_profesional as e')
             ->join('nivel_profesional as n', 'n.nipr_id_nivel_profesional', '=', 'e.espr_id_nivel_profesional')
-            ->where('e.espr_id_estudio_profesional', $id)->where('e.espr_estado', self::estadoActivo())
+            ->where('e.espr_id_estudio_profesional', $id)->where('e.espr_estado', self::estadoActivo())->whereRaw("btrim(e.espr_nombre) <> ''")
             ->first(['e.espr_id_estudio_profesional as id', 'e.espr_nombre as nombre', 'n.nipr_nivel_profesional as nivel']);
         if (!$f || !in_array(self::normalizar($f->nivel), array_map(self::normalizar(...), $niveles), true)) {
             return null;

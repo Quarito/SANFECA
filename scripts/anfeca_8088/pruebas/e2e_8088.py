@@ -105,15 +105,28 @@ def registrar(c, curp, correo, clave, telefono_particular='5511112222'):
     }, desde='/registro/datos-personales')
 
 
+def clave_estudio(nombre, nivel):
+    identificador = uno("select e.espr_id_estudio_profesional from estudio_profesional e join nivel_profesional n on "
+                        "n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional where e.espr_nombre=%s "
+                        "and n.nipr_nivel_profesional=%s and e.espr_estado='ACT'", nombre, nivel)
+    if identificador is None:
+        raise RuntimeError('Faltan los datos ficticios de estudios_sinteticos.sql en el laboratorio.')
+    return 'EP-' + identificador
+
+
 def flujo_formacion(c, persona, institucion, solicitud, sufijo, refrendo=False):
     afiliacion = uno('select inst_numero_afiliacion from institucion where inst_id_institucion = %s', institucion)
+    lic = clave_estudio('Licenciatura Ficticia en Administración', 'Licenciatura')
+    mae = clave_estudio('Maestría Ficticia en Dirección de Empresas', 'Maestría')
     datos = {'nivel_origen': 'Licenciatura', 'nivel_ultimo_grado': 'Maestría', 'titulo_ultimo_grado': 'Administración',
-             'numero_afiliacion': afiliacion}
-    if not refrendo or not uno("select 1 from persona_estudio_profesional p join estudio_profesional e on e.espr_id_estudio_profesional = p.pees_id_estuido_profesional "
-                               "where p.pees_id_persona = %s and substr(e.espr_estado,3,1) = 'L'", persona):
-        datos['titulo_origen'] = 'Administración'
+             'numero_afiliacion': afiliacion, 'cuenta_con_posgrado': '1', 'clave_posgrado_catalogo': mae}
+    tiene_origen = uno("select 1 from persona_estudio_profesional p join estudio_profesional e on "
+                       "e.espr_id_estudio_profesional = p.pees_id_estuido_profesional join nivel_profesional n on "
+                       "n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional "
+                       "where p.pees_id_persona=%s and n.nipr_nivel_profesional='Licenciatura' limit 1", persona)
     archivos = {'titulo_ultimo_grado_archivo': pdf('titulo_maestria_' + sufijo), 'cedula_ultimo_grado_archivo': png('cedula_maestria_' + sufijo)}
-    if 'titulo_origen' in datos:
+    if not refrendo or not tiene_origen:
+        datos['clave_licenciatura_catalogo'] = lic
         archivos.update({'titulo_origen_archivo': pdf('titulo_lic_' + sufijo), 'cedula_origen_archivo': pdf('cedula_lic_' + sufijo)})
     r = c.post('/registro/formacion-academica', datos, archivos, desde='/registro/formacion-academica')
     guardada = r.status_code == 302 and r.headers.get('Location', '').endswith('/registro/formacion-academica')

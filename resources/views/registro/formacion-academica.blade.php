@@ -377,7 +377,6 @@
     data-catalogo-posgrados="{{ json_encode([
         'estado' => $catalogoPosgrados['estado'] ?? 'desactivado',
         'url' => ($catalogoPosgrados['estado'] ?? null) === 'activo' ? route('registro.catalogos.posgrados') : null,
-        'version' => $catalogoPosgrados['version'] ?? null,
     ]) }}"
 	    
     data-catalogo-licenciaturas="{{ json_encode([
@@ -397,24 +396,19 @@
         'titulo_ultimo_grado_especifico' => $formacion?->titulo_ultimo_grado_especifico,
         'origen_titulo_ultimo_grado' => $formacion?->origen_titulo_ultimo_grado,
         'clave_posgrado_catalogo' => $formacion?->clave_posgrado_catalogo,
-        'version_catalogo_posgrados' => $formacion?->version_catalogo_posgrados,
+        'nivel_origen_guardado' => $formacion?->nivel_origen,
+        'titulo_origen_guardado' => $formacion?->titulo_origen,
         'nivel_ultimo_grado_guardado' => $formacion?->nivel_ultimo_grado,
         'titulo_ultimo_grado_guardado' => $formacion?->titulo_ultimo_grado,
         // Formación de origen (catálogo de licenciaturas) y declaración de posgrado.
         'titulo_origen_especifico' => $formacion?->titulo_origen_especifico,
         'origen_titulo_origen' => $formacion?->origen_titulo_origen,
         'clave_licenciatura_catalogo' => $formacion?->clave_licenciatura_catalogo,
-        'version_catalogo_licenciaturas' => $formacion?->version_catalogo_licenciaturas,
-        'modo_titulo_origen' => old('modo_titulo_origen'),
         'clave_licenciatura_catalogo_old' => old('clave_licenciatura_catalogo'),
-        'titulo_origen_manual' => old('titulo_origen_manual'),
-        'titulo_origen_texto_old' => old('titulo_origen_texto'),
         'cuenta_con_posgrado' => old('cuenta_con_posgrado', $formacion?->cuenta_con_posgrado === null ? null : ($formacion->cuenta_con_posgrado ? '1' : '0')),
         'cuenta_con_posgrado_guardado' => $formacion?->cuenta_con_posgrado,
         'tiene_datos_posgrado' => filled($formacion?->nivel_ultimo_grado) && $formacion?->nivel_ultimo_grado !== 'Licenciatura',
-        'modo_titulo_ultimo_grado' => old('modo_titulo_ultimo_grado'),
         'clave_posgrado_catalogo_old' => old('clave_posgrado_catalogo'),
-        'titulo_ultimo_grado_manual' => old('titulo_ultimo_grado_manual'),
 	    'titulo_origen_archivo' => !empty($formacion?->titulo_origen_archivo),
 	    'cedula_origen_archivo' => !empty($formacion?->cedula_origen_archivo),
 	    'titulo_ultimo_grado_archivo' => !empty($formacion?->titulo_ultimo_grado_archivo),

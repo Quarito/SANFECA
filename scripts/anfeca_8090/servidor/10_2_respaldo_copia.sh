@@ -100,7 +100,7 @@ GRANT USAGE ON SCHEMA public TO anfeca_8090;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO anfeca_8090;
 GRANT INSERT ON public.persona, public.usuario, public.domicilio, public.comunicacion,
   public.solicitud, public.estado_solicitud, public.solicitud_documento,
-  public.estado_solicitud_documento, public.pago, public.estudio_profesional,
+  public.estado_solicitud_documento, public.pago,
   public.persona_estudio_profesional TO anfeca_8090;
 GRANT UPDATE ON public.persona, public.usuario, public.domicilio, public.comunicacion,
   public.solicitud, public.persona_estudio_profesional TO anfeca_8090;
