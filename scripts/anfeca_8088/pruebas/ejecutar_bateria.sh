@@ -33,7 +33,9 @@ COORD=$(python3 -c "
 import json;l=dict(x.split('\t') for x in open('$CREDENCIALES').read().split('\n') if x)
 print(json.dumps({k:[c,l[c]] for k,c in [('nacional','coord.nacional@example.test'),('zona7','coord.zona7@example.test'),('zona6','coord.zona6@example.test')]}))")
 
-echo "== 0. Esquema"; (cd "$COPIA" && "$PHP" artisan anfeca:verificar-esquema) | tee "$SALIDA/00_esquema.txt" | tail -1
+echo "== 0. Esquema (dos referencias: oficial autorizada de 36 tablas y física restaurada de 8088, no autorizada)"
+(cd "$COPIA" && "$PHP" artisan anfeca:verificar-esquema --referencia=oficial; echo "código $?"; "$PHP" artisan anfeca:verificar-esquema --referencia=fisica; echo "código $?") > "$SALIDA/00_esquema.txt" 2>&1
+grep -E '^MODELO|^Sin diferencias|diferencias:$|Documentadas:|^Modelo físico|^código' "$SALIDA/00_esquema.txt" | cut -c1-160
 
 echo "== 1. Flujo completo (120 min, catálogos ANUIES apagados)"
 fijar SESSION_LIFETIME 120; fijar ANFECA_CATALOGO_LICENCIATURAS false; fijar ANFECA_CATALOGO_POSGRADOS false; fijar ANFECA_DECLARACION_POSGRADO false; limpiar
