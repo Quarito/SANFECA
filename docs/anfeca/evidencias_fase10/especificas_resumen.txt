@@ -1,0 +1,8 @@
+telefono casa: Resultado: 13/13 verificaciones aprobadas.
+telefono particular: Resultado: 13/13 verificaciones aprobadas.
+telefono ambos: Resultado: 15/15 verificaciones aprobadas.
+telefono vacio: Resultado: 13/13 verificaciones aprobadas.
+areas 8088: Resultado: 8/8 verificaciones aprobadas.
+areas laboratorio: Resultado: 8/8 verificaciones aprobadas.
+areas vacio: Resultado: 8/8 verificaciones aprobadas.
+programas: Resultado: 5/8 verificaciones aprobadas.

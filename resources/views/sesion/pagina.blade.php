@@ -15,7 +15,7 @@
         <div class="logos">
             <img src="{{ asset('images/logo-certificacion.png') }}" alt="Certificación ANFECA">
         </div>
-        <h1>REGISTRO AL SISTEMA DE CERTIFICACIÓN DE LA ANFECA</h1>
+        <h1>SISTEMA DE CERTIFICACIÓN DE LA ANFECA</h1>
         <div class="coordinacion">
             Coordinación Nacional de<br>
             Certificación Académica

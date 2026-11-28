@@ -1,0 +1,10 @@
+APROBADA Búsqueda sin acentos ni mayúsculas encuentra «Contaduría Pública» — {"total":1,"programas":[{"id":4,"nombre":"Licenciatura Ficticia en Contaduría Pública","nivel":"Licenciatura"}]}
+APROBADA Varias palabras: todas las licenciaturas ACT ficticias (excluye otros niveles y estados) — total 6 / esperado 6
+APROBADA Posgrados por nivel: solo especialidades y maestrías activas — Especialidad Ficticia en Gestión Organizacional, Maestría Ficticia en Auditoría y Tributación, Maestría Ficticia en Dirección de Empresas, Maestría Ficticia sin Área Asignada
+APROBADA Área desde espr_id_area_certificacion; sin área = null (no se infiere)
+APROBADA Límite de resultados con total real
+APROBADA Un comodín SQL escrito por el usuario no devuelve todo el catálogo
+APROBADA Validación del servidor: ID ACT del nivel permitido
+APROBADA Validación rechaza registros que no son del catálogo ANUIES (estado distinto de ACT)
+APROBADA El catálogo ESTUDIO_PROFESIONAL no se modificó
+Resultado: 9/9 verificaciones aprobadas.

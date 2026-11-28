@@ -14,7 +14,7 @@ ENTORNO="$C DB_PASSWORD=$ROL_CLAVE DB_DATABASE=$BASE_OK" caso 0 verificar_esquem
 ENTORNO="$C DB_PASSWORD=$ROL_CLAVE DB_DATABASE=$BASE_DIF" caso 2 verificar_esquema artisan_prep
 ENTORNO="$C DB_PASSWORD=incorrecta DB_DATABASE=$BASE_OK" caso 3 verificar_esquema artisan_prep
 ENTORNO="$C DB_PASSWORD=$ROL_CLAVE DB_DATABASE=no_existe_base" caso 3 verificar_esquema artisan_prep
-F=$PREPARACION/database/sql/oficial/anfeca_modelo_36_tablas_vigente.sql; mv $F $F.oculto   # solo en la copia de laboratorio
+F=$PREPARACION/database/modelo_actual_8088/esquema.sql; mv $F $F.oculto   # solo en la copia de laboratorio
 ENTORNO="$C DB_PASSWORD=$ROL_CLAVE DB_DATABASE=$BASE_OK" caso 4 verificar_esquema artisan_prep; mv $F.oculto $F
 sin_comando() { [ "$1" = list ] && echo "about   Display basic information"; return 0; }
 caso 5 verificar_esquema sin_comando

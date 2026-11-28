@@ -25,7 +25,7 @@
     </div>
 
         <h1>
-            REGISTRO AL SISTEMA DE<br>
+            SISTEMA DE<br>
             CERTIFICACIÓN DE LA ANFECA
         </h1>
 

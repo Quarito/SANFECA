@@ -1,0 +1,12 @@
+APROBADA código 0 · ESQUEMA · COINCIDE con el modelo oficial (36 tablas, 173 atributos, 35 FK).
+APROBADA código 2 · ESQUEMA · DIFERENCIAS respecto al modelo oficial: 17 (detalle arriba y en /tmp/claude-0/-home-user-SANFECA/e4e06b63-7bb8-577b-b19c-16c5216cab6f/scratchpad/especificas/verif/prueba_esquema/esquema_artisan_prep_174901.txt).
+APROBADA código 3 · ESQUEMA · ERROR DE CONEXIÓN con PostgreSQL (revisar .env, contraseña, pg_hba o puerto).
+APROBADA código 3 · ESQUEMA · ERROR DE CONEXIÓN con PostgreSQL (revisar .env, contraseña, pg_hba o puerto).
+APROBADA código 4 · ESQUEMA · SIN REFERENCIA: no se pudo leer el SQL oficial.
+APROBADA código 5 · ESQUEMA · COMANDO INEXISTENTE: esta versión no tiene anfeca:verificar-esquema.
+APROBADA código 2 · ESQUEMA · DIFERENCIAS respecto al modelo oficial: 1 (detalle arriba y en /tmp/claude-0/-home-user-SANFECA/e4e06b63-7bb8-577b-b19c-16c5216cab6f/scratchpad/especificas/verif/prueba_esquema/esquema_version_anterior_174902.txt).
+APROBADA código 3 · ESQUEMA · ERROR DE CONEXIÓN con PostgreSQL (revisar .env, contraseña, pg_hba o puerto).
+APROBADA el bloque se detiene con diferencias
+APROBADA continúa solo con la lista autorizada idéntica
+APROBADA se detiene si la lista autorizada no coincide
+Resultado: 11/11 verificaciones aprobadas.
