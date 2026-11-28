@@ -11,7 +11,7 @@ RAMA="${RAMA:-integracion/work-anfeca-8090}"
 REPO="${REPO:-/home/servidorweb/anfeca_8088_codigo}"          # checkout existente: solo se lee su URL de origen
 APP="${APP:-/var/www/ANFECA_8090}"
 PUERTO_WEB="${PUERTO_WEB:-8090}"
-IP_SERVIDOR="${IP_SERVIDOR:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+IP_SERVIDOR="${IP_SERVIDOR:-}"                                 # obligatorio solo para una subred explícita
 RED_PERMITIDA="${RED_PERMITIDA:-}"                               # vacío: solo loopback
 PG_BIN="${PG_BIN:-/usr/pgsql-18/bin}"; PG_PUERTO="${PG_PUERTO:-5488}"
 BD="${BD:-certificacion_anfeca_8090}"; ROL_BD="${ROL_BD:-anfeca_8090}"
