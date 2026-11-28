@@ -12,3 +12,4 @@
 | 8 | Evaluación académica (fase 6.4) | No iniciada | — | Esperar instrumentos de la convocatoria |
 | 9 | Historial documental al sustituir documentos | `solicitud_documento` + `estado_solicitud_documento` conservan cada carga como fila; no hay tabla de versiones | Suficiente si cada carga es una fila nueva (verificar en 8088) | Confirmar el criterio con Coordinación |
 | 10 | Zona de los coordinadores regionales | Se determina por el **rol** (`coordinador_zona_<n>`) y `institucion.inst_zona`, no por texto del navegador | Debe confirmarse con los roles reales | Exportar `rol` y `rol_privilegio` y validar |
+| 11 | «X innecesaria» del acuse | La «X» actual del acuse marca los documentos recibidos (funcional). La corrección histórica del acuse de 8086 (`762caac`) no trata de una «X» | No se elimina a ciegas | Indicar la «X» exacta (pantalla o captura) |
