@@ -59,7 +59,7 @@ public function create(Request $request)
         $formacionBloqueada = $this->formacionEstaCompletada($formacion);
 
         $catalogoPosgrados = app(CatalogoPosgrados::class)->estado();
-        // Catálogo de licenciaturas (bandera ANFECA_CATALOGO_LICENCIATURAS) y casilla de posgrado (ANFECA_DECLARACION_POSGRADO).
+        // Se mantiene la licenciatura registrada al refrendar.
         $tituloOrigen = app(TituloOrigen::class);
         $catalogoLicenciaturas = app(CatalogoLicenciaturas::class)->estado();
         $catalogoLicenciaturas['aplica'] = $catalogoLicenciaturas['estado'] === 'activo' && $tituloOrigen->usaCatalogo($solicitud, $formacion);
@@ -171,73 +171,11 @@ public function create(Request $request)
 		    }
 		}
 
-	    $reglas = [
-	        'nivel_origen' => [
-                    'required',
-                    Rule::in(['Licenciatura']),
-                ],
-                'titulo_origen' => (
-                    $esRefrendo && !empty($formacion?->titulo_origen)
-                )
-                    ? ['prohibited']
-                    : [
-                        'required',
-                        'string',
-                        Rule::in(
-                            config(
-                                'anfeca_equivalencias.areas.'
-                                . $solicitud->area_certificacion,
-                                []
-                            )
-                        ),
-                    ],
-
-                'titulo_origen_otro' => (
-                    $esRefrendo && !empty($formacion?->titulo_origen)
-                )
-                    ? ['prohibited']
-                    : [
-                        'required_if:titulo_origen,Otro',
-                        'prohibited_unless:titulo_origen,Otro',
-                        'nullable',
-                        'string',
-                        'max:200',
-                    ],
-
-	        'nivel_ultimo_grado' => [
-	            'required',
-	            Rule::in([
-	                'Licenciatura',
-	                'Especialidad',
-	                'Maestría',
-	                'Doctorado',
-	            ]),
-	        ],
-	        'titulo_ultimo_grado' => [
-    'required',
-    'string',
-    Rule::in([
-        'Administración',
-        'Contaduría',
-        'Informática',
-        'Negocios Internacionales',
-        'Otro',
-    ]),
-],
-
-'titulo_ultimo_grado_otro' => [
-    'required_if:titulo_ultimo_grado,Otro',
-    'prohibited_unless:titulo_ultimo_grado,Otro',
-    'nullable',
-    'string',
-    'max:200',
-],
-
-	        'institucion_afiliada_id' => [
-	            'required',
-	            'exists:institucion,inst_id_institucion',
-	        ],
-	    ];
+            $reglas = [
+                'nivel_origen' => ['required', Rule::in(['Licenciatura'])],
+                'titulo_ultimo_grado' => ['required', 'string', Rule::in(CatalogoPosgrados::AREAS)],
+                'institucion_afiliada_id' => ['required', 'exists:institucion,inst_id_institucion'],
+            ];
 
 		foreach ($documentos as $campo) {
 		    $ruta = $formacion?->{$campo};
@@ -253,7 +191,7 @@ public function create(Request $request)
 		    ];
 		}
 
-            // Catálogo de posgrados (bandera ANFECA_CATALOGO_POSGRADOS): reglas adicionales del último grado.
+            // Reglas de la selección de estudios existentes.
             $tituloUltimoGrado = app(TituloUltimoGrado::class);
             $tituloOrigen = app(TituloOrigen::class);
             if ($declaracion) {
@@ -261,7 +199,7 @@ public function create(Request $request)
                 $reglas = array_merge($reglas, RequisitosFormacion::reglasDeclaracion($sinPosgrado, $declarada, $solicitud->area_certificacion));
             }
             if (!$sinPosgrado) {
-                $reglas = array_merge($reglas, $tituloUltimoGrado->reglas($request));
+                $reglas = array_merge($reglas, $tituloUltimoGrado->reglas());
             }
             $reglas = array_merge($reglas, $tituloOrigen->reglas($solicitud, $formacion));
             // El contrato por ID se conserva para el formulario anterior durante una reversión.
@@ -285,42 +223,15 @@ public function create(Request $request)
                 unset($datos['numero_afiliacion']);
             }
 
-            if ($esRefrendo && !empty($formacion?->titulo_origen)) {
-                // Conservar ambos valores históricos del título.
-                unset(
-                    $datos['titulo_origen'],
-                    $datos['titulo_origen_otro']
-                );
-            } else {
-                // Limpiar el valor personalizado si ya no es Otro.
-                if (($datos['titulo_origen'] ?? null) !== 'Otro') {
-                    $datos['titulo_origen_otro'] = null;
-                }
-            }
-
-            if ($sinPosgrado) {
-                // Escenario 1: el último grado es la licenciatura (derivado). No se escriben ni borran columnas de
-                // posgrado: si existían de un guardado anterior se CONSERVAN, ya no vigentes (cuenta_con_posgrado = false).
-                foreach (['nivel_ultimo_grado', 'titulo_ultimo_grado', 'titulo_ultimo_grado_otro'] as $campo) {
-                    unset($datos[$campo]);
-                }
-            } else {
-                // El título personalizado del último grado
-                // solo se conserva cuando se selecciona Otro.
-                if (($datos['titulo_ultimo_grado'] ?? null) !== 'Otro') {
-                    $datos['titulo_ultimo_grado_otro'] = null;
-                }
-
-                // Título específico del último grado: desde el catálogo del servidor o captura manual; con la
-                // bandera desactivada protege los títulos ya registrados (sin pérdida silenciosa).
-                $datos = $tituloUltimoGrado->aplicar($request, $datos, $formacion);
+            if (!$sinPosgrado) {
+                $tituloUltimoGrado->validar($datos);
             }
             if ($declaracion) {
                 $datos['cuenta_con_posgrado'] = !$sinPosgrado;
             }
 
-            // Nombre exacto de la licenciatura (catálogo de licenciaturas o captura manual; área derivada).
-            $datos = $tituloOrigen->aplicar($datos, $solicitud, $formacion);
+            $conservarOrigen = !$tituloOrigen->usaCatalogo($solicitud, $formacion);
+            $tituloOrigen->validar($datos, $solicitud, $formacion);
 
 	    // Las rutas se generan en el servidor,
 	    // no se aceptan directamente del formulario.
@@ -338,7 +249,7 @@ public function create(Request $request)
 	    $rutasCreadas = [];
 
 	    try {
-	        $guardadoBloqueado = DB::transaction(function () use ($solicitud, $datos, $nuevosArchivos, $sinPosgrado, &$rutasCreadas) {
+	        $guardadoBloqueado = DB::transaction(function () use ($solicitud, $datos, $nuevosArchivos, $sinPosgrado, $conservarOrigen, &$rutasCreadas) {
                 $solicitudBloqueada = $this->tramites->bloquear($solicitud->id);
 
                 if (!$solicitudBloqueada || $solicitudBloqueada->estado !== 'borrador') {
@@ -351,7 +262,7 @@ public function create(Request $request)
 
                 $antes = Storage::disk(config('anfeca_8088.disco'))->allFiles(config('anfeca_8088.carpeta').'/'.$solicitud->id);
                 try {
-                    $this->formaciones->guardar($solicitud->persona_id, $solicitud->id, $datos, $nuevosArchivos, $sinPosgrado);
+                    $this->formaciones->guardar($solicitud->persona_id, $solicitud->id, $datos, $nuevosArchivos, $sinPosgrado, $conservarOrigen);
                 } finally {
                     $rutasCreadas = array_diff(Storage::disk(config('anfeca_8088.disco'))->allFiles(config('anfeca_8088.carpeta').'/'.$solicitud->id), $antes);
                 }
@@ -445,7 +356,7 @@ public function create(Request $request)
             }
 
             foreach (RequisitosFormacion::campos($formacion) as $campo) {
-                if (blank($formacion->{$campo})) {
+                if (!RequisitosFormacion::campoCompleto($formacion, $campo)) {
                     return redirect()
                         ->route('registro.formacion')
                         ->with(

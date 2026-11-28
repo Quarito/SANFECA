@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, nextTick, onMounted } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import SelectorBuscable from './SelectorBuscable.vue';
 import InstitucionProcedencia from './InstitucionProcedencia.vue';
 
@@ -25,9 +25,7 @@ const props = defineProps({
 	    type: Boolean,
 	    default: false
 	},
-    // Catálogo de posgrados (bandera ANFECA_CATALOGO_POSGRADOS): { estado, url, version }.
     catalogo: { type: Object, default: () => ({ estado: 'desactivado' }) },
-    // Catálogo de licenciaturas (bandera ANFECA_CATALOGO_LICENCIATURAS): { estado, aplica, url, minimo }.
     catalogoLicenciaturas: { type: Object, default: () => ({ estado: 'desactivado' }) },
     // Casilla «Cuento con estudios de posgrado concluidos» (bandera ANFECA_DECLARACION_POSGRADO o declaración guardada).
     declaracionPosgrado: { type: Boolean, default: false },
@@ -43,84 +41,7 @@ const titulosOrigen = [
     'Otro'
 ];
 
-const titulosOrigenFiltrados = computed(() => {
-    const historico = props.formacion?.titulo_origen;
-
-    // Mostrar siempre todas las opciones del catálogo.
-    // Conservar también un título histórico que ya no
-    // figure en el catálogo actual.
-    if (historico && !titulosOrigen.includes(historico)) {
-        return [historico, ...titulosOrigen];
-    }
-
-    return titulosOrigen;
-});
-
-const tituloOrigenDisponible = (titulo) => {
-    // Un título histórico protegido debe seguir visible.
-    if (
-        props.esRefrendo &&
-        props.formacion?.titulo_origen === titulo
-    ) {
-        return true;
-    }
-
-    return props.titulosPermitidos.includes(titulo);
-};
-
-const tituloHistoricoIncompatible = computed(() =>
-    props.esRefrendo &&
-    Boolean(props.formacion?.titulo_origen) &&
-    !props.titulosPermitidos.includes(
-        props.formacion.titulo_origen
-    )
-);
-
-const tituloActualIncompatible = computed(() =>
-    Boolean(tituloOrigen.value) &&
-    !props.titulosPermitidos.includes(tituloOrigen.value)
-);
-
-const mensajeTituloOrigen = computed(() => {
-    if (licActivo.value) {
-        return modoOrigen.value === 'manual'
-            ? 'El título capturado manualmente queda sujeto a revisión de procedencia.'
-            : 'Título permitido con el área de certificación: ' + props.titulosPermitidos.join(', ');
-    }
-    if (tituloHistoricoIncompatible.value) {
-        return 'El título histórico se conserva aunque no coincida '
-            + 'con el área actual.';
-    }
-
-    if (!props.areaCertificacion) {
-        return 'Debes seleccionar el área de certificación '
-            + 'antes de continuar.';
-    }
-
-    if (tituloActualIncompatible.value) {
-        return 'El título seleccionado no corresponde al área '
-            + 'de certificación. Debes corregirlo antes de guardar.';
-    }
-
-    if (tituloOrigen.value === 'Otro') {
-        return 'El título Otro está sujeto a revisión académica.';
-    }
-
-    if (!tituloOrigen.value) {
-        return 'Título permitido con el área de certificación: '
-            + props.titulosPermitidos.join(', ');
-    }
-
-    return 'El título seleccionado corresponde al área '
-        + 'de certificación.';
-});
-
-const niveles = [
-    'Licenciatura',
-    'Especialidad',
-    'Maestría',
-    'Doctorado'
-];
+const nivelesUltimo = ['Especialidad', 'Maestría', 'Doctorado'];
 
 const titulosUltimoGrado = [
     'Administración',
@@ -130,17 +51,6 @@ const titulosUltimoGrado = [
     'Otro'
 ];
 
-const tituloOrigen = ref(props.formacion?.titulo_origen ?? '');
-
-const tituloOrigenOtro = ref(
-    props.formacion?.titulo_origen_otro ?? ''
-);
-
-const mostrarTituloOrigenOtro = computed(() =>
-    props.areaCertificacion ===
-        'Disciplinas vinculadas al ámbito económico-administrativo'
-    && tituloOrigen.value === 'Otro'
-);
 const nivelUltimoGrado = ref(
     props.formacion?.nivel_ultimo_grado ?? ''
 );
@@ -148,161 +58,47 @@ const tituloUltimoGrado = ref(
     props.formacion?.titulo_ultimo_grado ?? ''
 );
 
-const tituloUltimoGradoOtro = ref(
-    props.formacion?.titulo_ultimo_grado_otro ?? ''
-);
-
-const mostrarTituloUltimoGradoOtro = computed(() =>
-    tituloUltimoGrado.value === 'Otro'
-);
-
-/*
- * Catálogo de posgrados (solo con estado «activo»: bandera, archivo íntegro y migración aplicada).
- * Licenciatura conserva su comportamiento; con la bandera desactivada se usa el formulario anterior.
- * El nombre del título lo determina el SERVIDOR a partir de la clave; el navegador solo envía la clave
- * (modo «catalogo») o el texto capturado (modo «manual», disponible en todas las áreas).
- */
-const catalogoActivo = computed(() =>
-    props.catalogo?.estado === 'activo' && Boolean(props.catalogo?.url)
-);
-const catalogoConError = computed(() => props.catalogo?.estado === 'error');
-const esPosgrado = computed(() =>
-    Boolean(nivelUltimoGrado.value) && nivelUltimoGrado.value !== 'Licenciatura'
-);
-const usaSelectorTitulo = computed(() => catalogoActivo.value && esPosgrado.value);
-
 const f = props.formacion ?? {};
-const origenGuardado = f.origen_titulo_ultimo_grado ?? null;
-const historicoOtro = !origenGuardado && f.titulo_ultimo_grado === 'Otro' && Boolean(f.titulo_ultimo_grado_otro);
-const modoTitulo = ref(
-    f.modo_titulo_ultimo_grado
-    || (origenGuardado === 'manual' || historicoOtro ? 'manual' : 'catalogo')
-);
-const claveTitulo = ref(
-    f.clave_posgrado_catalogo_old ?? f.clave_posgrado_catalogo ?? ''
-);
-const tituloManual = ref(
-    f.titulo_ultimo_grado_manual
-    ?? (origenGuardado === 'manual' ? f.titulo_ultimo_grado_especifico : (historicoOtro ? f.titulo_ultimo_grado_otro : ''))
-    ?? ''
-);
-const opcionesTitulo = ref([]);
-const cargandoTitulos = ref(false);
-const errorTitulos = ref('');
-const cacheTitulos = new Map();
-const campoClave = ref(null);
-const campoModo = ref(null);
-const campoManual = ref(null);
+const conservaOrigen = computed(() => props.esRefrendo && Boolean(f.nivel_origen_guardado));
+const tituloOrigenGuardado = f.titulo_origen_especifico || f.titulo_origen_otro || f.titulo_origen_guardado;
+const tituloPosgradoGuardado = f.titulo_ultimo_grado_especifico || f.titulo_ultimo_grado_otro || f.titulo_ultimo_grado_guardado;
+const licActivo = computed(() => props.catalogoLicenciaturas?.aplica && !conservaOrigen.value);
+const licError = computed(() => props.catalogoLicenciaturas?.estado === 'error' && !conservaOrigen.value);
+const catalogoConError = computed(() => props.catalogo?.estado === 'error');
 
-const textoTituloGuardado = computed(() =>
-    claveTitulo.value && claveTitulo.value === f.clave_posgrado_catalogo
-        ? (f.titulo_ultimo_grado_especifico ?? '') : ''
-);
-// Selección guardada vigente para el nivel y el área guardados (se conserva aunque la versión actual del
-// catálogo ya no la incluya: el servidor la mantiene sin cambios mientras no se modifique).
-const enSeleccionGuardada = () => Boolean(f.clave_posgrado_catalogo)
-    && nivelUltimoGrado.value === f.nivel_ultimo_grado_guardado
-    && tituloUltimoGrado.value === f.titulo_ultimo_grado_guardado;
-const tituloFueraDeVersion = ref(false);
-const placeholderTitulo = computed(() => {
-    if (!nivelUltimoGrado.value || !tituloUltimoGrado.value) return 'Seleccione primero el nivel y el área';
-    return 'Seleccione o busque su título';
-});
+const claveTitulo = ref(f.clave_posgrado_catalogo_old ?? f.clave_posgrado_catalogo ?? '');
+const textoTitulo = ref(claveTitulo.value === f.clave_posgrado_catalogo ? tituloPosgradoGuardado : '');
+const campoClave = ref(null);
 
 function notificarCambio(elemento) {
-    // La protección de cambios pendientes de la vista escucha «input» en el formulario.
     nextTick(() => elemento.value?.dispatchEvent(new Event('input', { bubbles: true })));
 }
 
-async function cargarTitulos() {
-    errorTitulos.value = '';
-    if (!usaSelectorTitulo.value || !tituloUltimoGrado.value) {
-        opcionesTitulo.value = [];
-        return;
-    }
-    const llave = `${nivelUltimoGrado.value}|${tituloUltimoGrado.value}`;
-    if (cacheTitulos.has(llave)) {
-        opcionesTitulo.value = cacheTitulos.get(llave);
-        return;
-    }
-    cargandoTitulos.value = true;
-    try {
-        const parametros = new URLSearchParams({ nivel: nivelUltimoGrado.value, area: tituloUltimoGrado.value });
-        const respuesta = await fetch(`${props.catalogo.url}?${parametros}`, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin'
-        });
-        if (!respuesta.ok) throw new Error(String(respuesta.status));
-        const datos = await respuesta.json();
-        if (!Array.isArray(datos?.titulos)) throw new Error('formato');
-        cacheTitulos.set(llave, datos.titulos);
-        if (llave === `${nivelUltimoGrado.value}|${tituloUltimoGrado.value}`) {
-            opcionesTitulo.value = datos.titulos;
-            const presente = datos.titulos.some(t => t.clave === claveTitulo.value);
-            tituloFueraDeVersion.value = Boolean(claveTitulo.value) && !presente
-                && claveTitulo.value === f.clave_posgrado_catalogo && enSeleccionGuardada();
-            // Una clave ajena al nivel y al área vigentes se descarta (el servidor también la rechaza), salvo la
-            // selección guardada sin cambios, que se conserva con un aviso (nunca se borra en silencio).
-            if (claveTitulo.value && !presente && !tituloFueraDeVersion.value) {
-                claveTitulo.value = '';
-                notificarCambio(campoClave);
-            }
-        }
-    } catch (e) {
-        opcionesTitulo.value = [];
-        errorTitulos.value = 'No fue posible cargar el catálogo de títulos. Puede elegir «No encuentro mi título» y escribirlo.';
-    } finally {
-        cargandoTitulos.value = false;
-    }
+async function buscarPosgrados(texto) {
+    const parametros = new URLSearchParams({ nivel: nivelUltimoGrado.value, area: tituloUltimoGrado.value, q: texto });
+    const respuesta = await fetch(`${props.catalogo.url}?${parametros}`, {
+        headers: { Accept: 'application/json' }, credentials: 'same-origin',
+    });
+    if (!respuesta.ok) throw new Error(String(respuesta.status));
+    return respuesta.json();
 }
 
-function seleccionarTitulo(clave) {
-    claveTitulo.value = clave;
-    tituloFueraDeVersion.value = false;
-    modoTitulo.value = 'catalogo';
+function seleccionarTitulo(opcion) {
+    claveTitulo.value = opcion.clave;
+    textoTitulo.value = opcion.titulo;
     notificarCambio(campoClave);
 }
 
-function capturarTituloManual() {
-    modoTitulo.value = 'manual';
-    notificarCambio(campoModo);
-    nextTick(() => campoManual.value?.focus());
-}
-
-function volverAlCatalogo() {
-    // El texto capturado se conserva (sin guardar) por si el solicitante regresa a la captura manual.
-    modoTitulo.value = 'catalogo';
-    notificarCambio(campoModo);
-}
-
 watch([nivelUltimoGrado, tituloUltimoGrado], () => {
-    // Cambiar nivel o área invalida la selección del catálogo (no el texto manual); al volver al nivel y al
-    // área guardados se recupera la selección guardada, para evitar recapturas innecesarias.
-    const anterior = claveTitulo.value;
-    claveTitulo.value = enSeleccionGuardada() ? f.clave_posgrado_catalogo : '';
-    tituloFueraDeVersion.value = false;
-    if (anterior !== claveTitulo.value) notificarCambio(campoClave);
-    cargarTitulos();
+    const seleccionGuardada = nivelUltimoGrado.value === f.nivel_ultimo_grado_guardado
+        && tituloUltimoGrado.value === f.titulo_ultimo_grado_guardado;
+    claveTitulo.value = seleccionGuardada ? f.clave_posgrado_catalogo ?? '' : '';
+    textoTitulo.value = claveTitulo.value ? tituloPosgradoGuardado : '';
+    notificarCambio(campoClave);
 });
-onMounted(cargarTitulos);
-/*
- * Formación de origen con el catálogo ANUIES de licenciaturas (mismo espacio de «Nombre del Título»; sin campos nuevos).
- * El navegador solo envía la clave (o el texto manual); el área, el nombre exacto y la versión los determina el servidor.
- */
-const licActivo = computed(() => props.catalogoLicenciaturas?.aplica === true && Boolean(props.catalogoLicenciaturas?.url));
-const licError = computed(() => props.catalogoLicenciaturas?.estado === 'error');
-const historicoOrigenOtro = !f.origen_titulo_origen && f.titulo_origen === 'Otro' && Boolean(f.titulo_origen_otro);
-const modoOrigen = ref(f.modo_titulo_origen || (f.origen_titulo_origen === 'manual' || historicoOrigenOtro ? 'manual' : 'catalogo'));
+
 const claveOrigen = ref(f.clave_licenciatura_catalogo_old ?? f.clave_licenciatura_catalogo ?? '');
-const textoOrigen = ref(
-    f.titulo_origen_texto_old
-    ?? (claveOrigen.value && claveOrigen.value === f.clave_licenciatura_catalogo ? (f.titulo_origen_especifico ?? '') : '')
-);
-const origenManual = ref(
-    f.titulo_origen_manual
-    ?? (f.origen_titulo_origen === 'manual' ? f.titulo_origen_especifico : (historicoOrigenOtro ? f.titulo_origen_otro : ''))
-    ?? ''
-);
+const textoOrigen = ref(claveOrigen.value === f.clave_licenciatura_catalogo ? tituloOrigenGuardado : '');
 // Filtro de búsqueda por área académica.
 const areaOrigenFiltro = ref(
     props.titulosPermitidos.length === 1
@@ -315,8 +111,6 @@ const areaOrigenFiltro = ref(
 );
 
 const campoClaveOrigen = ref(null);
-const campoModoOrigen = ref(null);
-const campoManualOrigen = ref(null);
 
 async function buscarLicenciaturas(texto) {
     const parametros = new URLSearchParams({ q: texto });
@@ -337,25 +131,8 @@ function cambiarAreaOrigen() {
 
 function elegirOrigen(opcion) {
     claveOrigen.value = opcion.clave;
-    textoOrigen.value = (
-        opcion.titulo_completo
-        ?? opcion.titulo
-        ?? opcion.nombre
-        ?? opcion.label
-        ?? ''
-    );
     textoOrigen.value = opcion.titulo;
-    modoOrigen.value = 'catalogo';
     notificarCambio(campoClaveOrigen);
-}
-function origenManualActivar() {
-    modoOrigen.value = 'manual';
-    notificarCambio(campoModoOrigen);
-    nextTick(() => campoManualOrigen.value?.focus());
-}
-function origenVolverAlCatalogo() {
-    modoOrigen.value = 'catalogo';
-    notificarCambio(campoModoOrigen);
 }
 
 /*
@@ -370,7 +147,7 @@ const cuentaConPosgrado = ref(
 );
 const campoPosgrado = ref(null);
 const muestraPosgrado = computed(() => !declaracion.value || cuentaConPosgrado.value);
-const nivelesUltimo = computed(() => declaracion.value ? niveles.filter(n => n !== 'Licenciatura') : niveles);
+
 function cambiarCasillaPosgrado(evento) {
     const guardado = f.cuenta_con_posgrado_guardado === true || Boolean(f.tiene_datos_posgrado)
         || Boolean(f.titulo_ultimo_grado_archivo) || Boolean(f.cedula_ultimo_grado_archivo);
@@ -416,120 +193,38 @@ function cambiarCasillaPosgrado(evento) {
                                 <option v-for="area in titulosOrigen"
                                         :key="area"
                                         :value="area"
-                                        :disabled="!tituloOrigenDisponible(area)">
+                                        :disabled="!titulosPermitidos.includes(area)">
                                     {{ area }}
                                 </option>
                             </select>
                         </div>
                     </div>
                 </div>
-                <p v-if="licError" class="aviso-catalogo-posgrados" role="status">
-                    El catálogo de licenciaturas no está disponible por el momento; capture su información como de costumbre.
-                </p>
-                <div v-if="licActivo" class="fila-titulos-origen">
+                <div class="fila-titulos-origen">
                     <div class="campo campo-selector-origen">
-                        <input ref="campoModoOrigen" type="hidden" name="modo_titulo_origen" :value="modoOrigen">
-                        <input ref="campoClaveOrigen" type="hidden" name="clave_licenciatura_catalogo" :value="modoOrigen === 'catalogo' ? claveOrigen : ''">
-                        <input type="hidden" name="titulo_origen_texto" :value="modoOrigen === 'catalogo' ? textoOrigen : ''">
-                        <div class="ug-encabezado-titulo">
-                            <label :for="modoOrigen === 'manual' ? 'titulo_origen_manual' : 'titulo_origen'">Nombre del Título</label>
-                            <button v-if="modoOrigen === 'manual' && !formacionBloqueada" type="button" class="ug-enlace"
-                                    @click="origenVolverAlCatalogo">Volver al catálogo</button>
-                        </div>
-                        <SelectorBuscable
-                            v-if="modoOrigen === 'catalogo'"
-                            id="titulo_origen"
-                            :key="areaOrigenFiltro"
-                            :model-value="claveOrigen"
-                            :texto-seleccionado="textoOrigen"
-                            placeholder="Seleccione o busque su título"
-                            :deshabilitado="formacionBloqueada"
-                            :buscar="buscarLicenciaturas"
-                            :minimo="catalogoLicenciaturas.minimo || 3"
-                            :ayuda-busqueda="`Escriba al menos ${catalogoLicenciaturas.minimo || 3} letras de su título (p. ej., «contaduría», «sistemas computacionales»).`"
-                            opcion-manual="No encuentro mi título"
-                            @elegido="elegirOrigen"
-                            @manual="origenManualActivar"
-                        />
-                        <input v-else id="titulo_origen_manual" ref="campoManualOrigen" type="text" name="titulo_origen_manual"
-                               class="ug-manual" v-model="origenManual" minlength="5" maxlength="200"
-                               :required="!formacionBloqueada" :disabled="formacionBloqueada"
-                               placeholder="Escriba el nombre completo de su título, como aparece en el documento">
-                    </div>
-                </div>
-                <div
-                    v-else
-                    class="fila-titulos-origen"
-                    :class="{
-                        'fila-titulos-origen--doble': mostrarTituloOrigenOtro
-                    }"
-                >
-                    <div class="campo campo-selector-origen">
-		    <label for="titulo_origen">
-                        Nombre del Título
-                    </label>
-
-			<select
-			    id="titulo_origen"
-			    name="titulo_origen"
-			    v-model="tituloOrigen"
-			    :disabled="formacionBloqueada || (esRefrendo && Boolean(formacion?.titulo_origen))"
-			    :required="!formacion?.titulo_origen"
-			>
-		        <option value="">Seleccione</option>
-
-		        <option
-		            v-for="titulo in titulosOrigenFiltrados"
-		            :key="titulo"
-		            :value="titulo"
-                            :disabled="!tituloOrigenDisponible(titulo)"
-		        >
-		            {{ titulo }}{{ !tituloOrigenDisponible(titulo) ? ' — No disponible' : '' }}
-		        </option>
-		    </select>
-                    </div>
-
-                    <div
-                        v-if="mostrarTituloOrigenOtro"
-                        class="campo campo-titulo-origen-otro"
-                    >
-                        <label for="titulo_origen_otro">
-                            Especifique el título de origen
-                            <span class="campo-obligatorio">*</span>
-                        </label>
-
-                        <input
-                            id="titulo_origen_otro"
-                            type="text"
-                            name="titulo_origen_otro"
-                            v-model.trim="tituloOrigenOtro"
-                            maxlength="200"
-                            :required="!formacionBloqueada && !(esRefrendo && Boolean(formacion?.titulo_origen))"
-                            :disabled="formacionBloqueada || (esRefrendo && Boolean(formacion?.titulo_origen))"
-                            placeholder="Ejemplo: Economía"
-                        >
+                        <label for="titulo_origen">Nombre del título</label>
+                        <template v-if="licActivo && !formacionBloqueada">
+                            <input ref="campoClaveOrigen" type="hidden" name="clave_licenciatura_catalogo" :value="claveOrigen">
+                            <SelectorBuscable
+                                id="titulo_origen"
+                                :key="areaOrigenFiltro"
+                                :model-value="claveOrigen"
+                                :texto-seleccionado="textoOrigen"
+                                placeholder="Busque su licenciatura"
+                                :buscar="buscarLicenciaturas"
+                                :minimo="catalogoLicenciaturas.minimo || 3"
+                                @elegido="elegirOrigen"
+                            />
+                        </template>
+                        <input v-else id="titulo_origen" class="ug-manual" :value="tituloOrigenGuardado" readonly>
+                        <small v-if="licError" role="status">No hay licenciaturas activas disponibles. Consulte a Coordinación.</small>
+                        <small v-else-if="licActivo && !formacionBloqueada && !claveOrigen && tituloOrigenGuardado">
+                            Título registrado: {{ tituloOrigenGuardado }}
+                        </small>
+                        <small v-if="licActivo && !formacionBloqueada">Si su título no aparece, consulte a Coordinación.</small>
                     </div>
                 </div>
 
-                <p class="mensaje-titulo-origen"
-                        role="status"
-                        aria-live="polite"
-                        :style="{
-                            marginTop: '8px',
-                            fontSize: '13px',
-                            color: (
-                                tituloActualIncompatible ||
-                                tituloHistoricoIncompatible ||
-                                tituloOrigen === 'Otro' ||
-                                !areaCertificacion
-                            ) ? '#a33' : '#326b48'
-                        }"
-                    >
-                        {{ mensajeTituloOrigen }}
-                    </p>
-
-
-                
 		<!-- DOCUMENTOS DE ORIGEN -->
 		<div class="documentos-vue documentos-anfeca">
 
@@ -648,7 +343,7 @@ function cambiarCasillaPosgrado(evento) {
             <section class="seccion mejora-columnas-97153">
                 <h2>Último Grado de Estudios</h2>
                 <p v-if="catalogoConError" class="aviso-catalogo-posgrados" role="status">
-                    El catálogo de títulos de posgrado no está disponible por el momento; capture su información como de costumbre.
+                    No hay posgrados activos disponibles. Consulte a Coordinación.
                 </p>
 
                 <!-- Declaración de posgrado: única incorporación visible autorizada. -->
@@ -671,7 +366,7 @@ function cambiarCasillaPosgrado(evento) {
 
                 <template v-if="muestraPosgrado">
                 <!-- Con el catálogo de posgrados activo: fila 1 Nivel | Área (50/50); fila 2 Nombre del título (100 %). -->
-                <div v-if="catalogoActivo" class="ug-catalogo">
+                <div class="ug-catalogo">
                     <div class="ug-fila-nivel-area">
                         <div class="ug-campo">
                             <label for="nivel_ultimo_grado">Nivel</label>
@@ -691,129 +386,28 @@ function cambiarCasillaPosgrado(evento) {
                         </div>
                     </div>
 
-                    <!-- Posgrado: selector del catálogo o captura manual en el mismo espacio. -->
-                    <div v-if="usaSelectorTitulo" class="ug-fila-titulo">
-                        <input ref="campoModo" type="hidden" name="modo_titulo_ultimo_grado" :value="modoTitulo">
-                        <input ref="campoClave" type="hidden" name="clave_posgrado_catalogo"
-                               :value="modoTitulo === 'catalogo' ? claveTitulo : ''">
-                        <div class="ug-encabezado-titulo">
-                            <label :for="modoTitulo === 'manual' ? 'titulo_ultimo_grado_manual' : 'clave_posgrado_selector'">
-                                Nombre del título <span class="campo-obligatorio">*</span>
-                            </label>
-                            <button v-if="modoTitulo === 'manual' && !formacionBloqueada" type="button" class="ug-enlace"
-                                    @click="volverAlCatalogo">Volver al catálogo</button>
-                        </div>
-                        <SelectorBuscable
-                            v-if="modoTitulo === 'catalogo'"
-                            id="clave_posgrado_selector"
-                            :model-value="claveTitulo"
-                            :opciones="opcionesTitulo"
-                            :texto-seleccionado="textoTituloGuardado"
-                            :placeholder="placeholderTitulo"
-                            :deshabilitado="formacionBloqueada || !tituloUltimoGrado"
-                            :cargando="cargandoTitulos"
-                            opcion-manual="No encuentro mi título"
-                            @update:model-value="seleccionarTitulo"
-                            @manual="capturarTituloManual"
-                        />
-                        <input v-else id="titulo_ultimo_grado_manual" ref="campoManual" type="text"
-                               name="titulo_ultimo_grado_manual" class="ug-manual" v-model="tituloManual"
-                               minlength="5" maxlength="200" :required="!formacionBloqueada" :disabled="formacionBloqueada"
-                               placeholder="Escriba el nombre completo de su título, como aparece en el documento">
-                        <small v-if="errorTitulos" class="ug-error" role="alert">{{ errorTitulos }}</small>
-                        <small v-if="tituloFueraDeVersion && modoTitulo === 'catalogo'" class="ug-aviso" role="status">
-                            Título registrado con la versión {{ f.version_catalogo_posgrados }} del catálogo; ya no figura en la versión vigente.
-                            Se conserva sin cambios; puede elegir otro si lo desea.
-                        </small>
-                    </div>
-
-                    <!-- Licenciatura: comportamiento actual (título libre solo con el área «Otro»). -->
-                    <div v-else-if="nivelUltimoGrado === 'Licenciatura' && mostrarTituloUltimoGradoOtro" class="ug-fila-titulo">
-                        <div class="ug-encabezado-titulo">
-                            <label for="titulo_ultimo_grado_otro">Especifique el último grado <span class="campo-obligatorio">*</span></label>
-                        </div>
-                        <input id="titulo_ultimo_grado_otro" type="text" name="titulo_ultimo_grado_otro" class="ug-manual"
-                               v-model.trim="tituloUltimoGradoOtro" maxlength="200"
-                               :required="!formacionBloqueada" :disabled="formacionBloqueada"
-                               placeholder="Ejemplo: Licenciatura en Economía">
+                    <div class="ug-fila-titulo">
+                        <label for="clave_posgrado_selector">Nombre del título <span class="campo-obligatorio">*</span></label>
+                        <template v-if="!formacionBloqueada && !catalogoConError && catalogo.url">
+                            <input ref="campoClave" type="hidden" name="clave_posgrado_catalogo" :value="claveTitulo">
+                            <SelectorBuscable
+                                id="clave_posgrado_selector"
+                                :key="`${nivelUltimoGrado}|${tituloUltimoGrado}`"
+                                :model-value="claveTitulo"
+                                :texto-seleccionado="textoTitulo"
+                                :placeholder="nivelUltimoGrado && tituloUltimoGrado ? 'Busque su título' : 'Seleccione primero el nivel y el área'"
+                                :deshabilitado="!nivelUltimoGrado || !tituloUltimoGrado"
+                                :buscar="buscarPosgrados"
+                                :minimo="3"
+                                @elegido="seleccionarTitulo"
+                            />
+                            <small v-if="!claveTitulo && tituloPosgradoGuardado">Título registrado: {{ tituloPosgradoGuardado }}</small>
+                            <small>Si su título no aparece, consulte a Coordinación.</small>
+                        </template>
+                        <input v-else id="clave_posgrado_selector" class="ug-manual" :value="tituloPosgradoGuardado" readonly>
                     </div>
                 </div>
 
-                <template v-else>
-		<div class="campo">
-		    <label for="nivel_ultimo_grado">
-		        Nivel
-		    </label>
-
-		    <select
-		        id="nivel_ultimo_grado"
-		        name="nivel_ultimo_grado"
-		        v-model="nivelUltimoGrado" :disabled="formacionBloqueada"
-		        required
-		    >
-		        <option value="">Seleccione</option>
-
-		        <option
-		            v-for="nivel in nivelesUltimo"
-		            :key="nivel"
-		            :value="nivel"
-		        >
-		            {{ nivel }}
-		        </option>
-		    </select>
-		</div>
-
-		<div
-    class="fila-titulos-origen fila-ultimo-grado"
-    :class="{
-        'fila-titulos-origen--doble': mostrarTituloUltimoGradoOtro
-    }"
->
-    <div class="campo campo-selector-origen">
-        <label for="titulo_ultimo_grado">
-            Nombre del Título o Grado
-        </label>
-
-        <select
-            id="titulo_ultimo_grado"
-            name="titulo_ultimo_grado"
-            v-model="tituloUltimoGrado"
-            :disabled="formacionBloqueada"
-            required
-        >
-            <option value="">Seleccione</option>
-
-            <option
-                v-for="titulo in titulosUltimoGrado"
-                :key="titulo"
-                :value="titulo"
-            >
-                {{ titulo }}
-            </option>
-        </select>
-    </div>
-
-    <div
-        v-if="mostrarTituloUltimoGradoOtro"
-        class="campo campo-titulo-origen-otro"
-    >
-        <label for="titulo_ultimo_grado_otro">
-            Especifique el último grado *
-        </label>
-
-        <input
-            id="titulo_ultimo_grado_otro"
-            type="text"
-            name="titulo_ultimo_grado_otro"
-            v-model.trim="tituloUltimoGradoOtro"
-            maxlength="200"
-            :required="!formacionBloqueada"
-            :disabled="formacionBloqueada"
-            placeholder="Ejemplo: Doctorado en Economía"
-        >
-    </div>
-</div>
-                </template>
                 <!-- DOCUMENTOS DEL ÚLTIMO GRADO -->
 		<div class="documentos-vue documentos-anfeca">
 		    <div class="campo campo-documento">

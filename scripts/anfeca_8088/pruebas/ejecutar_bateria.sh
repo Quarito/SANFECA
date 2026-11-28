@@ -35,16 +35,13 @@ print(json.dumps({k:[c,l[c]] for k,c in [('nacional','coord.nacional@example.tes
 
 echo "== 0. Esquema"; (cd "$COPIA" && "$PHP" artisan anfeca:verificar-esquema) | tee "$SALIDA/00_esquema.txt" | tail -1
 
-echo "== 1. Flujo completo (120 min, catálogos ANUIES apagados)"
-fijar SESSION_LIFETIME 120; fijar ANFECA_CATALOGO_LICENCIATURAS false; fijar ANFECA_CATALOGO_POSGRADOS false; fijar ANFECA_DECLARACION_POSGRADO false; limpiar
+echo "== 1. Flujo completo con estudios profesionales de prueba"
+fijar SESSION_LIFETIME 120; fijar ANFECA_DECLARACION_POSGRADO true; limpiar
+"$PSQL" -X -v ON_ERROR_STOP=1 -f "$DIR/estudios_sinteticos.sql" || exit 1
 ANFECA_COORDINACION="$COORD" ANFECA_LOG="$COPIA/storage/logs/laravel*.log" ANFECA_E2E_SALIDA="$SALIDA/01_e2e.json" \
     python3 "$DIR/e2e_8088.py" > "$SALIDA/01_e2e.txt" 2>&1; tail -1 "$SALIDA/01_e2e.txt"
 
-echo "== 2. Catálogos ANUIES (banderas de 8086)"
-fijar ANFECA_CATALOGO_LICENCIATURAS true; fijar ANFECA_CATALOGO_POSGRADOS true; fijar ANFECA_DECLARACION_POSGRADO true
-[ -n "${CATALOGO_LIC_VERSION:-}" ] && fijar ANFECA_CATALOGO_LICENCIATURAS_VERSION "$CATALOGO_LIC_VERSION"
-[ -n "${CATALOGO_POS_VERSION:-}" ] && fijar ANFECA_CATALOGO_POSGRADOS_VERSION "$CATALOGO_POS_VERSION"
-limpiar
+echo "== 2. Estudios profesionales en PostgreSQL"
 python3 "$DIR/e2e_catalogos_8088.py" > "$SALIDA/02_catalogos.txt" 2>&1; tail -1 "$SALIDA/02_catalogos.txt"
 
 echo "== 3. Domicilio y código postal (navegador)"

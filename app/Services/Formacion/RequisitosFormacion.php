@@ -133,6 +133,14 @@ class RequisitosFormacion
         return self::soloLicenciatura($formacion) ? self::CAMPOS_ORIGEN : [...self::CAMPOS_ORIGEN, ...self::CAMPOS_ULTIMO];
     }
 
+    public static function campoCompleto(?object $formacion, string $campo): bool
+    {
+        return filled($formacion?->{$campo}) || (
+            in_array($campo, ['titulo_origen', 'titulo_ultimo_grado'], true)
+            && filled($formacion?->{"{$campo}_especifico"})
+        );
+    }
+
     public static function documentos(mixed $formacion): array
     {
         return self::soloLicenciatura($formacion) ? self::DOCUMENTOS_ORIGEN : [...self::DOCUMENTOS_ORIGEN, ...self::DOCUMENTOS_ULTIMO];

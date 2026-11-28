@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pruebas de aceptación de extremo a extremo por HTTP del ambiente 8088 (36 tablas oficiales).
+Pruebas de aceptación de extremo a extremo por HTTP del ambiente 8088 (37 tablas físicas).
 
 Uso (solo contra la instancia AISLADA del 8088 con base limpia y catálogos cargados):
   ANFECA_URL=http://127.0.0.1:8088 PGHOST=127.0.0.1 PGPORT=5488 PGDATABASE=certificacion_anfeca \
@@ -105,18 +105,48 @@ def registrar(c, curp, correo, clave, telefono_particular='5511112222'):
     }, desde='/registro/datos-personales')
 
 
+def clave_estudio(nombre, nivel):
+    identificador = uno("select e.espr_id_estudio_profesional from estudio_profesional e join nivel_profesional n on "
+                        "n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional where e.espr_nombre=%s "
+                        "and n.nipr_nivel_profesional=%s and e.espr_estado='ACT'", nombre, nivel)
+    if identificador is None:
+        raise RuntimeError('Faltan los datos ficticios de estudios_sinteticos.sql en el laboratorio.')
+    return 'EP-' + identificador
+
+
 def flujo_formacion(c, persona, institucion, solicitud, sufijo, refrendo=False):
     afiliacion = uno('select inst_numero_afiliacion from institucion where inst_id_institucion = %s', institucion)
+    lic = clave_estudio('Licenciatura Ficticia en Administración', 'Licenciatura')
+    mae = clave_estudio('Maestría Ficticia en Dirección de Empresas', 'Maestría')
     datos = {'nivel_origen': 'Licenciatura', 'nivel_ultimo_grado': 'Maestría', 'titulo_ultimo_grado': 'Administración',
-             'numero_afiliacion': afiliacion}
-    if not refrendo or not uno("select 1 from persona_estudio_profesional p join estudio_profesional e on e.espr_id_estudio_profesional = p.pees_id_estuido_profesional "
-                               "where p.pees_id_persona = %s and substr(e.espr_estado,3,1) = 'L'", persona):
-        datos['titulo_origen'] = 'Administración'
+             'numero_afiliacion': afiliacion, 'cuenta_con_posgrado': '1', 'clave_posgrado_catalogo': mae}
+    tiene_origen = uno("select 1 from persona_estudio_profesional p join estudio_profesional e on "
+                       "e.espr_id_estudio_profesional = p.pees_id_estuido_profesional join nivel_profesional n on "
+                       "n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional "
+                       "where p.pees_id_persona=%s and n.nipr_nivel_profesional='Licenciatura' limit 1", persona)
     archivos = {'titulo_ultimo_grado_archivo': pdf('titulo_maestria_' + sufijo), 'cedula_ultimo_grado_archivo': png('cedula_maestria_' + sufijo)}
-    if 'titulo_origen' in datos:
+    if not refrendo or not tiene_origen:
+        datos['clave_licenciatura_catalogo'] = lic
         archivos.update({'titulo_origen_archivo': pdf('titulo_lic_' + sufijo), 'cedula_origen_archivo': pdf('cedula_lic_' + sufijo)})
     r = c.post('/registro/formacion-academica', datos, archivos, desde='/registro/formacion-academica')
     guardada = r.status_code == 302 and r.headers.get('Location', '').endswith('/registro/formacion-academica')
+    if refrendo:
+        def origen_registrado():
+            return sql("select p.pees_id_estuido_profesional,p.pees_url_titulo,p.pees_url_cedula "
+                       "from persona_estudio_profesional p join estudio_profesional e "
+                       "on e.espr_id_estudio_profesional=p.pees_id_estuido_profesional join nivel_profesional n "
+                       "on n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional "
+                       "where p.pees_id_persona=%s and n.nipr_nivel_profesional='Licenciatura'", persona)
+        antes = origen_registrado()
+        datos.pop('clave_licenciatura_catalogo', None)
+        otra = clave_estudio('Licenciatura Ficticia en Administración Pública', 'Licenciatura')
+        rechazado = c.post('/registro/formacion-academica', dict(datos, clave_licenciatura_catalogo=otra),
+                           desde='/registro/formacion-academica', json_=True)
+        conservado = c.post('/registro/formacion-academica', datos, desde='/registro/formacion-academica', json_=True)
+        prueba(8, 'Refrendo: protege el ID y los archivos de la licenciatura previamente registrada',
+               len(antes) == 1 and all(antes[0]) and rechazado.status_code == 422
+               and 'clave_licenciatura_catalogo' in rechazado.json().get('errors', {})
+               and conservado.status_code == 302 and origen_registrado() == antes)
     r2 = c.post('/registro/formacion-academica/autorizar', {'confirmacion_formacion': '1'}, desde='/registro/formacion-academica')
     autorizada = r2.status_code == 302 and '/registro/documentos-probatorios' in r2.headers.get('Location', '')
     fa = uno("select count(*) from estado_solicitud where esso_id_solicitud = %s and esso_siglas = 'FA'", solicitud)
@@ -412,7 +442,7 @@ def principal():
                and docu.headers.get('Content-Type', '').startswith('image/png'), f'folios={list(folios)}')
         ind = nac.get('/coordinacion/api/indicadores', headers={'Accept': 'application/json'})
         seg = nac.get('/coordinacion/api/seguimiento', headers={'Accept': 'application/json'})
-        prueba(16, 'Dashboard (indicadores) y seguimiento de registros responden con datos de las 36 tablas',
+        prueba(16, 'Dashboard (indicadores) y seguimiento de registros responden con datos de las 37 tablas',
                ind.ok and seg.ok and 'tarjetas' in ind.json(), f'indicadores={ind.status_code} seguimiento={seg.status_code}')
         z7 = Cliente()
         z7.post('/login', {'email': COORDINACION['zona7'][0], 'password': COORDINACION['zona7'][1]}, desde='/login')

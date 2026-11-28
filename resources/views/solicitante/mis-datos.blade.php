@@ -226,7 +226,11 @@
     </div>
 @endif
 
-	@if($errors->any())
+	@if(session('error'))
+    <div class="mensaje-error" role="alert">{{ session('error') }}</div>
+@endif
+
+    @if($errors->any())
     <div class="mensaje-error" role="alert">
         <strong>No fue posible guardar los cambios:</strong>
         <ul>

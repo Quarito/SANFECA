@@ -135,7 +135,7 @@ class SeguimientoRegistros
 
         // Requisitos centralizados (RequisitosFormacion): con «solo licenciatura» no se exigen datos ni documentos del último grado.
         $formacionCompleta = $formacion !== null
-            && collect(\App\Services\Formacion\RequisitosFormacion::campos($formacion))->every(fn ($c) => filled(trim((string) ($formacion->{$c} ?? ''))))
+            && collect(\App\Services\Formacion\RequisitosFormacion::campos($formacion))->every(fn ($c) => \App\Services\Formacion\RequisitosFormacion::campoCompleto($formacion, $c))
             && collect(\App\Services\Formacion\RequisitosFormacion::documentos($formacion))->every(fn ($c) => $existe($formacion, $c));
 
         $etapas = [

@@ -101,28 +101,53 @@ def principal():
     prueba(12, 'Envío y acuse PDF', acuse.status_code == 200 and acuse.content.startswith(b'%PDF')
            and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='EN'", sol) == '1')
 
+    for nivel, nombre in (
+        ('Especialidad', 'Especialidad Ficticia en Gestión Organizacional'),
+        ('Doctorado', 'Doctorado Ficticio en Administración Estratégica'),
+    ):
+        cliente_nivel = Cliente()
+        persona_nivel, solicitud_nivel = preparar(cliente_nivel, nivel.lower() + sufijo, 'Administración')
+        datos_nivel = dict(captura, nivel_ultimo_grado=nivel, clave_posgrado_catalogo=ep(nombre, nivel))
+        cliente_nivel.post('/registro/formacion-academica', datos_nivel, archivos, desde='/registro/formacion-academica')
+        autorizacion = cliente_nivel.post('/registro/formacion-academica/autorizar', {'confirmacion_formacion': '1'},
+                                          desde='/registro/formacion-academica')
+        prueba(9, f'{nivel}: selección por ID, recuperación y autorización con documentos',
+               estudios(persona_nivel) == [[lic, 'Licenciatura', 'ACT'], [nombre, nivel, 'ACT']]
+               and formacion_pantalla(cliente_nivel).get('clave_posgrado_catalogo') == datos_nivel['clave_posgrado_catalogo']
+               and '/registro/documentos-probatorios' in autorizacion.headers.get('Location', '')
+               and uno("select count(*) from estado_solicitud where esso_id_solicitud=%s and esso_siglas='FA'", solicitud_nivel) == '1')
+
     c1 = Cliente()
     persona1, sol1 = preparar(c1, 'e1' + sufijo, 'Contaduría Pública')
-    r = c1.post('/registro/formacion-academica', {
-        'nivel_origen': 'Licenciatura', 'modo_titulo_origen': 'manual', 'titulo_origen_manual': 'Licenciatura Ficticia en Contaduría y Finanzas',
-        'cuenta_con_posgrado': '0', 'institucion_afiliada_id': inst,
-    }, {'titulo_origen_archivo': pdf('t1'), 'cedula_origen_archivo': pdf('c1')}, desde='/registro/formacion-academica')
+    solo_licenciatura = {'nivel_origen': 'Licenciatura', 'cuenta_con_posgrado': '0', 'institucion_afiliada_id': inst}
+    archivos_origen = {'titulo_origen_archivo': pdf('t1'), 'cedula_origen_archivo': pdf('c1')}
+    r = c1.post('/registro/formacion-academica', dict(solo_licenciatura, modo_titulo_origen='manual',
+                titulo_origen_manual='Licenciatura Ficticia en Contaduría y Finanzas'), archivos_origen,
+                desde='/registro/formacion-academica', json_=True)
+    prueba(9, 'La captura manual no puede crear programas ni asociar estudios', r.status_code == 422
+           and estudios(persona1) == [] and 'titulo_origen_manual' in r.json().get('errors', {}))
+    r = c1.post('/registro/formacion-academica', dict(solo_licenciatura,
+                clave_licenciatura_catalogo=ep('Licenciatura Ficticia sin Área Asignada', 'Licenciatura')),
+                archivos_origen, desde='/registro/formacion-academica')
     a = c1.post('/registro/formacion-academica/autorizar', {'confirmacion_formacion': '1'}, desde='/registro/formacion-academica')
     est1 = estudios(persona1)
     f1 = formacion_pantalla(c1)
-    prueba(9, 'Catálogos activos · escenario 1 (solo licenciatura, captura manual): MCL, sin último grado, autorizada con 2 documentos',
-           est1 == [['Licenciatura Ficticia en Contaduría y Finanzas', 'Licenciatura', 'MCL']] and f1.get('cuenta_con_posgrado') == '0'
-           and f1.get('origen_titulo_origen') == 'manual' and '/registro/documentos-probatorios' in a.headers.get('Location', ''),
+    prueba(9, 'Solo licenciatura sin área asignada: conserva el ID, autoriza con dos documentos y no cambia la clasificación',
+           est1 == [['Licenciatura Ficticia sin Área Asignada', 'Licenciatura', 'ACT']] and f1.get('cuenta_con_posgrado') == '0'
+           and f1.get('origen_titulo_origen') == 'catalogo' and '/registro/documentos-probatorios' in a.headers.get('Location', ''),
            f'{est1} {a.headers.get("Location")}')
 
     c3 = Cliente()
     persona3, sol3 = preparar(c3, 'e3' + sufijo, 'Disciplinas vinculadas al ámbito económico-administrativo')
     r = c3.post('/registro/formacion-academica', {
-        'nivel_origen': 'Licenciatura', 'modo_titulo_origen': 'manual', 'titulo_origen_manual': 'Licenciatura Ficticia en Economía',
+        'nivel_origen': 'Licenciatura', 'clave_licenciatura_catalogo': ep('Licenciatura Ficticia en Economía Aplicada', 'Licenciatura'),
         'cuenta_con_posgrado': '0', 'institucion_afiliada_id': inst,
     }, {'titulo_origen_archivo': pdf('t1'), 'cedula_origen_archivo': pdf('c1')}, desde='/registro/formacion-academica')
     prueba(9, 'Área que exige posgrado: se rechaza «solo licenciatura» y no se guarda nada', r.status_code == 302 and estudios(persona3) == []
            and uno('select count(*) from solicitud_documento where socu_id_solicitud = %s', sol3) == '0')
+
+    prueba(9, 'El catálogo permanece idéntico después de solicitudes válidas y manipuladas',
+           uno("select count(*) || '/' || md5(string_agg(t::text, ',' order by t::text)) from estudio_profesional t") == programas_antes)
 
     ok = all(x[2] for x in resultados)
     print(f'\nResultado: {sum(1 for x in resultados if x[2])}/{len(resultados)} verificaciones aprobadas.')
