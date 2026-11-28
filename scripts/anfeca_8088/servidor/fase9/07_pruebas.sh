@@ -51,13 +51,14 @@ if [[ "$PARTE" == *B* ]]; then
     [ "$(leer "select count(*) from pg_database where datname = '$BD_PRUEBAS'" "$ROL_APP" postgres)" = 0 ] \
         || alto "$BD_PRUEBAS ya existe: use otro nombre (BD_PRUEBAS=…); no se reutiliza ni se borra."
     admin_psql -v ON_ERROR_STOP=1 -c "create database $BD_PRUEBAS owner $ROL_APP" || alto "No se creó $BD_PRUEBAS."
-    "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PREPARACION/database/sql/oficial/anfeca_modelo_36_tablas_vigente.sql"
+    # Estructura REAL de 8088 (pg_dump 18.6) y sus catálogos exportados: referencia estructural vigente.
+    for f in esquema catalogos; do
+        "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PREPARACION/database/modelo_actual_8088/$f.sql" > /dev/null || alto "No se restauró $f.sql."
+    done
     paso "B2 · Copia de prueba $PRUEBAS (servida solo en 127.0.0.1:8189)"
     [ -e "$PRUEBAS" ] && alto "$PRUEBAS ya existe."
     rsync -a --exclude .git --exclude node_modules --exclude storage "$PREPARACION/" "$PRUEBAS/"
     mkdir -p "$PRUEBAS/storage/framework/"{cache/data,sessions,views} "$PRUEBAS/storage/logs" "$PRUEBAS/storage/app/private/catalogos"
-    cp "$PRUEBAS/tests/fixtures/catalogos/licenciaturas_ficticio.json" "$PRUEBAS/storage/app/private/catalogos/licenciaturas_anuies.json"
-    cp "$PRUEBAS/tests/fixtures/catalogos/posgrados_ficticio.json" "$PRUEBAS/storage/app/private/catalogos/posgrados_anuies_2025.json"
     sed -e "s/^APP_ENV=.*/APP_ENV=local/" -e "s/^APP_DEBUG=.*/APP_DEBUG=false/" -e "s#^APP_URL=.*#APP_URL=http://127.0.0.1:8189#" \
         -e "s/^DB_DATABASE=.*/DB_DATABASE=$BD_PRUEBAS/" -e "s/^LOG_CHANNEL=.*/LOG_CHANNEL=single/" -e "s/^MAIL_MAILER=.*/MAIL_MAILER=log/" \
         -e "/^ANFECA_CATALOGO_.*_RUTA=/d" -e "/^ANFECA_CATALOGO_.*_SHA256=/d" "$PREPARACION/.env" > "$PRUEBAS/.env"; chmod 600 "$PRUEBAS/.env"
@@ -66,6 +67,8 @@ if [[ "$PARTE" == *B* ]]; then
     paso "B3 · Datos de prueba: SEPOMEX, catálogos, datos ficticios y coordinación ficticia"
     (cd "$PRUEBAS" && "$PHP" -d memory_limit=1024M artisan anfeca:sepomex "$SEPOMEX" --aplicar --base="$BD_PRUEBAS" --sha256="$SEPOMEX_SHA256" | grep -E 'nuev|segundos|memoria' \
         && "$PHP" artisan anfeca:catalogos --convocatoria-anio="$(date +%Y)" && "$PHP" artisan anfeca:laboratorio) || alto "Preparación de datos de prueba fallida."
+    # Programas académicos SINTÉTICOS en ESTUDIO_PROFESIONAL (la fuente única; sin JSON ANUIES), solo en la base de prueba.
+    "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PRUEBAS/scripts/anfeca_8088/pruebas/estudios_sinteticos.sql" || alto "No se cargaron los programas sintéticos."
     CRED="$SALIDA/credenciales_ficticias.txt"; install -m 600 /dev/null "$CRED"
     for c in "coord.nacional@example.test coordinador_nacional - FICN800101HDFCRD01" "coord.zona7@example.test coordinador_zona 7 FICZ800101HDFCRD07" \
              "coord.zona6@example.test coordinador_zona 6 FICZ800101HDFCRD06"; do
@@ -78,7 +81,7 @@ if [[ "$PARTE" == *B* ]]; then
     echo $! > "$SALIDA/php_s.pid"; popd >/dev/null
     sleep 2
     COPIA="$PRUEBAS" URL=http://127.0.0.1:8189 PHP="$PHP" PSQL="$PG_BIN/psql" PGDATABASE="$BD_PRUEBAS" PGUSER="$ROL_APP" CREDENCIALES="$CRED" \
-        SALIDA="$SALIDA/bateria" CATALOGO_LIC_VERSION=FICTICIO-LIC-1 CATALOGO_POS_VERSION=FICTICIO-1 \
+        SALIDA="$SALIDA/bateria" \
         bash "$PRUEBAS/scripts/anfeca_8088/pruebas/ejecutar_bateria.sh"
     pkill -P "$(cat "$SALIDA/php_s.pid")" 2>/dev/null; kill "$(cat "$SALIDA/php_s.pid")" 2>/dev/null
     echo "La copia $PRUEBAS y la base $BD_PRUEBAS se conservan como evidencia; retirarlas requiere autorización."

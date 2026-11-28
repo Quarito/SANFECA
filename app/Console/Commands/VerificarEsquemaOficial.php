@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class VerificarEsquemaOficial extends Command
 {
-    protected $signature = 'anfeca:verificar-esquema {--json : Salida JSON}';
+    protected $signature = 'anfeca:verificar-esquema {--json : Salida JSON} {--referencia=fisica : fisica (base real de 8088, vigente) o pdm (PowerDesigner, histórica)}';
 
     protected $description = 'Compara la base con la referencia vigente de 36 tablas: SQL oficial + correcciones autorizadas (solo lectura).';
 
@@ -33,12 +33,14 @@ class VerificarEsquemaOficial extends Command
     public function handle(): int
     {
         require_once base_path('scripts/anfeca_8088/ModeloOficial.php');
-        $ruta = (string) config('anfeca_8088.sql_oficial');
+        require_once base_path('scripts/anfeca_8088/ModeloFisico.php');
+        $fisica = $this->option('referencia') !== 'pdm';
+        $ruta = (string) config($fisica ? 'anfeca_8088.esquema_referencia' : 'anfeca_8088.sql_oficial');
         try {
             if (!is_file($ruta) || !is_readable($ruta)) {
                 throw new \RuntimeException("No se puede leer {$ruta}.");
             }
-            $modelo = \ModeloOficial::leer($ruta);
+            $modelo = $fisica ? \ModeloFisico::leer($ruta) : \ModeloOficial::leer($ruta);
             if (count($modelo['tablas']) === 0) {
                 throw new \RuntimeException("{$ruta} no contiene tablas.");
             }
@@ -109,7 +111,7 @@ class VerificarEsquemaOficial extends Command
         foreach ($modelo['fks'] as $fk) {
             $f = $fksBd->get($fk['nombre']);
             if (!$f || $f->tabla !== $fk['tabla'] || $f->columna !== $fk['columna'] || $f->referencia !== $fk['referencia']
-                || $f->columna_referencia !== $fk['columna_referencia'] || $f->confupdtype !== 'r' || $f->confdeltype !== 'r') {
+                || $f->columna_referencia !== $fk['columna_referencia'] || $f->confupdtype !== ($fk['al_actualizar'] ?? 'r') || $f->confdeltype !== ($fk['al_eliminar'] ?? 'r')) {
                 $dif[] = "FK {$fk['nombre']} ausente o distinta";
             }
         }
@@ -145,6 +147,7 @@ class VerificarEsquemaOficial extends Command
         $secuencias = (int) DB::selectOne("select count(*) as n from pg_sequences where schemaname = 'public'")->n;
 
         $resumen = [
+            'referencia' => $fisica ? 'física (base real de 8088)' : 'PowerDesigner (histórica)',
             'sql_oficial' => basename($ruta),
             'sha256' => hash_file('sha256', $ruta),
             'base' => DB::selectOne('select current_database() as b')->b,
@@ -162,11 +165,11 @@ class VerificarEsquemaOficial extends Command
         if ($this->option('json')) {
             $this->line(json_encode($resumen, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         } else {
-            $this->info("SQL oficial {$resumen['sql_oficial']} (sha256 {$resumen['sha256']}) contra la base {$resumen['base']} "
+            $this->info("Referencia {$resumen['referencia']}: {$resumen['sql_oficial']} (sha256 {$resumen['sha256']}) contra la base {$resumen['base']} "
                 ."({$resumen['servidor']->h}:{$resumen['servidor']->p}, PostgreSQL {$resumen['servidor']->v}).");
             $this->line("Tablas {$resumen['tablas']['fisicas']}/{$resumen['tablas']['oficial']} · atributos {$resumen['atributos']['fisicos']}/{$columnas} · FK {$resumen['fk']['fisicas']}/{$resumen['fk']['oficial']}"
                 ." · índices {$resumen['indices']['fisicos']} ({$resumen['indices']['oficial_explicitos']} explícitos + {$resumen['indices']['de_pk']} de PK) · secuencias {$secuencias}");
-            $dif ? $this->error(count($dif).' diferencias:') : $this->info('Sin diferencias: el esquema físico coincide exactamente con el SQL oficial (referencia vigente con correcciones autorizadas).');
+            $dif ? $this->error(count($dif).' diferencias:') : $this->info('Sin diferencias: el esquema físico coincide exactamente con la referencia.');
             foreach ($dif as $d) {
                 $this->line(" - {$d}");
             }

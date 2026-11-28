@@ -1,5 +1,10 @@
 # Correcciones autorizadas al modelo oficial de 36 tablas
 
+> **Actualización (28/11/2026):** la referencia ESTRUCTURAL vigente es la base real de 8088
+> (`database/modelo_actual_8088/esquema.sql`, 37 tablas). `anfeca:verificar-esquema` la usa por omisión; este
+> modelo de 36 tablas (con C-01) queda como **referencia histórica** (`--referencia=pdm`). Las ampliaciones físicas
+> se clasifican en `docs/anfeca/AMPLIACIONES_MODELO.md`. La única corrección **formalmente autorizada** sigue siendo C-01.
+
 | Archivo | Papel | SHA-256 |
 |---|---|---|
 | `anfeca_modelo_powerdesigner_certificacion_anfeca_sin_esquema.sql` | Export original de PowerDesigner. **No se modifica** (trazabilidad). | `5798ce839af01339018536155ab17698c7cb953c7f150e2b9c6b268aab978285` |

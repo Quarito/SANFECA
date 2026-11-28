@@ -14,6 +14,9 @@
 return [
 
     // Archivo aprobado y su huella. anfeca:verificar-esquema compara la base contra este archivo.
+    // Referencia ESTRUCTURAL vigente: la base real de 8088 exportada con pg_dump (37 tablas). El modelo PowerDesigner
+    // de 36 tablas (con la corrección C-01) se conserva como referencia histórica: anfeca:verificar-esquema --referencia=pdm
+    'esquema_referencia' => database_path('modelo_actual_8088/esquema.sql'),
     'sql_oficial' => database_path('sql/oficial/anfeca_modelo_36_tablas_vigente.sql'),
 
     // Disco y carpeta de los expedientes. Ruta de cada archivo: {carpeta}/{SOLI_ID}/{SOCU_ID}.{ext}
