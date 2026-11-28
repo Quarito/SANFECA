@@ -9,6 +9,14 @@ sys.path.insert(0, os.path.dirname(__file__))
 from e2e_8088 import Cliente, curp_ficticia, pdf, png, prueba, registrar, resultados, sql, uno, flujo_documentos
 
 
+def tipo_id(d):
+    return uno("select tipa_id_tipo_personal_academico from tipo_personal_academico where tipa_descripcion = %s and tipa_estado", d)
+
+
+def area_id(d):
+    return uno("select area_id_area_certificacion from area_certificacion where area_descripcion = %s", d)
+
+
 def formacion_pantalla(c):
     t = c.get('/registro/formacion-academica', seguir=True).text
     m = re.search(r'data-formacion="([^"]+)"', t)
@@ -20,8 +28,8 @@ def preparar(c, sufijo, area):
     registrar(c, curp, f'catalogo.{sufijo}@example.test', 'ClaveFicticia#2026')
     persona = uno('select pers_id_persona from persona where pers_curp = %s', curp)
     c.post('/mis-datos/autorizar', {'confirmacion_datos': '1'}, desde='/mis-datos')
-    c.post('/registro/certificacion', {'certificacion': 'CACECA', 'tipo_personal': 'Profesoras y profesores de Asignatura de Educación Superior',
-                                       'area_certificacion': area}, desde='/registro/certificacion')
+    c.post('/registro/certificacion', {'certificacion': 'CACECA', 'tipo_personal': tipo_id('Profesoras y profesores de Asignatura de Educación Superior (PAES) 20 horas'),
+                                       'area_certificacion': area_id(area) or area}, desde='/registro/certificacion')
     return persona, uno('select soli_id_solicitud from solicitud where soli_id_persona = %s', persona)
 
 
@@ -138,7 +146,7 @@ def principal():
            f'{est1} {a.headers.get("Location")}')
 
     c3 = Cliente()
-    persona3, sol3 = preparar(c3, 'e3' + sufijo, 'Disciplinas vinculadas al ámbito económico-administrativo')
+    persona3, sol3 = preparar(c3, 'e3' + sufijo, 'Otras Disciplinas Vinculadas al Ámbito Económico Administrativo')
     r = c3.post('/registro/formacion-academica', {
         'nivel_origen': 'Licenciatura', 'clave_licenciatura_catalogo': ep('Licenciatura Ficticia en Economía Aplicada', 'Licenciatura'),
         'cuenta_con_posgrado': '0', 'institucion_afiliada_id': inst,

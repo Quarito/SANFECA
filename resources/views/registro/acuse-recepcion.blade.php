@@ -377,7 +377,7 @@ body {
 </td>
 <td>
     <div class="etiqueta">Área de certificación</div>
-    <div class="valor">{{ $solicitud->area_certificacion ?? 'No registrada' }}</div>
+    <div class="valor">{{ $solicitud->area_descripcion ?? $solicitud->area_certificacion ?? 'No registrada' }}</div>
 </td>
 </tr>
 </table>

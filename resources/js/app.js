@@ -44,6 +44,9 @@ if (contenedorCertificacion) {
     createApp(SeleccionCertificacion, {
     seleccion,
     antecedentes,
+    // Catálogos de PostgreSQL (id y descripción exactos): tipo_personal_academico activos y area_certificacion.
+    tiposPersonal: JSON.parse(contenedorCertificacion.dataset.tiposPersonal || '[]'),
+    areasCertificacion: JSON.parse(contenedorCertificacion.dataset.areasCertificacion || '[]'),
     numeroCertificadoInicial:
         contenedorCertificacion.dataset.numeroCertificadoAnterior || ''
 }).mount(contenedorCertificacion);

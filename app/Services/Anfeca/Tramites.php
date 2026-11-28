@@ -41,6 +41,7 @@ final class Tramites
                 's.soli_id_solicitud as id', 'u.usua_id_usuario as user_id', 's.soli_id_persona as persona_id',
                 's.soli_folio_solicitud as folio', 'tc.tico_siglas as certificacion',
                 'a.area_descripcion as area_certificacion', 'tp.tipa_descripcion as tipo_personal',
+                's.soli_id_area_certificacion as area_id', 's.soli_id_tipo_personal_academico as tipo_personal_id',
                 's.soli_numero_certificado as numero_certificado', 's.soli_art13', 's.soli_art14',
                 'ar.arce_subindice as inciso', 's.soli_fecha_registro_solicitud as fecha_registro',
             ])
@@ -92,8 +93,11 @@ final class Tramites
             'estado' => $f->enviada_en ? 'enviado' : 'borrador',
             'fecha_envio' => $this->momento($f->enviada_en),
             'created_at' => $this->momento($f->creada_en) ?? $this->momento($f->fecha_registro),
-            'tipo_personal' => $f->tipo_personal,
+            'tipo_personal' => $f->tipo_personal,                                     // descripción real de la base
+            'tipo_personal_id' => (int) $f->tipo_personal_id,
             'area_certificacion' => Catalogo::areaInterna($f->area_certificacion),   // nombre interno de las reglas
+            'area_certificacion_id' => (int) $f->area_id,
+            'area_descripcion' => $f->area_certificacion,                             // descripción real de la base
             'compromiso_aceptado' => $f->compromiso_en !== null,
             'compromiso_aceptado_en' => $this->momento($f->compromiso_en),
             'numero_certificado' => $f->numero_certificado,
@@ -142,14 +146,14 @@ final class Tramites
     }
 
     /** Nueva solicitud en borrador (folio = id). */
-    public function crear(int $persona, string $certificacion, string $tipoPersonal, string $area, ?string $folioHistorico): int
+    public function crear(int $persona, string $certificacion, int $tipoPersonalId, int $areaId, ?string $folioHistorico): int
     {
         $id = (int) DB::selectOne("select nextval(pg_get_serial_sequence('solicitud', 'soli_id_solicitud')) as id")->id;
         DB::table('solicitud')->insert([
             'soli_id_solicitud' => $id,
             'soli_id_persona' => $persona,
-            'soli_id_area_certificacion' => $this->idArea($area),
-            'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
+            'soli_id_area_certificacion' => $this->idArea($areaId),
+            'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonalId),
             'soli_id_convocatoria' => Catalogo::convocatoria($certificacion),
             'soli_id_articulo' => null,
             'soli_numero_certificado' => $folioHistorico,
@@ -163,11 +167,11 @@ final class Tramites
         return $id;
     }
 
-    public function actualizarSeleccion(int $solicitud, string $tipoPersonal, string $area): void
+    public function actualizarSeleccion(int $solicitud, int $tipoPersonalId, int $areaId): void
     {
         DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->update([
-            'soli_id_area_certificacion' => $this->idArea($area),
-            'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
+            'soli_id_area_certificacion' => $this->idArea($areaId),
+            'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonalId),
         ]);
     }
 
@@ -183,13 +187,15 @@ final class Tramites
         }
     }
 
-    private function idArea(string $area): int
+    /** Id real de AREA_CERTIFICACION (se comprueba que exista). */
+    private function idArea(int $id): int
     {
-        return Catalogo::area($area) ?? throw \Illuminate\Validation\ValidationException::withMessages(['area_certificacion' => 'Seleccione un área de certificación válida.']);
+        return Catalogo::areaPorId($id) !== null ? $id : throw \Illuminate\Validation\ValidationException::withMessages(['area_certificacion' => 'Seleccione un área de certificación válida.']);
     }
 
-    private function idTipoPersonal(string $tipo): int
+    /** Id real de TIPO_PERSONAL_ACADEMICO activo (se comprueba que exista y esté activo). */
+    private function idTipoPersonal(int $id): int
     {
-        return Catalogo::tipoPersonal($tipo) ?? throw \Illuminate\Validation\ValidationException::withMessages(['tipo_personal' => 'Seleccione un tipo de personal académico válido.']);
+        return Catalogo::tipoPersonalActivoPorId($id) !== null ? $id : throw \Illuminate\Validation\ValidationException::withMessages(['tipo_personal' => 'Seleccione un tipo de personal académico válido.']);
     }
 }

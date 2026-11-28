@@ -110,8 +110,8 @@ async function pantalla(p, nombre, ruta, { identidad = true, extra = null, esper
     prueba('Autorización de datos personales lleva a Certificación', p.url().endsWith('/registro/certificacion'), p.url());
     await pantalla(p, 'Certificación', '/registro/certificacion');
     await pantalla(p, 'Refrendo (sin certificado validado)', '/registro/refrendo');
-    const sel = await enviarFormulario(p, '/registro/certificacion', { certificacion: 'ANFECA', tipo_personal: 'Profesoras y profesores de Tiempo Completo',
-        area_certificacion: 'Administración', numero_certificado_anterior: '' });
+    const sel = await enviarFormulario(p, '/registro/certificacion', { certificacion: 'ANFECA', tipo_personal: await p.$eval('#tipo_personal option:nth-child(2)', (o) => o.value),
+        area_certificacion: await p.$eval('#area_certificacion option:nth-child(3)', (o) => o.value), numero_certificado_anterior: '' });
     prueba('Selección de certificación de primera vez', sel.status() === 302, `HTTP ${sel.status()} → ${sel.headers().location || ''}`);
     await pantalla(p, 'Formación académica', '/registro/formacion-academica', { esperaVue: '#numero_afiliacion, [name=numero_afiliacion]',
         extra: async (q) => [await q.locator('text=Formación').count() > 0, 'sin título de Formación'] });

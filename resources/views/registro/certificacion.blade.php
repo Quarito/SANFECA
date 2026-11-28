@@ -107,6 +107,8 @@
 	            $seleccion?->area_certificacion
 	        )
 	    ]) }}"
+		data-tipos-personal="{{ json_encode($tiposPersonal ?? []) }}"
+		data-areas-certificacion="{{ json_encode($areasCertificacion ?? []) }}"
 		 data-antecedentes="{{ json_encode($resultadoAntecedentes ?? [
 		     'estado' => 'sin_seleccion',
 		     'total' => 0,

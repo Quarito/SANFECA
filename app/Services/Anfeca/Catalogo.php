@@ -129,6 +129,43 @@ final class Catalogo
         return self::clave(self::areaInterna($a)) === self::clave(self::areaInterna($b));
     }
 
+    /**
+     * Tipos de personal académico ACTIVOS (TIPA_ESTADO = true), con id y descripción EXACTOS de PostgreSQL, en el orden
+     * de su identificador. Cada categoría es una fila distinta (p. ej. las dos de Asignatura PAES): no hay equivalencias.
+     *
+     * @return list<array{id:int, descripcion:string}>
+     */
+    public static function tiposPersonalActivos(): array
+    {
+        return DB::table('tipo_personal_academico')->where('tipa_estado', true)->orderBy('tipa_id_tipo_personal_academico')
+            ->get(['tipa_id_tipo_personal_academico as id', 'tipa_descripcion as descripcion'])
+            ->map(fn ($t) => ['id' => (int) $t->id, 'descripcion' => (string) $t->descripcion])->values()->all();
+    }
+
+    /** @return list<array{id:int, descripcion:string}> Áreas de certificación con id y descripción exactos de PostgreSQL. */
+    public static function areasCertificacion(): array
+    {
+        return DB::table('area_certificacion')->orderBy('area_id_area_certificacion')
+            ->get(['area_id_area_certificacion as id', 'area_descripcion as descripcion'])
+            ->map(fn ($a) => ['id' => (int) $a->id, 'descripcion' => (string) $a->descripcion])->values()->all();
+    }
+
+    /** Descripción real del tipo de personal ACTIVO con ese id, o null (inexistente o inactivo). */
+    public static function tipoPersonalActivoPorId(int $id): ?string
+    {
+        $d = DB::table('tipo_personal_academico')->where('tipa_id_tipo_personal_academico', $id)->where('tipa_estado', true)->value('tipa_descripcion');
+
+        return $d === null ? null : (string) $d;
+    }
+
+    /** Descripción real del área con ese id, o null. */
+    public static function areaPorId(int $id): ?string
+    {
+        $d = DB::table('area_certificacion')->where('area_id_area_certificacion', $id)->value('area_descripcion');
+
+        return $d === null ? null : (string) $d;
+    }
+
     public static function tipoPersonal(string $descripcion): ?int
     {
         return self::recordar("tipa:{$descripcion}", fn () => DB::table('tipo_personal_academico')

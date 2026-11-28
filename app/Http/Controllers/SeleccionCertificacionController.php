@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Anfeca\Catalogo;
 use App\Services\Anfeca\ConsultaRefrendo;
 use App\Services\Anfeca\SolicitudActiva;
 use App\Services\Anfeca\Tramites;
@@ -27,10 +28,12 @@ class SeleccionCertificacionController extends Controller
     {
         $cuenta = $request->user();
         $solicitud = $this->activa->borrador($cuenta);
+        // Selección guardada por IDENTIFICADOR real (solicitud.soli_id_tipo_personal_academico / soli_id_area_certificacion).
+        // Una solicitud nueva comienza sin selección.
         $seleccion = $solicitud ? (object) [
             'certificacion' => $solicitud->certificacion,
-            'tipo_personal' => $solicitud->tipo_personal,
-            'area_certificacion' => $solicitud->area_certificacion,
+            'tipo_personal' => $solicitud->tipo_personal_id,
+            'area_certificacion' => $solicitud->area_certificacion_id,
         ] : null;
 
         $resultado = $this->refrendo->consultar($cuenta->id, $seleccion?->certificacion);
@@ -38,6 +41,9 @@ class SeleccionCertificacionController extends Controller
 
         return view('registro.certificacion', [
             'seleccion' => $seleccion,
+            // Catálogos leídos directamente de PostgreSQL (descripciones exactas; solo tipos de personal activos).
+            'tiposPersonal' => Catalogo::tiposPersonalActivos(),
+            'areasCertificacion' => Catalogo::areasCertificacion(),
             'resultadoAntecedentes' => $resultado,
             'numeroCertificadoGuardado' => $solicitud?->tipo_tramite === 'refrendo' ? (string) $solicitud->numero_certificado : '',
         ]);
@@ -81,10 +87,21 @@ class SeleccionCertificacionController extends Controller
         $request->session()->forget('certificado_anterior_validado');
         $datos = $request->validate([
             'certificacion' => ['required', Rule::in(array_keys((array) config('anfeca_8088.certificaciones')))],
-            'tipo_personal' => ['required', 'string', 'max:150', Rule::in((array) config('anfeca_8088.tipos_personal_academico'))],
-            'area_certificacion' => ['required', 'string', 'max:200', Rule::in((array) config('anfeca_8088.areas_certificacion'))],
+            // Identificadores reales: el tipo de personal debe existir y estar ACTIVO; el área debe existir.
+            'tipo_personal' => ['required', 'integer', Rule::exists('tipo_personal_academico', 'tipa_id_tipo_personal_academico')->where('tipa_estado', true)],
+            'area_certificacion' => ['required', 'integer', Rule::exists('area_certificacion', 'area_id_area_certificacion')],
             'numero_certificado_anterior' => ['nullable', 'string', 'regex:/^[0-9]{1,7}$/'],
+        ], [
+            'tipo_personal.required' => 'Seleccione un tipo de personal académico.',
+            'tipo_personal.integer' => 'Seleccione un tipo de personal académico válido.',
+            'tipo_personal.exists' => 'Seleccione un tipo de personal académico válido.',
+            'area_certificacion.required' => 'Seleccione un área de certificación.',
+            'area_certificacion.integer' => 'Seleccione un área de certificación válida.',
+            'area_certificacion.exists' => 'Seleccione un área de certificación válida.',
         ]);
+        $datos['tipo_personal'] = (int) $datos['tipo_personal'];
+        $datos['area_certificacion'] = (int) $datos['area_certificacion'];
+        $areaDescripcion = (string) Catalogo::areaPorId($datos['area_certificacion']);   // descripción real (reglas y mensajes)
         $cuenta = $request->user();
         $persona = (int) $cuenta->usua_id_persona;
         $numero = trim((string) ($datos['numero_certificado_anterior'] ?? ''));
@@ -128,9 +145,9 @@ class SeleccionCertificacionController extends Controller
                     return back()->withErrors(['numero_certificado_anterior' => $mensaje])->withInput();
                 }
             }
-        } elseif (!$borrador && !$this->refrendo->primeraVezPermitida($cuenta->id, $datos['certificacion'], $datos['area_certificacion'])) {
+        } elseif (!$borrador && !$this->refrendo->primeraVezPermitida($cuenta->id, $datos['certificacion'], $areaDescripcion)) {
             return redirect()->route('registro.certificacion')->with('error',
-                'Ya cuenta con un certificado de '.$datos['certificacion'].' en el área '.$datos['area_certificacion']
+                'Ya cuenta con un certificado de '.$datos['certificacion'].' en el área '.$areaDescripcion
                 .'. Para refrendarlo, capture el número de su certificado anterior.');
         }
 

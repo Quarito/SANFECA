@@ -15,13 +15,25 @@ const props = defineProps({
     numeroCertificadoInicial: {
         type: String,
         default: ''
+    },
+    // [{ id, descripcion }] leídos de PostgreSQL por el servidor (solo tipos de personal activos).
+    tiposPersonal: {
+        type: Array,
+        default: () => []
+    },
+    areasCertificacion: {
+        type: Array,
+        default: () => []
     }
 });
 
+// El formulario envía el IDENTIFICADOR real; una selección guardada (o devuelta tras un error) se recupera por id.
+const idInicial = (valor) => (valor === null || valor === undefined || valor === '' ? '' : String(valor));
+
 const formulario = reactive({
     certificacion: props.seleccion.certificacion ?? '',
-    tipo_personal: props.seleccion.tipo_personal ?? '',
-    area_certificacion: props.seleccion.area_certificacion ?? ''
+    tipo_personal: idInicial(props.seleccion.tipo_personal),
+    area_certificacion: idInicial(props.seleccion.area_certificacion)
 });
 const numeroCertificadoAnterior = ref(props.numeroCertificadoInicial);
 const consultandoCertificado = ref(false);
@@ -72,20 +84,6 @@ const certificacionCoincide = computed(() => {
         formulario.certificacion === certificacionGuardada;
 });
 
-const tiposPersonal = [
-    'Profesoras y profesores de Tiempo Completo',
-    'Profesoras y profesores de Medio Tiempo',
-    'Profesoras y profesores de Asignatura de Educación Superior',
-
-];
-
-const areasCertificacion = [
-    'Contaduría Pública',
-    'Administración',
-    'Informática Administrativa',
-    'Negocios Internacionales',
-    'Disciplinas vinculadas al ámbito económico-administrativo',
-];
 
 async function consultarCertificadoAnterior() {
     const numero = numeroCertificadoAnterior.value.trim();
@@ -307,10 +305,10 @@ const versionActual = ++versionConsulta;
 
                         <option
                             v-for="tipo in tiposPersonal"
-                            :key="tipo"
-                            :value="tipo"
+                            :key="tipo.id"
+                            :value="String(tipo.id)"
                         >
-                            {{ tipo }}
+                            {{ tipo.descripcion }}
                         </option>
                     </select>
                 </div>
@@ -332,10 +330,10 @@ const versionActual = ++versionConsulta;
 
                         <option
                             v-for="area in areasCertificacion"
-                            :key="area"
-                            :value="area"
+                            :key="area.id"
+                            :value="String(area.id)"
                         >
-                            {{ area }}
+                            {{ area.descripcion }}
                         </option>
                     </select>
                 </div>

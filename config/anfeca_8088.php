@@ -131,10 +131,13 @@ return [
         ],
     ],
 
+    // Solo para sembrar BASES DE PRUEBA vacías (anfeca:catalogos). La aplicación NO valida contra esta lista: lee
+    // tipo_personal_academico de PostgreSQL y guarda el id real. Son las cuatro descripciones reales de 8090.
     'tipos_personal_academico' => [
-        'Profesoras y profesores de Tiempo Completo',
-        'Profesoras y profesores de Medio Tiempo',
-        'Profesoras y profesores de Asignatura de Educación Superior',
+        'Profesoras y profesores de Tiempo Completo (mínimo 40 horas)',
+        'Profesoras y profesores de Medio Tiempo (20 horas)',
+        'Profesoras y profesores de Asignatura de Educación Superior (PAES) 20 horas',
+        'Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas',
     ],
 
     // ARTICULO_SUBINDICE (subíndice VARCHAR 10 => descripción VARCHAR 100)

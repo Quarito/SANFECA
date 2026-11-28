@@ -68,6 +68,12 @@ echo "== 7. Pantallas desde navegador (solicitante y coordinación, 1366/768/390
 fijar SESSION_LIFETIME 120; limpiar
 ANFECA_COORDINACION="$COORD" ANFECA_SOLICITANTE="${ANA%%:*}:NuevaClaveFicticia#2026:${ANA##*:}" ANFECA_CAPTURAS="$SALIDA/capturas_pantallas" node "$DIR/prueba_pantallas_navegador.cjs" > "$SALIDA/07_pantallas.txt" 2>&1; tail -1 "$SALIDA/07_pantallas.txt"
 
+echo "== 8. Selección de certificación con los catálogos reales (ids de tipo de personal y área)"
+# Solo en la base de PRUEBA: una fila INACTIVA para comprobar que no se ofrece ni se acepta.
+INACTIVO=$("$PSQL" -X -Atc "select tipa_id_tipo_personal_academico from tipo_personal_academico where not tipa_estado limit 1")
+[ -n "$INACTIVO" ] || INACTIVO=$("$PSQL" -X -Atc "insert into tipo_personal_academico (tipa_descripcion, tipa_estado) values ('Tipo inactivo de prueba (laboratorio)', false) returning tipa_id_tipo_personal_academico" | head -1)
+ANFECA_TIPO_INACTIVO="$INACTIVO" python3 "$DIR/prueba_seleccion_certificacion.py" > "$SALIDA/08_seleccion_certificacion.txt" 2>&1; tail -1 "$SALIDA/08_seleccion_certificacion.txt"
+
 echo "== Totales"
-grep -h "^Resultado" "$SALIDA"/0[1-7]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
-grep -h "^FALLIDA" "$SALIDA"/0[1-7]_*.txt || true
+grep -h "^Resultado" "$SALIDA"/0[1-8]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
+grep -h "^FALLIDA" "$SALIDA"/0[1-8]_*.txt || true
