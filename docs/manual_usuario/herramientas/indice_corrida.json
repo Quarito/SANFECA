@@ -1,0 +1,482 @@
+{
+ "indice": [
+  {
+   "archivo": "S01_login.png",
+   "pantalla": "Inicio de sesión",
+   "perfil": "Público",
+   "ruta": "/login",
+   "nota": ""
+  },
+  {
+   "archivo": "S02_login_error.png",
+   "pantalla": "Inicio de sesión · credenciales incorrectas",
+   "perfil": "Público",
+   "ruta": "/login",
+   "nota": ""
+  },
+  {
+   "archivo": "S03_registro_vacio.png",
+   "pantalla": "Registro de datos personales",
+   "perfil": "Público",
+   "ruta": "/registro/datos-personales",
+   "nota": ""
+  },
+  {
+   "archivo": "S04_sepomex_cp_inexistente.png",
+   "pantalla": "Registro · código postal inexistente",
+   "perfil": "Público",
+   "ruta": "/registro/datos-personales",
+   "nota": "El mensaje aparece al intentar continuar: El código postal no se encuentra en el catálogo nacional de Correos de México."
+  },
+  {
+   "archivo": "S05_sepomex_varias_colonias.png",
+   "pantalla": "Registro · código postal con varias colonias",
+   "perfil": "Público",
+   "ruta": "/registro/datos-personales",
+   "nota": "Colonias ofrecidas: Arcos, Arcos Vallarta"
+  },
+  {
+   "archivo": "S06_sepomex_colonia_seleccionada.png",
+   "pantalla": "Registro · selección de colonia",
+   "perfil": "Público",
+   "ruta": "/registro/datos-personales",
+   "nota": ""
+  },
+  {
+   "archivo": "S07_sepomex_cambio_cp.png",
+   "pantalla": "Registro · cambio de código postal (campos dependientes actualizados)",
+   "perfil": "Público",
+   "ruta": "/registro/datos-personales",
+   "nota": ""
+  },
+  {
+   "archivo": "S08_registro_validaciones.png",
+   "pantalla": "Registro · validaciones del servidor",
+   "perfil": "Público",
+   "ruta": "/registro/datos-personales",
+   "nota": ""
+  },
+  {
+   "archivo": "S10_mis_datos_antes_autorizar.png",
+   "pantalla": "Mis datos · antes de autorizar",
+   "perfil": "Solicitante",
+   "ruta": "/mis-datos",
+   "nota": ""
+  },
+  {
+   "archivo": "S11_mis_datos_modificar.png",
+   "pantalla": "Mis datos · modificar (revalidar código postal)",
+   "perfil": "Solicitante",
+   "ruta": "/mis-datos",
+   "nota": ""
+  },
+  {
+   "archivo": "S12_mis_datos_guardado.png",
+   "pantalla": "Mis datos · cambios guardados",
+   "perfil": "Solicitante",
+   "ruta": "/mis-datos",
+   "nota": ""
+  },
+  {
+   "archivo": "S13_autorizacion_sin_confirmar.png",
+   "pantalla": "Autorización · sin marcar la confirmación",
+   "perfil": "Solicitante",
+   "ruta": "/mis-datos",
+   "nota": ""
+  },
+  {
+   "archivo": "S14_autorizacion_confirmada.png",
+   "pantalla": "Autorización de datos personales",
+   "perfil": "Solicitante",
+   "ruta": "/mis-datos",
+   "nota": ""
+  },
+  {
+   "archivo": "S15_certificacion.png",
+   "pantalla": "Selección de certificación (primera vez)",
+   "perfil": "Solicitante",
+   "ruta": "/registro/certificacion",
+   "nota": ""
+  },
+  {
+   "archivo": "S16_panel.png",
+   "pantalla": "Panel principal",
+   "perfil": "Solicitante",
+   "ruta": "/panel",
+   "nota": ""
+  },
+  {
+   "archivo": "S17_mis_datos_autorizados.png",
+   "pantalla": "Mis datos · autorizados (solo consulta)",
+   "perfil": "Solicitante",
+   "ruta": "/mis-datos",
+   "nota": ""
+  },
+  {
+   "archivo": "S18_certificacion_primera_vez_llena.png",
+   "pantalla": "Selección de certificación · primera vez",
+   "perfil": "Solicitante",
+   "ruta": "/registro/certificacion",
+   "nota": ""
+  },
+  {
+   "archivo": "S19_formacion_vacia.png",
+   "pantalla": "Formación académica",
+   "perfil": "Solicitante",
+   "ruta": "/registro/formacion-academica",
+   "nota": "Folio 14"
+  },
+  {
+   "archivo": "S20_formacion_autorizar_incompleta.png",
+   "pantalla": "Formación académica · autorizar sin completar",
+   "perfil": "Solicitante",
+   "ruta": "/registro/formacion-academica",
+   "nota": ""
+  },
+  {
+   "archivo": "S21_institucion_procedencia.png",
+   "pantalla": "Formación · institución de procedencia (ficha)",
+   "perfil": "Solicitante",
+   "ruta": "/registro/formacion-academica",
+   "nota": ""
+  },
+  {
+   "archivo": "S22_estudios_licenciatura_busqueda.png",
+   "pantalla": "Formación · búsqueda de licenciatura (estudios profesionales)",
+   "perfil": "Solicitante",
+   "ruta": "/registro/formacion-academica",
+   "nota": ""
+  },
+  {
+   "archivo": "S23_formacion_guardada.png",
+   "pantalla": "Formación académica · licenciatura y posgrado guardados",
+   "perfil": "Solicitante",
+   "ruta": "/registro/formacion-academica",
+   "nota": ""
+  },
+  {
+   "archivo": "S24_documentos_vacio.png",
+   "pantalla": "Documentación probatoria",
+   "perfil": "Solicitante",
+   "ruta": "/registro/documentos-probatorios",
+   "nota": ""
+  },
+  {
+   "archivo": "S25_documentos_incompletos.png",
+   "pantalla": "Documentación probatoria · falta el comprobante de pago",
+   "perfil": "Solicitante",
+   "ruta": "/registro/documentos-probatorios",
+   "nota": ""
+  },
+  {
+   "archivo": "S26_documentos_pago_registrados.png",
+   "pantalla": "Documentación probatoria y pago registrados",
+   "perfil": "Solicitante",
+   "ruta": "/registro/documentos-probatorios",
+   "nota": ""
+  },
+  {
+   "archivo": "S27_compromiso.png",
+   "pantalla": "Aceptación y compromiso",
+   "perfil": "Solicitante",
+   "ruta": "/registro/compromiso",
+   "nota": ""
+  },
+  {
+   "archivo": "S28_compromiso_sin_aceptar.png",
+   "pantalla": "Aceptación y compromiso · sin aceptar",
+   "perfil": "Solicitante",
+   "ruta": "/registro/compromiso",
+   "nota": ""
+  },
+  {
+   "archivo": "S29_finalizacion_previa.png",
+   "pantalla": "Finalización · revisión antes del envío",
+   "perfil": "Solicitante",
+   "ruta": "/registro/completado",
+   "nota": ""
+  },
+  {
+   "archivo": "S30_finalizacion_enviada.png",
+   "pantalla": "Finalización · solicitud enviada (folio)",
+   "perfil": "Solicitante",
+   "ruta": "/registro/completado",
+   "nota": "Folio 14"
+  },
+  {
+   "archivo": "S31_acuse.pdf → S31_acuse-1.png",
+   "pantalla": "Acuse de recepción (PDF)",
+   "perfil": "Solicitante",
+   "ruta": "/registro/acuse/14",
+   "nota": ""
+  },
+  {
+   "archivo": "S32_formacion_solo_consulta.png",
+   "pantalla": "Formación académica · solicitud enviada (solo consulta)",
+   "perfil": "Solicitante",
+   "ruta": "/registro/certificacion",
+   "nota": ""
+  },
+  {
+   "archivo": "S33_recuperar.png",
+   "pantalla": "Recuperación de contraseña",
+   "perfil": "Público",
+   "ruta": "/recuperar",
+   "nota": ""
+  },
+  {
+   "archivo": "S34_recuperar_curp_invalida.png",
+   "pantalla": "Recuperación · CURP inválida",
+   "perfil": "Público",
+   "ruta": "/recuperar",
+   "nota": ""
+  },
+  {
+   "archivo": "S35_recuperacion_enviada.png",
+   "pantalla": "Recuperación · solicitud enviada",
+   "perfil": "Público",
+   "ruta": "/recuperacion-enviada",
+   "nota": ""
+  },
+  {
+   "archivo": "S36_nueva_contrasena.png",
+   "pantalla": "Recuperación · nueva contraseña (enlace válido)",
+   "perfil": "Público",
+   "ruta": "/restablecer",
+   "nota": ""
+  },
+  {
+   "archivo": "S37_enlace_invalido.png",
+   "pantalla": "Recuperación · enlace inválido o vencido",
+   "perfil": "Público",
+   "ruta": "/restablecer",
+   "nota": ""
+  },
+  {
+   "archivo": "R01_certificado_ajeno.png",
+   "pantalla": "Certificación · certificado histórico de otra persona",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/certificacion",
+   "nota": ""
+  },
+  {
+   "archivo": "R02_certificados_historicos.png",
+   "pantalla": "Certificación · certificado histórico encontrado (refrendo)",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/certificacion",
+   "nota": ""
+  },
+  {
+   "archivo": "R03_refrendo_articulos.png",
+   "pantalla": "Datos de refrendo · artículos 13 y 14",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/refrendo",
+   "nota": ""
+  },
+  {
+   "archivo": "R04_refrendo_articulo14.png",
+   "pantalla": "Datos de refrendo · artículo 14, inciso 14.1",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/refrendo",
+   "nota": ""
+  },
+  {
+   "archivo": "R05_documentos_articulo14.png",
+   "pantalla": "Documentación probatoria · documentos del artículo 14",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/documentos-probatorios",
+   "nota": ""
+  },
+  {
+   "archivo": "R06_refrendo_enviado.png",
+   "pantalla": "Finalización · refrendo enviado",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/completado",
+   "nota": "Folio 15"
+  },
+  {
+   "archivo": "R07_acuse_refrendo.pdf → R07_acuse_refrendo-1.png",
+   "pantalla": "Acuse de recepción · refrendo artículo 14",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/acuse/15",
+   "nota": ""
+  },
+  {
+   "archivo": "R08_segundo_certificado_caceca.png",
+   "pantalla": "Certificación · segundo certificado histórico (CACECA)",
+   "perfil": "Solicitante (refrendo)",
+   "ruta": "/registro/certificacion",
+   "nota": ""
+  },
+  {
+   "archivo": "N01_dashboard.png",
+   "pantalla": "Coordinación · inicio (tarjetas y distribuciones)",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion",
+   "nota": ""
+  },
+  {
+   "archivo": "N02_bandeja.png",
+   "pantalla": "Coordinación · bandeja de solicitudes",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion/solicitudes",
+   "nota": ""
+  },
+  {
+   "archivo": "N03_bandeja_filtro_refrendo.png",
+   "pantalla": "Coordinación · bandeja filtrada (refrendo)",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion/solicitudes",
+   "nota": ""
+  },
+  {
+   "archivo": "N04_expediente.png",
+   "pantalla": "Coordinación · detalle del expediente",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion/solicitudes/14",
+   "nota": "Folio 14"
+  },
+  {
+   "archivo": "N05_visor_documental.png",
+   "pantalla": "Coordinación · visor documental (comprobante de pago)",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion/solicitudes/14",
+   "nota": ""
+  },
+  {
+   "archivo": "N06_seguimiento.png",
+   "pantalla": "Coordinación · seguimiento de registros",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion/seguimiento",
+   "nota": ""
+  },
+  {
+   "archivo": "N07_seguimiento_detalle.png",
+   "pantalla": "Coordinación · seguimiento: etapas y avance de una persona",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion/seguimiento/24",
+   "nota": ""
+  },
+  {
+   "archivo": "N08_seguimiento_borradores.png",
+   "pantalla": "Coordinación · seguimiento: solicitudes en borrador",
+   "perfil": "Coordinación nacional",
+   "ruta": "/coordinacion/seguimiento",
+   "nota": ""
+  },
+  {
+   "archivo": "Z01_dashboard_zona7.png",
+   "pantalla": "Coordinación regional · inicio (zona 7)",
+   "perfil": "Coordinación regional",
+   "ruta": "/coordinacion",
+   "nota": ""
+  },
+  {
+   "archivo": "Z02_bandeja_zona7.png",
+   "pantalla": "Coordinación regional · bandeja (solo su zona)",
+   "perfil": "Coordinación regional",
+   "ruta": "/coordinacion/solicitudes",
+   "nota": ""
+  },
+  {
+   "archivo": "Z03_expediente_zona7.png",
+   "pantalla": "Coordinación regional · expediente de su zona",
+   "perfil": "Coordinación regional",
+   "ruta": "/coordinacion/solicitudes/14",
+   "nota": ""
+  },
+  {
+   "archivo": "Z04_fuera_de_zona.png",
+   "pantalla": "Coordinación regional · expediente de otra zona (no disponible)",
+   "perfil": "Coordinación regional",
+   "ruta": "/coordinacion/solicitudes/15",
+   "nota": "Respuesta 404"
+  },
+  {
+   "archivo": "Z05_seguimiento_zona7.png",
+   "pantalla": "Coordinación regional · seguimiento de su zona",
+   "perfil": "Coordinación regional",
+   "ruta": "/coordinacion/seguimiento",
+   "nota": ""
+  }
+ ],
+ "mensajes": [
+  {
+   "pantalla": "Inicio de sesión",
+   "campo": "Correo / contraseña",
+   "origen": "Servidor",
+   "mensaje": "Usuario o contraseña incorrectos."
+  },
+  {
+   "pantalla": "Registro",
+   "campo": "Código postal",
+   "origen": "Navegador (consulta a PostgreSQL)",
+   "mensaje": "El código postal no se encuentra en el catálogo nacional de Correos de México."
+  },
+  {
+   "pantalla": "Registro",
+   "campo": "Colonia",
+   "origen": "Navegador",
+   "mensaje": "Seleccione una de las colonias registradas para el código postal ingresado."
+  },
+  {
+   "pantalla": "Registro",
+   "campo": "Varios",
+   "origen": "Servidor",
+   "mensaje": "Revisa los siguientes datos: El campo contraseña debe contener al menos 12 caracteres. La confirmación de contraseña no coincide."
+  },
+  {
+   "pantalla": "Mis datos",
+   "campo": "—",
+   "origen": "Servidor (confirmación)",
+   "mensaje": "Datos actualizados correctamente."
+  },
+  {
+   "pantalla": "Mis datos · autorización",
+   "campo": "Confirmación",
+   "origen": "Navegador",
+   "mensaje": "Please check this box if you want to proceed."
+  },
+  {
+   "pantalla": "Formación académica",
+   "campo": "Autorización",
+   "origen": "Servidor",
+   "mensaje": "Primero guarda tu formación académica."
+  },
+  {
+   "pantalla": "Documentación probatoria",
+   "campo": "Comprobante de pago",
+   "origen": "Servidor",
+   "mensaje": "Revisa los siguientes campos: El campo enlace es obligatorio. El campo comprobante de pago es obligatorio."
+  },
+  {
+   "pantalla": "Aceptación y compromiso",
+   "campo": "Compromiso",
+   "origen": "Servidor",
+   "mensaje": "Debe aceptar el compromiso para continuar."
+  },
+  {
+   "pantalla": "Recuperación de contraseña",
+   "campo": "CURP",
+   "origen": "Servidor",
+   "mensaje": "La CURP debe tener 18 caracteres. La CURP no tiene un formato válido."
+  },
+  {
+   "pantalla": "Restablecer contraseña",
+   "campo": "Enlace",
+   "origen": "Navegador",
+   "mensaje": "El enlace es inválido, ya fue utilizado o ha expirado. Solicite uno nuevo."
+  },
+  {
+   "pantalla": "Certificación (refrendo)",
+   "campo": "Número de certificado",
+   "origen": "Servidor",
+   "mensaje": "! No fue posible verificar un certificado con los datos proporcionados."
+  }
+ ],
+ "fallas": [],
+ "folio": "14",
+ "folioRef": "15",
+ "solicitante": "solicitante.manual.67448@example.test",
+ "refrendo": "FICR850909HDFRFR09"
+}
