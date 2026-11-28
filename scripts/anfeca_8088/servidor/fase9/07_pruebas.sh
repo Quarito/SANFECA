@@ -59,14 +59,15 @@ if [[ "$PARTE" == *B* ]]; then
     [ -e "$PRUEBAS" ] && alto "$PRUEBAS ya existe."
     rsync -a --exclude .git --exclude node_modules --exclude storage "$PREPARACION/" "$PRUEBAS/"
     mkdir -p "$PRUEBAS/storage/framework/"{cache/data,sessions,views} "$PRUEBAS/storage/logs" "$PRUEBAS/storage/app/private/catalogos"
-    sed -e "s/^APP_ENV=.*/APP_ENV=testing/" -e "s/^APP_DEBUG=.*/APP_DEBUG=false/" -e "s#^APP_URL=.*#APP_URL=http://127.0.0.1:8189#" \
+    sed -e "s/^APP_ENV=.*/APP_ENV=${APP_ENV_PRUEBAS:-production}/" -e "s/^APP_DEBUG=.*/APP_DEBUG=false/" -e "s#^APP_URL=.*#APP_URL=http://127.0.0.1:8189#" \
         -e "s/^DB_DATABASE=.*/DB_DATABASE=$BD_PRUEBAS/" -e "s/^LOG_CHANNEL=.*/LOG_CHANNEL=single/" -e "s/^MAIL_MAILER=.*/MAIL_MAILER=log/" -e "/^MAIL_LOG_CHANNEL=/d" \
         -e "/^ANFECA_CATALOGO_.*_RUTA=/d" -e "/^ANFECA_CATALOGO_.*_SHA256=/d" "$PREPARACION/.env" > "$PRUEBAS/.env"; echo "MAIL_LOG_CHANNEL=correo_pruebas" >> "$PRUEBAS/.env"; chmod 600 "$PRUEBAS/.env"
     grep -q "^DB_DATABASE=$BD_PRUEBAS$" "$PRUEBAS/.env" || alto "La copia de prueba no apunta a $BD_PRUEBAS."
     (cd "$PRUEBAS" && "$PHP" artisan key:generate --force -q && "$PHP" artisan config:clear -q)
     paso "B3 · Datos de prueba: SEPOMEX, catálogos, datos ficticios y coordinación ficticia"
     (cd "$PRUEBAS" && "$PHP" -d memory_limit=1024M artisan anfeca:sepomex "$SEPOMEX" --aplicar --base="$BD_PRUEBAS" --sha256="$SEPOMEX_SHA256" | grep -E 'nuev|segundos|memoria' \
-        && "$PHP" artisan anfeca:catalogos --convocatoria-anio="$(date +%Y)" && "$PHP" artisan anfeca:laboratorio) || alto "Preparación de datos de prueba fallida."
+        && "$PHP" artisan anfeca:catalogos --convocatoria-anio="$(date +%Y)" && APP_ENV=testing "$PHP" artisan anfeca:laboratorio) || alto "Preparación de datos de prueba fallida."
+    # (anfeca:laboratorio solo siembra datos ficticios fuera de production; la copia SERVIDA a las pruebas sigue en production)
     # Programas académicos SINTÉTICOS en ESTUDIO_PROFESIONAL (la fuente única; sin JSON ANUIES), solo en la base de prueba.
     "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PRUEBAS/scripts/anfeca_8088/pruebas/estudios_sinteticos.sql" || alto "No se cargaron los programas sintéticos."
     CRED="$SALIDA/credenciales_ficticias.txt"; install -m 600 /dev/null "$CRED"

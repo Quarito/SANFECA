@@ -58,8 +58,7 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
 
         $resultado = [
             'datos_personales' => $datos !== null
-                && (bool) $datos->datos_autorizados
-                && ($solicitud->estado === 'enviado' || app()->environment('testing')),
+                && (bool) $datos->datos_autorizados,
             'certificacion' => in_array(
                 $solicitud->certificacion,
                 array_keys((array) config('anfeca_8088.certificaciones')),
@@ -179,13 +178,6 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
                 ->with('success', 'La solicitud ya fue enviada.');
         }
 
-
-        if (!app()->environment('testing')) {
-            return redirect()->route('registro.completado')->with(
-                'error',
-                'El envío queda pendiente hasta que el sistema pueda conservar el domicilio completo.',
-            );
-        }
 
         $requisitos = $this->requisitos($solicitud);
 

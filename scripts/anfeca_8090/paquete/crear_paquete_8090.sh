@@ -9,7 +9,9 @@
 #   SHA256SUMS            huellas de los tres archivos anteriores
 # y se empaqueta en ANFECA_8090_<commit12>.tar con su ANFECA_8090_<commit12>.tar.sha256.
 # No incluye .env, credenciales, respaldos, expedientes ni datos.
-# Uso: PHP=/ruta/php-8.5.12 bash crear_paquete_8090.sh [rama]      (por omisión integracion/anfeca-8090-cierre)
+#   sepomex_sql.tar.gz    (opcional, SEPOMEX_SQL=<dir SEPOMEX_ANFECA>) paquete SQL postal de la Fase 9: datos públicos de
+#                         Correos de México; viaja solo en este archivo privado, nunca en Git
+# Uso: PHP=/ruta/php-8.5.12 [SEPOMEX_SQL=…/SEPOMEX_ANFECA] bash crear_paquete_8090.sh [rama]      (por omisión integracion/anfeca-8090-cierre)
 # =====================================================================================================================
 set -euo pipefail
 RAMA="${1:-integracion/anfeca-8090-cierre}"
@@ -42,7 +44,14 @@ git -C "$T/fuente" checkout -q --detach "$COMMIT"
 [ -f "$T/fuente/public/build/manifest.json" ] || alto "Vite no generó public/build/manifest.json."
 tar -C "$T/fuente" --exclude=".git" -czf "$P/dependencias.tar.gz" vendor public/build
 
-# 3. Manifiesto y huellas
+# 3. Catálogo postal (opcional) con sus propias huellas verificadas
+ARCHIVOS="repositorio.bundle dependencias.tar.gz manifiesto.txt"
+if [ -n "${SEPOMEX_SQL:-}" ]; then
+    (cd "$SEPOMEX_SQL" && sha256sum --strict --check --quiet SHA256SUMS) || alto "El paquete SEPOMEX no supera sus huellas."
+    tar -C "$(dirname "$SEPOMEX_SQL")" -czf "$P/sepomex_sql.tar.gz" "$(basename "$SEPOMEX_SQL")"; ARCHIVOS="$ARCHIVOS sepomex_sql.tar.gz"
+fi
+
+# 4. Manifiesto y huellas
 h() { sha256sum "$T/fuente/$1" | cut -d' ' -f1; }
 cat > "$P/manifiesto.txt" <<EOF
 paquete=$NOMBRE
@@ -58,8 +67,9 @@ sha256_composer_lock=$(h composer.lock)
 sha256_package_lock=$(h package-lock.json)
 sha256_esquema_sql=$(h database/modelo_actual_8088/esquema.sql)
 sha256_vite_manifest=$(h public/build/manifest.json)
+sepomex_sql=${SEPOMEX_SQL:+$(basename "$SEPOMEX_SQL") (sha256 del archivo oficial $(grep -o '"sha256": "[0-9a-f]*"' "$SEPOMEX_SQL/manifiesto.json" | head -1 | cut -d'"' -f4))}
 EOF
-(cd "$P" && sha256sum repositorio.bundle dependencias.tar.gz manifiesto.txt > SHA256SUMS)
+(cd "$P" && sha256sum $ARCHIVOS > SHA256SUMS)
 tar -C "$T" -cf "$DESTINO/$NOMBRE.tar" "$NOMBRE"
 (cd "$DESTINO" && sha256sum "$NOMBRE.tar" > "$NOMBRE.tar.sha256")
 echo; cat "$P/manifiesto.txt"; echo; ls -l "$DESTINO/$NOMBRE.tar"; cat "$DESTINO/$NOMBRE.tar.sha256"

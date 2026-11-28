@@ -154,8 +154,10 @@ class DatosSolicitanteController extends Controller
             'confirmacion_datos.accepted' => 'Debes aceptar la confirmación de tus datos.',
         ]);
 
-        // Validación de AUTORIZACIÓN: solo atributos que el modelo oficial guarda y permite recuperar. Código postal,
-        // colonia y municipio se validaron al capturar, pero DOMICILIO no los conserva y no pueden exigirse aquí.
+        // Validación de AUTORIZACIÓN (regla de la Fase 9): se exigen los atributos que el modelo vigente guarda y permite
+        // recuperar. Código postal, colonia y municipio son OBLIGATORIOS y se validan contra SEPOMEX en el servidor al
+        // capturar o modificar el domicilio (ValidacionDomicilio: la entidad guardada es la que corresponde al CP); el
+        // modelo no los conserva, por lo que no pueden volver a exigirse aquí. No depende de APP_ENV.
         $datos = $this->expediente->datos($cuenta);
         $validador = Validator::make($datos?->toArray() ?? [], [
             'curp' => ['required', 'string', 'size:18', 'regex:/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]$/'],
@@ -173,14 +175,6 @@ class DatosSolicitanteController extends Controller
         if ($validador->fails()) {
             return redirect()->route('mis-datos.edit')->withErrors($validador)
                 ->with('error', 'Completa los datos personales obligatorios antes de autorizar.');
-        }
-
-        // En producción el domicilio actual no permite persistir su referencia postal completa.
-        if (!app()->environment('testing')) {
-            return redirect()->route('mis-datos.edit')->with(
-                'error',
-                'La autorización queda pendiente: el sistema aún no puede conservar el código postal, la colonia y el municipio.',
-            );
         }
 
         $this->expediente->autorizar($cuenta);

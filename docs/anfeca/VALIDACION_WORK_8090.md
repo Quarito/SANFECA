@@ -48,9 +48,14 @@ sudo systemctl disable --now php-fpm-anfeca8090
 
 Si se autorizó una subred, retirar la misma regla rica de 8090 con `firewall-cmd --remove-rich-rule`, tanto en ejecución como de la configuración permanente. Con loopback no hay regla que retirar.
 
-## Bloqueos funcionales
+## Domicilio (actualizado en la consolidación)
 
-El modelo no persiste código postal, municipio ni colonia en el domicilio. Un despliegue operativo no autoriza domicilios incompletos ni permite enviar nuevos trámites en ese estado. Los expedientes previamente enviados conservan su consulta. Se puede probar el flujo completo con datos ficticios en un laboratorio independiente con `APP_ENV=testing`. La ausencia de un título en el catálogo sigue remitiéndose a Coordinación. No cambia la estructura ni se incorporan fuentes externas.
+El bloqueo dependiente de `APP_ENV` se retiró. La autorización y el envío responden a las validaciones funcionales:
+- el código postal, la colonia y el municipio son obligatorios y se validan contra SEPOMEX en el servidor al capturar o
+  modificar;
+- se persisten calle, números y entidad;
+- la autorización exige los atributos persistidos;
+- el modelo no conserva el CP, la colonia ni el municipio (limitación declarada, sin persistencia alternativa).
 
 ## Evidencia del laboratorio nativo
 

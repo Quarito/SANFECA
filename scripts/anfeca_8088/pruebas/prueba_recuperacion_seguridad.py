@@ -60,6 +60,9 @@ def forjar(usuario, expira, correo):
 def validar(c, token, correo, pausar=True):
     pausar and ritmo('restablecer')
     r = c.post('/restablecer/validar', {'token': token, 'email': correo}, desde='/restablecer', json_=True)
+    if r.status_code == 429 and pausar:   # el limitador real manda: se espera su ventana y se reintenta una vez
+        time.sleep(int(r.headers.get('Retry-After', 62)) + 1)
+        r = c.post('/restablecer/validar', {'token': token, 'email': correo}, desde='/restablecer', json_=True)
     return r.json().get('valido') if r.status_code == 200 else r.status_code
 
 
