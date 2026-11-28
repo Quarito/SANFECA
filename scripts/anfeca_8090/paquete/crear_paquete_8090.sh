@@ -36,11 +36,11 @@ git -C "$T/fuente" checkout -q --detach "$COMMIT"
 [ "$(git -C "$T/fuente" rev-parse HEAD)" = "$COMMIT" ] || alto "El bundle no contiene $COMMIT."
 
 # 2. Dependencias y compilación desde el árbol EXACTO del commit (sin .env ni archivos locales)
-(cd "$T/fuente" && "$PHP" "$COMPOSER" install --no-dev --optimize-autoloader --no-interaction --no-progress --no-scripts -q \
+(cd "$T/fuente" && "$PHP" "$COMPOSER" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress --no-scripts -q \
     && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q) || alto "Falló composer install."
 (cd "$T/fuente" && npm ci --no-audit --no-fund --silent && ANFECA_SIN_FUENTES_REMOTAS=1 npm run build --silent) || alto "Falló la compilación de Vite."
 [ -f "$T/fuente/public/build/manifest.json" ] || alto "Vite no generó public/build/manifest.json."
-tar -C "$T/fuente" -czf "$P/dependencias.tar.gz" vendor public/build
+tar -C "$T/fuente" --exclude=".git" -czf "$P/dependencias.tar.gz" vendor public/build
 
 # 3. Manifiesto y huellas
 h() { sha256sum "$T/fuente/$1" | cut -d' ' -f1; }
