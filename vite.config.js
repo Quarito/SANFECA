@@ -10,7 +10,9 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
-            fonts: [
+            // ANFECA_SIN_FUENTES_REMOTAS=1: compilación sin salida a fonts.bunny.net (paquete fuera de línea). La fuente
+            // solo la usa welcome.blade.php; las pantallas de ANFECA usan los estilos institucionales de public/css.
+            fonts: process.env.ANFECA_SIN_FUENTES_REMOTAS ? [] : [
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),

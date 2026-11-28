@@ -81,7 +81,7 @@ if [[ "$PARTE" == *B* ]]; then
     echo $! > "$SALIDA/php_s.pid"; popd >/dev/null
     sleep 2
     COPIA="$PRUEBAS" URL=http://127.0.0.1:8189 PHP="$PHP" PSQL="$PG_BIN/psql" PGDATABASE="$BD_PRUEBAS" PGUSER="$ROL_APP" CREDENCIALES="$CRED" \
-        SALIDA="$SALIDA/bateria" REGISTRO_SERVIDOR="$SALIDA/php_s.log" \
+        REGISTRO_SERVIDOR="$SALIDA/php_s.log" SALIDA="$SALIDA/bateria" \
         bash "$PRUEBAS/scripts/anfeca_8088/pruebas/ejecutar_bateria.sh"
     pkill -P "$(cat "$SALIDA/php_s.pid")" 2>/dev/null; kill "$(cat "$SALIDA/php_s.pid")" 2>/dev/null
     echo "La copia $PRUEBAS y la base $BD_PRUEBAS se conservan como evidencia; retirarlas requiere autorización."

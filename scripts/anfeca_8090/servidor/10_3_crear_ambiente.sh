@@ -19,6 +19,7 @@ PHP_BIN="${PHP_BIN:-/usr/bin/php}"; PHP_FPM_BIN="${PHP_FPM_BIN:-/usr/sbin/php-fp
 FPM_SERVICIO="php-fpm-anfeca8090"; USUARIO_WEB="${USUARIO_WEB:-apache}"
 RESPALDO_8090="${RESPALDO_8090:-}"                               # directorio privado verificado por 10.2
 COMMIT_8090="${COMMIT_8090:-}"
+PAQUETE_8090="${PAQUETE_8090:-}"                                 # sin GitHub: directorio del paquete verificado (crear_paquete_8090.sh)
 SQL_VIGENTE_SHA256="3c044d7293592323f9d07406e165b9d0f7ea61af2319030ee203dfa035a14ea2"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 paso() { printf '\n==> %s\n' "$*"; }
@@ -57,9 +58,19 @@ print(n)' "$RED_PERMITIDA") || alto "RED_PERMITIDA debe ser una subred IPv4 espe
 else
     IP_SERVIDOR=127.0.0.1
 fi
+if [ -n "$PAQUETE_8090" ]; then
+    # Instalación sin conexión a GitHub: el código viene del bundle y las dependencias del mismo paquete verificado.
+    [ -f "$PAQUETE_8090/SHA256SUMS" ] && (cd "$PAQUETE_8090" && sha256sum --strict --check --quiet SHA256SUMS) ||
+        alto "Las huellas del paquete $PAQUETE_8090 no coinciden."
+    [[ "$(sed -n 's/^commit=//p' "$PAQUETE_8090/manifiesto.txt")" = "$COMMIT_8090" ]] || alto "El paquete no corresponde a COMMIT_8090."
+    [[ "$(sed -n 's/^rama=//p' "$PAQUETE_8090/manifiesto.txt")" = "$RAMA" ]] || alto "El paquete no es de la rama $RAMA."
+    git bundle verify "$PAQUETE_8090/repositorio.bundle" > /dev/null 2>&1 || alto "El bundle del paquete no es válido."
+    ORIGEN="$PAQUETE_8090/repositorio.bundle"
+else
 ORIGEN=$(git -c safe.directory="$REPO" -C "$REPO" remote get-url origin) || alto "No se pudo leer el origen de $REPO."
 [[ "$ORIGEN" = https://github.com/Quarito/SANFECA.git || "$ORIGEN" = git@github.com:Quarito/SANFECA.git ]] ||
     alto "El origen debe ser la URL del repositorio Quarito/SANFECA sin credenciales embebidas."
+fi
 git -c safe.directory="$REPO" -C "$REPO" show "$COMMIT_8090:database/modelo_actual_8088/esquema.sql" |
     sha256sum --check --status <(printf '%s  -\n' "$SQL_VIGENTE_SHA256") ||
     alto "El commit indicado no existe en la copia de trabajo o su esquema no coincide."
@@ -87,10 +98,19 @@ run "git -C '$APP' merge-base --is-ancestor '$COMMIT_8090' HEAD && git -C '$APP'
 run "test \"\$(git -C '$APP' rev-parse HEAD)\" = '$COMMIT_8090'"
 run "git -C '$APP' log -1 --oneline"
 run "cd '$APP' && echo '$SQL_VIGENTE_SHA256  database/modelo_actual_8088/esquema.sql' | sha256sum -c -"
+[ -n "$PAQUETE_8090" ] && run "git -C '$APP' remote set-url origin https://github.com/Quarito/SANFECA.git && echo '$PAQUETE_8090' > '$APP/.paquete_8090'"
 
+if [ -n "$PAQUETE_8090" ]; then
+paso "2. Dependencias y compilación (Vite) del paquete: vendor/ y public/build/ del mismo commit, sin red"
+run "tar -xzf '$PAQUETE_8090/dependencias.tar.gz' -C '$APP' vendor public/build"
+run "test \"\$(sha256sum '$APP/public/build/manifest.json' | cut -d' ' -f1)\" = \"\$(sed -n 's/^sha256_vite_manifest=//p' '$PAQUETE_8090/manifiesto.txt')\""
+run "test \"\$(sha256sum '$APP/composer.lock' | cut -d' ' -f1)\" = \"\$(sed -n 's/^sha256_composer_lock=//p' '$PAQUETE_8090/manifiesto.txt')\""
+run "cd '$APP' && '$PHP_BIN' -r 'require \"vendor/autoload.php\"; echo \"autoload correcto\", PHP_EOL;'"
+else
 paso "2. Dependencias y compilación (Vite). Requiere salida a packagist, npm y fonts.bunny.net SOLO durante la compilación"
 run "cd '$APP' && '$PHP_BIN' \$(command -v composer) install --no-dev --optimize-autoloader --no-interaction"
 run "cd '$APP' && npm ci && npm run build && rm -rf node_modules"
+fi
 
 paso "3. Configuración independiente (.env propio, APP_KEY propia, cookie, caché, sesiones y logs propios)"
 run "install -m 640 -o root -g $USUARIO_WEB '$DIR/env.8090.example' '$APP/.env'"

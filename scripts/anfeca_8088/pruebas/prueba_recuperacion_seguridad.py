@@ -128,12 +128,15 @@ def main():
         list(ex.map(lambda _: solicitar(e2e.Cliente(), curp_b, correo_b, pausar=False), range(2)))
     texto = ''.join(open(a, errors='ignore').read() for a in e2e._registros_correo())
     propios = list(dict.fromkeys(t for t, e in e2e.ENLACE.findall(texto) if requests.utils.unquote(e) == correo_b))  # el correo repite el enlace (texto y HTML)
-    t1, t2 = (propios[-2], propios[-1]) if len(propios) >= 2 else (None, None); tokens += [t1, t2]
-    ambos = t1 and t2 and t1 != t2 and validar(e2e.Cliente(), t1, correo_b) is True and validar(e2e.Cliente(), t2, correo_b) is True
-    estado, destino = restablecer(t2, correo_b, 'SegundaClaveFicticia#2026')
-    prueba(3, 'Dos solicitudes simultáneas: ambos enlaces vigentes; al usar uno, el otro queda invalidado',
-           ambos and estado == 302 and destino.endswith('/login') and validar(e2e.Cliente(), t1, correo_b) is False
-           and restablecer(t1, correo_b, 'TerceraClaveFicticia#2026')[1].endswith('/recuperar'), f'enlaces={len(propios)}')
+    # El token es determinista (usuario | caducidad en segundos | correo | hash vigente): dos solicitudes en el mismo
+    # segundo producen el MISMO enlace. Se exige que todos los enlaces vigentes funcionen y que, al usar uno, ninguno sirva.
+    recientes = propios[-2:]; tokens += recientes
+    ambos = len(recientes) >= 1 and all(validar(e2e.Cliente(), t, correo_b) is True for t in recientes)
+    estado, destino = restablecer(recientes[-1], correo_b, 'SegundaClaveFicticia#2026') if recientes else (0, '')
+    prueba(3, 'Dos solicitudes simultáneas: enlaces vigentes; al usar uno, ninguno vuelve a servir',
+           ambos and estado == 302 and destino.endswith('/login') and all(validar(e2e.Cliente(), t, correo_b) is False for t in recientes)
+           and restablecer(recientes[0], correo_b, 'TerceraClaveFicticia#2026')[1].endswith('/recuperar'),
+           f'enlaces distintos={len(set(recientes))}')
 
     # R4 · Concurrencia real: 4 usos simultáneos del MISMO token → exactamente uno cambia la contraseña
     t3 = nuevo_enlace(curp_b, correo_b); tokens.append(t3)
@@ -151,8 +154,8 @@ def main():
     # R5 · Caducidad (60 min): firma legítima pero vencida → rechazada; vigente → aceptada
     ahora = int(time.time())
     vencido, vigente = forjar(usuario, ahora - 1, correo), forjar(usuario, ahora + 3600, correo)
-    prueba(5, 'Caducidad: token con firma válida y vencido se rechaza; el vigente se acepta',
-           validar(e2e.Cliente(), vencido, correo) is False and validar(e2e.Cliente(), vigente, correo) is True)
+    rv5 = (validar(e2e.Cliente(), vencido, correo), validar(e2e.Cliente(), vigente, correo))
+    prueba(5, 'Caducidad: token con firma válida y vencido se rechaza; el vigente se acepta', rv5 == (False, True), f'vencido={rv5[0]} vigente={rv5[1]}')
 
     # R6 · Token de otra cuenta / correo distinto, y token truncado o con carga alterada
     otro = f'otra.cuenta.{sufijo}@example.test'
