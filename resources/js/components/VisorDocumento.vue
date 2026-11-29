@@ -11,6 +11,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 const props = defineProps({
+    zoomImagen: { type: Boolean, default: false },
     abierto: { type: Boolean, default: false },
     url: { type: String, default: '' },              // ruta protegida (con ?v=<token> si hay revisión)
     urlDescarga: { type: String, default: '' },      // vacío = descarga no permitida
@@ -77,6 +78,7 @@ async function cargar() {
     estado.value = 'cargando';
     mensajeError.value = '';
     pagina.value = 1;
+    escala.value = 1;
     totalPaginas.value = 0;
     if (props.sinArchivo) {
         estado.value = 'error';
@@ -182,6 +184,7 @@ function zoom(factor) {
 }
 function alAncho() {
     ajusteAncho.value = true;
+    if (tipo.value === 'imagen' && props.zoomImagen) escala.value = 1;
     dibujar();
 }
 async function alternarPantallaCompleta() {
@@ -267,13 +270,15 @@ defineExpose({ recargar: cargar });
                 <img :src="LOGO" alt="" class="visor-logo">
                 <div class="visor-titulos">
                     <h2 id="visor-titulo">{{ titulo }}</h2>
-                    <p>Solicitud {{ folio }}<template v-if="tipo === 'pdf' && totalPaginas"> · {{ totalPaginas }} página(s)</template></p>
+                    <p><template v-if="folio">Solicitud {{ folio }}</template><template v-if="tipo === 'pdf' && totalPaginas">{{ folio ? ' · ' : '' }}{{ totalPaginas }} página(s)</template></p>
                 </div>
                 <div class="visor-herramientas" role="toolbar" aria-label="Controles del documento">
                     <template v-if="estado === 'listo' && tipo === 'pdf'">
                         <button type="button" class="coord-boton secundario pequeno" :disabled="pagina <= 1" aria-label="Página anterior" @click="irA(pagina - 1)">‹</button>
                         <span class="visor-pagina" aria-live="polite">Página <input type="number" min="1" :max="totalPaginas" :value="pagina" aria-label="Página actual" @change="irA(+$event.target.value)"> de {{ totalPaginas }}</span>
                         <button type="button" class="coord-boton secundario pequeno" :disabled="pagina >= totalPaginas" aria-label="Página siguiente" @click="irA(pagina + 1)">›</button>
+                    </template>
+                    <template v-if="estado === 'listo' && (tipo === 'pdf' || zoomImagen)">
                         <span class="visor-separador"></span>
                         <button type="button" class="coord-boton secundario pequeno" aria-label="Alejar" @click="zoom(1 / 1.2)">−</button>
                         <span class="visor-zoom">{{ porcentaje }} %</span>
@@ -290,7 +295,8 @@ defineExpose({ recargar: cargar });
                     <p v-if="estado === 'cargando'" class="visor-estado" role="status"><span class="visor-indicador" aria-hidden="true"></span> Cargando documento…</p>
                     <p v-else-if="estado === 'error'" class="visor-estado visor-error" role="alert">{{ mensajeError }}</p>
                     <canvas v-show="estado === 'listo' && tipo === 'pdf'" ref="lienzo" class="visor-lienzo"></canvas>
-                    <img v-if="estado === 'listo' && tipo === 'imagen'" :src="urlImagen" :alt="titulo" class="visor-imagen">
+                    <img v-if="estado === 'listo' && tipo === 'imagen'" :src="urlImagen" :alt="titulo" class="visor-imagen"
+                         :style="zoomImagen ? { width: `${porcentaje}%`, maxWidth: 'none' } : undefined">
                 </section>
                 <aside v-if="$slots.panel" class="visor-panel" aria-label="Revisión documental">
                     <slot name="panel" />

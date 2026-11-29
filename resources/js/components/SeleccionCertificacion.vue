@@ -63,9 +63,7 @@ onMounted(async () => {
 });
 
 const certificaciones = [
-    'ANFECA',
-    'CACSLA',
-    'CACECA'
+    'ANFECA'
 ];
 
 const certificacionBloqueada = computed(() => {

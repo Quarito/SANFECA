@@ -50,13 +50,13 @@ class FormacionAcademicaController extends Controller
 
 public function create(Request $request)
     {
-        $solicitud = $this->verificarSolicitud($request);
+        $solicitud = $this->activa->paraConsulta($request->user());
         if (!$solicitud) return redirect()->route("registro.certificacion")->with("error", "No existe una solicitud válida para continuar.");
         if ($solicitud->tipo_tramite === "refrendo" && !$solicitud->datosRefrendo) return redirect()->route("registro.refrendo")->with("error", "Primero debe completar los datos de refrendo.");
         $formacion = $solicitud->formacionAcademica;
 
         
-        $formacionBloqueada = $this->formacionEstaCompletada($formacion);
+        $formacionBloqueada = $solicitud->estado === 'enviado' || $this->formacionEstaCompletada($formacion);
 
         $catalogoPosgrados = app(CatalogoPosgrados::class)->estado();
         // Se mantiene la licenciatura registrada al refrendar.
@@ -397,8 +397,7 @@ public function create(Request $request)
             // «Autorizar y continuar»: tras confirmar el servidor la autorización,
             // se avanza a Documentos probatorios.
             return redirect()
-                ->route('registro.documentos')
-                ->with('success', 'Formación académica autorizada.');
+                ->route('registro.documentos');
         });
     }
 

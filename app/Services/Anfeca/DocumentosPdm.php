@@ -14,13 +14,11 @@ use RuntimeException;
  * Documentos de una solicitud sobre SOLICITUD_DOCUMENTO, DOCUMENTO, ESTADO_SOLICITUD_DOCUMENTO,
  * ESTADO_DOCUMENTO y PAGO.
  *
- *  - Cada carga crea una fila SOLICITUD_DOCUMENTO (fecha y hora) y su estado inicial «Cargado».
- *  - Una nueva versión del mismo documento marca la anterior como «Sustituido»: el historial se conserva.
+ *  - Cada carga crea una fila SOLICITUD_DOCUMENTO (fecha y hora) y su estado inicial «Entregado».
  *  - El archivo se guarda en {carpeta}/{SOLI_ID}/{SOCU_ID}.{ext}: su ubicación se deriva de la PK de
  *    SOLICITUD_DOCUMENTO (el modelo no tiene columna de ruta), así que la asociación vive en la base.
  *  - El comprobante de pago también se registra en PAGO.PAGO_URL_COMPROBANTE.
- *  - El enlace de evidencias se registra como documento «Enlace de evidencias»; la URL queda en la
- *    observación de su estado inicial (ESDO_OBSERVACION, 300 caracteres).
+ *  - El enlace de evidencias se inserta con la constancia en SOLICITUD_DOCUMENTO.SODO_URL.
  */
 final class DocumentosPdm
 {
@@ -79,7 +77,7 @@ final class DocumentosPdm
     {
         $docu = Catalogo::documento($campo);
         $ahora = now('America/Mexico_City');
-        
+
         $socu = DB::table('solicitud_documento')->insertGetId([
             'socu_id_solicitud' => $solicitud,
             'socu_id_documento' => $docu,
@@ -105,21 +103,6 @@ final class DocumentosPdm
         return $ruta;
     }
 
-    /** Enlace de evidencias (URL ≤ 300). */
-    public function guardarEnlace(int $solicitud, string $url): void
-    {
-        $vigente = $this->vigentes($solicitud)['constancia_antiguedad_archivo'] ?? null;
-
-        if (!$vigente) {
-            throw new RuntimeException('No existe constancia asociada al expediente.');
-        }
-
-        DB::table('solicitud_documento')
-            ->where('socu_id_solicitud', $solicitud)
-            ->where('socu_id_documentacion', $vigente->socu)
-            ->update(['sodo_url' => $url]);
-    }
-
     public function estado(int $socu, string $clave, string $observacion, ?Carbon $momento = null): void
     {
         $momento ??= now('America/Mexico_City');
@@ -130,15 +113,6 @@ final class DocumentosPdm
             'esdo_fecha' => $momento->toDateString(),
             'esdo_hora' => $momento->format('H:i:s'),
         ]);
-    }
-
-    private function sustituirVigente(int $solicitud, int $docu, Carbon $ahora): void
-    {
-        foreach ($this->vigentes($solicitud) as $v) {
-            if ($v->docu === $docu) {
-                $this->estado($v->socu, 'SUSTITUIDO', self::OBSERVACION_SUSTITUCION, $ahora);
-            }
-        }
     }
 
     /**
@@ -152,7 +126,7 @@ final class DocumentosPdm
         $estados = Catalogo::estadosDocumentoPorId();
         $filas = DB::table('solicitud_documento as s')
             ->where('s.socu_id_solicitud', $solicitud)
-            ->select('s.socu_id_documentacion as socu', 's.socu_id_documento as docu', 's.socu_fecha as fecha', 's.socu_hora as hora')
+            ->select('s.socu_id_documentacion as socu', 's.socu_id_documento as docu', 's.socu_fecha as fecha', 's.socu_hora as hora', 's.sodo_url as url')
             ->selectSub(DB::table('estado_solicitud_documento as e')->whereColumn('e.esdo_id_documentacion', 's.socu_id_documentacion')
                 ->orderByDesc('e.esdo_id_estado_solicitud_docume')->limit(1)->select('e.esdo_id_estado_documento'), 'estado')
             ->selectSub(DB::table('estado_solicitud_documento as e')->whereColumn('e.esdo_id_documentacion', 's.socu_id_documentacion')
@@ -166,7 +140,7 @@ final class DocumentosPdm
             }
             $vigentes[$campos[(int) $f->docu]] = (object) [
                 'socu' => (int) $f->socu, 'docu' => (int) $f->docu, 'campo' => $campos[(int) $f->docu],
-                'fecha' => $f->fecha, 'hora' => $f->hora, 'estado' => $clave, 'observacion' => $f->observacion_inicial,
+                'fecha' => $f->fecha, 'hora' => $f->hora, 'estado' => $clave, 'observacion' => $f->observacion_inicial, 'url' => $f->url,
             ];
         }
 
@@ -187,12 +161,10 @@ final class DocumentosPdm
     public function probatorios(int $solicitud): ?Fluent
     {
         $vigentes = $this->vigentes($solicitud);
-        $datos = ['solicitud_id' => $solicitud, 'link' => isset($vigentes['constancia_antiguedad_archivo'])
-            ? DB::table('solicitud_documento')
-                ->where('socu_id_solicitud', $solicitud)
-                ->where('socu_id_documentacion', $vigentes['constancia_antiguedad_archivo']->socu)
-                ->value('sodo_url')
-            : null];
+        $datos = [
+            'solicitud_id' => $solicitud,
+            'link' => $vigentes['constancia_antiguedad_archivo']->url ?? $vigentes['link']->observacion ?? null,
+        ];
         $alguno = isset($vigentes['link']);
         foreach (self::PROBATORIOS as $campo) {
             $datos[$campo] = isset($vigentes[$campo]) ? $this->rutaDe($solicitud, $vigentes[$campo]->socu) : null;

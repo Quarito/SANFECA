@@ -2,6 +2,7 @@ import EncabezadoProceso from './components/EncabezadoProceso.vue';
 import DatosRefrendo from './components/DatosRefrendo.vue';
 
 import { createApp } from 'vue';
+import { montarVisorSolicitante } from './visor-solicitante';
 
 import DatosPersonales from './components/DatosPersonales.vue';
 import SeleccionCertificacion from './components/SeleccionCertificacion.vue';
@@ -286,4 +287,8 @@ if (contenedorSeguimiento) {
         opciones: JSON.parse(contenedorSeguimiento.dataset.opciones || '{}'),
         filtrosIniciales: JSON.parse(contenedorSeguimiento.dataset.filtros || '{}')
     }).mount(contenedorSeguimiento);
+}
+
+if (contenedorFormacion || document.getElementById('vue-documentos-probatorios')) {
+    montarVisorSolicitante();
 }

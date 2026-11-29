@@ -1,24 +1,21 @@
 @php
     $esPreview = request()->is('preview/*');
-    $tieneDatos = false;
-    $esRefrendo = false;
-    $tramiteEnviado = false;
-    if (!$esPreview && auth()->check()) {
-        // Persistencia en las 36 tablas oficiales (PERSONA y SOLICITUD/ESTADO_SOLICITUD).
-        $tieneDatos = auth()->user()->persona()->exists();
-        $tramitesMenu = app(\App\Services\Anfeca\Tramites::class);
-        $solicitudMenu = $tramitesMenu->borrador((int) auth()->user()->usua_id_persona);
-
-        if (!$solicitudMenu) {
-            $solicitudMenu = $tramitesMenu->ultimaEnviada((int) auth()->user()->usua_id_persona);
-
-            $tramiteEnviado = $solicitudMenu !== null;
-        }
-
-        $esRefrendo = $solicitudMenu?->tipo_tramite === 'refrendo';
-
-
-    }
+    $cuenta = !$esPreview ? auth()->user() : null;
+    $tieneDatos = $cuenta?->persona()->exists() ?? false;
+    $tramitesMenu = app(\App\Services\Anfeca\Tramites::class);
+    $solicitudMenu = $cuenta ? app(\App\Services\Anfeca\SolicitudActiva::class)->paraConsulta($cuenta) : null;
+    $tramiteEnviado = $solicitudMenu?->estado === 'enviado';
+    $esRefrendo = $solicitudMenu?->tipo_tramite === 'refrendo';
+    $eventosMenu = $solicitudMenu ? $tramitesMenu->eventos($solicitudMenu->id) : [];
+    $completadas = [
+        'mis-datos.edit' => $cuenta?->datosAutorizados() ?? false,
+        'registro.certificacion' => $solicitudMenu !== null,
+        'registro.refrendo' => in_array('RF', $eventosMenu, true),
+        'registro.formacion' => in_array('FA', $eventosMenu, true),
+        'registro.documentos' => in_array('DP', $eventosMenu, true),
+        'registro.compromiso' => in_array('CA', $eventosMenu, true),
+        'registro.completado' => $tramiteEnviado,
+    ];
 
     $etapas = [
         [
@@ -113,15 +110,13 @@
                 $activa = $existe
                     && request()->routeIs($nombreRuta);
 
-                $anterior = $tramiteEnviado
-                    || ($indiceActual !== false
-                        && $indice < $indiceActual);
-
-
+                $completada = $esPreview
+                    ? ($indiceActual !== false && $indice < $indiceActual)
+                    : ($tramiteEnviado || ($completadas[$nombreRuta] ?? false));
             @endphp
 
-            @if ($tramiteEnviado && !$esPreview)
-                <div class="cert-sidebar-item completed">
+            @if ($tramiteEnviado && !$esPreview && $nombreRuta === 'registro.refrendo')
+                <div class="cert-sidebar-item completed {{ $activa ? 'active' : '' }}" @if($activa) aria-current="step" @endif>
                     <span class="cert-step-number">✓</span>
                     <span class="cert-step-text">
                         <strong>{{ $etapa['nombre'] }}</strong>
@@ -132,13 +127,13 @@
 
                 <a
                     href="{{ route($nombreRuta) }}"
-                    class="cert-sidebar-item {{ $activa ? 'active' : '' }} {{ $anterior ? 'completed' : '' }}"
+                    class="cert-sidebar-item {{ $activa ? 'active' : '' }} {{ $completada ? 'completed' : '' }}"
                     @if ($activa)
                         aria-current="step"
                     @endif
                 >
                     <span class="cert-step-number">
-                        {{ $anterior ? '✓' : $indice + 1 }}
+                        {{ $completada ? '✓' : $indice + 1 }}
                     </span>
 
                     <span class="cert-step-text">

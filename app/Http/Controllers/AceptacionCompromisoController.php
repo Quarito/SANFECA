@@ -61,6 +61,6 @@ class AceptacionCompromisoController extends Controller
             }
         });
 
-        return redirect()->route('registro.completado')->with('success', 'Su compromiso fue registrado correctamente.');
+        return redirect()->route('registro.completado');
     }
 }

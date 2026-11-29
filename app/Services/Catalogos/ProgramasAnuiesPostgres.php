@@ -47,7 +47,7 @@ final class ProgramasAnuiesPostgres
             ->orderBy('e.espr_nombre')->orderBy('e.espr_id_estudio_profesional')
             ->get(['e.espr_id_estudio_profesional as id', 'e.espr_nombre as titulo', 'n.nipr_nivel_profesional as nivel',
                 'a.area_id_area_certificacion as area_id', 'a.area_descripcion as area_descripcion'])
-            ->map(fn ($f) => ['clave' => self::PREFIJO_CLAVE.$f->id, 'id' => (int) $f->id, 'titulo' => $f->titulo,
+            ->map(fn ($f) => ['clave' => self::PREFIJO_CLAVE.$f->id, 'id' => (int) $f->id, 'titulo' => \App\Services\Anfeca\NombreParaMostrar::de($f->titulo),
                 'nivel' => self::nivelCanonico($f->nivel), 'area' => self::categoria($f->area_descripcion),
                 'area_id' => $f->area_id !== null ? (int) $f->area_id : null])
             ->all();
@@ -98,7 +98,7 @@ final class ProgramasAnuiesPostgres
         $filas = $q->orderBy('e.espr_nombre')->orderBy('e.espr_id_estudio_profesional')->limit($limite)
             ->get(['e.espr_id_estudio_profesional as id', 'e.espr_nombre as nombre', 'n.nipr_nivel_profesional as nivel']);
 
-        return ['total' => $total, 'programas' => $filas->map(fn ($f) => ['id' => (int) $f->id, 'nombre' => $f->nombre, 'nivel' => $f->nivel])->all()];
+        return ['total' => $total, 'programas' => $filas->map(fn ($f) => ['id' => (int) $f->id, 'nombre' => \App\Services\Anfeca\NombreParaMostrar::de($f->nombre), 'nivel' => $f->nivel])->all()];
     }
 
     /** Validación del servidor: el ID elegido existe, es ANUIES (ACT) y pertenece a uno de los niveles permitidos. */

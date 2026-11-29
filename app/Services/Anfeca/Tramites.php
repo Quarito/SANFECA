@@ -39,7 +39,7 @@ final class Tramites
             ->leftJoin('articulo_subindice as ar', 'ar.arce_id_articulo', '=', 's.soli_id_articulo')
             ->select([
                 's.soli_id_solicitud as id', 'u.usua_id_usuario as user_id', 's.soli_id_persona as persona_id',
-                's.soli_folio_solicitud as folio', DB::raw("CASE WHEN c.conv_anio = 2027 AND c.conv_id_convocatoria IN (1,2,3) THEN 'ANFECA' ELSE NULL END as certificacion"),
+                's.soli_folio_solicitud as folio', DB::raw(Catalogo::certificacionConvocatoriaSql().' as certificacion'),
                 'a.area_descripcion as area_certificacion', 'tp.tipa_descripcion as tipo_personal',
                 's.soli_numero_certificado as numero_certificado', 's.soli_art13', 's.soli_art14',
                 'ar.arce_subindice as inciso', 's.soli_fecha_registro_solicitud as fecha_registro',
@@ -126,6 +126,13 @@ final class Tramites
             'esso_hora' => $ahora->format('H:i:s'),
             'esso_motivo_rechazo' => $motivo,
         ]);
+    }
+
+    /** @return list<string> */
+    public function eventos(int $solicitud): array
+    {
+        return DB::table('estado_solicitud')->where('esso_id_solicitud', $solicitud)
+            ->distinct()->pluck('esso_siglas')->all();
     }
 
     public function tieneEvento(int $solicitud, string $siglas): bool

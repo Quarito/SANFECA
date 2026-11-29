@@ -124,7 +124,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
 
     public function create(Request $request)
     {
-        $resultado = $this->verificarSolicitud($request);
+        $consulta = $this->activa->paraConsulta($request->user());
+        $resultado = $consulta?->estado === 'enviado' ? $consulta : $this->verificarSolicitud($request);
 
         if (!$resultado instanceof SolicitudCertificacion) {
             return $resultado;
@@ -179,7 +180,7 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
             'nuevos' => $nuevos,
             'link' => old('link', $documentos?->link ?? ''),
             'esArticulo14' => $esArticulo14,
-            'documentosBloqueados' => $documentos !== null,
+            'documentosBloqueados' => $solicitud->estado === 'enviado' || $documentos !== null,
             'formatoArticulo14Url' => $this->ofreceFormatoArticulo14($solicitud)
                 ? route('registro.documentos.formato-articulo-14')
                 : null,
@@ -261,7 +262,6 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
                         $rutasCreadas[] = $this->documentosPdm->guardar($solicitudBloqueada->id, $campo, $request->file($campo), $campo === 'constancia_antiguedad_archivo' ? ($datos['link'] ?? null) : null);
                     }
                 }
-                
 
                 // Evento «Documentos probatorios registrados» (ESTADO_SOLICITUD).
                 $this->tramites->registrarEvento($solicitudBloqueada->id, 'DP');
@@ -327,13 +327,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
 
     public function ver(Request $request, string $campo)
     {
-        $resultado = $this->verificarSolicitud($request);
-
-        if (!$resultado instanceof SolicitudCertificacion) {
-            return $resultado;
-        }
-
-        $solicitud = $resultado;
+        $solicitud = $this->activa->paraConsulta($request->user());
+        abort_unless($solicitud, 404);
 
         if (array_key_exists($campo, self::ACADEMICOS)) {
             $registro = $solicitud->formacionAcademica;
@@ -356,6 +351,14 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
             404
         );
 
-        return $this->documentosPdm->disco()->download($ruta, $campo.'.'.pathinfo($ruta, PATHINFO_EXTENSION));
+        $disco = $this->documentosPdm->disco();
+        $mime = $disco->mimeType($ruta);
+        abort_unless(in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true), 404);
+
+        return $disco->response($ruta, $campo.'.'.pathinfo($ruta, PATHINFO_EXTENSION), [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ], 'inline');
     }
 }

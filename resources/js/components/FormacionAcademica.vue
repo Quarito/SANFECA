@@ -238,13 +238,15 @@ function cambiarCasillaPosgrado(evento) {
 		            </span>
 
 		            <div class="acciones-documento">
-		                <a
+		                <button
+		                    type="button"
 		                    v-if="formacion?.titulo_origen_archivo"
-		                    :href="formacion?.titulo_origen_archivo_url"
+		                    :data-visor-solicitante="formacion?.titulo_origen_archivo_url"
+		                    data-visor-titulo="Título profesional"
 		                    class="accion-documento"
 		                >
 		                    Ver
-		                </a>
+		                </button>
 
 		                <label
 		                    v-if="!formacionBloqueada && (!esRefrendo || !formacion?.titulo_origen_archivo)"
@@ -292,13 +294,15 @@ function cambiarCasillaPosgrado(evento) {
 		            </span>
 
 		            <div class="acciones-documento">
-		                <a
+		                <button
+		                    type="button"
 		                    v-if="formacion?.cedula_origen_archivo"
-		                    :href="formacion?.cedula_origen_archivo_url"
+		                    :data-visor-solicitante="formacion?.cedula_origen_archivo_url"
+		                    data-visor-titulo="Cédula profesional"
 		                    class="accion-documento"
 		                >
 		                    Ver
-		                </a>
+		                </button>
 
 		                <label
 		                    v-if="!formacionBloqueada && (!esRefrendo || !formacion?.cedula_origen_archivo)"
@@ -417,13 +421,15 @@ function cambiarCasillaPosgrado(evento) {
         <span class="nombre-documento">Título del último grado</span>
 
         <div class="acciones-documento">
-            <a
+            <button
+                type="button"
                 v-if="formacion?.titulo_ultimo_grado_archivo"
-                :href="formacion?.titulo_ultimo_grado_archivo_url"
+                :data-visor-solicitante="formacion?.titulo_ultimo_grado_archivo_url"
+                data-visor-titulo="Título del último grado"
                 class="accion-documento"
             >
                 Ver
-            </a>
+            </button>
 
             <label v-if="!formacionBloqueada" for="titulo_ultimo_grado_archivo"
                 class="accion-documento"
@@ -459,13 +465,15 @@ function cambiarCasillaPosgrado(evento) {
         <span class="nombre-documento">Cédula del último grado</span>
 
         <div class="acciones-documento">
-            <a
+            <button
+                type="button"
                 v-if="formacion?.cedula_ultimo_grado_archivo"
-                :href="formacion?.cedula_ultimo_grado_archivo_url"
+                :data-visor-solicitante="formacion?.cedula_ultimo_grado_archivo_url"
+                data-visor-titulo="Cédula del último grado"
                 class="accion-documento"
             >
                 Ver
-            </a>
+            </button>
 
             <label v-if="!formacionBloqueada" for="cedula_ultimo_grado_archivo"
                 class="accion-documento"

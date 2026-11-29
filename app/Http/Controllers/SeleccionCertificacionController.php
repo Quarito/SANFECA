@@ -87,7 +87,7 @@ class SeleccionCertificacionController extends Controller
     {
         $request->session()->forget('certificado_anterior_validado');
         $datos = $request->validate([
-            'certificacion' => ['required', Rule::in(array_keys((array) config('anfeca_8088.certificaciones')))],
+            'certificacion' => ['required', Rule::in(['ANFECA'])],
             'tipo_personal' => ['required', 'string', 'max:150', Rule::exists('tipo_personal_academico', 'tipa_descripcion')->where('tipa_estado', true)],
             'area_certificacion' => ['required', 'string', 'max:200', Rule::exists('area_certificacion', 'area_descripcion')],
             'numero_certificado_anterior' => ['nullable', 'string', 'regex:/^[0-9]{1,7}$/'],
@@ -175,9 +175,9 @@ class SeleccionCertificacionController extends Controller
         }
 
         if ($tipo === 'refrendo') {
-            return redirect()->route('registro.refrendo')->with('success', 'Se identificó automáticamente un trámite de refrendo.');
+            return redirect()->route('registro.refrendo');
         }
 
-        return redirect()->route('registro.formacion')->with('success', 'Se identificó automáticamente un trámite de primera vez.');
+        return redirect()->route('registro.formacion');
     }
 }

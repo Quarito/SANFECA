@@ -138,8 +138,8 @@ final class ConsultaRefrendo
 
         return DB::table('solicitud as s')
             ->join('convocatoria as c', 'c.conv_id_convocatoria', '=', 's.soli_id_convocatoria')
-            ->join('tipo_convocatoria as t', 't.tico_id_tipo_convocatoria', '=', 'c.conv_id_tipo_convocatoria')
-            ->where('t.tico_siglas', $certificado->certificacion)
+            ->leftJoin('tipo_convocatoria as tc', 'tc.tico_id_tipo_convocatoria', '=', 'c.conv_id_tipo_convocatoria')
+            ->whereRaw(Catalogo::certificacionConvocatoriaSql().' = ?', [$certificado->certificacion])
             ->where('s.soli_numero_certificado', $certificado->numero_certificado)
             ->where('s.soli_fecha_registro_solicitud', '>', $desde)
             ->when($excepto, fn ($q) => $q->where('s.soli_id_solicitud', '<>', $excepto))

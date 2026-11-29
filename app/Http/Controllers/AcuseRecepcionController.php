@@ -21,7 +21,7 @@ class AcuseRecepcionController extends Controller
         $datos = app(ExpedienteSolicitante::class)->datos($request->user());
 
         $formacion = $solicitud->formacionAcademica;
-        $institucion = app(Instituciones::class)->porId($formacion?->institucion_afiliada_id);
+        $institucion = app(Instituciones::class)->detalleFormacion($formacion?->institucion_afiliada_id);
         $documentos = $solicitud->documentosProbatorios;
 
         $archivos = [

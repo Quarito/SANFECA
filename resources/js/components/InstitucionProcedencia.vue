@@ -73,7 +73,6 @@ const campos = [
     ['campus', 'Campus'],
     ['sede', 'Sede'],
     ['zona_anfeca', 'Zona ANFECA'],
-    ['coordinacion_regional', 'Coordinación regional'],
 ];
 // Ficha dinámica: solo los atributos con información (no se reservan espacios ni se inventan valores).
 const camposConValor = computed(() => (institucion.value
@@ -100,21 +99,20 @@ const camposConValor = computed(() => (institucion.value
                     :readonly="bloqueada || !url"
                     :required="!bloqueada && Boolean(url)"
                     :aria-invalid="estado === 'invalida' ? 'true' : undefined"
-                    aria-describedby="ayuda-afiliacion aviso-afiliacion"
+                    :aria-describedby="bloqueada ? undefined : 'ayuda-afiliacion aviso-afiliacion'"
                 >
                 <p v-if="!bloqueada" id="ayuda-afiliacion" class="procedencia-ayuda">
                     Escríbelo tal como aparece, incluidos los ceros iniciales.
                 </p>
             </div>
-
-        </div>
-        <dl v-if="camposConValor.length" class="procedencia-ficha">
+                <dl v-if="camposConValor.length" class="procedencia-ficha">
             <div v-for="[clave, etiqueta, valor] in camposConValor" :key="clave" class="procedencia-dato"
                 :class="{ 'procedencia-dato-amplio': clave === 'nombre' || clave === 'escuela_facultad' }">
                 <dt>{{ etiqueta }}:</dt>
                 <dd>{{ valor }}</dd>
             </div>
-        </dl>
+            </dl>
+        </div>
 
         <p id="aviso-afiliacion" class="procedencia-aviso"
             :class="{ 'procedencia-error': ['invalida', 'error'].includes(estado) }" role="status">
@@ -126,7 +124,7 @@ const camposConValor = computed(() => (institucion.value
 <style scoped>
 .procedencia {
     margin-top: 18px;
-    padding: clamp(12px, 2vw, 20px);
+    padding: 10px 14px;
     border: 1px solid #b8cde3;
     border-radius: 10px;
     background: #edf4fb;
@@ -134,7 +132,7 @@ const camposConValor = computed(() => (institucion.value
 }
 
 .procedencia h2 {
-    margin: 0 0 14px;
+    margin: 0 0 8px;
     color: #163b61;
     font-size: 17px;
     font-weight: 700;
@@ -142,17 +140,13 @@ const camposConValor = computed(() => (institucion.value
 
 .procedencia-grid {
     display: grid;
-    grid-template-columns: minmax(0, 260px);
+    grid-template-columns: minmax(0, 28fr) minmax(0, 72fr);
     gap: 12px;
 }
 
 .procedencia-campo {
     min-width: 0;
     margin: 0;
-    padding: 10px 12px;
-    border: 1px solid #c8d9ec;
-    border-radius: 7px;
-    background: #f8fbff;
 }
 
 .procedencia-campo label,
@@ -186,12 +180,8 @@ const camposConValor = computed(() => (institucion.value
 .procedencia-ficha {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 6px 14px;
-    margin: 12px 0 0;
-    padding: 10px 12px;
-    border: 1px solid #c8d9ec;
-    border-radius: 7px;
-    background: #f8fbff;
+    gap: 3px 12px;
+    margin: 0;
 }
 
 .procedencia-dato {
@@ -237,6 +227,7 @@ const camposConValor = computed(() => (institucion.value
 
 @media (max-width: 640px) {
     .procedencia-grid {
+        gap: 7px;
         grid-template-columns: minmax(0, 1fr);
     }
 }

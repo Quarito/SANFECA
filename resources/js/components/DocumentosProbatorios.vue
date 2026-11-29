@@ -111,13 +111,15 @@ function seleccionarArchivo(event, campo) {
                         </span>
 
                         <div class="acciones-documento">
-                            <a
+                            <button
                                 v-if="documento(campo).disponible"
-                                :href="documento(campo).url"
+                                type="button"
+                                :data-visor-solicitante="documento(campo).url"
+                                :data-visor-titulo="documento(campo).nombre"
                                 class="accion-documento"
                             >
                                 Ver
-                            </a>
+                            </button>
 
                             <label
                                 v-if="!documentosBloqueados"

@@ -471,31 +471,31 @@ body {
 <tr>
     <td>
         <div class="etiqueta">Número de afiliación</div>
-        <div class="valor">{{ $institucion?->numero_afiliacion ?? 'No registrado' }}</div>
+        <div class="valor">{{ $institucion?->numero_afiliacion ?: 'No aplica' }}</div>
     </td>
     <td>
         <div class="etiqueta">Zona regional</div>
-        <div class="valor">{{ $institucion?->zona_anfeca ?? 'No registrada' }}</div>
+        <div class="valor">{{ $institucion?->zona_anfeca ?: 'No aplica' }}</div>
     </td>
 </tr>
 <tr>
     <td>
         <div class="etiqueta">Institución</div>
-        <div class="valor">{{ $institucion?->nombre ?? 'No registrada' }}</div>
+        <div class="valor">{{ $institucion?->nombre ?: 'No aplica' }}</div>
     </td>
     <td>
-        <div class="etiqueta">Facultad</div>
-        <div class="valor">No registrada</div>
+        <div class="etiqueta">Escuela o facultad</div>
+        <div class="valor">{{ $institucion?->escuela_facultad ?: 'No aplica' }}</div>
     </td>
 </tr>
 <tr>
     <td>
         <div class="etiqueta">Campus</div>
-        <div class="valor">{{ $institucion?->campus ?: 'No registrado' }}</div>
+        <div class="valor">{{ $institucion?->campus ?: 'No aplica' }}</div>
     </td>
     <td>
         <div class="etiqueta">Sede</div>
-        <div class="valor">{{ $institucion?->sede ?: 'No registrada' }}</div>
+        <div class="valor">{{ $institucion?->sede ?: 'No aplica' }}</div>
     </td>
 </tr>
 </table>
@@ -534,7 +534,7 @@ body {
     @foreach($fila as $documento)
     <td>
         @if($documento !== null && in_array($documento, $documentosRecibidos, true))
-            <span class="marca">X</span> {{ $documento }}
+            {{ $documento }}
         @endif
     </td>
     @endforeach
@@ -543,7 +543,7 @@ body {
 </table>
 
 <div class="nota">
-    Casilla marcada: archivo disponible en el expediente al generar el acuse.
+    La lista incluye solo los archivos disponibles en el expediente al generar el acuse.
     No representa validación de su contenido.
 </div>
 

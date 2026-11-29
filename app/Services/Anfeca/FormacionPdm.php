@@ -20,8 +20,8 @@ use App\Services\Catalogos\ProgramasAnuiesPostgres;
  *   2.º categoría del título: A Administración · C Contaduría · I Informática · N Negocios Internacionales · O Otro
  *   3.º papel del estudio: L licenciatura de origen · U último grado
  * La institución de afiliación es PERSONA.PERS_ID_INSTITUCION. La autorización es el evento «Formación académica
- * autorizada» (ESTADO_SOLICITUD) de la solicitud. Títulos y cédulas: PEES_URL_TITULO / PEES_URL_CEDULA, y cada
- * carga queda además como SOLICITUD_DOCUMENTO de la solicitud (historial).
+ * autorizada» (ESTADO_SOLICITUD) de la solicitud. Títulos y cédulas: PEES_URL_TITULO / PEES_URL_CEDULA. Cada
+ * carga usa una ruta única. PEES conserva la referencia vigente, sin historial documental por solicitud.
  */
 final class FormacionPdm
 {
@@ -93,7 +93,7 @@ final class FormacionPdm
             return $vacio;
         }
         $categoria = config('anfeca_8088.categorias_titulo.'.substr($fila->espr_estado, 1, 1));
-        $nombre = $fila->espr_nombre;
+        $nombre = NombreParaMostrar::de($fila->espr_nombre);
         $datos = $vacio;
         if ($sufijo === 'ultimo_grado') {
             $datos['nivel_ultimo_grado'] = ProgramasAnuiesPostgres::nivelCanonico($fila->nipr_nivel_profesional);
@@ -146,7 +146,6 @@ final class FormacionPdm
      */
     public function guardar(int $persona, int $solicitud, array $datos, array $archivos, bool $sinPosgrado, bool $conservarOrigen): void
     {
-        
         $origen = $conservarOrigen
             ? $this->estudio($persona, 'origen')?->pees_id_estuido_profesional
             : $this->idActivo($datos['clave_licenciatura_catalogo'] ?? '', ['Licenciatura'], 'clave_licenciatura_catalogo');
@@ -173,7 +172,7 @@ final class FormacionPdm
                     ->update(['pees_url_titulo' => $urlTitulo, 'pees_url_cedula' => $urlCedula]);
             } else {
                 if ($fila) {
-                    // Cambio de estudio: la fila anterior se retira (sus archivos permanecen en SOLICITUD_DOCUMENTO).
+                    // Cambio de estudio: la fila anterior se retira (los archivos anteriores permanecen almacenados).
                     $this->retirar($fila);
                 }
                 DB::table('persona_estudio_profesional')->insert([

@@ -2,6 +2,7 @@
 <html lang="es">
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 <head>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-certificacion.png') }}">
     <meta charset="UTF-8">
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
@@ -260,24 +261,6 @@
 <link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v=1">
     <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=4">
 
-<style id="estilo-formacion-autorizada">
-.anfeca-formacion-autorizada {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 16px 0;
-    padding: 12px 16px;
-    color: #237a42;
-    background: #eef8f0;
-    border: 1px solid #bddfc7;
-    border-radius: 7px;
-    font-size: 13px;
-}
-.anfeca-formacion-autorizada span {
-    font-size: 20px;
-    font-weight: bold;
-}
-</style>
 
 <style id="botones-formacion-navegacion-8086">
 .cert-main .botones-formacion-navegacion {
@@ -423,7 +406,7 @@
 
 
         @if($formacionBloqueada)
-            <div class="anfeca-formacion-autorizada" role="status">
+            <div class="anfeca-autorizacion-confirmada" role="status">
                 <span aria-hidden="true">✓</span>
                 <strong>
                     Tu formación académica y sus documentos han sido autorizados.

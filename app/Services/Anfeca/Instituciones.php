@@ -43,6 +43,10 @@ final class Instituciones
                 ->map(fn ($sede) => trim((string) $sede))->filter(fn ($sede) => $sede !== '')->unique()->implode(' · ') ?: null;
         }
 
+        foreach (['nombre', 'escuela_facultad', 'campus', 'sede'] as $campo) {
+            $institucion->{$campo} = NombreParaMostrar::de($institucion->{$campo});
+        }
+
         return $institucion;
     }
 

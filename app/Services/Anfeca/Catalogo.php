@@ -141,10 +141,16 @@ final class Catalogo
             ->where('arce_subindice', $subindice)->value('arce_id_articulo'));
     }
 
-    /**
-     * Convocatoria vigente de la certificación (ANFECA, CACSLA o CACECA = TIPO_CONVOCATORIA.TICO_SIGLAS):
-     * la de registro abierto más reciente; si ninguna está abierta, la más reciente de esa certificación.
-     */
+    private const ANIO_CONVOCATORIA_8090 = 2027;
+
+    /** Proyección compartida para consultas con los alias c (convocatoria) y tc (tipo). */
+    public static function certificacionConvocatoriaSql(): string
+    {
+        return "CASE WHEN c.conv_anio = ".self::ANIO_CONVOCATORIA_8090."
+            AND c.conv_id_convocatoria IN (1, 2, 3) THEN 'ANFECA' ELSE tc.tico_siglas END";
+    }
+
+    /** Asociación temporal aprobada para las tres convocatorias registradas de ANFECA 2027. */
     public static function convocatoria(string $certificacion, int $tipoPersonal = 0, bool $refrendo = false): int
     {
         if ($certificacion !== 'ANFECA') {
@@ -161,10 +167,10 @@ final class Catalogo
 
         if (!$id || !DB::table('convocatoria')
             ->where('conv_id_convocatoria', $id)
-            ->where('conv_anio', 2027)
+            ->where('conv_anio', self::ANIO_CONVOCATORIA_8090)
             ->exists()) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'tipo_personal' => 'No existe una convocatoria aplicable al tramite seleccionado.'
+                'tipo_personal' => 'No existe una convocatoria aplicable al trámite seleccionado.'
             ]);
         }
 

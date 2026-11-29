@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-certificacion.png') }}">
     <meta charset="UTF-8">
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
@@ -64,11 +65,7 @@
             </div>
             <section class="tarjeta-completado">
 
-                @if(session('success'))
-                    <p role="status">
-                        {{ session('success') }}
-                    </p>
-                @endif
+
 
                 @if(session('error'))
                     <p role="alert">
@@ -87,7 +84,7 @@
 
                 @if($enviada ?? false)
 
-                    <h2>Solicitud enviada correctamente</h2>
+                    <h2>Su solicitud fue registrada correctamente.</h2>
 
                     <p>
                         Su solicitud de
@@ -100,7 +97,7 @@
                         <strong>
                             {{ $solicitud->tipo_tramite === 'refrendo'
                                 ? 'Refrendo'
-                                : 'Certificación inicial' }}
+                                : 'Primera vez' }}
                         </strong>
                     </p>
 
@@ -152,7 +149,7 @@
 
                     @if($registroCompleto ?? false)
 
-                        <h2>¡Su expediente está completo!</h2>
+                        <h2>Su expediente está completo.</h2>
 
                         <p>
                             Puede confirmar el envío de su solicitud.
