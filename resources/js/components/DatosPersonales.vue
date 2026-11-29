@@ -46,14 +46,15 @@ const personales = [
 ];
 
 
+// Orden del domicilio: el código postal primero (llena entidad y municipio y limita las colonias), después calle y números.
 const domicilio = [
-    { name: 'calle', label: 'Calle', required: true },
+    { name: 'codigo_postal', label: 'Código Postal', required: true, maxlength: 5 },
     { name: 'entidad_federativa', label: 'Entidad Federativa', required: true },
-    { name: 'numero_exterior', label: 'Núm. Exterior', required: true },
     { name: 'municipio', label: 'Alcaldía/Municipio', required: true },
-    { name: 'numero_interior', label: 'Núm. Interior' },
     { name: 'colonia', label: 'Colonia', required: true },
-    { name: 'codigo_postal', label: 'Código Postal', required: true, maxlength: 5 }
+    { name: 'calle', label: 'Calle', required: true },
+    { name: 'numero_exterior', label: 'Núm. Exterior', required: true },
+    { name: 'numero_interior', label: 'Núm. Interior' }
 ];
 
 

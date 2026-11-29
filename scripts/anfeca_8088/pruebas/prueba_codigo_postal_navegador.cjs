@@ -67,7 +67,7 @@ const etiquetasDomicilio = (p) => p.$$eval('.tarjeta-etapa', (t) => {
     const visibles = await etiquetasDomicilio(p);
     await p.screenshot({ path: `${CAPTURAS}/cp_02_mis_datos.png`, fullPage: true });
     prueba('Mis datos muestra solo calle, número exterior, número interior y entidad federativa',
-        JSON.stringify(visibles) === JSON.stringify(['Calle', 'Número exterior', 'Número interior', 'Entidad federativa'])
+        JSON.stringify(visibles) === JSON.stringify(['Entidad federativa', 'Calle', 'Número exterior', 'Número interior'])
         && !(await p.textContent('body')).includes('Código postal'), visibles.join(', '));
 
     // Modificación antes de autorizar
@@ -101,7 +101,7 @@ const etiquetasDomicilio = (p) => p.$$eval('.tarjeta-etapa', (t) => {
     prueba('La autorización procede con los atributos exigibles del modelo vigente', p.url().endsWith('/registro/certificacion'), p.url());
     await p.goto(URL + '/mis-datos', { waitUntil: 'networkidle' });
     prueba('Después de autorizar no se ofrece modificar los datos', (await p.locator('button:has-text("Modificar datos")').count()) === 0
-        && JSON.stringify(await etiquetasDomicilio(p)) === JSON.stringify(['Calle', 'Número exterior', 'Número interior', 'Entidad federativa']));
+        && JSON.stringify(await etiquetasDomicilio(p)) === JSON.stringify(['Entidad federativa', 'Calle', 'Número exterior', 'Número interior']));
     await p.screenshot({ path: `${CAPTURAS}/cp_04_autorizado.png`, fullPage: true });
 
     await navegador.close();

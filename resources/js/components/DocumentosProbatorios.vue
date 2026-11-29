@@ -14,6 +14,11 @@ const props = defineProps({
         type: String,
         default: ''
     },
+    // El servidor indica si el catálogo DOCUMENTO tiene un tipo para el enlace de evidencias.
+    solicitaEnlace: {
+        type: Boolean,
+        default: false
+    },
     // ART14_VUE_97186
     esArticulo14: {
         type: Boolean,
@@ -152,7 +157,7 @@ function seleccionarArchivo(event, campo) {
                 </div>
 
                 <!-- COLUMNA DERECHA: LINK -->
-                <div v-if="!esArticulo14" class="grupo-link">
+                <div v-if="!esArticulo14 && solicitaEnlace" class="grupo-link">
                     <label for="link_probatorio">Link</label>
 
                     <input

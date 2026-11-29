@@ -70,6 +70,8 @@ if [[ "$PARTE" == *B* ]]; then
     # (anfeca:laboratorio solo siembra datos ficticios fuera de production; la copia SERVIDA a las pruebas sigue en production)
     # Programas académicos SINTÉTICOS en ESTUDIO_PROFESIONAL (la fuente única; sin JSON ANUIES), solo en la base de prueba.
     "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PRUEBAS/scripts/anfeca_8088/pruebas/estudios_sinteticos.sql" || alto "No se cargaron los programas sintéticos."
+    # Catálogos de la base de prueba IGUALES a los reales de 8090 (documento, estado_documento, tipos de personal, sede vacía).
+    "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PRUEBAS/scripts/anfeca_8088/pruebas/catalogos_reales_8090_lab.sql" || alto "No se igualaron los catálogos reales."
     CRED="$SALIDA/credenciales_ficticias.txt"; install -m 600 /dev/null "$CRED"
     for c in "coord.nacional@example.test coordinador_nacional - FICN800101HDFCRD01" "coord.zona7@example.test coordinador_zona 7 FICZ800101HDFCRD07" \
              "coord.zona6@example.test coordinador_zona 6 FICZ800101HDFCRD06"; do

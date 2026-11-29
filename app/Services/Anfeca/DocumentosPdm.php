@@ -14,8 +14,11 @@ use RuntimeException;
  * Documentos de una solicitud sobre SOLICITUD_DOCUMENTO, DOCUMENTO, ESTADO_SOLICITUD_DOCUMENTO,
  * ESTADO_DOCUMENTO y PAGO.
  *
- *  - Cada carga crea una fila SOLICITUD_DOCUMENTO (fecha y hora) y su estado inicial «Cargado».
- *  - Una nueva versión del mismo documento marca la anterior como «Sustituido»: el historial se conserva.
+ *  - Cada carga crea una fila SOLICITUD_DOCUMENTO (fecha y hora) y su estado «Entregado» (catálogo real).
+ *  - Una nueva versión del mismo documento es otra fila: la vigente es la más reciente de su tipo y las anteriores se
+ *    conservan como historial. No se registra un estado de «sustitución» (no existe en ESTADO_DOCUMENTO).
+ *  - Título y cédula (formación académica) no son tipos de DOCUMENTO: se guardan con guardarAcademico() y su ruta
+ *    queda en PERSONA_ESTUDIO_PROFESIONAL (pees_url_titulo / pees_url_cedula).
  *  - El archivo se guarda en {carpeta}/{SOLI_ID}/{SOCU_ID}.{ext}: su ubicación se deriva de la PK de
  *    SOLICITUD_DOCUMENTO (el modelo no tiene columna de ruta), así que la asociación vive en la base.
  *  - El comprobante de pago también se registra en PAGO.PAGO_URL_COMPROBANTE.
@@ -25,7 +28,6 @@ use RuntimeException;
 final class DocumentosPdm
 {
     public const OBSERVACION_CARGA = 'Documento cargado por la persona solicitante.';
-    public const OBSERVACION_SUSTITUCION = 'Sustituido por una versión posterior del mismo documento.';
 
     public function disco(): \Illuminate\Contracts\Filesystem\Filesystem
     {
@@ -60,7 +62,7 @@ final class DocumentosPdm
             }
         }
         if ($campos !== []) {
-            foreach (['CARGADO', 'SUSTITUIDO'] as $estado) {
+            foreach (['ENTREGADO'] as $estado) {
                 try {
                     Catalogo::estadoDocumento($estado);
                 } catch (RuntimeException $e) {
@@ -76,14 +78,13 @@ final class DocumentosPdm
     {
         $docu = Catalogo::documento($campo);
         $ahora = now('America/Mexico_City');
-        $this->sustituirVigente($solicitud, $docu, $ahora);
         $socu = DB::table('solicitud_documento')->insertGetId([
             'socu_id_solicitud' => $solicitud,
             'socu_id_documento' => $docu,
             'socu_fecha' => $ahora->toDateString(),
             'socu_hora' => $ahora->format('H:i:s'),
         ], 'socu_id_documentacion');
-        $this->estado($socu, 'CARGADO', self::OBSERVACION_CARGA, $ahora);
+        $this->estado($socu, 'ENTREGADO', self::OBSERVACION_CARGA, $ahora);
 
         $extension = strtolower($archivo->guessExtension() ?: $archivo->getClientOriginalExtension() ?: 'bin');
         $extension = $extension === 'jpeg' ? 'jpg' : $extension;
@@ -106,14 +107,13 @@ final class DocumentosPdm
     {
         $docu = Catalogo::documento('link');
         $ahora = now('America/Mexico_City');
-        $this->sustituirVigente($solicitud, $docu, $ahora);
         $socu = DB::table('solicitud_documento')->insertGetId([
             'socu_id_solicitud' => $solicitud,
             'socu_id_documento' => $docu,
             'socu_fecha' => $ahora->toDateString(),
             'socu_hora' => $ahora->format('H:i:s'),
         ], 'socu_id_documentacion');
-        $this->estado($socu, 'CARGADO', $url, $ahora);
+        $this->estado($socu, 'ENTREGADO', $url, $ahora);
     }
 
     public function estado(int $socu, string $clave, string $observacion, ?Carbon $momento = null): void
@@ -128,17 +128,26 @@ final class DocumentosPdm
         ]);
     }
 
-    private function sustituirVigente(int $solicitud, int $docu, Carbon $ahora): void
+    /**
+     * Archivo de formación académica (título o cédula). No crea filas en SOLICITUD_DOCUMENTO: el catálogo DOCUMENTO no
+     * tiene esos tipos. Devuelve la ruta, que se guarda en PERSONA_ESTUDIO_PROFESIONAL. Cada carga usa un nombre nuevo,
+     * así que el archivo anterior se conserva en el disco. Debe llamarse dentro de la transacción de la formación.
+     */
+    public function guardarAcademico(int $solicitud, string $campo, UploadedFile $archivo): string
     {
-        foreach ($this->vigentes($solicitud) as $v) {
-            if ($v->docu === $docu) {
-                $this->estado($v->socu, 'SUSTITUIDO', self::OBSERVACION_SUSTITUCION, $ahora);
-            }
+        $extension = strtolower($archivo->guessExtension() ?: $archivo->getClientOriginalExtension() ?: 'bin');
+        $extension = $extension === 'jpeg' ? 'jpg' : $extension;
+        $nombre = $campo.'_'.now('America/Mexico_City')->format('Ymd_His').'_'.bin2hex(random_bytes(3)).'.'.$extension;
+        $ruta = $this->disco()->putFileAs($this->carpeta($solicitud).'/formacion', $archivo, $nombre);
+        if ($ruta === false || mb_strlen($ruta) > 180) {
+            throw new RuntimeException('No fue posible guardar el archivo de formación académica.');
         }
+
+        return $ruta;
     }
 
     /**
-     * Versiones vigentes (cuyo último estado no es «Sustituido»), una por documento.
+     * Versiones vigentes: la carga más reciente de cada tipo de documento (las anteriores son historial).
      *
      * @return array<string, object{socu:int, docu:int, campo:string, fecha:string, hora:string, estado:?string, observacion:?string}>
      */
@@ -155,9 +164,9 @@ final class DocumentosPdm
                 ->orderBy('e.esdo_id_estado_solicitud_docume')->limit(1)->select('e.esdo_observacion'), 'observacion_inicial')
             ->orderBy('s.socu_id_documentacion')->get();
         $vigentes = [];
-        foreach ($filas as $f) {
+        foreach ($filas as $f) {   // ordenadas por SOCU: la última de cada tipo queda como vigente
             $clave = $estados[(int) $f->estado] ?? null;
-            if ($clave === 'SUSTITUIDO' || !isset($campos[(int) $f->docu])) {
+            if (!isset($campos[(int) $f->docu])) {
                 continue;
             }
             $vigentes[$campos[(int) $f->docu]] = (object) [

@@ -146,7 +146,6 @@ final class FormacionPdm
      */
     public function guardar(int $persona, int $solicitud, array $datos, array $archivos, bool $sinPosgrado, bool $conservarOrigen): void
     {
-        $this->documentos->verificarCatalogo(array_keys($archivos));
         $origen = $conservarOrigen
             ? $this->estudio($persona, 'origen')?->pees_id_estuido_profesional
             : $this->idActivo($datos['clave_licenciatura_catalogo'] ?? '', ['Licenciatura'], 'clave_licenciatura_catalogo');
@@ -166,8 +165,8 @@ final class FormacionPdm
             $fila = $this->estudio($persona, $papel);
             $campoTitulo = $papel === 'origen' ? 'titulo_origen_archivo' : 'titulo_ultimo_grado_archivo';
             $campoCedula = $papel === 'origen' ? 'cedula_origen_archivo' : 'cedula_ultimo_grado_archivo';
-            $urlTitulo = isset($archivos[$campoTitulo]) ? $this->documentos->guardar($solicitud, $campoTitulo, $archivos[$campoTitulo]) : $fila?->pees_url_titulo;
-            $urlCedula = isset($archivos[$campoCedula]) ? $this->documentos->guardar($solicitud, $campoCedula, $archivos[$campoCedula]) : $fila?->pees_url_cedula;
+            $urlTitulo = isset($archivos[$campoTitulo]) ? $this->documentos->guardarAcademico($solicitud, $campoTitulo, $archivos[$campoTitulo]) : $fila?->pees_url_titulo;
+            $urlCedula = isset($archivos[$campoCedula]) ? $this->documentos->guardarAcademico($solicitud, $campoCedula, $archivos[$campoCedula]) : $fila?->pees_url_cedula;
             if ($fila && (int) $fila->pees_id_estuido_profesional === $espr) {
                 DB::table('persona_estudio_profesional')->where('pees_id_persona_estudio_profesi', $fila->pees_id_persona_estudio_profesi)
                     ->update(['pees_url_titulo' => $urlTitulo, 'pees_url_cedula' => $urlCedula]);

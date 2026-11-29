@@ -220,29 +220,71 @@ final class Catalogo
         ));
     }
 
+    /** Estatus de catálogo que significan «inactivo»; cualquier otro valor se considera vigente. */
+    private const ESTATUS_INACTIVOS = ['INA', 'INC', 'BAJ', 'I', 'N', '0', 'B'];
+
+    /**
+     * Id de la fila del catálogo cuya descripción coincide (sin distinguir acentos, mayúsculas ni signos) y que no está
+     * marcada como inactiva. Si hay varias, se prefiere la de estatus «ACT»; si persiste la ambigüedad, se detiene.
+     */
     private static function documentalActivo(string $tabla, string $id, string $campo, string $estado, string $descripcion): int
     {
-        $ids = DB::table($tabla)->where($campo, $descripcion)->where($estado, 'ACT')->limit(2)->pluck($id);
-        if ($ids->count() > 1) {
-            throw new RuntimeException("Catálogo {$tabla} con más de una fila activa para «{$descripcion}».");
+        $clave = self::clave($descripcion);
+        $filas = DB::table($tabla)->get([$id.' as id', $campo.' as descripcion', $estado.' as estatus'])
+            ->filter(fn ($f) => $clave !== '' && self::clave($f->descripcion) === $clave
+                && !in_array(strtoupper(trim((string) $f->estatus)), self::ESTATUS_INACTIVOS, true))->values();
+        if ($filas->count() > 1) {
+            $filas = $filas->filter(fn ($f) => strtoupper(trim((string) $f->estatus)) === 'ACT')->values();
+        }
+        if ($filas->count() > 1) {
+            throw new RuntimeException("Catálogo {$tabla} con más de una fila vigente para «{$descripcion}».");
         }
 
-        return self::obligatorio($ids->first(), strtoupper($tabla), $descripcion);
+        return self::obligatorio($filas->first()?->id, strtoupper($tabla), $descripcion);
+    }
+
+    /** ¿El campo tiene un tipo de DOCUMENTO real y vigente? (sin excepción). */
+    public static function documentoDisponible(string $campo): bool
+    {
+        if (!filled(config("anfeca_8088.documentos.{$campo}"))) {
+            return false;
+        }
+        try {
+            self::documento($campo);
+
+            return true;
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
+    /** Descripción real del tipo de DOCUMENTO del campo (para mostrarla en la pantalla), o null. */
+    public static function descripcionDocumento(string $campo): ?string
+    {
+        if (!self::documentoDisponible($campo)) {
+            return null;
+        }
+        $d = DB::table('documento')->where('docu_id_documento', self::documento($campo))->value('docu_descripcion');
+
+        return $d === null ? null : (string) $d;
     }
 
     /** @return array<int, string> DOCU_ID → campo */
     public static function documentosPorId(): array
     {
         return self::recordar('docu:todos', function () {
-            $campos = array_flip((array) config('anfeca_8088.documentos'));
+            $campos = [];
+            foreach ((array) config('anfeca_8088.documentos') as $campo => $descripcion) {
+                $campos[self::clave($descripcion)] = $campo;
+            }
 
             return DB::table('documento')->get()->mapWithKeys(fn ($d) => [
-                (int) $d->docu_id_documento => $campos[$d->docu_descripcion] ?? null,
+                (int) $d->docu_id_documento => $campos[self::clave($d->docu_descripcion)] ?? null,
             ])->filter()->all();
         });
     }
 
-    /** Clave (CARGADO, SUSTITUIDO, VALIDADO, CON_OBSERVACIONES, NO_VALIDO) → ESDO_ID. */
+    /** Clave (ENTREGADO, RECHAZADO, VALIDADO) → ESDO_ID. */
     public static function estadoDocumento(string $clave): int
     {
         $descripcion = (string) config("anfeca_8088.estados_documento.{$clave}");
@@ -256,10 +298,13 @@ final class Catalogo
     public static function estadosDocumentoPorId(): array
     {
         return self::recordar('esdo:todos', function () {
-            $claves = array_flip((array) config('anfeca_8088.estados_documento'));
+            $claves = [];
+            foreach ((array) config('anfeca_8088.estados_documento') as $clave => $descripcion) {
+                $claves[self::clave($descripcion)] = $clave;
+            }
 
             return DB::table('estado_documento')->get()->mapWithKeys(fn ($d) => [
-                (int) $d->esdo_id_estado_documento => $claves[$d->esdo_estado_documento] ?? null,
+                (int) $d->esdo_id_estado_documento => $claves[self::clave($d->esdo_estado_documento)] ?? null,
             ])->filter()->all();
         });
     }

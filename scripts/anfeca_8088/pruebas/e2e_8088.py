@@ -319,9 +319,12 @@ def principal():
                'join estado_solicitud_documento e on e.esdo_id_documentacion = s.socu_id_documentacion join estado_documento ed on '
                'ed.esdo_id_estado_documento = e.esdo_id_estado_documento where s.socu_id_solicitud = %s order by s.socu_id_documentacion', solicitud)
     pago = uno('select pago_url_comprobante from pago where pago_id_solicitud = %s', solicitud)
-    prueba(10, 'Carga de documentos: SOLICITUD_DOCUMENTO + estado «Cargado», PAGO y enlace de evidencias',
-           r.status_code == 302 and '/registro/compromiso' in r.headers.get('Location', '') and len(docs) == 7 and pago
-           and any(d[0] == 'Enlace de evidencias' for d in docs), f'{len(docs)} documentos, pago={pago}')
+    # Catálogo real: solo constancia y comprobante de pago son tipos de DOCUMENTO (título y cédula viven en
+    # PERSONA_ESTUDIO_PROFESIONAL; el enlace de evidencias no tiene tipo y no se pide). Estado real «Entregado».
+    prueba(10, 'Carga de documentos con el catálogo real: SOLICITUD_DOCUMENTO (constancia y pago) en estado «Entregado» y PAGO',
+           r.status_code == 302 and '/registro/compromiso' in r.headers.get('Location', '') and pago
+           and sorted(d[0] for d in docs) == ['Comprobante de pago', 'Constancia de antigüedad'] and all(d[1] == 'Entregado' for d in docs),
+           f'{docs}, pago={pago}')
     v1 = c.get('/registro/documentos-probatorios/ver/constancia_antiguedad_archivo')
     v2 = c.get('/registro/documentos-probatorios/ver/titulo_origen_archivo')
     otro = Cliente()
@@ -329,7 +332,7 @@ def principal():
            v1.status_code == 200 and v1.content.startswith(b'%PDF') and b'constancia' in v1.content and v2.status_code == 200
            and otro.get('/registro/documentos-probatorios/ver/constancia_antiguedad_archivo').status_code == 302)
     r_rep = flujo_documentos(c, solicitud)
-    prueba(10, 'Los documentos guardados quedan en solo consulta', uno('select count(*) from solicitud_documento where socu_id_solicitud = %s', solicitud) == '7')
+    prueba(10, 'Los documentos guardados quedan en solo consulta', uno('select count(*) from solicitud_documento where socu_id_solicitud = %s', solicitud) == '2')
 
     # ------------------------------------------------------------------ 12 · Compromiso
     sin = c.post('/registro/compromiso/guardar', {}, desde='/registro/compromiso')

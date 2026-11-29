@@ -117,6 +117,7 @@
                 data-academicos="{{ json_encode($academicos) }}"
                 data-nuevos="{{ json_encode($nuevos) }}"
                 data-link="{{ $link }}"
+                data-solicita-enlace="{{ ($solicitaEnlace ?? false) ? '1' : '0' }}"
                 data-es-articulo-14="{{ $esArticulo14 ? '1' : '0' }}"
                 data-documentos-bloqueados="{{ $documentosBloqueados ? '1' : '0' }}"
                 data-formato-articulo14-url="{{ $formatoArticulo14Url ?? '' }}"

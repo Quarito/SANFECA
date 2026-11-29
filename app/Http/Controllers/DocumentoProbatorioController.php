@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Anfeca\Catalogo;
 use App\Services\Anfeca\DocumentosPdm;
 use App\Services\Anfeca\SolicitudActiva;
 use App\Services\Anfeca\SolicitudVista as SolicitudCertificacion;
@@ -166,7 +167,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
                 && $this->documentosPdm->disco()->exists($ruta);
 
             $nuevos[$campo] = [
-                'nombre' => $nombre,
+                // Descripción REAL del catálogo DOCUMENTO cuando existe.
+                'nombre' => Catalogo::descripcionDocumento($campo) ?? $nombre,
                 'disponible' => $disponible,
                 'url' => $disponible
                     ? route('registro.documentos.ver', $campo)
@@ -178,6 +180,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
             'academicos' => $academicos,
             'nuevos' => $nuevos,
             'link' => old('link', $documentos?->link ?? ''),
+            // El enlace de evidencias solo se pide si el catálogo DOCUMENTO tiene un tipo para él (en 8090 no existe).
+            'solicitaEnlace' => !$esArticulo14 && Catalogo::documentoDisponible('link'),
             'esArticulo14' => $esArticulo14,
             'documentosBloqueados' => $documentos !== null,
             'formatoArticulo14Url' => $this->ofreceFormatoArticulo14($solicitud)
@@ -213,7 +217,7 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
             : self::NUEVOS;
 
         $reglas = [
-            'link' => $esArticulo14
+            'link' => $esArticulo14 || !Catalogo::documentoDisponible('link')
                 ? ['exclude']
                 : ['required', 'url:http,https', 'max:300'],
         ];

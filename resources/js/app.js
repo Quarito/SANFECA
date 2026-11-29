@@ -119,6 +119,7 @@ if (contenedorDocumentos) {
         nuevos,
         linkInicial,
         esArticulo14,
+        solicitaEnlace: contenedorDocumentos.dataset.solicitaEnlace === '1',
         documentosBloqueados:
             contenedorDocumentos.dataset.documentosBloqueados === '1',
         formatoArticulo14Url:

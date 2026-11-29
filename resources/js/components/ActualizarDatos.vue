@@ -107,13 +107,13 @@ const grupos = [
     {
         titulo: 'Domicilio',
         campos: [
+            ['codigo_postal', 'Código postal'],
+            ['entidad_federativa', 'Entidad federativa'],
+            ['municipio', 'Alcaldía/Municipio'],
+            ['colonia', 'Colonia'],
             ['calle', 'Calle'],
             ['numero_exterior', 'Número exterior'],
-            ['numero_interior', 'Número interior'],
-            ['colonia', 'Colonia'],
-            ['municipio', 'Alcaldía/Municipio'],
-            ['entidad_federativa', 'Entidad federativa'],
-            ['codigo_postal', 'Código postal']
+            ['numero_interior', 'Número interior']
         ]
     },
     {

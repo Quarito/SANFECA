@@ -80,25 +80,28 @@ return [
     ],
 
     // DOCUMENTO.DOCU_DESCRIPCION (VARCHAR 150): campo de la aplicación => descripción
+    // DOCUMENTO: campo de la pantalla => descripción REAL del catálogo (se compara sin distinguir acentos, mayúsculas ni
+    // signos). Solo los documentos que la persona CARGA en Documentos probatorios. Catálogo real de 8090:
+    //   1 Constancia de antigüedad · 2 Carta solicitud de refrendo por Art. 14 · 3 Constancia de refrendo por Art. 14 ·
+    //   4 Documento probatorio por Art. 14 · 5 Comprobante de pago · 6 Fotografías físicas · 7 Comprobante de pago original
+    // - Título y cédula NO son tipos de DOCUMENTO: se guardan en PERSONA_ESTUDIO_PROFESIONAL (pees_url_titulo/_cedula).
+    // - 6 y 7 son la entrega física del compromiso (no se cargan en el sistema).
+    // - 4 «Documento probatorio por Art. 14» no tiene campo en la pantalla aprobada (solo dos documentos del artículo).
+    // - El «Link» de evidencias no tiene tipo en el catálogo: la pantalla solo lo pide si el catálogo lo tuviera.
     'documentos' => [
-        'titulo_origen_archivo' => 'Título de licenciatura (origen)',
-        'cedula_origen_archivo' => 'Cédula de licenciatura (origen)',
-        'titulo_ultimo_grado_archivo' => 'Título del último grado',
-        'cedula_ultimo_grado_archivo' => 'Cédula del último grado',
         'constancia_antiguedad_archivo' => 'Constancia de antigüedad',
         'comprobante_pago_archivo' => 'Comprobante de pago',
-        'solicitud_articulo_14_archivo' => 'Solicitud por artículo 14',
-        'constancia_articulo_14_archivo' => 'Constancia probatoria de artículo 14',
-        'link' => 'Enlace de evidencias',
+        'solicitud_articulo_14_archivo' => 'Carta solicitud de refrendo por Art. 14',
+        'constancia_articulo_14_archivo' => 'Constancia de refrendo por Art. 14',
     ],
 
-    // ESTADO_DOCUMENTO.ESDO_ESTADO_DOCUMENTO (VARCHAR 250)
+    // ESTADO_DOCUMENTO real: 1 Entregado · 2 Rechazado · 3 Validado. La carga de la persona registra «Entregado».
+    // Rechazado y Validado pertenecen a la revisión documental (no activada). La sustitución de un documento NO es un
+    // estado: cada carga es una fila nueva de SOLICITUD_DOCUMENTO y la vigente es la más reciente de su tipo.
     'estados_documento' => [
-        'CARGADO' => 'Cargado por la persona solicitante',
-        'SUSTITUIDO' => 'Sustituido por una versión posterior',
-        'VALIDADO' => 'Validado por la coordinación',
-        'CON_OBSERVACIONES' => 'Con observaciones de la coordinación',
-        'NO_VALIDO' => 'No válido',
+        'ENTREGADO' => 'Entregado',
+        'RECHAZADO' => 'Rechazado',
+        'VALIDADO' => 'Validado',
     ],
 
     'niveles_profesionales' => ['Licenciatura', 'Especialidad', 'Maestría', 'Doctorado'],

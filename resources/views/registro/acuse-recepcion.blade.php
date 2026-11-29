@@ -534,7 +534,10 @@ body {
     @foreach($fila as $documento)
     <td>
         @if($documento !== null && in_array($documento, $documentosRecibidos, true))
-            <span class="marca">X</span> {{ $documento }}
+            <span class="marca">X</span> {{ [
+                'Solicitud artículo 14' => \App\Services\Anfeca\Catalogo::descripcionDocumento('solicitud_articulo_14_archivo'),
+                'Constancia artículo 14' => \App\Services\Anfeca\Catalogo::descripcionDocumento('constancia_articulo_14_archivo'),
+            ][$documento] ?? $documento }}
         @endif
     </td>
     @endforeach
