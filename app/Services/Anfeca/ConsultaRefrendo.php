@@ -9,7 +9,7 @@ use Illuminate\Support\Fluent;
 /**
  * Reglas de antecedentes y refrendo sobre HISTORICO_CERTIFICADO y SOLICITUD:
  *  - El refrendo lo inicia explícitamente la persona capturando el número de su certificado.
- *  - El certificado debe existir para la certificación elegida y su CURP debe coincidir con la de la persona.
+ *  - El certificado debe pertenecer a la persona autorizada. Si el histórico carece de CURP, se contrasta el nombre completo.
  *  - Una persona puede tener varios certificados: cada uno se valida por su propio folio.
  *  - Periodicidad: el siguiente refrendo procede a partir de (último año registrado + 3).
  *  - No se admite un segundo refrendo del mismo certificado mientras otro esté en curso o ya enviado en el periodo.
@@ -20,15 +20,14 @@ final class ConsultaRefrendo
     {
     }
 
-    private function curp(int $usuario): ?string
+    private function identidad(int $usuario): ?object
     {
         $cuenta = Cuenta::find($usuario);
         if (!$cuenta || !$cuenta->datosAutorizados()) {
             return null;
         }
-        $curp = DB::table('persona')->where('pers_id_persona', $cuenta->usua_id_persona)->value('pers_curp');
-
-        return filled($curp) ? mb_strtoupper(trim($curp)) : null;
+        return DB::table('persona')->where('pers_id_persona', $cuenta->usua_id_persona)
+            ->first(['pers_curp', 'pers_nombre', 'pers_apellido_paterno', 'pers_apellido_materno']);
     }
 
     /** Certificado propio y válido para refrendo, o null (respuesta genérica: no revela datos de terceros). */
@@ -38,9 +37,9 @@ final class ConsultaRefrendo
         if (!preg_match('/^[0-9]{1,7}$/', $numero)) {
             return null;
         }
-        $curp = $this->curp($usuario);
-        $certificado = $curp ? $this->historico->certificado($numero, $certificacion) : null;
-        if (!$certificado || $certificado->curps === [] || $certificado->curps !== [$curp]) {
+        $persona = $this->identidad($usuario);
+        $certificado = $persona ? $this->historico->certificado($numero, $certificacion) : null;
+        if (!$certificado || !$this->historico->identidadCoincide($certificado, $persona)) {
             return null;
         }
 
@@ -54,8 +53,8 @@ final class ConsultaRefrendo
         if (!$certificacion) {
             return $resultado;
         }
-        $curp = $this->curp($usuario);
-        $certificados = $curp ? $this->historico->dePersona($curp, $certificacion) : [];
+        $persona = $this->identidad($usuario);
+        $certificados = $persona ? $this->historico->dePersona($persona, $certificacion) : [];
         $historial = array_map(fn (Fluent $c) => [
             'certificacion' => $c->certificacion,
             'primera_vez' => trim((string) $c->primera_vez),
@@ -152,11 +151,11 @@ final class ConsultaRefrendo
      */
     public function primeraVezPermitida(int $usuario, string $certificacion, string $area): bool
     {
-        $curp = $this->curp($usuario);
-        if (!$curp) {
+        $persona = $this->identidad($usuario);
+        if (!$persona) {
             return false;
         }
-        foreach ($this->historico->dePersona($curp, $certificacion) as $c) {
+        foreach ($this->historico->dePersona($persona, $certificacion) as $c) {
             if (Catalogo::mismaArea((string) $c->area_certificacion, $area)) {
                 return false;
             }

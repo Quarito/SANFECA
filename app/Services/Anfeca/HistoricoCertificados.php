@@ -29,16 +29,60 @@ final class HistoricoCertificados
         return $eventos->isEmpty() ? null : $this->armar($folio, $eventos);
     }
 
-    /** Certificados de una CURP (vínculo verificable por CURP) para una certificación. */
-    public function dePersona(string $curp, string $certificacion): array
+    /** Busca los folios candidatos y contrasta el conjunto completo de eventos de cada uno. */
+    public function dePersona(object $persona, string $certificacion): array
     {
-        return DB::table('historico_certificado')
-            ->whereRaw('upper(trim(hice_curp)) = ?', [mb_strtoupper(trim($curp))])
-            ->where('hice_tipo', $certificacion)
-            ->orderBy('hice_id_historico_certificado')->get()
+        $curp = self::normalizarIdentidad($persona->pers_curp);
+        $nombre = self::nombreAutorizado($persona);
+        $candidatos = DB::table('historico_certificado')->where('hice_tipo', $certificacion)
+            ->where(function ($consulta) use ($curp, $nombre) {
+                $consulta->whereRaw('upper(btrim(hice_curp)) = ?', [$curp])
+                    ->orWhere(function ($sinCurp) use ($nombre) {
+                        $sinCurp->whereRaw("coalesce(btrim(hice_curp), '') = ''")
+                            ->whereRaw("upper(btrim(coalesce(hice_nombre, ''))) = ?", [$nombre[0]])
+                            ->whereRaw("upper(btrim(coalesce(hice_apaterno, ''))) = ?", [$nombre[1]])
+                            ->whereRaw("upper(btrim(coalesce(hice_amaterno, ''))) = ?", [$nombre[2]]);
+                    });
+            })->select('hice_folio_certificado');
+
+        return DB::table('historico_certificado')->where('hice_tipo', $certificacion)
+            ->whereIn('hice_folio_certificado', $candidatos)->orderBy('hice_id_historico_certificado')->get()
             ->groupBy('hice_folio_certificado')
             ->map(fn ($eventos, $folio) => $this->armar((string) $folio, $eventos))
+            ->filter(fn (Fluent $certificado) => $this->identidadCoincide($certificado, $persona))
             ->values()->all();
+    }
+
+    private static function normalizarIdentidad(?string $valor): string
+    {
+        return mb_strtoupper(trim((string) $valor), 'UTF-8');
+    }
+
+    private static function nombreAutorizado(object $persona): array
+    {
+        return array_map(self::normalizarIdentidad(...), [
+            $persona->pers_nombre, $persona->pers_apellido_paterno, $persona->pers_apellido_materno,
+        ]);
+    }
+
+    public function identidadCoincide(Fluent $certificado, object $persona): bool
+    {
+        $curp = self::normalizarIdentidad($persona->pers_curp);
+        if ($curp === '' || ($certificado->curps !== [] && $certificado->curps !== [$curp])) {
+            return false;
+        }
+
+        $nombre = self::nombreAutorizado($persona);
+        if ($certificado->nombresContradictorios) {
+            return false;
+        }
+        foreach ($certificado->nombresSinCurp as $historico) {
+            if ($nombre[0] === '' || $nombre[1] === '' || $historico !== $nombre) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function armar(string $folio, $eventos): Fluent
@@ -51,8 +95,18 @@ final class HistoricoCertificados
             'curp_historica' => $eventos->pluck('hice_curp')->filter()->first(),
             'area_certificacion' => $eventos->pluck('hice_area_certificacion')->filter()->last(),
             'primera_vez' => null,
-            'curps' => $eventos->pluck('hice_curp')->filter()->map(fn ($c) => mb_strtoupper(trim($c)))->unique()->values()->all(),
+            'curps' => $eventos->pluck('hice_curp')->map(self::normalizarIdentidad(...))->filter()->unique()->values()->all(),
         ];
+        $nombreEvento = fn ($evento) => array_map(self::normalizarIdentidad(...), [
+            $evento->hice_nombre, $evento->hice_apaterno, $evento->hice_amaterno,
+        ]);
+        $datos['nombresSinCurp'] = $eventos
+            ->filter(fn ($evento) => self::normalizarIdentidad($evento->hice_curp) === '')
+            ->map($nombreEvento)->values()->all();
+        $nombres = $eventos->map($nombreEvento)->all();
+        $datos['nombresContradictorios'] = collect([0, 1, 2])->contains(
+            fn ($campo) => count(array_unique(array_filter(array_column($nombres, $campo)))) > 1
+        );
         $max = (int) config('anfeca_8088.refrendos_maximos', 7);
         for ($i = 1; $i <= $max; $i++) {
             $datos['refrendo_'.$i] = null;
