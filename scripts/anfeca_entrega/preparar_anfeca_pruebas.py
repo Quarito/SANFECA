@@ -39,6 +39,8 @@ def main():
 
     for linea in (kit / 'archivos.tsv').read_text().splitlines():
         ruta, antes, despues = linea.split('\t')
+        if ruta.startswith('resources/js/'):
+            continue  # Vite ya compiló estos fuentes en la estación de trabajo.
         fila(ruta, kit / 'archivos' / ruta, None if antes == '-' else antes, despues)
     for archivo in sorted((kit / 'build' / 'assets').iterdir()):
         fila(f'public/build/assets/{archivo.name}', archivo, None)

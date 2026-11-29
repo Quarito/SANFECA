@@ -13,7 +13,7 @@ python3 -B ANFECA_SISTEMA_FINAL/scripts/preparar_anfeca_pruebas.py \
   ANFECA_SISTEMA_FINAL claude /ruta/verificada/manifest.json ./salida-local
 ```
 
-El sistema trae los compilados y las dependencias de producción sin conexión. Esta variante comprueba `composer.lock` y que los paquetes instalados de producción tengan la versión y referencia esperadas. Si difieren, se detiene para revisión. La operación no sustituye el árbol `vendor/` de una instalación activa ni ejecuta Composer o npm.
+El sistema trae el código completo, los compilados y las dependencias de producción sin conexión. En el servidor compartido se sustituyen solo los archivos que utiliza Laravel en ejecución. Los fuentes Vue y JavaScript completos quedan en el TAR y en GitHub. El portal usa los compilados Vite preparados y verificados fuera del servidor. Esta variante comprueba `composer.lock` y que los paquetes instalados de producción tengan la versión y referencia esperadas. Si difieren, se detiene para revisión. La operación no sustituye el árbol `vendor/` de una instalación activa ni ejecuta Composer o npm.
 
 ## Simulación de solo lectura y actualización
 
