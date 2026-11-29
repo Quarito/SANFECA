@@ -243,40 +243,14 @@ final class Catalogo
         return count($numeros) === 2 && $compuestos === [] ? $numeros[0].'.'.$numeros[1] : null;
     }
 
-    private const ANIO_CONVOCATORIA_8090 = 2027;
-
-    /** Proyección compartida para consultas con los alias c (convocatoria) y tc (tipo). */
+    /** Identidad de certificación, priorizando la relación explícita sobre la compatibilidad histórica. */
     public static function certificacionConvocatoriaSql(): string
     {
-        return "CASE WHEN c.conv_anio = ".self::ANIO_CONVOCATORIA_8090."
-            AND c.conv_id_convocatoria IN (1, 2, 3) THEN 'ANFECA' ELSE tc.tico_siglas END";
-    }
-
-    /** Asociación temporal aprobada para las tres convocatorias registradas de ANFECA 2027. */
-    public static function convocatoria(string $certificacion, int $tipoPersonal = 0, bool $refrendo = false): int
-    {
-        if ($certificacion !== 'ANFECA') {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'certificacion' => 'En esta convocatoria solo aplica ANFECA.'
-            ]);
-        }
-
-        $id = match (true) {
-            in_array($tipoPersonal, [1, 2], true) => $refrendo ? 2 : 1,
-            in_array($tipoPersonal, [3, 4], true) && !$refrendo => 3,
-            default => null,
-        };
-
-        if (!$id || !DB::table('convocatoria')
-            ->where('conv_id_convocatoria', $id)
-            ->where('conv_anio', self::ANIO_CONVOCATORIA_8090)
-            ->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'tipo_personal' => 'No existe una convocatoria aplicable al trámite seleccionado.'
-            ]);
-        }
-
-        return $id;
+        return "CASE WHEN c.conv_id_certificacion IS NOT NULL THEN (
+            SELECT substring(upper(cert.certi_nombre) from '\\m(ANFECA|CACSLA|CACECA)\\M')
+            FROM certificacion cert WHERE cert.certi_id_certificacion = c.conv_id_certificacion
+        ) WHEN c.conv_anio = 2027 AND c.conv_id_convocatoria IN (1, 2, 3) THEN 'ANFECA'
+        ELSE substring(upper(tc.tico_siglas) from '\\m(ANFECA|CACSLA|CACECA)\\M') END";
     }
 
     /** Siglas (BO, RF, FA, DP, CA, EN) → [id de C_ESTADO_SOLICITUD, descripción]. */

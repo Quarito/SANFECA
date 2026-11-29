@@ -8,6 +8,7 @@
     <title>{{ $titulo }} | ANFECA</title>
     <link rel="stylesheet" href="{{ asset('css/certificacion.css') }}">
     <link rel="stylesheet" href="{{ asset('css/recuperar-password.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/solicitante-compacto.css') }}">
 </head>
 <body>
 <div class="pagina-recuperacion">

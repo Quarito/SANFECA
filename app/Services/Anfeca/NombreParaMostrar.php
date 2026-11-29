@@ -4,6 +4,18 @@ namespace App\Services\Anfeca;
 
 final class NombreParaMostrar
 {
+    /** Capitaliza nombres uniformes en altas o en mayúsculas. Conserva grafías mixtas registradas. */
+    public static function persona(?string $valor): ?string
+    {
+        if ($valor === null) {
+            return null;
+        }
+
+        $valor = trim($valor);
+
+        return self::de($valor === mb_strtolower($valor) ? mb_strtoupper($valor) : $valor);
+    }
+
     /** La transformación se limita a textos íntegramente en mayúsculas. */
     public static function de(?string $valor): ?string
     {

@@ -4,6 +4,7 @@ import { reactive, computed, ref, watch, onMounted } from 'vue';
 
 
 const props = defineProps({
+    certificacionesDisponibles: { type: Array, default: () => [] },
     tiposPersonalReales: {
         type: Array,
         default: () => []
@@ -62,9 +63,9 @@ onMounted(async () => {
     }
 });
 
-const certificaciones = [
-    'ANFECA'
-];
+const certificaciones = computed(() => [...new Set([
+    ...props.certificacionesDisponibles, props.seleccion.certificacion, historialConsultado.value?.certificacion,
+].filter(Boolean))]);
 
 const certificacionBloqueada = computed(() => {
     return historialConsultado.value !== null;
@@ -137,7 +138,7 @@ const versionActual = ++versionConsulta;
 
         if (
 	    resultado.encontrado &&
-	    certificaciones.includes(resultado.historial?.certificacion)
+	    (props.certificacionesDisponibles.includes(resultado.historial?.certificacion) || props.seleccion.certificacion === resultado.historial?.certificacion)
 	) {
 	       actualizandoCertificacionHistorica = true;
 
@@ -270,6 +271,7 @@ const versionActual = ++versionConsulta;
                     :value="formulario.certificacion"
                 >
 
+                <p v-if="!certificacionesDisponibles.length" role="status">No hay convocatorias con registro abierto.</p>
                 <div class="opciones-certificacion">
                     <label
                         v-for="opcion in certificaciones"

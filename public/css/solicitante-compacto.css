@@ -1,0 +1,20 @@
+/* Solicitante a escala natural. No se aplica a Coordinación ni al PDF. */
+:where(.cert-main, .contenido, .formulario, .documentos-vue) { min-width: 0; }
+.cert-main :is(.formulario, .seccion, .seccion-documentos, .columna) { min-width: 0; }
+.cert-main .formulario :is(.campo, .campo-datos) { margin-block: 0 8px; }
+.cert-main :is(.seccion, .seccion-datos) { padding: clamp(9px, 1.4vw, 15px); }
+.cert-main .cert-contenido { padding-block: 10px; }
+.cert-main :is(.botones, .acciones-documento) { gap: 8px; flex-wrap: wrap; }
+.cert-main .botones { margin-block: 12px 0; }
+.cert-main input:not([type=checkbox], [type=radio], [type=hidden], [type=file]),
+.cert-main select { min-height: 34px; }
+.cert-main .captura-titulo { display: grid; gap: 6px; min-width: 0; }
+.cert-main .enlace-catalogo { justify-self: start; color: #9d1730; text-decoration: underline; cursor: pointer; min-height: 28px; }
+.documentos-vue .ayuda-documento { display: block; width: 100%; color: #596274; font-size: .8125rem; margin: 3px 0 0; }
+.documentos-vue .campo-documento:has(.ayuda-documento) { flex-wrap: wrap; }
+.cert-sidebar .cert-sidebar-item { padding-block: 6px; }
+:is(.panel-etapa, .tarjeta-etapa) { min-width: 0; }
+@media (max-width: 720px) {
+    .cert-main :is(.columnas, .columnas-formacion, .dos-columnas-datos) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .cert-main .cert-contenido { padding-inline: 8px; }
+}

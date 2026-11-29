@@ -56,7 +56,7 @@ class Cuenta extends Usuario implements AuthenticatableContract
     {
         $p = $this->persona;
 
-        return trim(implode(' ', array_filter([$p?->pers_nombre, $p?->pers_apellido_paterno, $p?->pers_apellido_materno])));
+        return trim(implode(' ', array_filter(array_map(\App\Services\Anfeca\NombreParaMostrar::persona(...), [$p?->pers_nombre, $p?->pers_apellido_paterno, $p?->pers_apellido_materno]))));
     }
 
     public function getRolAttribute(): ?string

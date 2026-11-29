@@ -39,7 +39,7 @@ final class Tramites
             ->leftJoin('articulo_subindice as ar', 'ar.arce_id_articulo', '=', 's.soli_id_articulo')
             ->select([
                 's.soli_id_solicitud as id', 'u.usua_id_usuario as user_id', 's.soli_id_persona as persona_id',
-                's.soli_folio_solicitud as folio', DB::raw(Catalogo::certificacionConvocatoriaSql().' as certificacion'),
+                's.soli_folio_solicitud as folio', 's.soli_id_convocatoria as convocatoria_id', DB::raw(Catalogo::certificacionConvocatoriaSql().' as certificacion'),
                 'a.area_descripcion as area_certificacion', 'tp.tipa_descripcion as tipo_personal',
                 's.soli_numero_certificado as numero_certificado', 's.soli_art13', 's.soli_art14', 's.soli_id_articulo',
                 'ar.arce_subindice as inciso', 's.soli_fecha_registro_solicitud as fecha_registro',
@@ -87,6 +87,7 @@ final class Tramites
             'user_id' => (int) $f->user_id,
             'persona_id' => (int) $f->persona_id,
             'folio' => (int) $f->folio,
+            'convocatoria_id' => $f->convocatoria_id === null ? null : (int) $f->convocatoria_id,
             'certificacion' => $f->certificacion,
             'tipo_tramite' => $esRefrendo ? 'refrendo' : 'inicial',
             'estado' => $f->enviada_en ? 'enviado' : 'borrador',
@@ -156,13 +157,15 @@ final class Tramites
     /** Nueva solicitud en borrador (folio = id). */
     public function crear(int $persona, string $certificacion, string $tipoPersonal, string $area, ?string $folioHistorico): int
     {
+        $personal = $this->idTipoPersonal($tipoPersonal);
+        $convocatoria = app(ConvocatoriasRegistro::class)->seleccionar($certificacion, $personal, filled($folioHistorico));
         $id = (int) DB::selectOne("select nextval(pg_get_serial_sequence('solicitud', 'soli_id_solicitud')) as id")->id;
         DB::table('solicitud')->insert([
             'soli_id_solicitud' => $id,
             'soli_id_persona' => $persona,
             'soli_id_area_certificacion' => $this->idArea($area),
-            'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
-            'soli_id_convocatoria' => Catalogo::convocatoria($certificacion, $this->idTipoPersonal($tipoPersonal), filled($folioHistorico)),
+            'soli_id_tipo_personal_academico' => $personal,
+            'soli_id_convocatoria' => $convocatoria,
             'soli_id_articulo' => null,
             'soli_numero_certificado' => $folioHistorico,
             'soli_fecha_registro_solicitud' => now(self::ZONA)->toDateString(),
@@ -177,14 +180,35 @@ final class Tramites
 
     public function actualizarSeleccion(int $solicitud, string $tipoPersonal, string $area): void
     {
+        $actual = $this->bloquear($solicitud);
+        if ($actual === null || $actual->estado !== 'borrador') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['certificacion' => 'La solicitud ya no admite cambios.']);
+        }
+        if ($actual->tipo_personal === $tipoPersonal && Catalogo::mismaArea($actual->area_certificacion, $area)) {
+            return;
+        }
+        $personal = $this->idTipoPersonal($tipoPersonal);
         DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->update([
-            'soli_id_convocatoria' => Catalogo::convocatoria(
-                'ANFECA',
-                $this->idTipoPersonal($tipoPersonal),
-                filled(DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->value('soli_numero_certificado'))
+            'soli_id_convocatoria' => app(ConvocatoriasRegistro::class)->seleccionar(
+                $actual->certificacion, $personal, filled($actual->numero_certificado), $actual->convocatoria_id
             ),
             'soli_id_area_certificacion' => $this->idArea($area),
-            'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
+            'soli_id_tipo_personal_academico' => $personal,
+        ]);
+    }
+
+    public function validarPeriodoEnvio(Fluent $solicitud): void
+    {
+        if ($solicitud->convocatoria_id !== null && $solicitud->certificacion !== null &&
+            app(ConvocatoriasRegistro::class)->seleccionar(
+                $solicitud->certificacion, $this->idTipoPersonal($solicitud->tipo_personal),
+                filled($solicitud->numero_certificado), $solicitud->convocatoria_id
+            ) === $solicitud->convocatoria_id) {
+            return;
+        }
+
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            'certificacion' => 'La convocatoria de esta solicitud no está abierta para recibir el envío.',
         ]);
     }
 

@@ -13,6 +13,7 @@
 
     <link rel="stylesheet"
           href="{{ asset('css/panel-anfeca.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/solicitante-compacto.css') }}">
 </head>
 
 <body>

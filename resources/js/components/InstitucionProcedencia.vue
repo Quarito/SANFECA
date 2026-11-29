@@ -122,8 +122,7 @@ const camposConValor = computed(() => (institucion.value
 </template>
 
 <style scoped>
-/* OBS-020: bloque compacto; captura (150–180 px) a la izquierda y ficha a la derecha; etiqueta y valor en la misma
-   línea; azul institucional; en pantallas angostas se apilan. La lógica de consulta no cambia. */
+/* Afiliación a la izquierda y datos en dos columnas, sin reservar campos vacíos. */
 .procedencia {
     margin-top: 12px;
     padding: 8px 12px;
@@ -142,7 +141,7 @@ const camposConValor = computed(() => (institucion.value
 
 .procedencia-grid {
     display: grid;
-    grid-template-columns: minmax(150px, 180px) minmax(0, 1fr);
+    grid-template-columns: minmax(140px, 170px) repeat(2, minmax(0, 1fr));
     gap: 6px 18px;
     align-items: start;
 }
@@ -183,16 +182,17 @@ const camposConValor = computed(() => (institucion.value
 }
 
 .procedencia-ficha {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    grid-column: 2 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 14px;
     margin: 0;
     padding-top: 2px;
 }
 
 .procedencia-dato {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
     align-items: baseline;
     min-width: 0;
@@ -239,5 +239,12 @@ const camposConValor = computed(() => (institucion.value
     .procedencia-dato {
         flex-wrap: wrap;
     }
+}
+@media (max-width: 820px) {
+    .procedencia-grid { grid-template-columns: minmax(0, 1fr); }
+    .procedencia-ficha { grid-column: 1; }
+}
+@media (max-width: 560px) {
+    .procedencia-ficha { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

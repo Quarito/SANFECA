@@ -118,6 +118,7 @@
 <link rel="stylesheet"
       href="{{ asset('css/anfeca-mis-datos-compacto-v6.css') }}?v=6">
 
+    <link rel="stylesheet" href="{{ asset('css/solicitante-compacto.css') }}">
 </head>
 
 <style>

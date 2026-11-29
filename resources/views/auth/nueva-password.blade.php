@@ -18,6 +18,7 @@
 
     <link rel="stylesheet"
           href="{{ asset('css/recuperar-password.css') }}?v=5"
+    <link rel="stylesheet" href="{{ asset('css/solicitante-compacto.css') }}">
 </head>
 
 <body>

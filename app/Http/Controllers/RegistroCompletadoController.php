@@ -203,6 +203,8 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
                 ]);
             }
 
+            $this->tramites->validarPeriodoEnvio($actual);
+
             // Evento «Enviada»: a partir de aquí la solicitud queda bloqueada.
             $this->tramites->registrarEvento($actual->id, 'EN');
 

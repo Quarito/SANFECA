@@ -43,6 +43,7 @@ if (contenedorCertificacion) {
     );
 
     createApp(SeleccionCertificacion, {
+    certificacionesDisponibles: JSON.parse(contenedorCertificacion.dataset.certificacionesDisponibles || '[]'),
     tiposPersonalReales: JSON.parse(contenedorCertificacion.dataset.tiposPersonal || '[]'),
     areasReales: JSON.parse(contenedorCertificacion.dataset.areasCertificacion || '[]'),
     seleccion,

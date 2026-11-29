@@ -12,6 +12,7 @@
           href="{{ asset('css/anfeca-avisos.css') }}?v=1">
     <link rel="stylesheet"
           href="{{ asset('css/login.css') }}?v=obs-021">
+    <link rel="stylesheet" href="{{ asset('css/solicitante-compacto.css') }}">
 </head>
 <body>
 
