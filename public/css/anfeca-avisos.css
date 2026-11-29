@@ -126,3 +126,17 @@
     border-radius: 50%;
     font-weight: 700;
 }
+
+.certificacion-contenido .aviso-convocatoria {
+    width: min(100%, 42rem);
+    margin: 4px auto 12px;
+    background: #eef5fc;
+    border-color: #bfd2e7;
+    color: #163b61;
+}
+.certificacion-contenido .aviso-convocatoria time {
+    display: inline-block;
+    padding-inline: 5px;
+    border-radius: 4px;
+    background: #dbeafa;
+}

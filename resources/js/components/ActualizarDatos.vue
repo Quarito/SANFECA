@@ -1,4 +1,5 @@
 <script setup>
+import { normalizarCaptura } from '../utilidades/nombrePropio.js';
 import { reactive, ref } from 'vue';
 import { usarCodigoPostal } from '../composables/codigoPostal.js';
 
@@ -222,6 +223,7 @@ function cancelar() {
                 :inputmode="esTelefono(nombre) ? 'numeric' : undefined"
                 :list="nombre === 'colonia' ? 'actualizar-colonias-codigo-postal' : undefined"
                 @input="esTelefono(nombre) && validarTelefono(nombre, $event)"
+                @blur="nombre === 'calle' && (campos.calle = normalizarCaptura(campos.calle))"
             >
 
             <span v-else>

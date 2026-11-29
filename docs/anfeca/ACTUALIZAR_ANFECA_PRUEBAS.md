@@ -36,3 +36,13 @@ python3 -B /transferencia/autorizada/actualizar_anfeca_pruebas.py revertir \
 ```
 
 La reversión comprueba el respaldo y las huellas vigentes de los archivos afectados antes de restaurarlos. Procesa sus archivos en memoria, sin una extracción intermedia en el servidor. Repetir las comprobaciones HTTP desde la estación. Los datos y expedientes siguen en sus ubicaciones. No ejecutar los procedimientos de 8090 o de instalación nueva en esta infraestructura compartida.
+
+## Verificación de catálogo y rol antes y después del cambio
+
+Para partir de `923ad5d` use la variante `estabilizado`. Verifique también la huella del archivo `verificar_catalogo_y_rol.php` que imprime el preparador. Antes de simular o aplicar y nuevamente después de aplicar, ejecute el verificador con la cuenta web y el PHP efectivos de ANFECA_PRUEBAS. Si devuelve un error, detenga el procedimiento.
+
+```bash
+sudo -u apache /usr/bin/php /transferencia/autorizada/verificar_catalogo_y_rol.php /var/www/ANFECA_PRUEBAS
+```
+
+La comprobación es de solo lectura. Para una discrepancia de catálogo, siga el procedimiento H-015 del paquete.

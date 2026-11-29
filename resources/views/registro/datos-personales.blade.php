@@ -80,7 +80,7 @@
             <div class="mensaje-error">
                 <strong>Revisa los siguientes datos:</strong>
                 <ul>
-                    @foreach($errors->all() as $error)
+                    @foreach(array_unique($errors->all()) as $error)
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>

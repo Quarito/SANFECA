@@ -38,6 +38,7 @@ pagina=$(curl -s "$URL/login"); grep -q 'boton-registrarse' <<< "$pagina" && ok 
 python3 -B "$D/verificar_recursos.py" "$APP/public" "$URL" || falla "recursos Vite por HTTP (rutas, MIME y SHA-256)"
 
 paso "3. Configuración, PostgreSQL con el rol de Laravel, estructura, catálogos e histórico"
+A "$D/verificar_catalogo_y_rol.php" "$APP" || falla "catálogo de personal y privilegios del rol operativo"
 A -r '
 require "vendor/autoload.php"; $a = require "bootstrap/app.php"; $a->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 use Illuminate\Support\Facades\DB; use App\Services\Anfeca\Catalogo; $f = 0;
@@ -47,20 +48,6 @@ e(strlen((string) config("app.key")) > 20, "APP_KEY propia");
 e(true, "sesión " . config("session.lifetime") . " min, cookie " . config("session.cookie") . ", correo " . config("mail.default"));
 $r = DB::selectOne("select current_user u, current_database() b, (select count(*) from pg_tables where schemaname=\x27public\x27) t");
 e($r->t == 37, "conexión como {$r->u} a {$r->b}: {$r->t} tablas");
-$columnas = ["espr_id_nivel_profesional", "espr_nombre", "espr_estado", "espr_id_area_certificacion"];
-foreach ($columnas as $columna) {
-    $permiso = DB::selectOne("select has_column_privilege(current_user, ?, ?, ?) as permitido", ["public.estudio_profesional", $columna, "INSERT"]);
-    e($permiso->permitido, "alta manual de títulos: INSERT en $columna");
-}
-$permisos = DB::selectOne("select has_sequence_privilege(current_user, ?, ?) as secuencia,
-    has_table_privilege(current_user, ?, ?) as tabla,
-    has_any_column_privilege(current_user, ?, ?) as edicion", [
-        "public.estudio_profesional_espr_id_estudio_profesional_seq", "USAGE",
-        "public.estudio_profesional", "INSERT,DELETE,TRUNCATE",
-        "public.estudio_profesional", "UPDATE",
-    ]);
-e($permisos->secuencia, "alta manual de títulos: USAGE en la secuencia");
-e(!$permisos->tabla && !$permisos->edicion, "catálogo de títulos protegido de escritura general");
 $n = fn ($t) => DB::table($t)->count();
 foreach (["area_certificacion","tipo_personal_academico","convocatoria","articulo_subindice","documento","estado_documento","institucion","estudio_profesional","entidad_federativa","alcaldia_municipio","colonia"] as $t) { $c = $n($t); e($c > 0, "$t: $c"); }
 echo "   info  personas: " . $n("persona") . " · usuarios: " . $n("usuario") . " · solicitudes: " . $n("solicitud") . " (en una instalación nueva de producción deben ser 0)" . PHP_EOL;

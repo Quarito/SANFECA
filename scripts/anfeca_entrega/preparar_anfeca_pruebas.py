@@ -16,7 +16,7 @@ def huella(archivo):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('paquete', type=Path, help='Raíz ya extraída de ANFECA_SISTEMA_FINAL')
-    p.add_argument('base', choices=('institucional', 'claude', 'obs032', 'obs033'))
+    p.add_argument('base', choices=('institucional', 'claude', 'obs032', 'obs033', 'estabilizado'))
     p.add_argument('manifiesto_vite_anterior', type=Path, help='Manifiesto Vite del predecesor aprobado')
     p.add_argument('salida', type=Path)
     a = p.parse_args()
@@ -59,6 +59,9 @@ def main():
         shutil.copyfile(origen, a.salida / f'{sha}.bin')
     actualizador = Path(__file__).with_name('actualizar_anfeca_pruebas.py')
     shutil.copyfile(actualizador, a.salida / actualizador.name)
+    verificador = actualizador.with_name('verificar_catalogo_y_rol.php')
+    shutil.copyfile(verificador, a.salida / verificador.name)
+    print('SHA-256 del verificador:', huella(verificador))
     (a.salida / 'MANIFIESTO-PRUEBAS.json').write_text(json.dumps(manifiesto, ensure_ascii=False, indent=2) + '\n')
     print('SHA-256 del actualizador:', huella(actualizador))
     print('SHA-256 del manifiesto:', huella(a.salida / 'MANIFIESTO-PRUEBAS.json'))

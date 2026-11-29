@@ -6,7 +6,10 @@ cd "$raiz"
 sha256sum --strict --check --quiet SHA256SUMS
 case "${1:-}" in ''|--ejecutar) ;; *) echo "Uso: $0 [--ejecutar]" >&2; exit 2;; esac
 
-for variante in obs033 obs032 claude institucional; do
+app="${APP:-/var/www/ANFECA_8090}"
+sudo -u "${USUARIO_WEB:-apache}" "${PHP_BIN:-/usr/bin/php}" "$raiz/scripts/verificar_catalogo_y_rol.php" "$app"
+
+for variante in estabilizado obs033 obs032 claude institucional; do
     ruta="actualizacion_8090/$variante"
     echo "Verificando predecesor: $variante"
     if bash "$ruta/aplicar_parche.sh"; then

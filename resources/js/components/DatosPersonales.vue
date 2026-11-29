@@ -2,7 +2,7 @@
 <script setup>
 import { reactive } from 'vue';
 import { usarCodigoPostal } from '../composables/codigoPostal.js';
-import { normalizarNombrePropio } from '../utilidades/nombrePropio.js';
+import { normalizarCaptura, normalizarNombrePropio } from '../utilidades/nombrePropio.js';
 
 const props = defineProps({
     datos: {
@@ -165,6 +165,7 @@ const comunicacion = [
                             :maxlength="campo.maxlength"
                             :required="campo.required || false"
                             :list="campo.name === 'colonia' ? 'colonias-codigo-postal' : undefined"
+                            @blur="campo.name === 'calle' && (campos.calle = normalizarCaptura(campos.calle))"
                             type="text"
                         >
                     </div>

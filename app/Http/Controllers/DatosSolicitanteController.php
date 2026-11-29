@@ -35,6 +35,7 @@ class DatosSolicitanteController extends Controller
      */
     private function validarDomicilioCapturado(array $datos): array
     {
+        $datos['calle'] = \App\Services\Anfeca\NombrePropio::normalizarCaptura($datos['calle']);
         $domicilio = $this->validacionDomicilio->validar($datos);
 
         return $datos + ['entidad_federativa_id' => $domicilio['entidad_id']];
@@ -44,7 +45,7 @@ class DatosSolicitanteController extends Controller
     private function reglasDomicilio(): array
     {
         return [
-            'calle' => ['required', 'string', 'max:170'],
+            'calle' => ['required', 'string', 'max:170', 'regex:'.\App\Services\Anfeca\NombrePropio::PATRON_CAPTURA],
             'numero_exterior' => ['required', 'string', 'max:6'],
             'numero_interior' => ['nullable', 'string', 'max:4'],
             'codigo_postal' => ['required', 'digits:5'],

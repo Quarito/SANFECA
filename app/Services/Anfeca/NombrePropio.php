@@ -31,6 +31,18 @@ final class NombrePropio
             ? (\Normalizer::normalize($valor, \Normalizer::FORM_C) ?: $valor) : $valor;
     }
 
+    public const PATRON_CAPTURA = "~^(?=.*\p{L})[\p{L}\p{M}\p{N} .,'’()/&–—-]+$~uD";
+
+    public static function normalizarCaptura(string $valor): string
+    {
+        $siglas = 'ANFECA|UNAM|IPN|UAM|UACM|UANL|UABC|BUAP|SEP|CONAHCYT|IMSS|ISSSTE|TIC|TI|IA|MBA|ISO';
+
+        $texto = preg_replace_callback('~ (?:(?:En|Para|Con|Por))(?= |$)~u', fn ($m) => mb_strtolower($m[0]), self::normalizar($valor));
+
+        return preg_replace_callback("~(?<![\p{L}\p{N}])(?:$siglas)(?![\p{L}\p{N}])~iu",
+            fn ($m) => mb_strtoupper($m[0]), $texto);
+    }
+
     public static function normalizar(?string $valor): string
     {
         $valor = self::espacios($valor);

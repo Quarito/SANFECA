@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue';
+import { normalizarCaptura } from '../utilidades/nombrePropio.js';
 import SelectorBuscable from './SelectorBuscable.vue';
 import InstitucionProcedencia from './InstitucionProcedencia.vue';
 
@@ -209,10 +210,10 @@ function cambiarCasillaPosgrado(evento) {
                             <input ref="campoClaveOrigen" type="hidden" name="clave_licenciatura_catalogo" :value="manualOrigen ? '' : claveOrigen">
                             <div v-if="manualOrigen" class="captura-titulo">
                                 <input type="hidden" name="modo_titulo_origen" value="manual">
-                                <input id="titulo_origen" v-model="tituloManualOrigen" name="titulo_origen_manual"
+                                <input id="titulo_origen" v-model="tituloManualOrigen" @blur="tituloManualOrigen = normalizarCaptura(tituloManualOrigen)" name="titulo_origen_manual"
                                        class="ug-manual" maxlength="150" minlength="3" required placeholder="Nombre del título"><small>Escriba el nombre completo de su título, como aparece en el documento.</small>
                                 <input type="hidden" name="area_titulo_origen_manual" :value="areaOrigenFiltro">
-                                <button type="button" class="enlace-catalogo" @click="manualOrigen = false">Volver al catálogo</button>
+                                <button type="button" class="enlace-catalogo" @click.stop="tituloManualOrigen = ''; manualOrigen = false">Volver al catálogo</button>
                             </div>
                             <SelectorBuscable
                                 v-else
@@ -409,10 +410,10 @@ function cambiarCasillaPosgrado(evento) {
                             <input ref="campoClave" type="hidden" name="clave_posgrado_catalogo" :value="manualPosgrado ? '' : claveTitulo">
                             <div v-if="manualPosgrado" class="captura-titulo">
                                 <input type="hidden" name="modo_titulo_ultimo_grado" value="manual">
-                                <input id="clave_posgrado_selector" v-model="tituloManualPosgrado" name="titulo_ultimo_grado_manual"
+                                <input id="clave_posgrado_selector" v-model="tituloManualPosgrado" @blur="tituloManualPosgrado = normalizarCaptura(tituloManualPosgrado)" name="titulo_ultimo_grado_manual"
                                        class="ug-manual" maxlength="150" minlength="3" required placeholder="Nombre del título"><small>Escriba el nombre completo de su título, como aparece en el documento.</small>
 
-                                <button type="button" class="enlace-catalogo" @click="manualPosgrado = false">Volver al catálogo</button>
+                                <button type="button" class="enlace-catalogo" @click.stop="tituloManualPosgrado = ''; manualPosgrado = false">Volver al catálogo</button>
                             </div>
                             <SelectorBuscable
                                 v-else
@@ -786,6 +787,14 @@ function cambiarCasillaPosgrado(evento) {
     text-align: left;
     line-height: 1.25;
 }
+#vue-formacion-academica .enlace-catalogo {
+    display: block;
+    margin-top: 6px;
+    padding: 4px 0;
+    color: #184c7c;
+    text-decoration: underline;
+    cursor: pointer;
+}
 #vue-formacion-academica .valor-academico {
     min-height: 36px;
     margin: 0;
@@ -797,7 +806,7 @@ function cambiarCasillaPosgrado(evento) {
 }
 @media (min-width: 769px) {
     #vue-formacion-academica .columnas-formacion { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    #vue-formacion-academica .ug-declaracion { min-height: 36px; margin: 0; }
+    #vue-formacion-academica .ug-declaracion { min-height: 29px; margin: 0; }
     #vue-formacion-academica .documentos-anfeca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     #vue-formacion-academica .columnas-posgrado .ficha-academica {
         display: grid;

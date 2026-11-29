@@ -11,3 +11,10 @@ export function normalizarNombrePropio(valor) {
         ? palabra
         : palabra.replace(/(^|[-'’])(\p{L})/gu, (_, sep, letra) => sep + letra.toLocaleUpperCase('es-MX')))).join(' ');
 }
+
+export function normalizarCaptura(valor) {
+    return normalizarNombrePropio(valor).replace(/ (?:En|Para|Con|Por)(?= |$)/gu, palabra => palabra.toLowerCase()).replace(
+        /(?<![\p{L}\p{N}])(?:ANFECA|UNAM|IPN|UAM|UACM|UANL|UABC|BUAP|SEP|CONAHCYT|IMSS|ISSSTE|TIC|TI|IA|MBA|ISO)(?![\p{L}\p{N}])/giu,
+        sigla => sigla.toLocaleUpperCase('es-MX'),
+    );
+}

@@ -57,13 +57,21 @@
     <div class="cert-layout">
     @include('components.sidebar-certificacion')
 
-    <main class="contenido cert-main">
+    <main class="contenido cert-main certificacion-contenido">
+
+	@php
+	    $convocatorias = $convocatorias ?? ['puede_iniciar' => false, 'certificaciones' => [], 'mensaje' => null, 'proxima' => null];
+	    $sinConvocatoria = !($convocatorias['puede_iniciar'] ?? false) && empty($convocatorias['borrador']);
+	    $sinConvocatoria = $sinConvocatoria || !empty($convocatorias['bloquear_avance']);
+	@endphp
 
         <!-- ENCABEZADO INSTITUCIONAL REUTILIZABLE VUE 3 -->
         <div
             data-vue-encabezado
             data-titulo="Certificación"
-            data-descripcion="Seleccione la certificación académica que desea solicitar y complete la información correspondiente.">
+            @unless($sinConvocatoria)
+            data-descripcion="Seleccione la certificación académica que desea solicitar y complete la información correspondiente."
+            @endunless>
         </div>
 
         @if(session('success'))
@@ -118,11 +126,6 @@
             @csrf
 
 
-	@php
-	    $convocatorias = $convocatorias ?? ['puede_iniciar' => false, 'certificaciones' => [], 'mensaje' => null, 'proxima' => null];
-	    $sinConvocatoria = !($convocatorias['puede_iniciar'] ?? false) && empty($convocatorias['borrador']);
-	    $sinConvocatoria = $sinConvocatoria || !empty($convocatorias['bloquear_avance']);
-	@endphp
 
 	@if(!$sinConvocatoria)
 	<!-- SELECCIÓN DE CERTIFICACIÓN CON VUE 3 -->

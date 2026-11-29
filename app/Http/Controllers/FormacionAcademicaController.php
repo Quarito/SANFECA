@@ -205,7 +205,7 @@ public function create(Request $request)
             $manualOrigen = $request->input('modo_titulo_origen') === 'manual'
                 && $tituloOrigen->usaCatalogo($solicitud, $formacion);
             $manualPosgrado = $request->input('modo_titulo_ultimo_grado') === 'manual' && !$sinPosgrado;
-            $reglaTituloManual = ['required', 'string', 'min:3', 'max:150', 'regex:/\p{L}.*\p{L}/u'];
+            $reglaTituloManual = ['required', 'string', 'min:3', 'max:150', 'regex:'.\App\Services\Anfeca\NombrePropio::PATRON_CAPTURA];
 
             if ($manualOrigen) {
                 $reglas['modo_titulo_origen'] = ['required', Rule::in(['manual'])];

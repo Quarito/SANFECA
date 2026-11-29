@@ -12,7 +12,7 @@ final class RegistrarTituloProfesional
     /** Debe llamarse en la misma transacción que guarda la formación. */
     public function resolver(string $titulo, string $nivel, string $categoria, string $campo): string
     {
-        $titulo = trim(preg_replace('/\s+/u', ' ', $titulo));
+        $titulo = \App\Services\Anfeca\NombrePropio::normalizarCaptura($titulo);
         $nivelId = Catalogo::nivel($nivel);
         $areaInterna = array_search($categoria, config('anfeca_catalogos.categoria_por_area'), true);
         $area = $areaInterna === false ? null : Catalogo::area($areaInterna);
