@@ -61,10 +61,10 @@ DESPUES=$(estructura)
 [[ "$DESPUES" = "$ANTES" ]] || alto "La estructura cambió (no debería ocurrir): revise $SALIDA."
 echo "Estructura sin cambios: ${DESPUES%%|*} · Después: $(conteos)"
 if [ -f "$APP/artisan" ]; then
-    (cd "$APP" && sudo -u apache "$PHP_BIN" artisan anfeca:verificar-esquema --referencia=fisica | tail -1)
-    (cd "$APP" && sudo -u apache "$PHP_BIN" artisan cache:clear -q)
+    (cd "$APP" && sudo -u "${USUARIO_WEB:-apache}" "$PHP_BIN" artisan anfeca:verificar-esquema --referencia=fisica | tail -1)
+    (cd "$APP" && sudo -u "${USUARIO_WEB:-apache}" "$PHP_BIN" artisan cache:clear -q)
     for cp in 04510 01000 44130 06600; do
-        printf 'CP %s → HTTP %s\n' "$cp" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' "http://127.0.0.1:8090/catalogos/codigo-postal/$cp")"
+        printf 'CP %s → HTTP %s\n' "$cp" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' "http://127.0.0.1:${PUERTO_WEB:-8090}/catalogos/codigo-postal/$cp")"
     done
 fi
 echo "Respaldo y registro en $SALIDA"

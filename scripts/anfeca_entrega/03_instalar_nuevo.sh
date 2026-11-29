@@ -115,7 +115,7 @@ run "cd '$APP' && sudo -u '$USUARIO_WEB' '$PHP_BIN' artisan config:cache -q && s
 
 paso "8b. SEPOMEX completo (10_7 validado: solo inserta faltantes, verifica estructura; la referencia ya lo trae)"
 run "install -d -m 700 '$R/sepomex' && tar -xzf '$RAIZ/datos/sepomex_sql.tar.gz' -C '$R/sepomex'"
-run "env CONFIRMAR_SEPOMEX_8090=si BD='$BD' PROPIETARIO='$PROPIETARIO' PG_BIN='$PG_BIN' PG_SOCKET='$PG_SOCKET' PG_PUERTO='$PG_PUERTO' APP='$APP' PHP_BIN='$PHP_BIN' SALIDA='$R/sepomex_respaldo' PAQUETE_SQL='$R/sepomex/SEPOMEX_ANFECA' bash '$APP/scripts/anfeca_8090/servidor/10_7_sepomex_8090.sh'"
+run "env CONFIRMAR_SEPOMEX_8090=si USUARIO_WEB='$USUARIO_WEB' PUERTO_WEB='$PUERTO_WEB' BD='$BD' PROPIETARIO='$PROPIETARIO' PG_BIN='$PG_BIN' PG_SOCKET='$PG_SOCKET' PG_PUERTO='$PG_PUERTO' APP='$APP' PHP_BIN='$PHP_BIN' SALIDA='$R/sepomex_respaldo' PAQUETE_SQL='$R/sepomex/SEPOMEX_ANFECA' bash '$APP/scripts/anfeca_8090/servidor/10_7_sepomex_8090.sh'"
 
 if [ "${ENSAYO_SIN_SERVICIOS:-}" = 1 ]; then
     paso "9-10. OMITIDOS (ENSAYO_SIN_SERVICIOS=1, solo laboratorio sin systemd/Apache): PHP-FPM y VirtualHost no se crearon"
