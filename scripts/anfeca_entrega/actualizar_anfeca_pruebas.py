@@ -104,6 +104,8 @@ def plan(origen, huella):
         cambios.append((fila, antes, contenido, (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode) if antes is not None else 0o644)))
     if any(f['ruta'].startswith('config/') for f, *_ in cambios) and os.path.lexists(APP / 'bootstrap/cache/config.php'):
         raise ValueError('La configuración está cacheada y hay cambios en config/. Se requiere un procedimiento de caché aprobado.')
+    if any(f['ruta'] == 'routes/web.php' for f, *_ in cambios) and any((APP / 'bootstrap/cache').glob('routes*.php')):
+        raise ValueError('Hay rutas Laravel cacheadas. Se requiere un procedimiento autorizado para invalidarlas.')
     return cambios
 
 
@@ -180,7 +182,7 @@ def aplicar(origen, caja, huella):
             actual_digest = sha(actual.read_bytes()) if actual.exists() else None
             if actual_digest != fila['antes']:
                 raise ValueError(f'El archivo cambió durante la operación: {actual}')
-            sustituir(actual, contenido, atributos)
+            sustituir(actual, contenido, (*atributos[:2], 0o644))
             aplicadas.append(anterior)
             if sha(actual.read_bytes()) != fila['despues']:
                 raise ValueError(f'La escritura no coincide: {actual}')

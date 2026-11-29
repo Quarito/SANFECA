@@ -16,7 +16,7 @@ def huella(archivo):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('paquete', type=Path, help='Raíz ya extraída de ANFECA_SISTEMA_FINAL')
-    p.add_argument('base', choices=('institucional', 'claude', 'obs032'))
+    p.add_argument('base', choices=('institucional', 'claude', 'obs032', 'obs033'))
     p.add_argument('manifiesto_vite_anterior', type=Path, help='Manifiesto Vite del predecesor aprobado')
     p.add_argument('salida', type=Path)
     a = p.parse_args()

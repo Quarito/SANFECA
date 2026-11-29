@@ -13,6 +13,7 @@ BASE_WORK=397772e157e5e4e4d61f0f3ba760c95bac6dcd26
 # Base de la actualización incremental de 8090 y carpeta de su parche (V2: 3480c68 + parche_obs_025_028).
 BASE_INSTITUCIONAL=3480c68f077adafc324065119ebde6c7b8351238
 BASE_CLAUDE=87e20c88bd3ed8787fd3666e45cff1e532737414
+BASE_OBS_033=cc0d933e73216d76e9f506aea49e23737cd6e0f2
 BASE_OBS_032=0ceee6aa908aeea99ad7e4abd2f50749e4523833
 PARCHE_DIR="${PARCHE_DIR:-parche_obs_025_028}"
 DESTINO="${DESTINO:-$PWD}"
@@ -53,11 +54,12 @@ PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platf
 tar -C "$T/fuente" --exclude=.git -czf "$P/aplicacion/dependencias.tar.gz" vendor public/build
 
 echo "==> 3. Una actualización incremental desde la versión que ya está instalada"
-for variante in institucional claude obs032; do
+for variante in institucional claude obs032 obs033; do
     case "$variante" in
         institucional) base=$BASE_INSTITUCIONAL ;;
         claude) base=$BASE_CLAUDE ;;
         obs032) base=$BASE_OBS_032 ;;
+        obs033) base=$BASE_OBS_033 ;;
     esac
     mkdir "$T/$variante" "$P/actualizacion_8090/$variante"
     BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/$PARCHE_DIR/crear_parche.sh" "$base" "$COMMIT" "$T/$variante"

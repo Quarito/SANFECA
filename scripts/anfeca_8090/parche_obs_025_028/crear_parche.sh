@@ -43,10 +43,11 @@ git -C "$REPO" diff --no-renames --name-status "$BASE" "$COMMIT" -- "${RUTAS[@]}
 done
 [ -s "$P/archivos.tsv" ] || alto "No hay archivos de ejecución que cambien."
 
-if [ "$BASE" = 0ceee6aa908aeea99ad7e4abd2f50749e4523833 ]; then
+if [[ "$BASE" = 0ceee6aa908aeea99ad7e4abd2f50749e4523833 || "$BASE" = cc0d933e73216d76e9f506aea49e23737cd6e0f2 ]]; then
     : > "$P/base.tsv"
     for ruta in app/Services/Catalogos/RegistrarTituloProfesional.php \
         resources/views/registro/formacion-academica.blade.php resources/views/registro/datos-personales.blade.php; do
+        git -C "$REPO" diff --quiet "$BASE" "$COMMIT" -- "$ruta" || continue
         anterior=$(git -C "$REPO" show "$BASE:$ruta" | sha256sum | cut -d' ' -f1)
         printf '%s\t%s\n' "$ruta" "$anterior" >> "$P/base.tsv"
     done

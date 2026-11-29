@@ -6,7 +6,7 @@ cd "$raiz"
 sha256sum --strict --check --quiet SHA256SUMS
 case "${1:-}" in ''|--ejecutar) ;; *) echo "Uso: $0 [--ejecutar]" >&2; exit 2;; esac
 
-for variante in obs032 claude institucional; do
+for variante in obs033 obs032 claude institucional; do
     ruta="actualizacion_8090/$variante"
     echo "Verificando predecesor: $variante"
     if bash "$ruta/aplicar_parche.sh"; then
