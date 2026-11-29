@@ -10,6 +10,9 @@ set -euo pipefail
 REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 PHP="${PHP:-php}"; COMPOSER="${COMPOSER_BIN:-$(command -v composer)}"
 BASE_WORK=397772e157e5e4e4d61f0f3ba760c95bac6dcd26
+# Base de la actualización incremental de 8090 y carpeta de su parche (V2: 3480c68 + parche_obs_025_028).
+BASE_PARCHE="${BASE_PARCHE:-3480c68f077adafc324065119ebde6c7b8351238}"
+PARCHE_DIR="${PARCHE_DIR:-parche_obs_025_028}"
 DESTINO="${DESTINO:-$PWD}"
 : "${SEPOMEX_SQL:?}" "${MANUAL:?}" "${RESULTADOS:?}"
 alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
@@ -18,7 +21,7 @@ RAMA=$(git -C "$REPO" rev-parse --abbrev-ref HEAD); COMMIT=$(git -C "$REPO" rev-
 git -C "$REPO" fetch -q origin "$RAMA" && [ "$(git -C "$REPO" rev-parse FETCH_HEAD)" = "$COMMIT" ] || alto "origin/$RAMA no coincide con HEAD: publique primero."
 git -C "$REPO" merge-base --is-ancestor "$BASE_WORK" "$COMMIT" || alto "El commit no contiene la base de Work $BASE_WORK."
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-N=ANFECA_ENTREGA_FINAL; P="$T/$N"; mkdir -p "$P"/{aplicacion,datos,actualizacion_8090,scripts,docs/resultados}
+N="${NOMBRE_ENTREGA:-ANFECA_ENTREGA_FINAL_V2}"; P="$T/$N"; mkdir -p "$P"/{aplicacion,datos,actualizacion_8090,scripts,docs/resultados}
 echo "Rama $RAMA · commit $COMMIT"
 
 echo "==> 1. Bundle verificable y árbol exacto del commit"
@@ -38,10 +41,11 @@ PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platf
 [ "${PHP_MINIMO:-99999}" -le 80427 ] || alto "vendor/ exige PHP_VERSION_ID >= $PHP_MINIMO (> 8.4.27)."
 tar -C "$T/fuente" --exclude=.git -czf "$P/aplicacion/dependencias.tar.gz" vendor public/build
 
-echo "==> 3. Modalidad 1: actualización incremental de 8090 (base $BASE_WORK)"
-BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/parche_obs_017_024/crear_parche.sh" "$BASE_WORK" "$COMMIT" "$T" > "$T/parche.log"
-tar -xf "$T"/ANFECA_8090_parche_OBS-017-024_*.tar -C "$T"
-cp -a "$T"/ANFECA_8090_parche_OBS-017-024_*/. "$P/actualizacion_8090/"
+echo "==> 3. Modalidad 1: actualización incremental de 8090 (base $BASE_PARCHE, $PARCHE_DIR)"
+git -C "$REPO" merge-base --is-ancestor "$BASE_PARCHE" "$COMMIT" || alto "El commit no desciende de la base del parche $BASE_PARCHE."
+BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/$PARCHE_DIR/crear_parche.sh" "$BASE_PARCHE" "$COMMIT" "$T" > "$T/parche.log"
+tar -xf "$T"/ANFECA_8090_parche_*.tar -C "$T"
+cp -a "$T"/ANFECA_8090_parche_*/. "$P/actualizacion_8090/"
 [ "$(sha256sum "$P/actualizacion_8090/build/manifest.json" | cut -d' ' -f1)" = "$(sha256sum "$T/fuente/public/build/manifest.json" | cut -d' ' -f1)" ] ||
     alto "El compilado de la actualización difiere del de la instalación completa."
 
@@ -52,7 +56,8 @@ tar -C "$(dirname "$SEPOMEX_SQL")" -czf "$P/datos/sepomex_sql.tar.gz" "$(basenam
 echo "==> 5. Scripts, documentación, manual y resultados"
 cp -a "$REPO/scripts/anfeca_entrega/." "$P/scripts/"; rm -f "$P/scripts/crear_entrega_final.sh"
 mkdir -p "$P/scripts/historico" && cp -a "$REPO/scripts/anfeca_8090/historico/." "$P/scripts/historico/"
-for d in LEEME_ENTREGA_FINAL.md MATRIZ_CUMPLIMIENTO_ENTREGA_FINAL.md OBS_017_024_PARCHE_SOLICITANTE.md RESULTADOS_OBS_017_024.md \
+for d in LEEME_ENTREGA_FINAL.md MATRIZ_CUMPLIMIENTO_ENTREGA_FINAL.md OBS_025_028_ENTREGA_V2.md MATRIZ_VISUAL_OBS_026.md \
+         MATRIZ_CONVOCATORIAS_OBS_027.md RESULTADOS_V2.md OBS_017_024_PARCHE_SOLICITANTE.md RESULTADOS_OBS_017_024.md \
          FASE_11_2_PARCHE_SOLICITANTE.md OBS_016_HISTORICO_INSTITUCIONAL.md PROCEDIMIENTO_DESPLIEGUE_8090.md \
          PROCEDIMIENTO_REVERSION_8090.md VALIDACION_RECUPERACION_PASSWORD.md MATRIZ_MANUAL_8090.md; do
     [ -f "$REPO/docs/anfeca/$d" ] && cp "$REPO/docs/anfeca/$d" "$P/docs/"
@@ -60,6 +65,8 @@ done
 mv "$P/docs/LEEME_ENTREGA_FINAL.md" "$P/LEEME.md"
 cp "$MANUAL" "$P/docs/"
 cp "$RESULTADOS"/*.txt "$P/docs/resultados/"
+# Evidencias visuales (capturas de laboratorio con datos ficticios) y medición de pantallas, si se indican.
+[ -n "${EVIDENCIAS:-}" ] && cp -a "$EVIDENCIAS" "$P/docs/evidencias"
 grep -rIlE 'DB_PASSWORD="[^"]+"|APP_KEY=base64:|BEGIN (RSA|OPENSSH) PRIVATE' "$P" && alto "Se detectó un secreto en el paquete."
 
 echo "==> 6. Manifiesto y huellas"
