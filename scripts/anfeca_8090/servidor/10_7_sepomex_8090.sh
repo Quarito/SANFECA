@@ -13,7 +13,7 @@
 # =====================================================================================================================
 set -euo pipefail
 PG_BIN="${PG_BIN:-/usr/pgsql-18/bin}"; PG_SOCKET="${PG_SOCKET:-/var/run/postgresql}"; PG_PUERTO="${PG_PUERTO:-5488}"
-BD=certificacion_anfeca_8090; PROPIETARIO=anfeca_8090_propietario
+BD="${BD:-certificacion_anfeca_8090}"; PROPIETARIO="${PROPIETARIO:-anfeca_8090_propietario}"   # servidor nuevo: BD y PROPIETARIO propios
 PAQUETE_SQL="${PAQUETE_SQL:-/var/lib/anfeca8088/sepomex/SEPOMEX_ANFECA}"
 SEPOMEX_SHA256="${SEPOMEX_SHA256:-0a8e2611b92635f47c646816b3641354ab4a554f64b058447890d77e8a052821}"
 APP="${APP:-/var/www/ANFECA_8090}"; PHP_BIN="${PHP_BIN:-/usr/bin/php}"

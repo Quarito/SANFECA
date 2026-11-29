@@ -1,0 +1,15 @@
+[Unit]
+Description=PHP-FPM EXCLUSIVO de ANFECA INSTANCIA (no comparte proceso ni socket con otros ambientes)
+After=network.target
+
+[Service]
+Type=simple
+RuntimeDirectory=INSTANCIA
+RuntimeDirectoryMode=0755
+Environment=PHP_INI_SCAN_DIR=/etc/php.d:/etc/INSTANCIA
+ExecStart=PHP_FPM_BIN --nodaemonize --fpm-config /etc/INSTANCIA/php-fpm.conf
+ExecReload=/bin/kill -USR2 $MAINPID
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

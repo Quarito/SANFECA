@@ -1,0 +1,50 @@
+# =====================================================================================================================
+# ANFECA · Parámetros de una INSTALACIÓN NUEVA (servidor institucional de pruebas o producción).
+# Copie este archivo (p. ej. a /root/anfeca_pruebas.conf, modo 600), ajuste los valores y páselo con CONF=<archivo>.
+# Ningún valor por omisión coincide con 8090: la instalación se detiene si la ruta, el puerto, la base, los roles, el
+# servicio o el VirtualHost ya existen. No contiene contraseñas: se piden en pantalla y se escriben solo en el servidor.
+# =====================================================================================================================
+
+# Identificador corto de la instancia (letras, números y guion bajo). Se usa en /etc/<INSTANCIA>, /var/log/<INSTANCIA>,
+# /run/<INSTANCIA> y en el nombre de la cookie y la caché.
+INSTANCIA=anfeca_pruebas
+
+# Aplicación y web
+APP=/var/www/ANFECA_PRUEBAS
+PUERTO_WEB=8095
+ESCUCHA_IP=127.0.0.1             # 127.0.0.1 = solo localhost/túnel SSH; IP institucional para acceso de la red
+RED_PERMITIDA=                   # subred autorizada (p. ej. 192.168.7.0/24); vacío = Require local
+DOMINIO=anfeca-pruebas.local      # ServerName del VirtualHost
+APP_URL=http://127.0.0.1:8095    # producción: https://<dominio> (HTTPS lo termina el proxy/Apache institucional)
+USUARIO_WEB=apache
+
+# PHP (8.4.x u 8.5.x, con pdo_pgsql)
+PHP_BIN=/usr/bin/php
+PHP_FPM_BIN=/usr/sbin/php-fpm
+FPM_SERVICIO=php-fpm-anfeca-pruebas
+
+# PostgreSQL 18
+PG_BIN=/usr/pgsql-18/bin
+PG_SOCKET=/run/postgresql
+PG_PUERTO=5432
+DB_HOST=127.0.0.1                 # Laravel se conecta por TCP local con contraseña (como 8090)
+BD=certificacion_anfeca_pruebas
+ROL_BD=anfeca_pruebas_app                  # rol operativo de Laravel (mínimo privilegio, igual que 8090)
+PROPIETARIO=anfeca_pruebas_propietario      # propietario de la base, SIN login
+
+# Sesiones (mismo control de inactividad que 8090)
+SESSION_LIFETIME=120
+SESSION_AVISO_SEGUNDOS=15
+SESSION_MARGEN_SEGUNDOS=5
+
+# Correo. Pruebas: MAIL_MAILER=log (no sale correo). Producción: smtp con el servidor institucional; el usuario y la
+# contraseña SMTP se capturan en el .env del servidor, nunca en este archivo ni en Git.
+MAIL_MAILER=log
+MAIL_HOST=
+MAIL_PORT=587
+MAIL_SCHEME=
+MAIL_FROM_ADDRESS=no-responder@anfeca.example
+MAIL_FROM_NAME=ANFECA
+
+# Respaldos y registros de la instalación (cada ejecución crea un directorio nuevo; nunca se sobrescriben)
+RESPALDOS=/var/backups/anfeca_instalaciones

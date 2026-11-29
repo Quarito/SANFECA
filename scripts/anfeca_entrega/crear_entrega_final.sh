@@ -1,0 +1,89 @@
+#!/bin/bash
+# =====================================================================================================================
+# ANFECA · GENERA ANFECA_ENTREGA_FINAL.tar.gz (en el equipo de compilación con acceso a GitHub, Packagist y npm).
+# Mismo mecanismo que el paquete con el que se instaló 8090 (bundle + vendor/ + public/build + SEPOMEX + huellas) y,
+# en un solo archivo, las dos modalidades: actualizacion_8090/ (incremental) y scripts/03_instalar_nuevo.sh (completa).
+# Uso: PHP=<php> SEPOMEX_SQL=<…/SEPOMEX_ANFECA> MANUAL=<zip> RESULTADOS=<dir bateria> bash crear_entrega_final.sh
+# No incluye .env, credenciales, sesiones, expedientes, histórico real ni datos personales.
+# =====================================================================================================================
+set -euo pipefail
+REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+PHP="${PHP:-php}"; COMPOSER="${COMPOSER_BIN:-$(command -v composer)}"
+BASE_WORK=397772e157e5e4e4d61f0f3ba760c95bac6dcd26
+DESTINO="${DESTINO:-$PWD}"
+: "${SEPOMEX_SQL:?}" "${MANUAL:?}" "${RESULTADOS:?}"
+alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
+[ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] || alto "Hay cambios sin commit."
+RAMA=$(git -C "$REPO" rev-parse --abbrev-ref HEAD); COMMIT=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" fetch -q origin "$RAMA" && [ "$(git -C "$REPO" rev-parse FETCH_HEAD)" = "$COMMIT" ] || alto "origin/$RAMA no coincide con HEAD: publique primero."
+git -C "$REPO" merge-base --is-ancestor "$BASE_WORK" "$COMMIT" || alto "El commit no contiene la base de Work $BASE_WORK."
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+N=ANFECA_ENTREGA_FINAL; P="$T/$N"; mkdir -p "$P"/{aplicacion,datos,actualizacion_8090,scripts,docs/resultados}
+echo "Rama $RAMA · commit $COMMIT"
+
+echo "==> 1. Bundle verificable y árbol exacto del commit"
+git init -q --bare "$T/r.git"; git -C "$T/r.git" fetch -q "$REPO" "refs/heads/$RAMA:refs/heads/$RAMA"
+git -C "$T/r.git" bundle create -q "$P/aplicacion/repositorio.bundle" "refs/heads/$RAMA"
+git -C "$T/r.git" bundle verify "$P/aplicacion/repositorio.bundle" > /dev/null
+git clone -q --branch "$RAMA" "$P/aplicacion/repositorio.bundle" "$T/fuente"
+[ "$(git -C "$T/fuente" rev-parse HEAD)" = "$COMMIT" ] || alto "El bundle no contiene $COMMIT."
+git -C "$T/fuente" merge-base --is-ancestor "$BASE_WORK" HEAD || alto "El bundle no contiene la base de Work."
+
+echo "==> 2. vendor/ (composer --no-dev) y public/build/ (Vite, sin fuentes remotas)"
+(cd "$T/fuente" && "$PHP" "$COMPOSER" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress --no-scripts -q \
+    && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q) || alto "Falló composer install."
+(cd "$T/fuente" && npm ci --no-audit --no-fund --silent && ANFECA_SIN_FUENTES_REMOTAS=1 npm run build --silent) || alto "Falló Vite."
+grep -rq fonts.bunny.net "$T/fuente/public/build" && alto "El compilado intenta cargar fuentes remotas."
+PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platform_check.php" | head -1 | grep -o '[0-9]*$')
+[ "${PHP_MINIMO:-99999}" -le 80427 ] || alto "vendor/ exige PHP_VERSION_ID >= $PHP_MINIMO (> 8.4.27)."
+tar -C "$T/fuente" --exclude=.git -czf "$P/aplicacion/dependencias.tar.gz" vendor public/build
+
+echo "==> 3. Modalidad 1: actualización incremental de 8090 (base $BASE_WORK)"
+NODE_MODULES="$T/fuente/node_modules" bash "$REPO/scripts/anfeca_8090/parche_obs_017_024/crear_parche.sh" "$BASE_WORK" "$COMMIT" "$T" > "$T/parche.log"
+tar -xf "$T"/ANFECA_8090_parche_OBS-017-024_*.tar -C "$T"
+cp -a "$T"/ANFECA_8090_parche_OBS-017-024_*/. "$P/actualizacion_8090/"
+[ "$(sha256sum "$P/actualizacion_8090/build/manifest.json" | cut -d' ' -f1)" = "$(sha256sum "$T/fuente/public/build/manifest.json" | cut -d' ' -f1)" ] ||
+    alto "El compilado de la actualización difiere del de la instalación completa."
+
+echo "==> 4. Datos públicos: SEPOMEX completo (paquete SQL validado)"
+(cd "$SEPOMEX_SQL" && sha256sum --strict --check --quiet SHA256SUMS) || alto "SEPOMEX no supera sus huellas."
+tar -C "$(dirname "$SEPOMEX_SQL")" -czf "$P/datos/sepomex_sql.tar.gz" "$(basename "$SEPOMEX_SQL")"
+
+echo "==> 5. Scripts, documentación, manual y resultados"
+cp -a "$REPO/scripts/anfeca_entrega/." "$P/scripts/"; rm -f "$P/scripts/crear_entrega_final.sh"
+mkdir -p "$P/scripts/historico" && cp -a "$REPO/scripts/anfeca_8090/historico/." "$P/scripts/historico/"
+for d in LEEME_ENTREGA_FINAL.md MATRIZ_CUMPLIMIENTO_ENTREGA_FINAL.md OBS_017_024_PARCHE_SOLICITANTE.md RESULTADOS_OBS_017_024.md \
+         FASE_11_2_PARCHE_SOLICITANTE.md OBS_016_HISTORICO_INSTITUCIONAL.md PROCEDIMIENTO_DESPLIEGUE_8090.md \
+         PROCEDIMIENTO_REVERSION_8090.md VALIDACION_RECUPERACION_PASSWORD.md MATRIZ_MANUAL_8090.md; do
+    [ -f "$REPO/docs/anfeca/$d" ] && cp "$REPO/docs/anfeca/$d" "$P/docs/"
+done
+mv "$P/docs/LEEME_ENTREGA_FINAL.md" "$P/LEEME.md"
+cp "$MANUAL" "$P/docs/"
+cp "$RESULTADOS"/*.txt "$P/docs/resultados/"
+grep -rIlE 'DB_PASSWORD="[^"]+"|APP_KEY=base64:|BEGIN (RSA|OPENSSH) PRIVATE' "$P" && alto "Se detectó un secreto en el paquete."
+
+echo "==> 6. Manifiesto y huellas"
+h() { sha256sum "$T/fuente/$1" | cut -d' ' -f1; }
+cat > "$P/manifiesto.txt" <<EOF
+entrega=$N
+rama=$RAMA
+commit=$COMMIT
+base_work=$BASE_WORK
+generado=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+php_compilacion=$("$PHP" -r 'echo PHP_VERSION;')
+php_vendor_minimo=PHP_VERSION_ID>=$PHP_MINIMO (compatible con 8.4.27)
+composer=$("$PHP" "$COMPOSER" --version 2>/dev/null | grep -m1 -o 'version [^ ]*' | cut -d' ' -f2)
+node=$(node -v)
+npm=$(npm -v)
+sha256_composer_lock=$(h composer.lock)
+sha256_package_lock=$(h package-lock.json)
+sha256_esquema_sql=$(h database/modelo_actual_8088/esquema.sql)
+sha256_vite_manifest=$(h public/build/manifest.json)
+modalidad_1=actualizacion_8090 (scripts/01_actualizar_8090.sh)
+modalidad_2=instalacion completa (scripts/00_diagnostico.sh, 02_exportar_referencia.sh, 03_instalar_nuevo.sh, 04_verificar.sh, 06_historico.sh)
+sin_datos_personales=si sin_credenciales=si sin_env=si
+EOF
+(cd "$P" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS)
+tar -C "$T" -czf "$DESTINO/$N.tar.gz" "$N"
+(cd "$DESTINO" && sha256sum "$N.tar.gz" > "$N.tar.gz.sha256")
+echo; cat "$P/manifiesto.txt"; echo; ls -l "$DESTINO/$N.tar.gz"; cat "$DESTINO/$N.tar.gz.sha256"

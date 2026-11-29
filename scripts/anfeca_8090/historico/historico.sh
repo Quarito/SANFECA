@@ -15,9 +15,10 @@ socket=$1 puerto=$2 usuario=$3
 [[ ( ( "$socket" = /* && -d "$socket" ) || "$socket" = 127.0.0.1 ) && "$puerto" =~ ^[0-9]{1,5}$ && "$usuario" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || uso
 psql_bin=${PG_BIN:+$PG_BIN/}psql
 case "$accion" in
-    exportar) base=certificacion_anfeca; [[ $# = 4 ]] || uso ;;
-    verificar) base=certificacion_anfeca_8090; [[ $# = 4 ]] || uso ;;
-    importar|revertir) base=certificacion_anfeca_8090; [[ $# = 5 ]] || uso ;;
+    # Bases por omisión de 8090; un servidor nuevo indica las suyas (HISTORICO_BASE_ORIGEN / HISTORICO_BASE_DESTINO).
+    exportar) base=${HISTORICO_BASE_ORIGEN:-certificacion_anfeca}; [[ $# = 4 ]] || uso ;;
+    verificar) base=${HISTORICO_BASE_DESTINO:-certificacion_anfeca_8090}; [[ $# = 4 ]] || uso ;;
+    importar|revertir) base=${HISTORICO_BASE_DESTINO:-certificacion_anfeca_8090}; [[ $# = 5 ]] || uso ;;
     *) uso ;;
 esac
 private() {
