@@ -1,0 +1,55 @@
+ANFECA · PARCHE INCREMENTAL H-013 a H-019
+Base instalada: 923ad5db8b36ca8159bbaab9e34b45f1fd686ad3 (/var/www/ANFECA_8090). Solo ese commit.
+
+CONTENIDO
+  archivos/                 13 archivos de ejecución (PHP, Blade, Vue fuente, JS, CSS) del commit del parche
+  archivos.tsv              ruta · SHA-256 en 923ad5d · SHA-256 del parche
+  build/ + build.sha256     compilado Vite COMPLETO (manifest.json, JS, CSS, PDF.js y su trabajador)
+  MANIFIESTO-ARCHIVOS.tsv   inventario: ruta, estado, huella de origen, huella de destino, tamaño
+  manifiesto.txt            commit, base, huella de manifest.json y de package-lock.json, versiones
+  referencia/               Convocatorias.php e HistoricoCertificados.php del repositorio. SOLO PARA COMPARAR: no se instalan
+  scripts/                  verificar_catalogo_y_rol.php (solo lectura) y verificar_recursos.py (HTTP 200, MIME y SHA-256)
+  sql/                      H-015: diagnóstico (solo lectura) y corrección controlada del catálogo de personal
+                            H-019: privilegios mínimos del rol operativo para el alta de títulos
+  aplicar_parche.sh         simula por omisión. Con --ejecutar respalda, aplica, verifica y revierte solo si algo falla
+  revertir_parche.sh        restaura el respaldo generado por la aplicación
+  documentacion/            procedimiento, matriz H-013 a H-019, resultados de pruebas y evidencias
+  SHA256SUMS                huellas de todo el contenido
+
+QUÉ NO HACE
+  No toca .env, APP_KEY, vendor/, storage/, la estructura ni los datos de PostgreSQL, los documentos, las solicitudes ni el
+  histórico. No ejecuta migraciones, seeders, npm, Composer ni anfeca:catalogos. No recompila Vite en el servidor. No usa
+  chmod 777. NO lleva Convocatorias.php: la fecha simulada de 8090 se conserva en 8090 y no se traslada a ningún otro
+  ambiente. NO lleva HistoricoCertificados.php: la corrección de HICE_TIPO se conserva.
+
+1. VERIFICAR EL PAQUETE (en la carpeta donde están el .tar.gz y el .sha256)
+  sha256sum -c ANFECA_PARCHE_H013_H019.sha256
+  tar -xzf ANFECA_PARCHE_H013_H019.tar.gz && cd ANFECA_PARCHE_H013_H019
+
+2. SIMULAR (no escribe nada: integridad, huellas, sintaxis PHP, recursos Vite, catálogo y privilegios)
+  sudo bash aplicar_parche.sh
+
+3. RESPALDO DE BASE DE DATOS (recomendado antes de cualquier procedimiento SQL; el parche de archivos no toca la base)
+  sudo -u postgres pg_dump -h <socket> -p <puerto> -d certificacion_anfeca_8090 -Fc -f /var/backups/anfeca8090/antes_h013_h019.dump
+
+4. APLICAR
+  sudo bash aplicar_parche.sh --ejecutar
+  Respaldo de archivos en /var/backups/anfeca8090/parche_h013_h019_<fecha>.XXXX (ruta en ultimo_parche_h013_h019.txt).
+
+5. CATÁLOGO DE PERSONAL (H-015), SOLO si el paso 2 o el 4 informan una diferencia. Se ejecuta a mano y lo hace el administrador
+  sudo -u postgres psql -X -d certificacion_anfeca_8090 -f sql/h015_diagnostico_personal.sql          (solo lectura)
+  sudo -u postgres psql -X -d certificacion_anfeca_8090 -f sql/h015_corregir_personal.sql             (simulación)
+  sudo -u postgres psql -X -d certificacion_anfeca_8090 -v confirmar=1 -f sql/h015_corregir_personal.sql
+  Nunca renumera. Corrige el texto de 1, 2 y 3, desactiva 4 o superiores y se detiene ante cualquier conflicto de referencias.
+
+6. PRIVILEGIOS DE ALTA DE TÍTULOS (H-019), SOLO si faltan. El rol es el operativo DEL AMBIENTE (lo imprime el paso 2)
+  sudo -u postgres psql -X -d <base> -v rol=<rol_operativo> -f sql/h019_privilegios_titulos.sql               (simulación)
+  sudo -u postgres psql -X -d <base> -v rol=<rol_operativo> -v confirmar=1 -f sql/h019_privilegios_titulos.sql
+  En 8090 ya se aplicó (anfeca_8090): el paso 2 debe mostrar «ok» en las cuatro columnas y la secuencia.
+
+7. REVERTIR LOS ARCHIVOS
+  sudo bash "$(cat /var/backups/anfeca8090/ultimo_parche_h013_h019.txt)/revertir_parche.sh"              (simulación)
+  sudo RESPALDO="$(cat /var/backups/anfeca8090/ultimo_parche_h013_h019.txt)" bash "$(cat /var/backups/anfeca8090/ultimo_parche_h013_h019.txt)/revertir_parche.sh" --ejecutar
+
+Variables opcionales: APP USUARIO_WEB(apache) PHP_BIN(/usr/bin/php) FPM_SERVICIO(php-fpm-anfeca8090) PUERTO_WEB(8090) RESPALDOS EXIGIR_BD(0|1)
+Detalle completo: documentacion/PARCHE_H013_H019.md
