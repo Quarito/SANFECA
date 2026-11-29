@@ -67,6 +67,8 @@ cp "$MANUAL" "$P/docs/"
 cp "$RESULTADOS"/*.txt "$P/docs/resultados/"
 # Evidencias visuales (capturas de laboratorio con datos ficticios) y medición de pantallas, si se indican.
 [ -n "${EVIDENCIAS:-}" ] && cp -a "$EVIDENCIAS" "$P/docs/evidencias"
+# Dictamen técnico (DOCX/PDF), si se indica su carpeta.
+if [ -n "${DICTAMEN:-}" ]; then cp "$DICTAMEN"/ANFECA_DICTAMEN_TECNICO.* "$P/docs/"; fi
 grep -rIlE 'DB_PASSWORD="[^"]+"|APP_KEY=base64:|BEGIN (RSA|OPENSSH) PRIVATE' "$P" && alto "Se detectó un secreto en el paquete."
 
 echo "==> 6. Manifiesto y huellas"
