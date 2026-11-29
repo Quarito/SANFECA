@@ -82,8 +82,10 @@
             $errorConvocatoria = collect($errors->all())->first(fn ($mensaje) => in_array($mensaje, $avisosConocidos, true));
             $erroresFormulario = array_diff($errors->all(), $avisosConocidos);
             $avisoConvocatoria = session('aviso_convocatoria')
-                ?? ($errorConvocatoria ? $servicioConvocatorias->aviso($errorConvocatoria) : null)
-                ?? ($convocatorias['aviso'] ?? null);
+                ?? ($errorConvocatoria && $errorConvocatoria !== $servicioConvocatorias::SIN_CONVOCATORIA
+                    ? $servicioConvocatorias->aviso($errorConvocatoria) : null)
+                ?? ($convocatorias['aviso'] ?? null)
+                ?? ($errorConvocatoria ? $servicioConvocatorias->aviso($errorConvocatoria) : null);
         @endphp
         @if($avisoConvocatoria)
             <x-aviso-convocatoria :aviso="$avisoConvocatoria" />
