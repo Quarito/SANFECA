@@ -497,3 +497,74 @@
         margin-bottom: 6px !important;
     }
 }
+
+/* OBS-026 · Certificación: la consulta del certificado arriba; certificación y antecedentes a la izquierda y el
+   personal académico a la derecha (aprovecha el espacio horizontal; el contenido no cambia). */
+@media screen and (min-width: 1024px) {
+    #vue-seleccion-certificacion .certificacion-vue {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas: "consulta consulta" "certificacion personal" "antecedentes personal";
+        column-gap: 22px;
+        row-gap: 8px;
+        align-items: start;
+    }
+
+    #vue-seleccion-certificacion .consulta-certificado-vue {
+        grid-area: consulta;
+        margin: 0 !important;
+        padding: 8px 16px !important;
+    }
+
+    #vue-seleccion-certificacion .anfeca-refrendo-titulo {
+        margin: 0 0 2px !important;
+    }
+
+    #vue-seleccion-certificacion .columnas-certificacion-vue {
+        display: contents !important;
+    }
+
+    #vue-seleccion-certificacion .columnas-certificacion-vue > .seccion-certificacion-vue:first-child {
+        grid-area: certificacion;
+    }
+
+    #vue-seleccion-certificacion .columnas-certificacion-vue > .seccion-certificacion-vue:last-child {
+        grid-area: personal;
+    }
+
+    #vue-seleccion-certificacion .seccion-certificacion-vue h2 {
+        margin: 0 0 6px !important;
+        padding-bottom: 4px !important;
+        font-size: 15px !important;
+    }
+
+    #vue-seleccion-certificacion .descripcion-certificacion {
+        margin: 0 0 4px !important;
+    }
+
+    #vue-seleccion-certificacion .campo-certificacion {
+        margin-bottom: 6px !important;
+    }
+
+    #vue-seleccion-certificacion .antecedentes-certificacion-vue {
+        grid-area: antecedentes;
+        margin: 0 !important;
+        padding: 8px 14px !important;
+    }
+
+    #vue-seleccion-certificacion .antecedentes-certificacion-vue h2 {
+        margin: 0 0 4px !important;
+        padding-bottom: 4px !important;
+        font-size: 15px !important;
+    }
+
+    #vue-seleccion-certificacion .registro-antecedente-vue {
+        padding: 6px 12px !important;
+        margin: 0 !important;
+    }
+
+    #vue-seleccion-certificacion .registro-antecedente-vue p,
+    #vue-seleccion-certificacion .registro-antecedente-vue h3 {
+        margin: 2px 0 !important;
+    }
+}
