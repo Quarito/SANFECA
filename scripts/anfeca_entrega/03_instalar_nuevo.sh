@@ -73,6 +73,9 @@ GRANT INSERT ON public.persona, public.usuario, public.domicilio, public.comunic
   public.solicitud_documento, public.estado_solicitud_documento, public.pago, public.persona_estudio_profesional TO $ROL_BD;
 GRANT UPDATE ON public.persona, public.usuario, public.domicilio, public.comunicacion, public.solicitud, public.persona_estudio_profesional TO $ROL_BD;
 GRANT DELETE ON public.comunicacion, public.persona_estudio_profesional TO $ROL_BD;
+GRANT INSERT (espr_id_nivel_profesional, espr_nombre, espr_estado, espr_id_area_certificacion)
+  ON public.estudio_profesional TO $ROL_BD;
+GRANT USAGE ON SEQUENCE public.estudio_profesional_espr_id_estudio_profesional_seq TO $ROL_BD;
 SELECT format('GRANT USAGE ON SEQUENCE %I.%I TO $ROL_BD;', ns.nspname, seq.relname) FROM pg_depend d
   JOIN pg_class seq ON seq.oid = d.objid AND seq.relkind = 'S' JOIN pg_namespace ns ON ns.oid = seq.relnamespace AND ns.nspname = 'public'
   JOIN pg_class t ON t.oid = d.refobjid AND t.relnamespace = 'public'::regnamespace
@@ -102,6 +105,7 @@ if [ "$EJECUTAR" = 1 ]; then
 fi
 
 paso "6. Código (bundle verificado), vendor/ y public/build/ del paquete, sin red"
+umask 022
 run "git clone -q --branch '$RAMA' --no-checkout '$RAIZ/aplicacion/repositorio.bundle' '$APP'"; creado "directorio $APP"
 run "git -C '$APP' checkout -q --detach '$COMMIT' && test \"$(git -C '$APP' rev-parse HEAD)\" = '$COMMIT'"
 run "git -C '$APP' remote set-url origin https://github.com/Quarito/SANFECA.git"

@@ -169,15 +169,12 @@ function cambiarCasillaPosgrado(evento) {
 
 <template>
     <div>
-        <div class="columnas columnas-formacion">
+        <div class="columnas columnas-formacion" :class="{ 'columnas-posgrado': muestraPosgrado }">
 
             <!-- FORMACIÓN ACADÉMICA DE ORIGEN -->
             <section class="seccion mejora-columnas-97153 ficha-academica">
 		<h2>Formación Académica de Origen</h2>
 
-                <div v-if="declaracion"
-                     class="ug-espacio-alineacion"
-                     aria-hidden="true"></div>
                 <div class="ug-catalogo">
                     <div class="ug-fila-nivel-area">
                         <div class="ug-campo">
@@ -205,7 +202,7 @@ function cambiarCasillaPosgrado(evento) {
                         </div>
                     </div>
                 </div>
-                <div class="fila-titulos-origen">
+                <div class="fila-titulos-origen ficha-titulo">
                     <div class="campo campo-selector-origen">
                         <label for="titulo_origen">Nombre del título</label>
                         <template v-if="licActivo && !formacionBloqueada">
@@ -361,12 +358,11 @@ function cambiarCasillaPosgrado(evento) {
             <!-- ÚLTIMO GRADO DE ESTUDIOS -->
             <section class="seccion mejora-columnas-97153 ficha-academica">
                 <h2>Último Grado de Estudios</h2>
-                <p v-if="catalogoConError" class="aviso-catalogo-posgrados" role="status">
-                    No hay posgrados activos disponibles. Consulte a Coordinación.
-                </p>
-
-                <!-- Declaración de posgrado: única incorporación visible autorizada. -->
-                <div v-if="declaracion" class="ug-declaracion">
+                <div v-if="declaracion || catalogoConError" class="ug-declaracion">
+                    <p v-if="catalogoConError" class="aviso-catalogo-posgrados" role="status">
+                        No hay posgrados activos disponibles. Consulte a Coordinación.
+                    </p>
+                    <template v-if="declaracion">
                     <input ref="campoPosgrado" type="hidden" name="cuenta_con_posgrado" :value="cuentaConPosgrado ? '1' : '0'">
                     <label class="ug-casilla" for="cuenta_con_posgrado_casilla">
                         <input id="cuenta_con_posgrado_casilla" type="checkbox" v-model="cuentaConPosgrado"
@@ -381,6 +377,7 @@ function cambiarCasillaPosgrado(evento) {
                         <p>Su formación académica de origen corresponde a su último grado de estudios.</p>
                         <p>No es necesario registrar nuevamente el título ni la cédula profesional.</p>
                     </div>
+                    </template>
                 </div>
 
                 <template v-if="muestraPosgrado">
@@ -405,7 +402,8 @@ function cambiarCasillaPosgrado(evento) {
                         </div>
                     </div>
 
-                    <div class="ug-fila-titulo">
+                </div>
+                    <div class="ug-fila-titulo ficha-titulo">
                         <label for="clave_posgrado_selector">Nombre del título <span class="campo-obligatorio">*</span></label>
                         <template v-if="!formacionBloqueada && !catalogoConError && catalogo.url">
                             <input ref="campoClave" type="hidden" name="clave_posgrado_catalogo" :value="manualPosgrado ? '' : claveTitulo">
@@ -435,7 +433,6 @@ function cambiarCasillaPosgrado(evento) {
                         </template>
                         <p v-else id="clave_posgrado_selector" class="valor-academico">{{ tituloPosgradoGuardado }}</p>
                     </div>
-                </div>
 
                 <!-- DOCUMENTOS DEL ÚLTIMO GRADO -->
 		<div class="documentos-vue documentos-anfeca">
@@ -741,22 +738,6 @@ function cambiarCasillaPosgrado(evento) {
 
 
 <style>
-/* Homologación vertical de ambas fichas académicas. */
-
-#vue-formacion-academica .ug-espacio-alineacion {
-    height: 20px;
-    min-height: 20px;
-}
-
-/* Reservar el espacio únicamente cuando las fichas
-   se presentan en dos columnas. */
-
-@media (max-width: 768px) {
-    #vue-formacion-academica .ug-espacio-alineacion {
-        display: none;
-    }
-}
-
 /* OBS-022: nota homologada en licenciatura y posgrado (izquierda, discreta, azul grisáceo). */
 #vue-formacion-academica .nota-titulo-coordinacion,
 .nota-titulo-coordinacion {
@@ -806,8 +787,18 @@ function cambiarCasillaPosgrado(evento) {
 }
 @media (min-width: 769px) {
     #vue-formacion-academica .columnas-formacion { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    #vue-formacion-academica .ug-espacio-alineacion { height: 36px; }
     #vue-formacion-academica .ug-declaracion { min-height: 36px; margin: 0; }
     #vue-formacion-academica .documentos-anfeca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #vue-formacion-academica .columnas-posgrado .ficha-academica {
+        display: grid;
+        grid-row: span 5;
+        grid-template-rows: subgrid;
+        row-gap: 8px;
+    }
+    #vue-formacion-academica .columnas-posgrado .ficha-academica > h2 { grid-row: 1; }
+    #vue-formacion-academica .columnas-posgrado .ug-declaracion { grid-row: 2; }
+    #vue-formacion-academica .columnas-posgrado .ug-catalogo { grid-row: 3; }
+    #vue-formacion-academica .columnas-posgrado .ficha-titulo { grid-row: 4; }
+    #vue-formacion-academica .columnas-posgrado .documentos-anfeca { grid-row: 5; align-content: start; }
 }
 </style>
