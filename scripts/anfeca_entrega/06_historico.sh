@@ -26,16 +26,19 @@ case "$accion" in
         PG_BIN="${PG_BIN:-/usr/pgsql-18/bin}"; PG_SOCKET="${PG_SOCKET:-/run/anfeca-pg8088}"; PG_PUERTO="${PG_PUERTO:-5488}"
         S="${SALIDA:-/var/backups/anfeca_historico/exportacion_$(date +%Y%m%d_%H%M%S)}"
         [ -e "$S" ] && alto "$S ya existe."
-        install -d -m 700 "$(dirname "$S")"; install -d -o postgres -g postgres -m 700 "$S"
+        # El script de Work crea el directorio de salida; su contenedor pertenece a postgres (700).
+        install -d -o postgres -g postgres -m 700 "$(dirname "$S")"
         como_postgres PG_BIN="$PG_BIN" HISTORICO_BASE_ORIGEN="${BD_ORIGEN:-certificacion_anfeca_8090}" bash "$H/exportar.sh" "$PG_SOCKET" "$PG_PUERTO" postgres "$S"
         echo "Exportación protegida: $S (transfiérala cifrada por el canal institucional; no por GitHub ni correo)." ;;
     importar|verificar|revertir)
         cargar_conf
         [ "$BD" != certificacion_anfeca_8090 ] || alto "8090 ya tiene el histórico: no se repite la carga."
-        P="${1:?Indique el directorio exportado}"; chown -R postgres: "$P"; chmod 700 "$P"; chmod 600 "$P"/*
+        P="${1:?Indique el directorio exportado}"; [ -d "$P" ] || alto "No existe $P."
+        sudo -u postgres test -r "$P" || alto "postgres no puede leer $P: colóquelo en un directorio accesible (p. ej. /var/backups/anfeca_historico)."
+        chown -R postgres: "$P"; chmod 700 "$P"; chmod 600 "$P"/*
         extra=()
         if [ "$accion" = importar ]; then
-            B="$RESPALDOS/historico_${INSTANCIA}"; install -d -m 700 "$RESPALDOS"; install -d -o postgres -g postgres -m 700 "$B"; extra=("$B")
+            B="/var/backups/anfeca_historico/respaldos_${INSTANCIA}"; install -d -o postgres -g postgres -m 700 /var/backups/anfeca_historico "$B"; extra=("$B")
         elif [ "$accion" = revertir ]; then extra=("${2:?Indique el respaldo de la carga que quiere revertir}"); fi
         como_postgres PG_BIN="$PG_BIN" HISTORICO_BASE_DESTINO="$BD" bash "$H/$accion.sh" "$PG_SOCKET" "$PG_PUERTO" postgres "$P" "${extra[@]}" ;;
     *) alto "Uso: 06_historico.sh exportar | importar <dir> | verificar <dir> | revertir <dir> <respaldo>" ;;

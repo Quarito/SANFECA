@@ -47,6 +47,7 @@ $r = DB::selectOne("select current_user u, current_database() b, (select count(*
 e($r->t == 37, "conexión como {$r->u} a {$r->b}: {$r->t} tablas");
 $n = fn ($t) => DB::table($t)->count();
 foreach (["area_certificacion","tipo_personal_academico","convocatoria","articulo_subindice","documento","estado_documento","institucion","estudio_profesional","entidad_federativa","alcaldia_municipio","colonia"] as $t) { $c = $n($t); e($c > 0, "$t: $c"); }
+echo "   info  personas: " . $n("persona") . " · usuarios: " . $n("usuario") . " · solicitudes: " . $n("solicitud") . " (en una instalación nueva de producción deben ser 0)" . PHP_EOL;
 $h = $n("historico_certificado"); print("   " . ($h > 0 ? "ok  " : "AVISO ") . "historico_certificado: $h" . ($h ? "" : " (cargue el histórico con 06_historico.sh)") . PHP_EOL);
 e(Catalogo::incisosDisponibles() !== [], "incisos del artículo 13/14: " . implode(", ", Catalogo::incisosDisponibles()));
 foreach (["constancia_antiguedad_archivo","comprobante_pago_archivo","solicitud_articulo_14_archivo","constancia_articulo_14_archivo","probatorio_articulo_14_archivo"] as $c) {
