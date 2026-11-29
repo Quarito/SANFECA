@@ -133,6 +133,8 @@ function seleccionarArchivo(event, campo) {
                             @change="seleccionarArchivo($event, campo)"
                         >
 
+                        <small v-if="!documentosBloqueados" class="ayuda-documento">PDF, JPG o PNG. Máximo 5 MB.</small>
+
                         <small
                             v-if="archivos[campo]"
                             class="archivo-elegido"

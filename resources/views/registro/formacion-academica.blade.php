@@ -392,6 +392,9 @@
         'cuenta_con_posgrado_guardado' => $formacion?->cuenta_con_posgrado,
         'tiene_datos_posgrado' => filled($formacion?->nivel_ultimo_grado) && $formacion?->nivel_ultimo_grado !== 'Licenciatura',
         'clave_posgrado_catalogo_old' => old('clave_posgrado_catalogo'),
+        'titulo_origen_manual' => old('modo_titulo_origen') === 'manual' ? old('titulo_origen_manual') : null,
+        'area_titulo_origen_manual' => old('area_titulo_origen_manual'),
+        'titulo_ultimo_grado_manual' => old('modo_titulo_ultimo_grado') === 'manual' ? old('titulo_ultimo_grado_manual') : null,
 	    'titulo_origen_archivo' => !empty($formacion?->titulo_origen_archivo),
 	    'cedula_origen_archivo' => !empty($formacion?->cedula_origen_archivo),
 	    'titulo_ultimo_grado_archivo' => !empty($formacion?->titulo_ultimo_grado_archivo),
@@ -428,7 +431,7 @@
                     </a>
                 @else
                     <button type="submit" class="boton">
-                        Guardar y autorizar
+                        Guardar
                     </button>
                 @endif
             </div>
@@ -527,7 +530,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <strong>Cambios pendientes de guardar</strong>
         <span>
             Has modificado información de tu formación académica.
-            Selecciona <b>Guardar y autorizar</b> antes de autorizar.
+            Selecciona <b>Guardar</b> antes de autorizar.
         </span>
     `;
 

@@ -1,9 +1,9 @@
 #!/bin/bash
 # =====================================================================================================================
-# ANFECA · GENERA ANFECA_ENTREGA_FINAL.tar.gz (en el equipo de compilación con acceso a GitHub, Packagist y npm).
-# Mismo mecanismo que el paquete con el que se instaló 8090 (bundle + vendor/ + public/build + SEPOMEX + huellas) y,
+# ANFECA · GENERA ANFECA_SISTEMA_FINAL.tar.gz (en el equipo de compilación con acceso a GitHub, Packagist y npm).
+# Mismo mecanismo que el paquete con el que se instaló 8090 (bundle + vendor/ + public/build + huellas) y,
 # en un solo archivo, las dos modalidades: actualizacion_8090/ (incremental) y scripts/03_instalar_nuevo.sh (completa).
-# Uso: PHP=<php> SEPOMEX_SQL=<…/SEPOMEX_ANFECA> MANUAL=<zip> RESULTADOS=<dir bateria> bash crear_entrega_final.sh
+# Uso: PHP=<php> MANUAL=<directorio> RESULTADOS=<dir bateria> DOCUMENTACION=<directorio> bash crear_entrega_final.sh
 # No incluye .env, credenciales, sesiones, expedientes, histórico real ni datos personales.
 # =====================================================================================================================
 set -euo pipefail
@@ -11,17 +11,18 @@ REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 PHP="${PHP:-php}"; COMPOSER="${COMPOSER_BIN:-$(command -v composer)}"
 BASE_WORK=397772e157e5e4e4d61f0f3ba760c95bac6dcd26
 # Base de la actualización incremental de 8090 y carpeta de su parche (V2: 3480c68 + parche_obs_025_028).
-BASE_PARCHE="${BASE_PARCHE:-3480c68f077adafc324065119ebde6c7b8351238}"
+BASE_INSTITUCIONAL=3480c68f077adafc324065119ebde6c7b8351238
+BASE_CLAUDE=87e20c88bd3ed8787fd3666e45cff1e532737414
 PARCHE_DIR="${PARCHE_DIR:-parche_obs_025_028}"
 DESTINO="${DESTINO:-$PWD}"
-: "${SEPOMEX_SQL:?}" "${MANUAL:?}" "${RESULTADOS:?}"
+: "${MANUAL:?}" "${RESULTADOS:?}" "${DOCUMENTACION:?}"
 alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
 [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] || alto "Hay cambios sin commit."
 RAMA=$(git -C "$REPO" rev-parse --abbrev-ref HEAD); COMMIT=$(git -C "$REPO" rev-parse HEAD)
 git -C "$REPO" fetch -q origin "$RAMA" && [ "$(git -C "$REPO" rev-parse FETCH_HEAD)" = "$COMMIT" ] || alto "origin/$RAMA no coincide con HEAD: publique primero."
 git -C "$REPO" merge-base --is-ancestor "$BASE_WORK" "$COMMIT" || alto "El commit no contiene la base de Work $BASE_WORK."
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-N="${NOMBRE_ENTREGA:-ANFECA_ENTREGA_FINAL_V2}"; P="$T/$N"; mkdir -p "$P"/{aplicacion,datos,actualizacion_8090,scripts,docs/resultados}
+N=ANFECA_SISTEMA_FINAL; P="$T/$N"; mkdir -p "$P"/{aplicacion,actualizacion_8090,scripts,docs/resultados}
 echo "Rama $RAMA · commit $COMMIT"
 
 echo "==> 1. Bundle verificable y árbol exacto del commit"
@@ -33,25 +34,33 @@ git clone -q --branch "$RAMA" "$P/aplicacion/repositorio.bundle" "$T/fuente"
 git -C "$T/fuente" merge-base --is-ancestor "$BASE_WORK" HEAD || alto "El bundle no contiene la base de Work."
 
 echo "==> 2. vendor/ (composer --no-dev) y public/build/ (Vite, sin fuentes remotas)"
-(cd "$T/fuente" && "$PHP" "$COMPOSER" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress --no-scripts -q \
-    && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q) || alto "Falló composer install."
-(cd "$T/fuente" && npm ci --no-audit --no-fund --silent && ANFECA_SIN_FUENTES_REMOTAS=1 npm run build --silent) || alto "Falló Vite."
+if [ -n "${VENDOR_OFFLINE:-}" ] || [ -n "${BUILD_DIR_VERIFICADO:-}" ]; then
+    : "${VENDOR_OFFLINE:?}" "${BUILD_DIR_VERIFICADO:?}" "${COMMIT_COMPILADO:?}"
+    [ "$COMMIT_COMPILADO" = "$COMMIT" ] || alto "Los compilados corresponden a otro commit."
+    test -f "$VENDOR_OFFLINE/autoload.php" && test -f "$BUILD_DIR_VERIFICADO/manifest.json" || alto "Faltan los artefactos offline."
+    cp -a "$VENDOR_OFFLINE" "$T/fuente/vendor"
+    cp -a "$BUILD_DIR_VERIFICADO" "$T/fuente/public/build"
+else
+    (cd "$T/fuente" && "$PHP" "$COMPOSER" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress --no-scripts -q) ||
+        alto "Falló composer install."
+    (cd "$T/fuente" && npm ci --no-audit --no-fund --silent && ANFECA_SIN_FUENTES_REMOTAS=1 npm run build --silent) || alto "Falló Vite."
+fi
+(cd "$T/fuente" && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q) || alto "Dependencias incompatibles con PHP."
 grep -rq fonts.bunny.net "$T/fuente/public/build" && alto "El compilado intenta cargar fuentes remotas."
 PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platform_check.php" | head -1 | grep -o '[0-9]*$')
 [ "${PHP_MINIMO:-99999}" -le 80427 ] || alto "vendor/ exige PHP_VERSION_ID >= $PHP_MINIMO (> 8.4.27)."
 tar -C "$T/fuente" --exclude=.git -czf "$P/aplicacion/dependencias.tar.gz" vendor public/build
 
-echo "==> 3. Modalidad 1: actualización incremental de 8090 (base $BASE_PARCHE, $PARCHE_DIR)"
-git -C "$REPO" merge-base --is-ancestor "$BASE_PARCHE" "$COMMIT" || alto "El commit no desciende de la base del parche $BASE_PARCHE."
-BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/$PARCHE_DIR/crear_parche.sh" "$BASE_PARCHE" "$COMMIT" "$T" > "$T/parche.log"
-tar -xf "$T"/ANFECA_8090_parche_*.tar -C "$T"
-cp -a "$T"/ANFECA_8090_parche_*/. "$P/actualizacion_8090/"
-[ "$(sha256sum "$P/actualizacion_8090/build/manifest.json" | cut -d' ' -f1)" = "$(sha256sum "$T/fuente/public/build/manifest.json" | cut -d' ' -f1)" ] ||
-    alto "El compilado de la actualización difiere del de la instalación completa."
-
-echo "==> 4. Datos públicos: SEPOMEX completo (paquete SQL validado)"
-(cd "$SEPOMEX_SQL" && sha256sum --strict --check --quiet SHA256SUMS) || alto "SEPOMEX no supera sus huellas."
-tar -C "$(dirname "$SEPOMEX_SQL")" -czf "$P/datos/sepomex_sql.tar.gz" "$(basename "$SEPOMEX_SQL")"
+echo "==> 3. Una actualización incremental desde cualquiera de las dos bases verificadas"
+for variante in institucional claude; do
+    base=$BASE_INSTITUCIONAL
+    [ "$variante" != claude ] || base=$BASE_CLAUDE
+    mkdir "$T/$variante" "$P/actualizacion_8090/$variante"
+    BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/$PARCHE_DIR/crear_parche.sh" "$base" "$COMMIT" "$T/$variante"
+    tar -xf "$T/$variante"/ANFECA_8090_parche_*.tar -C "$T/$variante"
+    cp -a "$T/$variante"/ANFECA_8090_parche_*/. "$P/actualizacion_8090/$variante/"
+    cmp "$P/actualizacion_8090/$variante/build/manifest.json" "$T/fuente/public/build/manifest.json"
+done
 
 echo "==> 5. Scripts, documentación, manual y resultados"
 cp -a "$REPO/scripts/anfeca_entrega/." "$P/scripts/"; rm -f "$P/scripts/crear_entrega_final.sh"
@@ -62,8 +71,9 @@ for d in LEEME_ENTREGA_FINAL.md MATRIZ_CUMPLIMIENTO_ENTREGA_FINAL.md OBS_025_028
          PROCEDIMIENTO_REVERSION_8090.md VALIDACION_RECUPERACION_PASSWORD.md MATRIZ_MANUAL_8090.md; do
     [ -f "$REPO/docs/anfeca/$d" ] && cp "$REPO/docs/anfeca/$d" "$P/docs/"
 done
-mv "$P/docs/LEEME_ENTREGA_FINAL.md" "$P/LEEME.md"
-cp "$MANUAL" "$P/docs/"
+cp "$REPO/docs/anfeca/OBS_029_032_ENTREGA_FINAL.md" "$P/LEEME.md"
+cp -a "$MANUAL"/. "$P/docs/"
+cp -a "$DOCUMENTACION"/. "$P/docs/"
 cp "$RESULTADOS"/*.txt "$P/docs/resultados/"
 # Evidencias visuales (capturas de laboratorio con datos ficticios) y medición de pantallas, si se indican.
 [ -n "${EVIDENCIAS:-}" ] && cp -a "$EVIDENCIAS" "$P/docs/evidencias"
@@ -88,6 +98,8 @@ sha256_composer_lock=$(h composer.lock)
 sha256_package_lock=$(h package-lock.json)
 sha256_esquema_sql=$(h database/modelo_actual_8088/esquema.sql)
 sha256_vite_manifest=$(h public/build/manifest.json)
+base_claude=$BASE_CLAUDE
+base_institucional=$BASE_INSTITUCIONAL
 modalidad_1=actualizacion_8090 (scripts/01_actualizar_8090.sh)
 modalidad_2=instalacion completa (scripts/00_diagnostico.sh, 02_exportar_referencia.sh, 03_instalar_nuevo.sh, 04_verificar.sh, 06_historico.sh)
 sin_datos_personales=si sin_credenciales=si sin_env=si

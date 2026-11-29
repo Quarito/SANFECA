@@ -191,7 +191,7 @@ public function create(Request $request)
 		    ];
 		}
 
-            // Reglas de la selección de estudios existentes.
+            // Reglas de selección del catálogo y de captura explícita de un título.
             $tituloUltimoGrado = app(TituloUltimoGrado::class);
             $tituloOrigen = app(TituloOrigen::class);
             if ($declaracion) {
@@ -202,6 +202,25 @@ public function create(Request $request)
                 $reglas = array_merge($reglas, $tituloUltimoGrado->reglas());
             }
             $reglas = array_merge($reglas, $tituloOrigen->reglas($solicitud, $formacion));
+            $manualOrigen = $request->input('modo_titulo_origen') === 'manual'
+                && $tituloOrigen->usaCatalogo($solicitud, $formacion);
+            $manualPosgrado = $request->input('modo_titulo_ultimo_grado') === 'manual' && !$sinPosgrado;
+            $reglaTituloManual = ['required', 'string', 'min:3', 'max:150', 'regex:/\p{L}.*\p{L}/u'];
+
+            if ($manualOrigen) {
+                $reglas['modo_titulo_origen'] = ['required', Rule::in(['manual'])];
+                $reglas['titulo_origen_manual'] = $reglaTituloManual;
+                $reglas['clave_licenciatura_catalogo'] = ['prohibited'];
+                $reglas['area_titulo_origen_manual'] = ['required', 'string', Rule::in((array) config(
+                    'anfeca_equivalencias.areas.'.$solicitud->area_certificacion, []
+                ))];
+            }
+            $reglas['titulo_ultimo_grado_manual'] = ['prohibited'];
+            if ($manualPosgrado) {
+                $reglas['modo_titulo_ultimo_grado'] = ['required', Rule::in(['manual'])];
+                $reglas['titulo_ultimo_grado_manual'] = $reglaTituloManual;
+                $reglas['clave_posgrado_catalogo'] = ['prohibited'];
+            }
             // El contrato por ID se conserva para el formulario anterior durante una reversión.
             $capturaManual = $request->exists('numero_afiliacion');
             if ($capturaManual) {
@@ -223,15 +242,10 @@ public function create(Request $request)
                 unset($datos['numero_afiliacion']);
             }
 
-            if (!$sinPosgrado) {
-                $tituloUltimoGrado->validar($datos);
-            }
             if ($declaracion) {
                 $datos['cuenta_con_posgrado'] = !$sinPosgrado;
             }
-
             $conservarOrigen = !$tituloOrigen->usaCatalogo($solicitud, $formacion);
-            $tituloOrigen->validar($datos, $solicitud, $formacion);
 
 	    // Las rutas se generan en el servidor,
 	    // no se aceptan directamente del formulario.
@@ -249,7 +263,7 @@ public function create(Request $request)
 	    $rutasCreadas = [];
 
 	    try {
-	        $guardadoBloqueado = DB::transaction(function () use ($solicitud, $datos, $nuevosArchivos, $sinPosgrado, $conservarOrigen, &$rutasCreadas) {
+	        $guardadoBloqueado = DB::transaction(function () use ($solicitud, $datos, $nuevosArchivos, $sinPosgrado, $conservarOrigen, $tituloOrigen, $tituloUltimoGrado, $manualOrigen, $manualPosgrado, &$rutasCreadas) {
                 $solicitudBloqueada = $this->tramites->bloquear($solicitud->id);
 
                 if (!$solicitudBloqueada || $solicitudBloqueada->estado !== 'borrador') {
@@ -259,6 +273,29 @@ public function create(Request $request)
                 if ($this->tramites->tieneEvento($solicitud->id, 'FA')) {
                     return true;
                 }
+
+                $formacionBloqueada = $solicitudBloqueada->formacionAcademica;
+                if ($manualOrigen && !$tituloOrigen->usaCatalogo($solicitudBloqueada, $formacionBloqueada)) {
+                    throw ValidationException::withMessages([
+                        'titulo_origen_manual' => 'La licenciatura de origen ya está registrada para este refrendo.',
+                    ]);
+                }
+                $titulos = app(\App\Services\Catalogos\RegistrarTituloProfesional::class);
+                if ($manualOrigen) {
+                    $datos['clave_licenciatura_catalogo'] = $titulos->resolver(
+                        $datos['titulo_origen_manual'], 'Licenciatura', $datos['area_titulo_origen_manual'], 'titulo_origen_manual'
+                    );
+                }
+                if ($manualPosgrado) {
+                    $datos['clave_posgrado_catalogo'] = $titulos->resolver(
+                        $datos['titulo_ultimo_grado_manual'], $datos['nivel_ultimo_grado'], $datos['titulo_ultimo_grado'],
+                        'titulo_ultimo_grado_manual'
+                    );
+                }
+                if (!$sinPosgrado) {
+                    $tituloUltimoGrado->validar($datos);
+                }
+                $tituloOrigen->validar($datos, $solicitudBloqueada, $formacionBloqueada);
 
                 $antes = Storage::disk(config('anfeca_8088.disco'))->allFiles(config('anfeca_8088.carpeta').'/'.$solicitud->id);
                 try {

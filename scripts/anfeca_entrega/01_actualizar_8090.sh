@@ -1,15 +1,20 @@
-#!/bin/bash
-# =====================================================================================================================
-# ANFECA · MODALIDAD 1 · ACTUALIZACIÓN INCREMENTAL DE 8090 (no reinstala, no toca PostgreSQL, .env ni APP_KEY).
-#   sudo bash scripts/01_actualizar_8090.sh              simula (huellas, conflictos, archivos que cambian)
-#   sudo bash scripts/01_actualizar_8090.sh --ejecutar   respalda, aplica, verifica y revierte solo si algo falla
-# Aplica actualizacion_8090/ (parche incluido en actualizacion_8090/: en V2, OBS-025 a OBS-028 sobre la entrega 3480c68; antes, OBS-017 a OBS-024 sobre 397772e con la corrección local de
-# HistoricoCertificados.php). Conserva solicitudes, usuarios, documentos, folio 7 y refrendos de prueba.
-# =====================================================================================================================
+#!/usr/bin/env bash
+# Una sola actualización de código/compilados. Conserva los datos y los archivos privados.
 set -euo pipefail
-D="$(cd "$(dirname "$0")" && pwd)"; RAIZ="$(dirname "$D")"
-(cd "$RAIZ" && sha256sum --strict --check --quiet SHA256SUMS) || { echo "DETENIDO: el paquete no supera sus huellas." >&2; exit 1; }
-cd "$RAIZ/actualizacion_8090"
-bash aplicar_parche.sh
-[ "${1:-}" = --ejecutar ] && bash aplicar_parche.sh --ejecutar
-exit 0
+raiz=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$raiz"
+sha256sum --strict --check --quiet SHA256SUMS
+case "${1:-}" in ''|--ejecutar) ;; *) echo "Uso: $0 [--ejecutar]" >&2; exit 2;; esac
+
+for variante in institucional claude; do
+    ruta="actualizacion_8090/$variante"
+    echo "Verificando predecesor: $variante"
+    if bash "$ruta/aplicar_parche.sh"; then
+        if [ "${1:-}" = --ejecutar ]; then
+            exec bash "$ruta/aplicar_parche.sh" --ejecutar
+        fi
+        exit 0
+    fi
+done
+echo "DETENIDO: ninguna versión de origen coincide. Preserve las correcciones locales y revise las huellas." >&2
+exit 1

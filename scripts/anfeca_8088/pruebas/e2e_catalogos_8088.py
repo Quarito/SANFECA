@@ -124,8 +124,8 @@ def principal():
     r = c1.post('/registro/formacion-academica', dict(solo_licenciatura, modo_titulo_origen='manual',
                 titulo_origen_manual='Licenciatura Ficticia en Contaduría y Finanzas'), archivos_origen,
                 desde='/registro/formacion-academica', json_=True)
-    prueba(9, 'La captura manual no puede crear programas ni asociar estudios', r.status_code == 422
-           and estudios(persona1) == [] and 'titulo_origen_manual' in r.json().get('errors', {}))
+    prueba(9, 'La captura manual sin área autorizada no crea programas ni asocia estudios', r.status_code == 422
+           and estudios(persona1) == [] and 'area_titulo_origen_manual' in r.json().get('errors', {}))
     r = c1.post('/registro/formacion-academica', dict(solo_licenciatura,
                 clave_licenciatura_catalogo=ep('Licenciatura Ficticia sin Área Asignada', 'Licenciatura')),
                 archivos_origen, desde='/registro/formacion-academica')

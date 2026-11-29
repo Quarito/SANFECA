@@ -59,6 +59,10 @@ const tituloUltimoGrado = ref(
 );
 
 const f = props.formacion ?? {};
+const tituloManualOrigen = ref(f.titulo_origen_manual ?? '');
+const tituloManualPosgrado = ref(f.titulo_ultimo_grado_manual ?? '');
+const manualOrigen = ref(Boolean(tituloManualOrigen.value));
+const manualPosgrado = ref(Boolean(tituloManualPosgrado.value));
 const conservaOrigen = computed(() => props.esRefrendo && Boolean(f.nivel_origen_guardado));
 const tituloOrigenGuardado = f.titulo_origen_especifico || f.titulo_origen_otro || f.titulo_origen_guardado;
 const tituloPosgradoGuardado = f.titulo_ultimo_grado_especifico || f.titulo_ultimo_grado_otro || f.titulo_ultimo_grado_guardado;
@@ -104,8 +108,8 @@ const areaOrigenFiltro = ref(
     props.titulosPermitidos.length === 1
         ? props.titulosPermitidos[0]
         : (
-            titulosOrigen.includes(f.titulo_origen)
-                ? f.titulo_origen
+            titulosOrigen.includes(f.area_titulo_origen_manual ?? f.titulo_origen)
+                ? (f.area_titulo_origen_manual ?? f.titulo_origen)
                 : (props.titulosPermitidos[0] ?? '')
         )
 );
@@ -204,8 +208,16 @@ function cambiarCasillaPosgrado(evento) {
                     <div class="campo campo-selector-origen">
                         <label for="titulo_origen">Nombre del título</label>
                         <template v-if="licActivo && !formacionBloqueada">
-                            <input ref="campoClaveOrigen" type="hidden" name="clave_licenciatura_catalogo" :value="claveOrigen">
+                            <input ref="campoClaveOrigen" type="hidden" name="clave_licenciatura_catalogo" :value="manualOrigen ? '' : claveOrigen">
+                            <div v-if="manualOrigen" class="captura-titulo">
+                                <input type="hidden" name="modo_titulo_origen" value="manual">
+                                <input id="titulo_origen" v-model="tituloManualOrigen" name="titulo_origen_manual"
+                                       class="ug-manual" maxlength="150" minlength="3" required placeholder="Escriba el nombre de su título">
+                                <input type="hidden" name="area_titulo_origen_manual" :value="areaOrigenFiltro">
+                                <button type="button" class="enlace-catalogo" @click="manualOrigen = false">Volver al catálogo</button>
+                            </div>
                             <SelectorBuscable
+                                v-else
                                 id="titulo_origen"
                                 :key="areaOrigenFiltro"
                                 :model-value="claveOrigen"
@@ -213,6 +225,8 @@ function cambiarCasillaPosgrado(evento) {
                                 placeholder="Busque su licenciatura"
                                 :buscar="buscarLicenciaturas"
                                 :minimo="catalogoLicenciaturas.minimo || 3"
+                                opcion-manual="No encuentro mi título"
+                                @manual="manualOrigen = true"
                                 @elegido="elegirOrigen"
                             />
                         </template>
@@ -221,7 +235,7 @@ function cambiarCasillaPosgrado(evento) {
                         <small v-else-if="licActivo && !formacionBloqueada && !claveOrigen && tituloOrigenGuardado">
                             Título registrado: {{ tituloOrigenGuardado }}
                         </small>
-                        <p v-if="licActivo && !formacionBloqueada" class="nota-titulo-coordinacion"><span class="nota-titulo-icono" aria-hidden="true">i</span>Si su título no aparece, consulte a Coordinación.</p>
+                        <p v-if="licActivo && !formacionBloqueada" class="nota-titulo-coordinacion"><span class="nota-titulo-icono" aria-hidden="true">i</span>Si su título no aparece, elija «No encuentro mi título».</p>
                     </div>
                 </div>
 
@@ -393,8 +407,16 @@ function cambiarCasillaPosgrado(evento) {
                     <div class="ug-fila-titulo">
                         <label for="clave_posgrado_selector">Nombre del título <span class="campo-obligatorio">*</span></label>
                         <template v-if="!formacionBloqueada && !catalogoConError && catalogo.url">
-                            <input ref="campoClave" type="hidden" name="clave_posgrado_catalogo" :value="claveTitulo">
+                            <input ref="campoClave" type="hidden" name="clave_posgrado_catalogo" :value="manualPosgrado ? '' : claveTitulo">
+                            <div v-if="manualPosgrado" class="captura-titulo">
+                                <input type="hidden" name="modo_titulo_ultimo_grado" value="manual">
+                                <input id="clave_posgrado_selector" v-model="tituloManualPosgrado" name="titulo_ultimo_grado_manual"
+                                       class="ug-manual" maxlength="150" minlength="3" required placeholder="Escriba el nombre de su título">
+
+                                <button type="button" class="enlace-catalogo" @click="manualPosgrado = false">Volver al catálogo</button>
+                            </div>
                             <SelectorBuscable
+                                v-else
                                 id="clave_posgrado_selector"
                                 :key="`${nivelUltimoGrado}|${tituloUltimoGrado}`"
                                 :model-value="claveTitulo"
@@ -403,10 +425,12 @@ function cambiarCasillaPosgrado(evento) {
                                 :deshabilitado="!nivelUltimoGrado || !tituloUltimoGrado"
                                 :buscar="buscarPosgrados"
                                 :minimo="3"
+                                opcion-manual="No encuentro mi título"
+                                @manual="manualPosgrado = true"
                                 @elegido="seleccionarTitulo"
                             />
                             <small v-if="!claveTitulo && tituloPosgradoGuardado">Título registrado: {{ tituloPosgradoGuardado }}</small>
-                            <p class="nota-titulo-coordinacion"><span class="nota-titulo-icono" aria-hidden="true">i</span>Si su título no aparece, consulte a Coordinación.</p>
+                            <p class="nota-titulo-coordinacion"><span class="nota-titulo-icono" aria-hidden="true">i</span>Si su título no aparece, elija «No encuentro mi título».</p>
                         </template>
                         <input v-else id="clave_posgrado_selector" class="ug-manual" :value="tituloPosgradoGuardado" readonly>
                     </div>

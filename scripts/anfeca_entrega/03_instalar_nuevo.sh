@@ -5,7 +5,7 @@
 #   sudo CONF=/root/anfeca_pruebas.conf REFERENCIA=/ruta/referencia_<fecha> bash scripts/03_instalar_nuevo.sh --ejecutar
 # Pasos: base nueva con propietario sin login y rol operativo de mínimo privilegio (como 8090) → restauración de la
 # referencia (estructura física + catálogos institucionales; sin datos personales) → verificación 37/185/37/37/37/97 y
-# huellas de catálogos → SEPOMEX completo (solo faltantes) → código del bundle + vendor/ + public/build del paquete →
+# huellas de los catálogos, incluido el SEPOMEX de la referencia → código del bundle + vendor/ + public/build del paquete →
 # .env propio (APP_KEY nueva) → permisos/SELinux → PHP-FPM y VirtualHost propios → comprobaciones.
 # No toca otras bases, roles, sitios ni servicios; se detiene si algo ya existe. No ejecuta migraciones, seeders ni
 # anfeca:catalogos. Cada recurso creado se anota para 05_revertir_instalacion.sh. El histórico se carga después
@@ -30,6 +30,10 @@ paso "0. Comprobaciones (solo lectura)"
 [ -n "$REFERENCIA" ] && [ -f "$REFERENCIA/SHA256SUMS" ] || alto "Indique REFERENCIA=<directorio de 02_exportar_referencia.sh>."
 (cd "$REFERENCIA" && sha256sum --strict --check --quiet SHA256SUMS) || alto "La referencia no supera sus huellas."
 [ "$(cat "$REFERENCIA/estructura.txt")" = '37|185|37|37|37|97' ] || alto "La referencia no tiene la estructura aprobada."
+for tabla_postal in entidad_federativa alcaldia_municipio colonia; do
+    awk -F '|' -v tabla="$tabla_postal" '$1 == tabla && $2 ~ /^[0-9]+$/ && $2 > 0 { valido=1 } END { exit !valido }' "$REFERENCIA/catalogos.txt" ||
+        alto "La referencia no contiene el catálogo postal $tabla_postal."
+done
 bash "$D/00_diagnostico.sh" > /dev/null 2>&1 || alto "El diagnóstico previo encontró impedimentos: ejecute 00_diagnostico.sh y revise el informe."
 v=$("$PHP_BIN" -r 'echo PHP_VERSION;'); echo "   PHP $v · commit ${COMMIT:0:12} ($RAMA) · base $BD en $PG_SOCKET:$PG_PUERTO · $APP en $ESCUCHA_IP:$PUERTO_WEB"
 if [ "$EJECUTAR" = 1 ]; then
@@ -112,10 +116,6 @@ if command -v getenforce > /dev/null && [ "$(getenforce)" != Disabled ]; then
 fi
 run "cd '$APP' && sudo -u '$USUARIO_WEB' '$PHP_BIN' artisan anfeca:verificar-esquema --referencia=fisica"
 run "cd '$APP' && sudo -u '$USUARIO_WEB' '$PHP_BIN' artisan config:cache -q && sudo -u '$USUARIO_WEB' '$PHP_BIN' artisan view:cache -q"
-
-paso "8b. SEPOMEX completo (10_7 validado: solo inserta faltantes, verifica estructura; la referencia ya lo trae)"
-run "install -d -m 700 '$R/sepomex' && tar -xzf '$RAIZ/datos/sepomex_sql.tar.gz' -C '$R/sepomex'"
-run "env CONFIRMAR_SEPOMEX_8090=si USUARIO_WEB='$USUARIO_WEB' PUERTO_WEB='$PUERTO_WEB' BD='$BD' PROPIETARIO='$PROPIETARIO' PG_BIN='$PG_BIN' PG_SOCKET='$PG_SOCKET' PG_PUERTO='$PG_PUERTO' APP='$APP' PHP_BIN='$PHP_BIN' SALIDA='$R/sepomex_respaldo' PAQUETE_SQL='$R/sepomex/SEPOMEX_ANFECA' bash '$APP/scripts/anfeca_8090/servidor/10_7_sepomex_8090.sh'"
 
 if [ "${ENSAYO_SIN_SERVICIOS:-}" = 1 ]; then
     paso "9-10. OMITIDOS (ENSAYO_SIN_SERVICIOS=1, solo laboratorio sin systemd/Apache): PHP-FPM y VirtualHost no se crearon"
