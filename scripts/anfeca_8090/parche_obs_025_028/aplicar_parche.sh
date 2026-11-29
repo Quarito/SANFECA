@@ -64,19 +64,29 @@ echo "   compilado Vite: $(find "$D/build/assets" -type f | wc -l) archivos nuev
 [ "$MODO" = --ejecutar ] || { echo; echo "SIMULACIÓN: no se cambió nada. Repita con --ejecutar."; exit 0; }
 
 paso "3. Respaldo verificable"
-R="$RESPALDOS/parche_obs_025_028_$FECHA"; install -d -m 700 "$R"
+install -d -m 700 "$RESPALDOS"
+R=$(mktemp -d "$RESPALDOS/parche_obs_025_032_${FECHA}.XXXXXXXX")
 cut -f1 "$D/archivos.tsv" | while read -r ruta; do [ -e "$APP/$ruta" ] && echo "$ruta"; done > "$R/existentes.txt"
 cut -f1 "$D/archivos.tsv" | while read -r ruta; do [ -e "$APP/$ruta" ] || echo "$ruta"; done > "$R/creados.txt"
+(cd "$APP" && xargs -r -d '\n' sha256sum < "$R/existentes.txt") > "$R/huellas_anteriores.txt"
 tar -C "$APP" -czf "$R/archivos_anteriores.tar.gz" --files-from "$R/existentes.txt"
+tar -C "$APP" -dzf "$R/archivos_anteriores.tar.gz"
 cp -a "$APP/public/build/manifest.json" "$R/manifest_anterior.json"
 (cd "$D/build" && find assets -type f) | while read -r a; do [ -e "$APP/public/build/$a" ] || echo "public/build/$a"; done > "$R/build_creados.txt"
 [ -f "$APP/bootstrap/cache/config.php" ] && echo si > "$R/config_en_cache.txt" || echo no > "$R/config_en_cache.txt"
 [ -n "$LOCAL" ] && echo "$LOCAL" > "$R/historico_correccion_local.sha256"
 cp "$D/manifiesto.txt" "$D/archivos.tsv" "$D/revertir_parche.sh" "$R/"
 (cd "$R" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS)
-echo "$R" > "$RESPALDOS/ultimo_parche_obs_025_028.txt"; echo "   $R"
+(cd "$R" && sha256sum --strict --check --quiet SHA256SUMS) || alto "No se verificó el respaldo."
+echo "$R" > "$RESPALDOS/ultimo_parche_obs_025_032.txt"; echo "   $R"
 
-revertir() { echo; echo "Comprobación fallida: se revierte."; RESPALDO="$R" APP="$APP" bash "$R/revertir_parche.sh" --ejecutar || true; alto "Parche revertido."; }
+revertir() {
+    echo "Comprobación fallida: se intenta restaurar el respaldo."
+    if RESPALDO="$R" APP="$APP" bash "$R/revertir_parche.sh" --ejecutar; then
+        alto "Parche revertido."
+    fi
+    alto "La reversión no completó todas las verificaciones. Revise el respaldo $R."
+}
 
 paso "4. Archivos de ejecución y compilado Vite"
 while IFS=$'\t' read -r ruta anterior nueva; do
@@ -104,10 +114,10 @@ sleep 1
 
 paso "6. Comprobaciones (solo lectura)"
 ok=1
-c=$(curl -s -o "$R/login.html" -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/login"); echo "   /login → $c"; [ "$c" = 200 ] || ok=0
+c=$(curl -sS --max-time 15 -o "$R/login.html" -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/login") || revertir; echo "   /login → $c"; [ "$c" = 200 ] || ok=0
 grep -q 'boton-registrarse' "$R/login.html" && echo "   botón Registrarse presente (OBS-021)" || ok=0; rm -f "$R/login.html"
-c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/registro/certificacion"); echo "   /registro/certificacion sin sesión → $c (302)"; [ "$c" = 302 ] || ok=0
-c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/.env"); echo "   /.env → $c"; [ "$c" = 403 ] || [ "$c" = 404 ] || ok=0
+c=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/registro/certificacion") || revertir; echo "   /registro/certificacion sin sesión → $c (302)"; [ "$c" = 302 ] || ok=0
+c=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/.env") || revertir; echo "   /.env → $c"; [ "$c" = 403 ] || [ "$c" = 404 ] || ok=0
 if (cd "$APP" && sudo -u "$USUARIO_WEB" "$PHP_BIN" artisan anfeca:verificar-esquema --referencia=fisica > /dev/null); then r=0; else r=$?; fi
 echo "   esquema físico (37 tablas) → código $r"; [ "$r" = 0 ] || ok=0
 (cd "$APP" && sudo -u "$USUARIO_WEB" "$PHP_BIN" -r '
@@ -130,5 +140,5 @@ echo "   esquema físico (37 tablas) → código $r"; [ "$r" = 0 ] || ok=0
     $e = $s->estadoPantalla();
     echo $e["puede_iniciar"] ? "   OBS-027: se pueden iniciar trámites nuevos (".implode(", ", $e["certificaciones"]).")".PHP_EOL
         : "   AVISO OBS-027: NO hay convocatoria vigente; no se podrán iniciar trámites nuevos. ".$e["mensaje"].PHP_EOL;') || true
-echo; echo "Parche OBS-025 a OBS-028 aplicado. Respaldo y reversión: $R"
+echo; echo "Parche consolidado aplicado. Respaldo y reversión: $R"
 echo "Reversión: sudo RESPALDO=$R bash $R/revertir_parche.sh --ejecutar"

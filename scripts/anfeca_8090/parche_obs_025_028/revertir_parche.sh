@@ -10,7 +10,7 @@ set -euo pipefail
 MODO="${1:-simular}"
 APP="${APP:-/var/www/ANFECA_8090}"; USUARIO_WEB="${USUARIO_WEB:-apache}"; PHP_BIN="${PHP_BIN:-/usr/bin/php}"
 FPM_SERVICIO="${FPM_SERVICIO:-php-fpm-anfeca8090}"; PUERTO_WEB="${PUERTO_WEB:-8090}"
-R="${RESPALDO:-$(cat /var/backups/anfeca8090/ultimo_parche_obs_025_028.txt 2> /dev/null || true)}"
+R="${RESPALDO:-$(cat /var/backups/anfeca8090/ultimo_parche_obs_025_032.txt 2> /dev/null || true)}"
 alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
 [ -n "$R" ] && [ -d "$R" ] || alto "Indique RESPALDO=<directorio del respaldo del parche>."
 [ "$MODO" = simular ] || [ "$(id -u)" = 0 ] || alto "Ejecute con sudo."
@@ -29,10 +29,11 @@ command -v restorecon > /dev/null && { restorecon -R "$APP/app" "$APP/config" "$
 if [ "$(cat "$R/config_en_cache.txt")" = si ]; then (cd "$APP" && sudo -u "$USUARIO_WEB" "$PHP_BIN" artisan config:cache -q); fi
 (cd "$APP" && sudo -u "$USUARIO_WEB" "$PHP_BIN" artisan view:clear -q)
 systemctl reload "$FPM_SERVICIO"; sleep 1
-while IFS=$'\t' read -r ruta anterior nueva; do
-    [ "$anterior" = - ] && continue
-    actual=$(sha256sum "$APP/$ruta" | cut -d' ' -f1)
-    [ "$actual" = "$anterior" ] || [ "$actual" = "$(cat "$R/historico_correccion_local.sha256" 2> /dev/null)" ] || echo "AVISO: $ruta no volvió a la base ($actual)"
-done < "$R/archivos.tsv"
-echo "/login → $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/login")"
-echo "Parche OBS-025 a OBS-028 revertido."
+if [ -f "$R/huellas_anteriores.txt" ]; then
+    (cd "$APP" && sha256sum --strict --check --quiet "$R/huellas_anteriores.txt") ||
+        alto "Los archivos restaurados no coinciden con el respaldo."
+fi
+codigo=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PUERTO_WEB/login") ||
+    alto "Los archivos volvieron a su versión anterior. Queda pendiente la comprobación HTTP."
+[ "$codigo" = 200 ] || alto "Los archivos volvieron a su versión anterior. /login devolvió HTTP $codigo."
+echo "Parche consolidado revertido. /login → $codigo."
