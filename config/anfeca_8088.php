@@ -87,18 +87,18 @@ return [
         'cedula_ultimo_grado_archivo' => 'Cédula del último grado',
         'constancia_antiguedad_archivo' => 'Constancia de antigüedad',
         'comprobante_pago_archivo' => 'Comprobante de pago',
-        'solicitud_articulo_14_archivo' => 'Solicitud por artículo 14',
-        'constancia_articulo_14_archivo' => 'Constancia probatoria de artículo 14',
+        'solicitud_articulo_14_archivo' => 'Carta solicitud de refrendo por Art. 14',
+        'constancia_articulo_14_archivo' => 'Constancia de refrendo por Art. 14',
         'link' => 'Enlace de evidencias',
     ],
 
     // ESTADO_DOCUMENTO.ESDO_ESTADO_DOCUMENTO (VARCHAR 250)
     'estados_documento' => [
-        'CARGADO' => 'Cargado por la persona solicitante',
+        'CARGADO' => 'Entregado',
         'SUSTITUIDO' => 'Sustituido por una versión posterior',
-        'VALIDADO' => 'Validado por la coordinación',
+        'VALIDADO' => 'Validado',
         'CON_OBSERVACIONES' => 'Con observaciones de la coordinación',
-        'NO_VALIDO' => 'No válido',
+        'NO_VALIDO' => 'Rechazado',
     ],
 
     'niveles_profesionales' => ['Licenciatura', 'Especialidad', 'Maestría', 'Doctorado'],

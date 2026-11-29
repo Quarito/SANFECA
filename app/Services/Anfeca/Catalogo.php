@@ -145,19 +145,30 @@ final class Catalogo
      * Convocatoria vigente de la certificación (ANFECA, CACSLA o CACECA = TIPO_CONVOCATORIA.TICO_SIGLAS):
      * la de registro abierto más reciente; si ninguna está abierta, la más reciente de esa certificación.
      */
-    public static function convocatoria(string $certificacion): int
+    public static function convocatoria(string $certificacion, int $tipoPersonal = 0, bool $refrendo = false): int
     {
-        return self::recordar("conv:{$certificacion}", function () use ($certificacion) {
-            $base = DB::table('convocatoria as c')
-                ->join('tipo_convocatoria as t', 't.tico_id_tipo_convocatoria', '=', 'c.conv_id_tipo_convocatoria')
-                ->where('t.tico_siglas', $certificacion)->where('t.tico_estado', 'ACT');
-            $hoy = now('America/Mexico_City')->toDateString();
-            $id = (clone $base)->where('c.conv_fecha_inicio_registro', '<=', $hoy)->where('c.conv_fecha_fin_registro', '>=', $hoy)
-                ->orderByDesc('c.conv_fecha_inicio_registro')->value('c.conv_id_convocatoria')
-                ?? (clone $base)->orderByDesc('c.conv_fecha_inicio_registro')->value('c.conv_id_convocatoria');
+        if ($certificacion !== 'ANFECA') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'certificacion' => 'En esta convocatoria solo aplica ANFECA.'
+            ]);
+        }
 
-            return self::obligatorio($id, 'CONVOCATORIA', $certificacion);
-        });
+        $id = match (true) {
+            in_array($tipoPersonal, [1, 2], true) => $refrendo ? 2 : 1,
+            in_array($tipoPersonal, [3, 4], true) && !$refrendo => 3,
+            default => null,
+        };
+
+        if (!$id || !DB::table('convocatoria')
+            ->where('conv_id_convocatoria', $id)
+            ->where('conv_anio', 2027)
+            ->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'tipo_personal' => 'No existe una convocatoria aplicable al tramite seleccionado.'
+            ]);
+        }
+
+        return $id;
     }
 
     /** Siglas (BO, RF, FA, DP, CA, EN) → [id de C_ESTADO_SOLICITUD, descripción]. */

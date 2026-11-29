@@ -4,6 +4,14 @@ import { reactive, computed, ref, watch, onMounted } from 'vue';
 
 
 const props = defineProps({
+    tiposPersonalReales: {
+        type: Array,
+        default: () => []
+    },
+    areasReales: {
+        type: Array,
+        default: () => []
+    },
     seleccion: {
         type: Object,
         default: () => ({})
@@ -72,20 +80,9 @@ const certificacionCoincide = computed(() => {
         formulario.certificacion === certificacionGuardada;
 });
 
-const tiposPersonal = [
-    'Profesoras y profesores de Tiempo Completo',
-    'Profesoras y profesores de Medio Tiempo',
-    'Profesoras y profesores de Asignatura de Educación Superior',
+const tiposPersonal = props.tiposPersonalReales;
 
-];
-
-const areasCertificacion = [
-    'Contaduría Pública',
-    'Administración',
-    'Informática Administrativa',
-    'Negocios Internacionales',
-    'Disciplinas vinculadas al ámbito económico-administrativo',
-];
+const areasCertificacion = props.areasReales;
 
 async function consultarCertificadoAnterior() {
     const numero = numeroCertificadoAnterior.value.trim();

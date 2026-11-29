@@ -258,12 +258,10 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
 
                 foreach ($camposDocumentos as $campo => $nombre) {
                     if ($request->hasFile($campo)) {
-                        $rutasCreadas[] = $this->documentosPdm->guardar($solicitudBloqueada->id, $campo, $request->file($campo));
+                        $rutasCreadas[] = $this->documentosPdm->guardar($solicitudBloqueada->id, $campo, $request->file($campo), $campo === 'constancia_antiguedad_archivo' ? ($datos['link'] ?? null) : null);
                     }
                 }
-                if (filled($datos['link'] ?? null)) {
-                    $this->documentosPdm->guardarEnlace($solicitudBloqueada->id, $datos['link']);
-                }
+                
 
                 // Evento «Documentos probatorios registrados» (ESTADO_SOLICITUD).
                 $this->tramites->registrarEvento($solicitudBloqueada->id, 'DP');

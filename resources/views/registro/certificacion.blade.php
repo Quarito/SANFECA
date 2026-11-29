@@ -92,6 +92,8 @@
 	<!-- SELECCIÓN DE CERTIFICACIÓN CON VUE 3 -->
 	<div
 	    id="vue-seleccion-certificacion"
+        data-tipos-personal="{{ json_encode($tiposPersonalReales ?? []) }}"
+        data-areas-certificacion="{{ json_encode($areasReales ?? []) }}"
 	    data-numero-certificado-anterior="{{ old('numero_certificado_anterior', $numeroCertificadoGuardado ?? '') }}"
 		data-seleccion="{{ json_encode([
 	        'certificacion' => old(
@@ -104,7 +106,11 @@
 	        ),
 	        'area_certificacion' => old(
 	            'area_certificacion',
-	            $seleccion?->area_certificacion
+	            collect($areasReales ?? [])->first(
+                fn ($area) => \App\Services\Anfeca\Catalogo::mismaArea(
+                    $area, $seleccion?->area_certificacion
+                )
+            )
 	        )
 	    ]) }}"
 		 data-antecedentes="{{ json_encode($resultadoAntecedentes ?? [

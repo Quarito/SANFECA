@@ -146,7 +146,7 @@ final class FormacionPdm
      */
     public function guardar(int $persona, int $solicitud, array $datos, array $archivos, bool $sinPosgrado, bool $conservarOrigen): void
     {
-        $this->documentos->verificarCatalogo(array_keys($archivos));
+        
         $origen = $conservarOrigen
             ? $this->estudio($persona, 'origen')?->pees_id_estuido_profesional
             : $this->idActivo($datos['clave_licenciatura_catalogo'] ?? '', ['Licenciatura'], 'clave_licenciatura_catalogo');
@@ -166,8 +166,8 @@ final class FormacionPdm
             $fila = $this->estudio($persona, $papel);
             $campoTitulo = $papel === 'origen' ? 'titulo_origen_archivo' : 'titulo_ultimo_grado_archivo';
             $campoCedula = $papel === 'origen' ? 'cedula_origen_archivo' : 'cedula_ultimo_grado_archivo';
-            $urlTitulo = isset($archivos[$campoTitulo]) ? $this->documentos->guardar($solicitud, $campoTitulo, $archivos[$campoTitulo]) : $fila?->pees_url_titulo;
-            $urlCedula = isset($archivos[$campoCedula]) ? $this->documentos->guardar($solicitud, $campoCedula, $archivos[$campoCedula]) : $fila?->pees_url_cedula;
+            $urlTitulo = isset($archivos[$campoTitulo]) ? $this->guardarAcademico($solicitud, $campoTitulo, $archivos[$campoTitulo]) : $fila?->pees_url_titulo;
+            $urlCedula = isset($archivos[$campoCedula]) ? $this->guardarAcademico($solicitud, $campoCedula, $archivos[$campoCedula]) : $fila?->pees_url_cedula;
             if ($fila && (int) $fila->pees_id_estuido_profesional === $espr) {
                 DB::table('persona_estudio_profesional')->where('pees_id_persona_estudio_profesi', $fila->pees_id_persona_estudio_profesi)
                     ->update(['pees_url_titulo' => $urlTitulo, 'pees_url_cedula' => $urlCedula]);
@@ -205,4 +205,33 @@ final class FormacionPdm
         DB::table('persona_estudio_profesional')->where('pees_id_persona_estudio_profesi', $fila->pees_id_persona_estudio_profesi)
             ->where('pees_id_estuido_profesional', $fila->pees_id_estuido_profesional)->where('pees_id_persona', $fila->pees_id_persona)->delete();
     }
+
+    private function guardarAcademico(int $solicitud, string $campo, UploadedFile $archivo): string
+    {
+        $extension = strtolower($archivo->guessExtension() ?: '');
+        if (!in_array($extension, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+            throw ValidationException::withMessages([
+                $campo => 'Formato de archivo no permitido.'
+            ]);
+        }
+
+        $carpeta = trim(config('anfeca_8088.carpeta'), '/').'/'.$solicitud.'/academicos';
+        $nombre = $campo.'_'.bin2hex(random_bytes(16)).'.'.$extension;
+        $ruta = $carpeta.'/'.$nombre;
+
+        if (strlen($ruta) > 180) {
+            throw ValidationException::withMessages([
+                $campo => 'La ruta del documento excede la longitud permitida.'
+            ]);
+        }
+
+        $guardado = $this->documentos->disco()->putFileAs($carpeta, $archivo, $nombre);
+
+        if (!$guardado) {
+            throw new \RuntimeException('No fue posible guardar el documento academico.');
+        }
+
+        return $guardado;
+    }
+
 }

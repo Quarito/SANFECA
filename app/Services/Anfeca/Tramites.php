@@ -39,7 +39,7 @@ final class Tramites
             ->leftJoin('articulo_subindice as ar', 'ar.arce_id_articulo', '=', 's.soli_id_articulo')
             ->select([
                 's.soli_id_solicitud as id', 'u.usua_id_usuario as user_id', 's.soli_id_persona as persona_id',
-                's.soli_folio_solicitud as folio', 'tc.tico_siglas as certificacion',
+                's.soli_folio_solicitud as folio', DB::raw("CASE WHEN c.conv_anio = 2027 AND c.conv_id_convocatoria IN (1,2,3) THEN 'ANFECA' ELSE NULL END as certificacion"),
                 'a.area_descripcion as area_certificacion', 'tp.tipa_descripcion as tipo_personal',
                 's.soli_numero_certificado as numero_certificado', 's.soli_art13', 's.soli_art14',
                 'ar.arce_subindice as inciso', 's.soli_fecha_registro_solicitud as fecha_registro',
@@ -150,7 +150,7 @@ final class Tramites
             'soli_id_persona' => $persona,
             'soli_id_area_certificacion' => $this->idArea($area),
             'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
-            'soli_id_convocatoria' => Catalogo::convocatoria($certificacion),
+            'soli_id_convocatoria' => Catalogo::convocatoria($certificacion, $this->idTipoPersonal($tipoPersonal), filled($folioHistorico)),
             'soli_id_articulo' => null,
             'soli_numero_certificado' => $folioHistorico,
             'soli_fecha_registro_solicitud' => now(self::ZONA)->toDateString(),
@@ -166,6 +166,11 @@ final class Tramites
     public function actualizarSeleccion(int $solicitud, string $tipoPersonal, string $area): void
     {
         DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->update([
+            'soli_id_convocatoria' => Catalogo::convocatoria(
+                'ANFECA',
+                $this->idTipoPersonal($tipoPersonal),
+                filled(DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->value('soli_numero_certificado'))
+            ),
             'soli_id_area_certificacion' => $this->idArea($area),
             'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
         ]);
