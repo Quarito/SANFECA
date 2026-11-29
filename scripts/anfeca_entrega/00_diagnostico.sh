@@ -47,7 +47,9 @@ if [ -x "$PHP_BIN" ]; then
     rm -rf "$T"
 else falla "no existe $PHP_BIN"; fi
 if [ "$MODO" = nuevo ]; then
-    [ -x "$PHP_FPM_BIN" ] && echo "   $("$PHP_FPM_BIN" -v | head -1)" || falla "no existe PHP-FPM $PHP_FPM_BIN"
+    if [ "${ENSAYO_SIN_SERVICIOS:-}" != 1 ]; then
+        [ -x "$PHP_FPM_BIN" ] && { fv=$("$PHP_FPM_BIN" -v | head -1); echo "   $fv"; [[ "$fv" =~ ^PHP\ 8\.(4|5)\. ]] || falla "PHP-FPM debe ser 8.4/8.5"; } || falla "no existe PHP-FPM $PHP_FPM_BIN"
+    fi
 fi
 
 paso "4. PostgreSQL"
@@ -76,10 +78,15 @@ if [ -x "$PG_BIN/psql" ]; then
 else falla "no existe $PG_BIN/psql"; fi
 
 paso "5. Apache, PHP-FPM, puertos y rutas"
-command -v httpd > /dev/null && echo "   $(httpd -v | head -1)" || falla "Apache (httpd) no instalado"
-systemctl is-active --quiet httpd && ok "httpd activo" || aviso "httpd inactivo"
-httpd -M 2>/dev/null | grep -q proxy_fcgi_module && ok "mod_proxy_fcgi" || falla "falta mod_proxy_fcgi"
-httpd -M 2>/dev/null | grep -q headers_module && ok "mod_headers" || falla "falta mod_headers"
+if [ "${ENSAYO_SIN_SERVICIOS:-}" = 1 ]; then
+    aviso "ENSAYO_SIN_SERVICIOS=1 (solo laboratorio): no se revisan Apache ni PHP-FPM"
+else
+    command -v httpd > /dev/null && echo "   $(httpd -v | head -1)" || falla "Apache (httpd) no instalado"
+    systemctl is-active --quiet httpd && ok "httpd activo" || aviso "httpd inactivo"
+    modulos=$(httpd -M 2>/dev/null)
+    grep -q proxy_fcgi_module <<< "$modulos" && ok "mod_proxy_fcgi" || falla "falta mod_proxy_fcgi"
+    grep -q headers_module <<< "$modulos" && ok "mod_headers" || falla "falta mod_headers"
+fi
 if [ "$MODO" = 8090 ]; then
     systemctl is-active --quiet "$FPM_SERVICIO" && ok "$FPM_SERVICIO activo" || falla "$FPM_SERVICIO inactivo"
     [ -f "$APP/artisan" ] && ok "$APP instalado" || falla "no existe $APP"
@@ -87,7 +94,7 @@ if [ "$MODO" = 8090 ]; then
     [ -f "$APP/app/Services/Anfeca/RequisitosArticulo.php" ] && echo "   parche OBS-017 a OBS-024: aplicado" || echo "   parche OBS-017 a OBS-024: pendiente"
 else
     [ -e "$APP" ] && falla "$APP ya existe" || ok "$APP disponible"
-    ss -ltn "( sport = :$PUERTO_WEB )" | grep -q LISTEN && falla "el puerto $PUERTO_WEB está en uso" || ok "puerto $PUERTO_WEB libre"
+    if (exec 3<>"/dev/tcp/$ESCUCHA_IP/$PUERTO_WEB") 2>/dev/null; then falla "el puerto $PUERTO_WEB ya responde en $ESCUCHA_IP"; else ok "puerto $PUERTO_WEB libre"; fi
     systemctl list-unit-files 2>/dev/null | grep -q "^$FPM_SERVICIO\.service" && falla "ya existe $FPM_SERVICIO" || ok "servicio $FPM_SERVICIO disponible"
     [ -e "/etc/httpd/conf.d/$INSTANCIA.conf" ] && falla "ya existe /etc/httpd/conf.d/$INSTANCIA.conf" || ok "VirtualHost $INSTANCIA disponible"
     id "$USUARIO_WEB" > /dev/null 2>&1 && ok "usuario web $USUARIO_WEB" || falla "no existe el usuario $USUARIO_WEB"

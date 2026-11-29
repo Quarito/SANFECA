@@ -51,5 +51,5 @@ sin_datos_personales=si (personas, usuarios, solicitudes, documentos, domicilios
 EOF
 (cd "$SALIDA" && sha256sum base.dump contenido.txt catalogos.txt estructura.txt manifiesto.txt > SHA256SUMS)
 chmod 600 "$SALIDA"/*
-column -t -s'|' "$SALIDA/catalogos.txt" | awk '{print "   " $1 " " $2}'
+awk -F'|' '{printf "   %-28s %s\n", $1, $2}' "$SALIDA/catalogos.txt"
 echo; echo "Referencia: $SALIDA"; sha256sum "$SALIDA/base.dump"
