@@ -274,6 +274,8 @@
     box-sizing: border-box;
 }
 </style>
+    {{-- H-021: estructura común (pie al fondo sin pie fijo) --}}
+    <link rel="stylesheet" href="{{ asset('css/anfeca-estructura.css') }}?v={{ @filemtime(public_path('css/anfeca-estructura.css')) ?: 'h021' }}">
 </head>
 
 <body @if(request()->is("preview/*")) class="modo-preview" @endif>

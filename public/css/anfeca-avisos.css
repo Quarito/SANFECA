@@ -182,3 +182,21 @@
 .certificacion-sin-convocatoria .aviso-convocatoria { margin: 0 auto; }
 .certificacion-sin-convocatoria .formulario { margin-top: 0; }
 .certificacion-sin-convocatoria .botones { margin-top: 4px; }
+
+/* H-020: ficha de consulta de una solicitud enviada (Certificación). */
+.ficha-consulta-solicitud {
+    width: min(100%, 46rem);
+    margin: 6px auto 12px;
+    padding: 14px 18px;
+    border: 1px solid #d9dee5;
+    border-radius: 8px;
+    background: #fff;
+}
+.ficha-consulta-solicitud h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 17px; color: #7a1020; }
+.ficha-consulta-solicitud .etiqueta-consulta { padding: 2px 8px; border-radius: 10px; background: #e8f3ea; color: #1f6b32; font-size: 12px; font-weight: 600; }
+.ficha-consulta-solicitud dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+.ficha-consulta-solicitud dt { font-size: 12px; font-weight: 600; color: #5b6470; }
+.ficha-consulta-solicitud dd { margin: 2px 0 0; font-size: 15px; color: #1d2530; }
+.ficha-consulta-solicitud .nota-consulta { margin: 12px 0 0; font-size: 13px; color: #5b6470; }
+@media (max-width: 640px) { .ficha-consulta-solicitud dl { grid-template-columns: 1fr; } }
+

@@ -26,6 +26,8 @@
     {{-- OBS-027: avisos institucionales de convocatoria --}}
     <link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v={{ @filemtime(public_path('css/anfeca-avisos.css')) ?: 'h014' }}">
     <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
+    {{-- H-021: estructura común (pie al fondo sin pie fijo) --}}
+    <link rel="stylesheet" href="{{ asset('css/anfeca-estructura.css') }}?v={{ @filemtime(public_path('css/anfeca-estructura.css')) ?: 'h021' }}">
 </head>
 <body @if(request()->is("preview/*")) class="modo-preview" @endif>
 

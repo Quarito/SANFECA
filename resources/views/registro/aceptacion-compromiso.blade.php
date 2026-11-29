@@ -32,6 +32,8 @@
           href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
     <link rel="stylesheet"
           href="{{ asset('css/anfeca-aceptacion-botones.css') }}?v=1">
+    {{-- H-021: estructura común (pie al fondo sin pie fijo) --}}
+    <link rel="stylesheet" href="{{ asset('css/anfeca-estructura.css') }}?v={{ @filemtime(public_path('css/anfeca-estructura.css')) ?: 'h021' }}">
 </head>
 
 <body>

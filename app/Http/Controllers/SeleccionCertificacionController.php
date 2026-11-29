@@ -36,9 +36,32 @@ class SeleccionCertificacionController extends Controller
         return array_values(array_unique(array_merge($disponibles, $borrador ? [(string) $borrador->certificacion] : [])));
     }
 
+    /**
+     * H-020: sin borrador y con una solicitud ENVIADA, Certificación se presenta en modo consulta con los datos de
+     * PostgreSQL (no de la sesión). Un trámite nuevo solo se inicia con la acción explícita «nuevo_refrendo».
+     */
+    private function enviadaSinBorrador(Request $request): ?\App\Services\Anfeca\SolicitudVista
+    {
+        $cuenta = $request->user();
+        if ($this->activa->borrador($cuenta)) {
+            return null;
+        }
+
+        return $this->tramites->ultimaEnviada((int) $cuenta->usua_id_persona);
+    }
+
+    private const MENSAJE_ENVIADA = 'Su solicitud ya fue enviada y se presenta en modo consulta. No es posible modificarla.';
+
     public function create(Request $request)
     {
         $cuenta = $request->user();
+        if ($enviada = $this->enviadaSinBorrador($request)) {
+            return view('registro.certificacion-consulta', [
+                'solicitud' => $enviada,
+                'area' => \App\Services\Anfeca\Catalogo::descripcionArea($enviada->area_certificacion) ?? $enviada->area_certificacion,
+                'siguiente' => $enviada->tipo_tramite === 'refrendo' ? route('registro.refrendo') : route('registro.formacion'),
+            ]);
+        }
         $solicitud = $this->activa->borrador($cuenta);
         $seleccion = $solicitud ? (object) [
             'certificacion' => $solicitud->certificacion,
@@ -82,6 +105,9 @@ class SeleccionCertificacionController extends Controller
         if (!$cuenta->datosAutorizados()) {
             return response()->json(['mensaje' => 'Complete y autorice sus datos personales antes de consultar.'], 422);
         }
+        if ($this->enviadaSinBorrador($request)) {
+            return response()->json(['encontrado' => false, 'mensaje' => self::MENSAJE_ENVIADA], 409);
+        }
 
         $mensajeNoDisponible = 'No fue posible verificar un certificado con los datos proporcionados.';
         $certificado = null;
@@ -114,6 +140,13 @@ class SeleccionCertificacionController extends Controller
 
     public function store(Request $request)
     {
+        // H-020: una solicitud enviada no se modifica ni se sustituye por una selección nueva implícita.
+        if ($this->enviadaSinBorrador($request) && !($request->input('accion') === 'nuevo_refrendo'
+            && filled($request->input('numero_certificado_anterior')))) {
+            return $request->expectsJson()
+                ? response()->json(['message' => self::MENSAJE_ENVIADA, 'errors' => ['certificacion' => [self::MENSAJE_ENVIADA]]], 409)
+                : redirect()->route('registro.certificacion')->with('error', self::MENSAJE_ENVIADA);
+        }
         $request->session()->forget('certificado_anterior_validado');
         $datos = $request->validate([
             // OBS-027: solo certificaciones con convocatoria vigente (o la del borrador en curso); la convocatoria exacta

@@ -17,7 +17,7 @@ BASE="$(git -C "$REPO" rev-parse "${1:-3480c68f077adafc324065119ebde6c7b8351238}
 COMMIT="$(git -C "$REPO" rev-parse "${2:-HEAD}")"
 DESTINO="$(cd "${3:-$PWD}" && pwd)"
 : "${NODE_MODULES:?Indique NODE_MODULES}"
-NOMBRE="ANFECA_PARCHE_8095_${BASE:0:7}_${COMMIT:0:7}"
+NOMBRE="${NOMBRE:-ANFECA_PARCHE_8095_${BASE:0:7}_${COMMIT:0:7}}"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 P="$T/$NOMBRE"; K="$P/estacion/actualizacion_8090/institucional"
 mkdir -p "$K/archivos" "$P/estacion"
@@ -27,6 +27,8 @@ git -C "$REPO" diff --quiet "$BASE" "$COMMIT" -- composer.lock || alto "composer
 git -C "$REPO" diff --quiet "$BASE" "$COMMIT" -- database/modelo_actual_8088/esquema.sql || alto "El esquema cambió."
 
 CONSERVADOS=(app/Notifications/EnlaceRecuperacion.php app/Providers/AppServiceProvider.php config/mail.php)
+# Excepción temporal local de 8095 (fecha simulada hasta 30/11/2026 09:00): nunca viaja en un parche.
+git -C "$REPO" diff --quiet "$BASE" "$COMMIT" -- app/Services/Anfeca/Convocatorias.php || alto "El parche no debe incluir Convocatorias.php."
 : > "$K/archivos.tsv"; : > "$P/excluidos.txt"
 git -C "$REPO" diff --no-renames --name-status "$BASE" "$COMMIT" -- app config resources/views routes public/css | while IFS=$'\t' read -r estado ruta; do
     case "$ruta" in *.bak*|*.respaldo*|*.antes_*) continue;; esac
@@ -74,8 +76,9 @@ PREVIO="${MANIFEST_SERVIDOR_SHA256:+sha256:$MANIFEST_SERVIDOR_SHA256}"; PREVIO="
 echo "preimagen_manifest=${PREVIO}" >> "$P/estacion/manifiesto.txt"
 (cd "$P/estacion" && python3 -B preparar_anfeca_pruebas.py . institucional "$PREVIO" "$T/transferencia") > "$P/huellas_transferencia.txt"
 mkdir "$P/transferencia" && cp -a "$T/transferencia/." "$P/transferencia/" && chmod 0700 "$P/transferencia"
-cp "$REPO/docs/anfeca/ACTUALIZAR_8095_H013_H019.md" "$P/LEEME_8095.md"
-[ -f "$REPO/docs/anfeca/RESULTADOS_PARCHE_8095.md" ] && cp "$REPO/docs/anfeca/RESULTADOS_PARCHE_8095.md" "$P/"
+cp "$REPO/${DOC_LEEME:-docs/anfeca/ACTUALIZAR_8095_H013_H019.md}" "$P/LEEME_8095.md"
+[ -f "$REPO/${DOC_RESULTADOS:-docs/anfeca/RESULTADOS_PARCHE_8095.md}" ] && cp "$REPO/${DOC_RESULTADOS:-docs/anfeca/RESULTADOS_PARCHE_8095.md}" "$P/"
+[ -n "${CAPTURAS:-}" ] && [ -d "$CAPTURAS" ] && cp -a "$CAPTURAS" "$P/capturas"
 {
     printf 'ruta\testado\tsha256_3480c68\tsha256_nuevo\n'
     while IFS=$'\t' read -r r a n; do printf '%s\t%s\t%s\t%s\n' "$r" "$([ "$a" = - ] && echo nuevo || echo modificado)" "$a" "$n"; done < "$K/archivos.tsv"
