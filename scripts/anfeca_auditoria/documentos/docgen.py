@@ -108,7 +108,13 @@ class Documento:
             celdas = t.add_row().cells
             for i, v in enumerate(f):
                 celdas[i].text = ''; r = celdas[i].paragraphs[0].add_run('' if v is None else str(v)); r.font.size = Pt(tam)
-        if anchos:
+        if anchos:   # ancho fijo: LibreOffice y Word respetan la rejilla solo con autofit desactivado
+            t.autofit = False
+            grid = t._tbl.tblGrid
+            for i, w in enumerate(anchos):
+                t.columns[i].width = Cm(w)
+                if i < len(grid.gridCol_lst):
+                    grid.gridCol_lst[i].w = Cm(w)
             for fila in t.rows:
                 for i, w in enumerate(anchos):
                     fila.cells[i].width = Cm(w)

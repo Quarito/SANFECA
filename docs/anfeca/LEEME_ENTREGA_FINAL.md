@@ -1,6 +1,8 @@
-# ANFECA · Entrega final del módulo solicitante (`ANFECA_ENTREGA_FINAL.tar.gz`)
+# ANFECA · Entrega final del módulo solicitante (`ANFECA_ENTREGA_FINAL_V2.tar.gz`)
 
-Un solo archivo con una sola versión del sistema: el código de Claude, las correcciones OBS-001 a OBS-016 de Work (commit `397772e`), la corrección local de `HistoricoCertificados.php` de 8090 y OBS-017 a OBS-024. Tiene dos modalidades independientes:
+Un solo archivo con una sola versión del sistema: OBS-001 a OBS-024 (entrega `3480c68`, probada en el servidor institucional de pruebas) más **OBS-025 a OBS-028** (institución en tres columnas, compactación integral, convocatorias desde PostgreSQL y nombres propios). Tiene dos modalidades independientes:
+
+> **Antes de la modalidad 1 (OBS-027):** desde esta versión, iniciar una solicitud exige una convocatoria con periodo de registro vigente según `convocatoria.conv_fecha_inicio_registro` y `conv_fecha_fin_registro` (fecha del servidor en `America/Mexico_City`). En la copia de laboratorio las convocatorias 1–3 registran del 01/01/2027 al 31/12/2027 (**futuras**). Ejecute el diagnóstico de convocatorias (abajo) y confirme las fechas con la ANFECA: si son futuras, tras actualizar no se podrán iniciar solicitudes nuevas (las enviadas y sus acuses no se afectan). Ver `docs/MATRIZ_CONVOCATORIAS_OBS_027.md`.
 
 - **Modalidad 1:** actualización incremental de 8090 (no reinstala).
 - **Modalidad 2:** instalación completa en un servidor nuevo, sin Internet.
@@ -10,7 +12,7 @@ El mecanismo es el mismo con el que se instaló 8090: bundle Git, `vendor/` y `p
 | Carpeta | Contenido |
 |---|---|
 | `aplicacion/` | `repositorio.bundle` (historia y commit verificables) y `dependencias.tar.gz` (`vendor/` sin dependencias de desarrollo, compatible con PHP ≥ 8.4.1, y `public/build/` de Vite sin fuentes remotas) |
-| `actualizacion_8090/` | Parche de archivos OBS-017 a OBS-024 sobre `397772e`, con huellas de predecesores, respaldo, reversión y diagnóstico de solo lectura |
+| `actualizacion_8090/` | Parche de archivos OBS-025 a OBS-028 sobre `3480c68`, con huellas de predecesores, respaldo, reversión y diagnóstico de solo lectura |
 | `datos/` | `sepomex_sql.tar.gz`: catálogo postal completo (32 entidades, 2,478 municipios, 158,507 colonias), datos públicos |
 | `scripts/` | `00_diagnostico`, `01_actualizar_8090`, `02_exportar_referencia`, `03_instalar_nuevo`, `04_verificar`, `05_revertir_instalacion`, `06_historico`, plantillas e `instalacion.conf.ejemplo` |
 | `docs/` | Procedimientos, matriz de cumplimiento, manual del solicitante, resultados de pruebas |
@@ -21,16 +23,16 @@ No contiene `.env`, contraseñas, APP_KEY, sesiones, expedientes, el histórico 
 
 ## Comandos en Windows PowerShell (equipo con Internet)
 
-Descargue `ANFECA_ENTREGA_FINAL.tar.gz` y `ANFECA_ENTREGA_FINAL.tar.gz.sha256`, y verifique la huella:
+Descargue `ANFECA_ENTREGA_FINAL_V2.tar.gz` y `ANFECA_ENTREGA_FINAL_V2.tar.gz.sha256`, y verifique la huella:
 
 ```powershell
-Get-FileHash .\ANFECA_ENTREGA_FINAL.tar.gz -Algorithm SHA256
+Get-FileHash .\ANFECA_ENTREGA_FINAL_V2.tar.gz -Algorithm SHA256
 ```
 
 Transfiera los archivos al servidor (sustituya el usuario y la IP de cada servidor):
 
 ```powershell
-scp .\ANFECA_ENTREGA_FINAL.tar.gz .\ANFECA_ENTREGA_FINAL.tar.gz.sha256 servidorweb@192.168.7.130:~/anfeca_paquetes/
+scp .\ANFECA_ENTREGA_FINAL_V2.tar.gz .\ANFECA_ENTREGA_FINAL_V2.tar.gz.sha256 servidorweb@192.168.7.130:~/anfeca_paquetes/
 ```
 
 Conéctese por SSH:
@@ -44,7 +46,7 @@ ssh servidorweb@192.168.7.130
 ### Verificación y extracción (cualquier servidor)
 
 ```bash
-cd ~/anfeca_paquetes && sha256sum -c ANFECA_ENTREGA_FINAL.tar.gz.sha256 && tar -xzf ANFECA_ENTREGA_FINAL.tar.gz && cd ANFECA_ENTREGA_FINAL && sha256sum --strict -c SHA256SUMS | tail -1 && cat manifiesto.txt
+cd ~/anfeca_paquetes && sha256sum -c ANFECA_ENTREGA_FINAL_V2.tar.gz.sha256 && tar -xzf ANFECA_ENTREGA_FINAL_V2.tar.gz && cd ANFECA_ENTREGA_FINAL_V2 && sha256sum --strict -c SHA256SUMS | tail -1 && cat manifiesto.txt
 ```
 
 ### Modalidad 1 · Actualización de 8090 (comando único)
@@ -54,26 +56,24 @@ sudo bash scripts/00_diagnostico.sh 8090 && sudo bash scripts/01_actualizar_8090
 ```
 
 - El primer paso diagnostica en solo lectura.
-- El segundo simula y luego aplica. Antes de aplicar respalda en `/var/backups/anfeca8090/parche_obs_017_024_<fecha>`.
-  - Reconoce y consolida la corrección local de `HistoricoCertificados.php`.
-  - Se detiene sin cambiar nada si encuentra otro archivo modificado.
+- El segundo simula y luego aplica. Antes de aplicar respalda en `/var/backups/anfeca8090/parche_obs_025_028_<fecha>`.
+  - Verifica la huella de cada archivo de `3480c68` y se detiene sin cambiar nada si alguno difiere.
+  - Al terminar informa la situación de cada convocatoria (vigente, futura, vencida…).
   - Revierte solo si una comprobación falla.
 - El tercero verifica servicios, HTTP, base, catálogos, histórico, PDF y Vite.
 
-No toca PostgreSQL, `.env` ni APP_KEY. No recarga SEPOMEX ni el histórico. Conserva solicitudes, usuarios, documentos, el folio 7 y los refrendos de prueba.
+No toca PostgreSQL, `.env` ni APP_KEY. No recarga SEPOMEX ni el histórico. Conserva solicitudes, folios, usuarios, documentos, acuses y convocatorias.
 
-Para el expediente de prueba del artículo 14: al entrar a Documentos probatorios regresa a Datos de refrendo, se elige el inciso y continúa.
-
-Diagnóstico opcional de solo lectura del artículo 13/14:
+Diagnóstico de convocatorias (solo lectura, **ejecutar antes de actualizar**):
 
 ```bash
-sudo -u postgres psql -h /run/anfeca-pg8088 -p 5488 -d certificacion_anfeca_8090 -f actualizacion_8090/diagnostico_articulo_subindice.sql
+sudo -u postgres psql -h /run/anfeca-pg8088 -p 5488 -d certificacion_anfeca_8090 -f actualizacion_8090/diagnostico_convocatorias.sql
 ```
 
 Reversión de 8090:
 
 ```bash
-sudo bash "$(cat /var/backups/anfeca8090/ultimo_parche_obs_017_024.txt)/revertir_parche.sh" --ejecutar
+sudo bash "$(cat /var/backups/anfeca8090/ultimo_parche_obs_025_028.txt)/revertir_parche.sh" --ejecutar
 ```
 
 ### Modalidad 2 · Servidor nuevo (pruebas institucionales o producción)
@@ -167,7 +167,7 @@ sudo CONF=/root/anfeca.conf bash scripts/06_historico.sh revertir /var/backups/a
 
 ### Producción (solo con autorización institucional)
 
-1. Use el mismo `ANFECA_ENTREGA_FINAL.tar.gz` (mismo SHA-256) que se validó en el servidor de pruebas.
+1. Use el mismo `ANFECA_ENTREGA_FINAL_V2.tar.gz` (mismo SHA-256) que se validó en el servidor de pruebas.
 2. En `/root/anfeca.conf` configure:
    - `APP_URL=https://<dominio>`; la cookie segura se activa sola;
    - `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT` y `MAIL_FROM_ADDRESS` institucionales.
