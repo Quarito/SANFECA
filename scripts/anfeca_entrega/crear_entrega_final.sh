@@ -72,6 +72,7 @@ for d in LEEME_ENTREGA_FINAL.md MATRIZ_CUMPLIMIENTO_ENTREGA_FINAL.md OBS_025_028
     [ -f "$REPO/docs/anfeca/$d" ] && cp "$REPO/docs/anfeca/$d" "$P/docs/"
 done
 cp "$REPO/docs/anfeca/OBS_029_032_ENTREGA_FINAL.md" "$P/LEEME.md"
+cp "$REPO/docs/anfeca/ACTUALIZAR_ANFECA_PRUEBAS.md" "$P/docs/"
 cp -a "$MANUAL"/. "$P/docs/"
 cp -a "$DOCUMENTACION"/. "$P/docs/"
 cp "$RESULTADOS"/*.txt "$P/docs/resultados/"

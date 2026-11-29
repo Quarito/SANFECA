@@ -17,3 +17,7 @@ Para instalación nueva, verificar ambas huellas y extraer DATOS en un directori
 ## Correo y producción
 
 Mantener SMTP institucional pendiente. Los avisos CVE-2026-133751 y CVE-2026-133755 afectan al Mailer fijado cuando se usa STARTTLS. La auditoría adjunta registra la versión, referencias y condición para autorizar SMTP. Esta entrega conserva los archivos de bloqueo y las dependencias de Claude.
+
+## Servidor institucional compartido
+
+Para `/var/www/ANFECA_PRUEBAS` el procedimiento exclusivo está en `docs/ACTUALIZAR_ANFECA_PRUEBAS.md`. Allí se prepara la carga fuera del servidor, se usan ubicaciones autorizadas ya existentes y se verifica el respaldo antes de sustituir archivos. Los instaladores de otros ambientes quedan reservados a sus respectivos destinos.
