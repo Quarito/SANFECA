@@ -20,7 +20,6 @@ class AppServiceProvider extends ServiceProvider
     {
         // OBS-027: una sola lectura de convocatorias por petición.
         $this->app->scoped(\App\Services\Anfeca\Convocatorias::class);
-        //
     }
 
     /**
@@ -28,6 +27,26 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+
+        // Transporte SMTP institucional ANFECA.
+        \Illuminate\Support\Facades\Mail::extend('anfeca-smtp', function (array $config) {
+            $transport = new \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport(
+                $config['host'],
+                (int) $config['port'],
+                false
+            );
+
+            $transport->setUsername($config['username']);
+            $transport->setPassword($config['password']);
+            $transport->setAuthenticators([
+                new \Symfony\Component\Mailer\Transport\Smtp\Auth\CramMd5Authenticator()
+            ]);
+
+            $transport->getStream()->setTimeout(15);
+
+            return $transport;
+        });
+
         // Modelo físico = exclusivamente las 36 tablas del SQL oficial. Ningún comando de Laravel puede crear
         // (migrate → tabla migrations), vaciar ni volcar estructuras de la base institucional.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Console\Events\CommandStarting::class, function ($evento) {

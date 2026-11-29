@@ -20,11 +20,14 @@ final class EnlaceRecuperacion extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Recuperación de contraseña · ANFECA')
-            ->greeting('Recuperación de contraseña')
-            ->line('Recibimos una solicitud para restablecer la contraseña de su cuenta en el Sistema de Certificación Académica ANFECA.')
+            ->subject('ANFECA  Recuperación de contraseña')
+            ->greeting('Estimado(a) solicitante:')
+            ->line('Hemos recibido una solicitud para restablecer la contraseña de su cuenta en el Sistema de Certificación de la ANFECA.')
+            ->line('Para establecer una nueva contraseña, seleccione la siguiente opción:')
             ->action('Restablecer contraseña', $this->url)
-            ->line("El enlace caduca en {$this->minutos} minutos y solo puede usarse una vez.")
-            ->line('Si usted no lo solicitó, ignore este mensaje: su contraseña no cambiará.');
+            ->line("Este enlace tendrá una vigencia de {$this->minutos} minutos y podrá utilizarse una sola vez.")
+            ->line('Si usted no solicitó el restablecimiento de su contraseña, puede ignorar este mensaje.')
+            ->salutation('Atentamente, Sistema de Certificación ANFECA')
+            ->line('Este mensaje ha sido generado automáticamente. Por favor, no responda a este correo.');
     }
 }

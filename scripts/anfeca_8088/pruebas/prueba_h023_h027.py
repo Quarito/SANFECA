@@ -66,14 +66,14 @@ def principal():
                and uno('select count(*) from solicitud where soli_id_persona=%s', persona) == '0')
         r = seleccion(c, 9999)
         prueba('H023.4', 'Organismo inexistente rechazado por el servidor', r.status_code == 422 and 'organismo' in r.json().get('errors', {}))
-        sql("update organismo_accede_certificacion set orac_estado='INA' where orac_siglas='CACSLA'")
+        sql("update organismo_accede_certificacion set orac_estado=false where orac_siglas='CACSLA'")
         try:
             inactivo = [o for o in json.loads(atributo(c.get(CERT).text, 'organismos')) if o['siglas'] == 'CACSLA'][0]
             r = seleccion(c, ids['CACSLA'])
             prueba('H023.5', 'Organismo inactivo (orac_estado): visible pero inhabilitado y rechazado por petición directa',
                    inactivo['activo'] is False and r.status_code == 422 and 'organismo' in r.json().get('errors', {}))
         finally:
-            sql("update organismo_accede_certificacion set orac_estado='ACT' where orac_siglas='CACSLA'")
+            sql("update organismo_accede_certificacion set orac_estado=true where orac_siglas='CACSLA'")
         r = seleccion(c, ids['CACECA'], personal=1)
         guardado = uno('select pers_id_organismo_accede_certificacion from persona where pers_id_persona=%s', persona)
         conv = uno('select soli_id_convocatoria from solicitud where soli_id_persona=%s', persona)

@@ -169,7 +169,7 @@ final class Catalogo
     /**
      * H-023. Organismo al que pertenece la persona: public.organismo_accede_certificacion (siglas y estado desde
      * PostgreSQL). Independiente de convocatorias, tipo de personal y área. La habilitación depende solo de
-     * orac_estado (se reconocen los valores de activo usados en el modelo: ACT/A/ACTIVO, true/t/1, S/SI).
+     * orac_estado (BOOLEAN en el modelo institucional de 38 tablas; NULL se trata como inactivo).
      *
      * @return list<object{id:int, siglas:string, organismo:string, activo:bool}>
      */
@@ -178,7 +178,7 @@ final class Catalogo
         return self::recordar('orac:todos', fn () => DB::table('organismo_accede_certificacion')
             ->orderBy('orac_id_organismo_accede_certificacion')
             ->get(['orac_id_organismo_accede_certificacion as id', 'orac_siglas as siglas', 'orac_organismo as organismo',
-                DB::raw("upper(btrim(orac_estado::text)) in ('ACT', 'A', 'ACTIVO', 'TRUE', 'T', '1', 'S', 'SI') as activo")])
+                DB::raw('coalesce(orac_estado, false) as activo')])
             ->map(fn ($o) => (object) ['id' => (int) $o->id, 'siglas' => trim((string) $o->siglas),
                 'organismo' => trim((string) $o->organismo), 'activo' => (bool) $o->activo])->all());
     }

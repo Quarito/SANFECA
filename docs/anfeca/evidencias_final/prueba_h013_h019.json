@@ -1,0 +1,326 @@
+[
+ {
+  "id": "H-014.1",
+  "prueba": "Antes de la apertura (hoy 2026-11-29, America/Mexico_City) se muestra el aviso «futura» centrado en el contenido",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-014.2",
+  "prueba": "Apertura 30/11/2026 y cierre 26/02/2027 destacadas (desde PostgreSQL)",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-014.3",
+  "prueba": "Sin instrucciones de selección ni botón Siguiente; se conservan Anterior, menú lateral y pie",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H014.1 1366px",
+  "prueba": "Aviso centrado horizontal y verticalmente en el área de contenido",
+  "aprobada": true,
+  "detalle": "{\"i\":218,\"d\":218,\"a\":106.34375,\"b\":108.34375}"
+ },
+ {
+  "id": "N-H014.2",
+  "prueba": "Fondo azul institucional suave y fechas destacadas (30/11/2026 y 26/02/2027 en negritas)",
+  "aprobada": true,
+  "detalle": "[[\"30/11/2026\",\"700\"],[\"26/02/2027\",\"700\"]]"
+ },
+ {
+  "id": "N-H014.3",
+  "prueba": "Se conservan Anterior, menú lateral y pie; no hay selección ni instrucciones",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-VITE.2",
+  "prueba": "Certificación: sin errores de consola",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H014.1 1920px",
+  "prueba": "Aviso centrado horizontal y verticalmente en el área de contenido",
+  "aprobada": true,
+  "detalle": "{\"i\":495,\"d\":495,\"a\":183.921875,\"b\":185.921875}"
+ },
+ {
+  "id": "N-H014.1 390px",
+  "prueba": "Aviso centrado horizontal y verticalmente en el área de contenido",
+  "aprobada": true,
+  "detalle": "{\"i\":0,\"d\":0,\"a\":12,\"b\":12}"
+ },
+ {
+  "id": "H-014.4",
+  "prueba": "Las fechas se leen de PostgreSQL en cada consulta (cambio solo en la base de laboratorio)",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-014.5",
+  "prueba": "La validación anticipada se conserva: POST antes de la apertura rechazado sin crear solicitud",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-014.6",
+  "prueba": "Con convocatoria vigente vuelven las instrucciones y la selección",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-015.1",
+  "prueba": "La pantalla ofrece exactamente las tres descripciones activas de PostgreSQL (sin «mínimo» ni «PAES 20 horas»)",
+  "aprobada": true,
+  "detalle": "[\"Profesoras y profesores de Tiempo Completo (40 horas)\", \"Profesoras y profesores de Medio Tiempo (20 horas)\", \"Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas\"]"
+ },
+ {
+  "id": "H-015.2",
+  "prueba": "Las etiquetas no están fijas en el código: un cambio en PostgreSQL se refleja en la pantalla",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-015.3",
+  "prueba": "El identificador 4 no se admite en solicitudes nuevas (POST manipulado rechazado)",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-015.4",
+  "prueba": "Asociaciones: personal 1 y 2 → PTC-PMT-PV (1); personal 3 → PAES-PV (3)",
+  "aprobada": true,
+  "detalle": "{1: '1', 2: '1', 3: '3'}"
+ },
+ {
+  "id": "H-013.1",
+  "prueba": "Sin teléfonos: el mensaje aparece UNA sola vez y no se crea la cuenta",
+  "aprobada": true,
+  "detalle": "['Debes proporcionar al menos un teléfono: particular o celular.']"
+ },
+ {
+  "id": "H-013.2",
+  "prueba": "Otros mensajes de validación distintos se conservan junto al de teléfono",
+  "aprobada": true,
+  "detalle": "['El nombre solo admite letras (con acentos y Ñ), espacios, guion y apóstrofo.', 'La calle solo admite letras (con acentos y Ñ), números, espacios y los signos . , ; : - / # ( ) ° &#039; y comillas.', 'Debes proporcionar al menos un teléfono: particular o celular.']"
+ },
+ {
+  "id": "H-013.3",
+  "prueba": "Basta un teléfono (solo celular): se registra sin exigir ambos",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-013.4",
+  "prueba": "Un teléfono con menos de 10 dígitos muestra su propio mensaje",
+  "aprobada": true,
+  "detalle": "['El teléfono particular debe contener exactamente 10 dígitos.']"
+ },
+ {
+  "id": "H-013.5",
+  "prueba": "Mis datos (antes de autorizar): el mensaje también aparece una sola vez",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H016.1",
+  "prueba": "Vue normaliza al salir del campo: «MARÍA FERNANDA» → «María Fernanda» y «AVENIDA UNIVERSIDAD» → «Avenida Universidad»",
+  "aprobada": true,
+  "detalle": "María Fernanda | Avenida Universidad"
+ },
+ {
+  "id": "N-H013.1",
+  "prueba": "Envío real sin teléfonos: el mensaje se ve UNA sola vez en el navegador",
+  "aprobada": true,
+  "detalle": "1 vez/veces"
+ },
+ {
+  "id": "N-VITE.1",
+  "prueba": "Datos personales: sin errores de consola ni recursos Vite fallidos",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-016.1",
+  "prueba": "Laravel normaliza antes de guardar: «MARÍA FERNANDA» → «María Fernanda», «AVENIDA UNIVERSIDAD» → «Avenida Universidad»",
+  "aprobada": true,
+  "detalle": "[['María Fernanda', 'De la Cruz', 'Muñoz', 'FICT860402MDFCTA64', 'Avenida Universidad']]"
+ },
+ {
+  "id": "H-016.2",
+  "prueba": "Excluidos: CURP y RFC sin capitalización de título; correo en minúsculas",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-016.3",
+  "prueba": "Caracteres no válidos en la calle se rechazan en el servidor",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-016.4",
+  "prueba": "No se reescriben registros existentes (solo la captura nueva)",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-019.1",
+  "prueba": "Persistencia real: el título manual se guarda normalizado (ACT, nivel y área) y se vincula en persona_estudio_profesional",
+  "aprobada": true,
+  "detalle": "302 [['13', 'Ingeniería en Computación Lab18821124', 'Licenciatura', 'ACT', 'Administración'], ['14', 'Maestría en Administración Lab18821124', 'Maestría', 'ACT', 'Administración']]"
+ },
+ {
+  "id": "H-019.2",
+  "prueba": "Reutilización: variantes de mayúsculas, acentos y espacios reutilizan el mismo título (sin duplicados)",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-019.3",
+  "prueba": "Mismo nombre ya registrado con otra área: se rechaza sin insertar ni vincular ni modificar el existente",
+  "aprobada": true,
+  "detalle": "{\"message\":\"El nombre ya existe con otra clasificaci\\u00f3n o estado. Consulte a la instituci\\u00f3n.\",\"errors\":{\"titulo_origen_manual\":[\"El nombre ya existe con otra clasificaci\\u00f3n o estado. Cons"
+ },
+ {
+  "id": "H-019.4",
+  "prueba": "Prevención de duplicados con altas simultáneas (bloqueo consultivo): una sola fila y ambos vinculados a ella",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-019.5",
+  "prueba": "Integridad referencial: ningún vínculo sin título y el catálogo existente no cambió",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-019.6",
+  "prueba": "Un guardado rechazado (faltan documentos) no deja títulos manuales insertados",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-VITE.3",
+  "prueba": "Vue montado en Formación académica (buscador de títulos presente)",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H016.2",
+  "prueba": "Título manual normalizado al salir del campo: «Ingeniería en Computación»",
+  "aprobada": true,
+  "detalle": "Ingeniería en Computación"
+ },
+ {
+  "id": "N-H017.1",
+  "prueba": "«Volver al catálogo» se presenta como botón accesible y no está cubierto",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H017.2",
+  "prueba": "Origen: el clic restablece de inmediato el buscador y retira la captura manual",
+  "aprobada": true,
+  "detalle": "{\"manual\":0,\"buscador\":1,\"foco\":\"titulo_origen\",\"area\":\"Administración\",\"archivo\":1,\"afiliacion\":\"LAB0001\",\"modo\":0}"
+ },
+ {
+  "id": "N-H017.3",
+  "prueba": "Origen: se conservan Área, documento cargado y la afiliación capturada",
+  "aprobada": true,
+  "detalle": "{\"manual\":0,\"buscador\":1,\"foco\":\"titulo_origen\",\"area\":\"Administración\",\"archivo\":1,\"afiliacion\":\"LAB0001\",\"modo\":0}"
+ },
+ {
+  "id": "N-H017.4",
+  "prueba": "Lo capturado sin guardar se descarta: al volver a la captura manual el campo está vacío",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H017.5",
+  "prueba": "Con teclado (Enter) también vuelve al catálogo",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H017.6",
+  "prueba": "Último grado: el clic restablece el buscador y conserva Nivel y Área",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-H017.7",
+  "prueba": "Tras volver, el formulario enviado es idéntico al inicial (no viaja ningún título manual) y no queda aviso de cambios",
+  "aprobada": true,
+  "detalle": "nivel_origen=Licenciatura&clave_licenciatura_catalogo=&titulo_origen_archivo=0&cedula_origen_archivo=0&cuenta_con_posgrado=0&numero_afiliacion="
+ },
+ {
+  "id": "N-H018.1",
+  "prueba": "«Cuento con estudios de posgrado»: 29 px (antes 36 px, −7 px) con casilla 16×16 y texto legible",
+  "aprobada": true,
+  "detalle": "{\"declaracion\":29,\"casilla\":[16,16],\"nivelArea\":[246,246],\"titulos\":[315,315],\"documentos\":[407,407],\"fuente\":\"13px\"}"
+ },
+ {
+  "id": "N-H018.2",
+  "prueba": "Nivel/Área, títulos y documentos alineados entre ambas fichas",
+  "aprobada": true,
+  "detalle": "{\"declaracion\":29,\"casilla\":[16,16],\"nivelArea\":[246,246],\"titulos\":[315,315],\"documentos\":[407,407],\"fuente\":\"13px\"}"
+ },
+ {
+  "id": "N-VITE.4",
+  "prueba": "Formación académica: sin errores de consola ni recursos Vite fallidos",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "H-017.1",
+  "prueba": "Volver al catálogo no inserta títulos manuales no guardados",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "R.1",
+  "prueba": "Guardar y Autorizar formación académica (títulos manuales) registra el evento FA",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "R.2",
+  "prueba": "Documentos: carga, estado Entregado y consulta del título de origen",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "N-PDFJS.1",
+  "prueba": "PDF.js carga bajo demanda (módulo y trabajador con HTTP 200 y JavaScript) y dibuja el documento",
+  "aprobada": true,
+  "detalle": "[[\"pdf-DgMHKLtX.js\",200,\"application/javascript\"],[\"pdf.worker.min-DKtyq4oJ.js\",200,\"application/javascript\"],[\"pdf.worker.min-Dkey6ZUl.mjs\",200,\"application/javascript\"]]"
+ },
+ {
+  "id": "N-VITE.5",
+  "prueba": "Visor: sin errores de consola ni recursos Vite fallidos",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "R.3",
+  "prueba": "Primera vez completa: compromiso, envío (EN) y acuse",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "id": "R.4",
+  "prueba": "Refrendo: personal 2 → PTC-PMT-REF (2); PAES (3) no tiene convocatoria de refrendo",
+  "aprobada": true,
+  "detalle": "conv=2 paes=422"
+ },
+ {
+  "id": "R.5",
+  "prueba": "Refrendo: formación con títulos manuales normalizados y vinculados",
+  "aprobada": true,
+  "detalle": "[['16', 'Licenciatura en Contaduría y Finanzas Lab18821124', 'Licenciatura', 'ACT', 'Administración'], ['17', 'Maestría en TIC para la Educación Lab18821124', 'Maestría', 'ACT', 'Administración']]"
+ }
+]

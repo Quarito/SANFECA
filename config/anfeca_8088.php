@@ -16,10 +16,12 @@ return [
     // Dos referencias estructurales, claramente diferenciadas (anfeca:verificar-esquema):
     //  · sql_oficial: MODELO OFICIAL AUTORIZADO de 36 tablas (export PowerDesigner + corrección autorizada C-01).
     //    Referencia por omisión. Es la única que acredita autorización.
-    //  · esquema_referencia: MODELO FÍSICO RESTAURADO desde la base real de 8088 (pg_dump, 37 tablas). Acredita
+    //  · esquema_referencia: MODELO FÍSICO INSTITUCIONAL vigente (pg_dump, 38 tablas). Acredita
     //    compatibilidad técnica, NO autorización de sus ampliaciones (anfeca:verificar-esquema --referencia=fisica).
     'sql_oficial' => database_path('sql/oficial/anfeca_modelo_36_tablas_vigente.sql'),
-    'esquema_referencia' => database_path('modelo_actual_8088/esquema.sql'),
+    // H-023: modelo físico institucional VIGENTE de 38 tablas (pg_dump de 8095, solo estructura; incluye
+    // organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion). Firma 38|190|38|38|38|98.
+    'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql')),
 
     // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado
     // (docs/anfeca/AMPLIACIONES_MODELO.md y COMPARACION_36_37_TABLAS.md). Solo CLASIFICA la salida del verificador:

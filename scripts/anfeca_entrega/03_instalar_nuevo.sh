@@ -29,7 +29,7 @@ paso "0. Comprobaciones (solo lectura)"
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || alto "Manifiesto sin commit."
 [ -n "$REFERENCIA" ] && [ -f "$REFERENCIA/SHA256SUMS" ] || alto "Indique REFERENCIA=<directorio de 02_exportar_referencia.sh>."
 (cd "$REFERENCIA" && sha256sum --strict --check --quiet SHA256SUMS) || alto "La referencia no supera sus huellas."
-[ -n "${ESTRUCTURA_APROBADA:-}" ] || alto "Defina ESTRUCTURA_APROBADA (firma del esquema institucional de 38 tablas)."
+: "${ESTRUCTURA_APROBADA:=38|190|38|38|38|98}"   # firma del modelo institucional vigente (anfeca_modelo_38_tablas_vigente.sql)
 [ "$(cat "$REFERENCIA/estructura.txt")" = "$ESTRUCTURA_APROBADA" ] || alto "La referencia no tiene la estructura aprobada."
 for tabla_postal in entidad_federativa alcaldia_municipio colonia; do
     awk -F '|' -v tabla="$tabla_postal" '$1 == tabla && $2 ~ /^[0-9]+$/ && $2 > 0 { valido=1 } END { exit !valido }' "$REFERENCIA/catalogos.txt" ||

@@ -37,6 +37,15 @@ return [
 
     'mailers' => [
 
+        'anfeca-smtp' => [
+            'transport' => 'anfeca-smtp',
+            'host' => env('MAIL_HOST'),
+            'port' => env('MAIL_PORT', 587),
+            'username' => env('MAIL_USERNAME'),
+            'password' => env('MAIL_PASSWORD'),
+        ],
+
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

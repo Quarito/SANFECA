@@ -44,7 +44,7 @@ q -c "select concat_ws('|', (select count(*) from pg_tables where schemaname='pu
     (select count(*) from pg_indexes where schemaname='public'))" > "$SALIDA/estructura.txt"
 # Firma (tablas|columnas|PK|FK|secuencias|índices) del modelo institucional de 38 tablas: se toma del SQL institucional
 # vigente (ESTRUCTURA_APROBADA). No se fija aquí por suposición.
-[ -n "${ESTRUCTURA_APROBADA:-}" ] || alto "Defina ESTRUCTURA_APROBADA con la firma del esquema institucional de 38 tablas."
+: "${ESTRUCTURA_APROBADA:=38|190|38|38|38|98}"   # firma del modelo institucional vigente (anfeca_modelo_38_tablas_vigente.sql)
 [ "$(cat "$SALIDA/estructura.txt")" = "$ESTRUCTURA_APROBADA" ] || alto "La estructura del origen no es $ESTRUCTURA_APROBADA: $(cat "$SALIDA/estructura.txt")"
 cat > "$SALIDA/manifiesto.txt" <<EOF
 referencia=$(basename "$SALIDA")

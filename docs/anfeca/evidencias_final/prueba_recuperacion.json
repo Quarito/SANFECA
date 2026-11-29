@@ -1,0 +1,62 @@
+[
+ {
+  "num": 1,
+  "nombre": "CURP con formato inválido se rechaza sin enviar enlace",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "num": 2,
+  "nombre": "Sin enumeración: respuesta idéntica exista o no la cuenta (estado, destino y pantalla)",
+  "aprobada": true,
+  "detalle": "{(302, 'http://127.0.0.1:8190/recuperacion-enviada')}"
+ },
+ {
+  "num": 3,
+  "nombre": "Dos solicitudes simultáneas: enlaces vigentes; al usar uno, ninguno vuelve a servir",
+  "aprobada": true,
+  "detalle": "enlaces distintos=1"
+ },
+ {
+  "num": 4,
+  "nombre": "Uso concurrente del mismo token (4 peticiones simultáneas): exactamente un restablecimiento; los demás se rechazan",
+  "aprobada": true,
+  "detalle": "éxitos=1 rechazos=3"
+ },
+ {
+  "num": 5,
+  "nombre": "Caducidad: token con firma válida y vencido se rechaza; el vigente se acepta",
+  "aprobada": true,
+  "detalle": "vencido=False vigente=True"
+ },
+ {
+  "num": 6,
+  "nombre": "Token con correo distinto, truncado o con carga alterada se rechaza",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "num": 7,
+  "nombre": "La sesión abierta con la contraseña anterior se cierra tras restablecer",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "num": 8,
+  "nombre": "El token no aparece en laravel.log, en el registro de peticiones del servidor ni en las sesiones (solo en el correo de prueba, 0600)",
+  "aprobada": true,
+  "detalle": "tokens=5 registro_servidor=/tmp/claude-0/h/peticiones_8190.log:leído permisos_correo=0o600"
+ },
+ {
+  "num": 9,
+  "nombre": "Pantalla de restablecimiento: sin token en el HTML, Referrer-Policy no-referrer y no-store",
+  "aprobada": true,
+  "detalle": ""
+ },
+ {
+  "num": 10,
+  "nombre": "Limitación de intentos: 429 al exceder el límite de solicitud y de validación",
+  "aprobada": true,
+  "detalle": "solicitud=[302, 429, 429, 429, 429] validación=[429, 429, 429, 429, 429, 429, 429]"
+ }
+]
