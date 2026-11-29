@@ -62,7 +62,7 @@
 	@php
 	    $convocatorias = $convocatorias ?? ['puede_iniciar' => false, 'certificaciones' => [], 'mensaje' => null, 'proxima' => null];
 	    $sinConvocatoria = !($convocatorias['puede_iniciar'] ?? false) && empty($convocatorias['borrador']);
-	    $sinConvocatoria = $sinConvocatoria || !empty($convocatorias['bloquear_avance']);
+	    $sinConvocatoria = ($sinConvocatoria || !empty($convocatorias['bloquear_avance'])) && !($consulta ?? false);
 	@endphp
 
     {{-- H-014: sin convocatoria disponible, el aviso se centra en el área de contenido (encabezado, menú y pie se conservan). --}}
@@ -133,6 +133,8 @@
 
 
 	@if(!$sinConvocatoria)
+	{{-- H-020.1: solicitud enviada → mismos controles, preseleccionados y bloqueados (fieldset deshabilitado). --}}
+	<fieldset class="seleccion-certificacion-consulta" @disabled($consulta ?? false) style="border:0;margin:0;padding:0;min-width:0">
 	<!-- SELECCIÓN DE CERTIFICACIÓN CON VUE 3 -->
 	<div
 	    id="vue-seleccion-certificacion"
@@ -167,6 +169,7 @@
 		     'historial' => []
 		 ]) }}"
 	></div>
+	</fieldset>
 	@endif
 
 
@@ -177,11 +180,13 @@
 		    Anterior
 		</a>
 
-                @unless($sinConvocatoria)
+                @if($consulta ?? false)
+                <a href="{{ $siguienteConsulta }}" class="boton">Siguiente</a>
+                @elseif(! $sinConvocatoria)
                 <button type="submit" class="boton">
                     Siguiente
                 </button>
-                @endunless
+                @endif
             </div>
         </form>
 

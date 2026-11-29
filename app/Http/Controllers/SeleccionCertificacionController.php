@@ -55,14 +55,9 @@ class SeleccionCertificacionController extends Controller
     public function create(Request $request)
     {
         $cuenta = $request->user();
-        if ($enviada = $this->enviadaSinBorrador($request)) {
-            return view('registro.certificacion-consulta', [
-                'solicitud' => $enviada,
-                'area' => \App\Services\Anfeca\Catalogo::descripcionArea($enviada->area_certificacion) ?? $enviada->area_certificacion,
-                'siguiente' => $enviada->tipo_tramite === 'refrendo' ? route('registro.refrendo') : route('registro.formacion'),
-            ]);
-        }
-        $solicitud = $this->activa->borrador($cuenta);
+        // H-020.1: la solicitud ENVIADA se muestra con el diseño original, con su selección de PostgreSQL y bloqueada.
+        $enviada = $this->enviadaSinBorrador($request);
+        $solicitud = $this->activa->borrador($cuenta) ?? $enviada;
         $seleccion = $solicitud ? (object) [
             'certificacion' => $solicitud->certificacion,
             'tipo_personal' => $solicitud->tipo_personal,
@@ -75,6 +70,9 @@ class SeleccionCertificacionController extends Controller
 
         // OBS-027: certificaciones y convocatorias disponibles según PostgreSQL y la fecha del servidor.
         $convocatorias = app(\App\Services\Anfeca\Convocatorias::class)->estadoPantalla();
+        if ($enviada) {
+            $convocatorias['aviso'] = null;   // consulta: sin aviso de convocatoria
+        }
         if ($solicitud) {
             // Un borrador conserva su certificación aunque la convocatoria haya cerrado (no se reasigna).
             $convocatorias['borrador'] = true;
@@ -93,6 +91,8 @@ class SeleccionCertificacionController extends Controller
             'seleccion' => $seleccion,
             'resultadoAntecedentes' => $resultado,
             'numeroCertificadoGuardado' => $solicitud?->tipo_tramite === 'refrendo' ? (string) $solicitud->numero_certificado : '',
+            'consulta' => $enviada !== null,
+            'siguienteConsulta' => $enviada ? ($enviada->tipo_tramite === 'refrendo' ? route('registro.refrendo') : route('registro.formacion')) : null,
         ]);
     }
 
@@ -105,7 +105,9 @@ class SeleccionCertificacionController extends Controller
         if (!$cuenta->datosAutorizados()) {
             return response()->json(['mensaje' => 'Complete y autorice sus datos personales antes de consultar.'], 422);
         }
-        if ($this->enviadaSinBorrador($request)) {
+        // H-020: en una solicitud enviada solo se consulta (lectura) el certificado ya vinculado a su refrendo.
+        if (($enviada = $this->enviadaSinBorrador($request)) && !($enviada->tipo_tramite === 'refrendo'
+            && ltrim((string) $enviada->numero_certificado, '0') === ltrim($datos['numero_certificado'], '0'))) {
             return response()->json(['encontrado' => false, 'mensaje' => self::MENSAJE_ENVIADA], 409);
         }
 

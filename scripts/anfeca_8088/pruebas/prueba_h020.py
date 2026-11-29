@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """H-020 · Persistencia y protección de solicitudes enviadas (HTTP + PostgreSQL, datos ficticios, base *_lab)."""
+import json
 import os
 import random
 import re
@@ -50,13 +51,14 @@ def principal():
         antes = instantanea(persona)
         c.post('/logout', {}, desde='/registro/completado')
         c2, r = login(correo)
-        pagina = c2.get(CERT).text
-        prueba('H020.2', 'Tras cerrar sesión e ingresar, Certificación muestra los datos de PostgreSQL en modo consulta',
-               'Solo consulta' in pagina and f'<dd>{sol}</dd>' in pagina and '<dd>ANFECA</dd>' in pagina and '<dd>Primera vez</dd>' in pagina
-               and f'<dd>{tipo_personal(1)}</dd>' in pagina and '<dd>Administración</dd>' in pagina)
-        prueba('H020.3', 'Sin formulario editable, sin consulta de certificado anterior y sin botón de envío',
-               'id="vue-seleccion-certificacion"' not in pagina and 'numero_certificado_anterior' not in pagina
-               and all(f.endswith('/logout"') for f in re.findall(r'<form[^>]*action="[^"]*"', pagina)))
+        pagina = __import__('html').unescape(c2.get(CERT).text).replace('\\/', '/')
+        prueba('H020.2', 'Tras cerrar sesión e ingresar, Certificación conserva el diseño original con la selección de PostgreSQL',
+               'id="vue-seleccion-certificacion"' in pagina and json.loads(re.search(r'data-seleccion="([^"]*)"', c2.get(CERT).text)[1]
+               .replace('&quot;', '"')) == {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(1), 'area_certificacion': 'Administración'})
+        prueba('H020.3', 'Controles bloqueados (fieldset deshabilitado), sin botón de envío; Siguiente solo navega; sin ficha resumen',
+               re.search(r'<fieldset class="seleccion-certificacion-consulta" disabled', pagina) is not None
+               and not re.search(r'<button type="submit" class="boton">\s*Siguiente', pagina)
+               and 'href="http://127.0.0.1' in pagina and 'Solo consulta' not in pagina and 'ficha-consulta-solicitud' not in pagina)
         codigos = {ruta: c2.get(ruta).status_code for ruta in ETAPAS}
         prueba('H020.4', 'Las seis etapas se consultan (HTTP 200)', all(v == 200 for v in codigos.values()), str(codigos))
         completado = c2.get('/registro/completado').text
@@ -99,8 +101,10 @@ def principal():
         enviado_r = enviar(cr, sol_r)
         cr2, _ = login(correo_r)
         pr = cr2.get(CERT).text
-        prueba('H020.9', 'Refrendo enviado: consulta con tipo de trámite y certificado histórico vinculado', enviado_r and 'Solo consulta' in pr
-               and '<dd>Refrendo</dd>' in pr and f'<dd>{folio}</dd>' in pr, f'enviado={enviado_r}')
+        consulta_ok = cr2.post('/registro/certificacion/consultar', {'numero_certificado': folio}, desde=CERT, json_=True)
+        prueba('H020.9', 'Refrendo enviado: diseño original bloqueado con el certificado histórico vinculado (consultable en lectura)',
+               enviado_r and f'data-numero-certificado-anterior="{folio}"' in pr and 'seleccion-certificacion-consulta" disabled' in pr
+               and consulta_ok.status_code == 200 and consulta_ok.json().get('encontrado') is True, f'enviado={enviado_r} consulta={consulta_ok.status_code}')
         # ---------------------------------------------------------------- borrador parcial
         cb, persona_b, sol_b, _ = solicitante(f'h20b{sufijo}', personal=2)
         correo_b = uno("select c.comu_valor from comunicacion c join tipo_comunicacion t on t.tico_id_tipo_comunicacion=c.comu_id_tipo_comunicacion "
@@ -109,7 +113,7 @@ def principal():
         pb = __import__('html').unescape(cb2.get(CERT).text)
         prueba('H020.10', 'Borrador: al volver a ingresar se recuperan certificación, personal y área, y se puede continuar',
                'id="vue-seleccion-certificacion"' in pb and f'"tipo_personal":"{tipo_personal(2)}"' in pb.replace('\\/', '/')
-               and '"certificacion":"ANFECA"' in pb and 'Solo consulta' not in pb)
+               and '"certificacion":"ANFECA"' in pb and 'seleccion-certificacion-consulta" disabled' not in pb)
         r = cb2.post(CERT, {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(2), 'area_certificacion': 'Administración'}, desde=CERT)
         prueba('H020.11', 'Borrador: continuar no crea otra solicitud', r.status_code == 302
                and uno('select count(*) from solicitud where soli_id_persona=%s', persona_b) == '1')
