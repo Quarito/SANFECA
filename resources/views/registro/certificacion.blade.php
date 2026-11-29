@@ -23,7 +23,9 @@
 
 
 <link rel="stylesheet" href="{{ asset('css/anfeca-layout-compacto-v3.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=4">
+    {{-- OBS-027: avisos institucionales de convocatoria --}}
+    <link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
 </head>
 <body @if(request()->is("preview/*")) class="modo-preview" @endif>
 
@@ -97,9 +99,31 @@
             @csrf
 
 
+	@php
+	    $convocatorias = $convocatorias ?? ['puede_iniciar' => false, 'certificaciones' => [], 'mensaje' => null, 'proxima' => null];
+	    $sinConvocatoria = !($convocatorias['puede_iniciar'] ?? false) && empty($convocatorias['borrador']);
+	    $fecha = fn ($f) => $f ? \Illuminate\Support\Carbon::parse($f)->format('d/m/Y') : '';
+	@endphp
+
+	@if($sinConvocatoria)
+	{{-- OBS-027: sin convocatoria vigente no se ofrece el formulario ni se puede iniciar un trámite nuevo. --}}
+	<div class="anfeca-aviso anfeca-aviso--info aviso-convocatoria" role="status" id="aviso-convocatoria">
+	    <p class="aviso-convocatoria-texto">{{ $convocatorias['mensaje'] }}</p>
+	    @if(!empty($convocatorias['proxima']))
+	        <p class="aviso-convocatoria-fechas">
+	            {{ $convocatorias['proxima']['nombre'] }}: registro del
+	            <strong>{{ $fecha($convocatorias['proxima']['inicio']) }}</strong> al
+	            <strong>{{ $fecha($convocatorias['proxima']['fin']) }}</strong>.
+	        </p>
+	    @endif
+	    <p class="aviso-convocatoria-nota">Puede consultar sus datos personales y, en su caso, sus solicitudes enviadas y acuses.</p>
+	</div>
+	@else
 	<!-- SELECCIÓN DE CERTIFICACIÓN CON VUE 3 -->
 	<div
 	    id="vue-seleccion-certificacion"
+	    data-convocatorias="{{ json_encode($convocatorias) }}"
+	    data-tipos-personal-ids="{{ json_encode($tiposPersonalIds ?? []) }}"
         data-tipos-personal="{{ json_encode($tiposPersonalReales ?? []) }}"
         data-areas-certificacion="{{ json_encode($areasReales ?? []) }}"
 	    data-numero-certificado-anterior="{{ old('numero_certificado_anterior', $numeroCertificadoGuardado ?? '') }}"
@@ -129,6 +153,7 @@
 		     'historial' => []
 		 ]) }}"
 	></div>
+	@endif
 
 
             <!-- NAVEGACIÓN -->
@@ -138,9 +163,11 @@
 		    Anterior
 		</a>
 
+                @unless($sinConvocatoria)
                 <button type="submit" class="boton">
                     Siguiente
                 </button>
+                @endunless
             </div>
         </form>
 

@@ -156,13 +156,17 @@ final class Tramites
     /** Nueva solicitud en borrador (folio = id). */
     public function crear(int $persona, string $certificacion, string $tipoPersonal, string $area, ?string $folioHistorico): int
     {
+        // OBS-027: la convocatoria vigente y aplicable se determina y valida ANTES de reservar el folio; si no la hay,
+        // no se consume la secuencia ni se crea registro alguno.
+        $convocatoria = Catalogo::convocatoria($certificacion, $this->idTipoPersonal($tipoPersonal), filled($folioHistorico));
+        $idArea = $this->idArea($area);
         $id = (int) DB::selectOne("select nextval(pg_get_serial_sequence('solicitud', 'soli_id_solicitud')) as id")->id;
         DB::table('solicitud')->insert([
             'soli_id_solicitud' => $id,
             'soli_id_persona' => $persona,
-            'soli_id_area_certificacion' => $this->idArea($area),
+            'soli_id_area_certificacion' => $idArea,
             'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
-            'soli_id_convocatoria' => Catalogo::convocatoria($certificacion, $this->idTipoPersonal($tipoPersonal), filled($folioHistorico)),
+            'soli_id_convocatoria' => $convocatoria,
             'soli_id_articulo' => null,
             'soli_numero_certificado' => $folioHistorico,
             'soli_fecha_registro_solicitud' => now(self::ZONA)->toDateString(),
@@ -177,12 +181,21 @@ final class Tramites
 
     public function actualizarSeleccion(int $solicitud, string $tipoPersonal, string $area): void
     {
+        // OBS-027: un borrador CONSERVA su convocatoria; solo se acepta un tipo de personal que esa convocatoria admita.
+        $actual = DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->first(['soli_id_convocatoria', 'soli_numero_certificado']);
+        $tipo = $this->idTipoPersonal($tipoPersonal);
+        $refrendo = filled($actual?->soli_numero_certificado);
+        $convocatorias = app(Convocatorias::class);
+        if ($actual?->soli_id_convocatoria === null) {
+            $convocatoria = $convocatorias->aplicable('ANFECA', $tipo, $refrendo);
+        } elseif (!$convocatorias->admite((int) $actual->soli_id_convocatoria, $tipo, $refrendo)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['tipo_personal' =>
+                'El tipo de personal académico no corresponde a la convocatoria de su solicitud en curso.']);
+        } else {
+            $convocatoria = (int) $actual->soli_id_convocatoria;
+        }
         DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->update([
-            'soli_id_convocatoria' => Catalogo::convocatoria(
-                'ANFECA',
-                $this->idTipoPersonal($tipoPersonal),
-                filled(DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->value('soli_numero_certificado'))
-            ),
+            'soli_id_convocatoria' => $convocatoria,
             'soli_id_area_certificacion' => $this->idArea($area),
             'soli_id_tipo_personal_academico' => $this->idTipoPersonal($tipoPersonal),
         ]);

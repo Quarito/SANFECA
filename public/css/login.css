@@ -402,3 +402,45 @@ body {
     outline: 2px solid #7b1e34;
     outline-offset: 2px;
 }
+
+/* OBS-026 · Acceso, registro y recuperación compactos al 100 % (sin escalar, sin ocultar contenido). */
+@media screen and (min-width: 1024px) {
+    .contenedor {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .contenedor > .encabezado {
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+
+    .contenedor > .encabezado .logos img {
+        max-height: 50px;
+        width: auto;
+    }
+
+    .acceso {
+        padding-top: 14px;
+        padding-bottom: 10px;
+    }
+
+    .aviso-nuevo-sistema-anfeca {
+        margin-bottom: 8px;
+        padding-top: 9px;
+        padding-bottom: 9px;
+    }
+
+    .registro-acceso {
+        margin: 6px 0 10px;
+    }
+
+    .enlaces {
+        margin: 10px 0 8px;
+    }
+
+    .contenedor > .pie {
+        padding-top: 6px;
+        padding-bottom: 6px;
+    }
+}

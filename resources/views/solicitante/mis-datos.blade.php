@@ -118,6 +118,8 @@
 <link rel="stylesheet"
       href="{{ asset('css/anfeca-mis-datos-compacto-v6.css') }}?v=6">
 
+    {{-- OBS-026: capa compacta común del solicitante --}}
+    <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
 </head>
 
 <style>

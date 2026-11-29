@@ -76,19 +76,33 @@ class DatosSolicitanteController extends Controller
             'curp' => strtoupper(trim($request->input('curp', ''))),
             'rfc' => strtoupper(trim($request->input('rfc', ''))),
             'correo_electronico' => mb_strtolower(trim((string) $request->input('correo_electronico', ''))),
+            // OBS-028: espacios normalizados antes de validar; la capitalización se aplica después de validar.
+            'nombres' => \App\Services\Anfeca\NombrePropio::espacios($request->input('nombres')),
+            'apellido_paterno' => \App\Services\Anfeca\NombrePropio::espacios($request->input('apellido_paterno')),
+            'apellido_materno' => \App\Services\Anfeca\NombrePropio::espacios($request->input('apellido_materno')) ?: null,
         ]);
 
         $datos = $request->validate([
             'curp' => ['required', 'string', 'size:18', 'regex:/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]$/'],
             'rfc' => ['required', 'string', 'min:12', 'max:13'],
             'cedula_profesional' => ['nullable', 'string', 'max:20'],
-            'nombres' => ['required', 'string', 'max:150'],
-            'apellido_paterno' => ['required', 'string', 'max:60'],
-            'apellido_materno' => ['nullable', 'string', 'max:60'],
+            'nombres' => ['required', 'string', 'max:150', 'regex:'.\App\Services\Anfeca\NombrePropio::PATRON],
+            'apellido_paterno' => ['required', 'string', 'max:60', 'regex:'.\App\Services\Anfeca\NombrePropio::PATRON],
+            'apellido_materno' => ['nullable', 'string', 'max:60', 'regex:'.\App\Services\Anfeca\NombrePropio::PATRON],
             'genero' => ['required', 'string', Rule::in(['Femenino', 'Masculino'])],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
             'correo_electronico' => ['required', 'email', 'max:150'],
-        ] + $this->reglasDomicilio(), self::MENSAJES);
+        ] + $this->reglasDomicilio(), self::MENSAJES + [
+            'nombres.regex' => 'El nombre solo admite letras (con acentos y Ñ), espacios, guion y apóstrofo.',
+            'apellido_paterno.regex' => 'El primer apellido solo admite letras (con acentos y Ñ), espacios, guion y apóstrofo.',
+            'apellido_materno.regex' => 'El segundo apellido solo admite letras (con acentos y Ñ), espacios, guion y apóstrofo.',
+        ]);
+        // OBS-028: formato de nombre propio (María Fernanda, De la Cruz, Muñoz). Cada campo conserva su contenido.
+        foreach (['nombres', 'apellido_paterno', 'apellido_materno'] as $campo) {
+            if (filled($datos[$campo] ?? null)) {
+                $datos[$campo] = \App\Services\Anfeca\NombrePropio::normalizar($datos[$campo]);
+            }
+        }
 
         // Unicidad verificada contra PERSONA, USUARIO y COMUNICACION (el SQL oficial no la impone).
         $errores = [];

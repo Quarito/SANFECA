@@ -2,6 +2,7 @@
 <script setup>
 import { reactive } from 'vue';
 import { usarCodigoPostal } from '../composables/codigoPostal.js';
+import { normalizarNombrePropio } from '../utilidades/nombrePropio.js';
 
 const props = defineProps({
     datos: {
@@ -35,6 +36,14 @@ const campos = reactive({
 
 // Catálogo SEPOMEX: el código postal determina entidad, alcaldía/municipio y colonias posibles.
 const { colonias } = usarCodigoPostal(campos, () => document.getElementById('codigo_postal'), () => document.getElementById('colonia'));
+
+// OBS-028: nombre(s) y apellidos en formato de nombre propio al salir del campo (sin interferir al escribir).
+const NOMBRES = ['nombres', 'apellido_paterno', 'apellido_materno'];
+function alSalir(nombre) {
+    if (NOMBRES.includes(nombre) && !props.autenticado) {
+        campos[nombre] = normalizarNombrePropio(campos[nombre]);
+    }
+}
 
 const personales = [
     { name: 'curp', label: 'CURP', required: true, maxlength: 18 },
@@ -103,6 +112,7 @@ const comunicacion = [
                         :maxlength="campo.maxlength"
                         :required="campo.required || false"
                         autocomplete="off"
+                        @blur="alSalir(campo.name)"
                     >
 
                     </div>

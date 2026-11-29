@@ -23,6 +23,15 @@ const props = defineProps({
     numeroCertificadoInicial: {
         type: String,
         default: ''
+    },
+    // OBS-027: { certificaciones: [...], vigentes: [{ tramites, tipos_personal, ... }], borrador } del servidor.
+    convocatorias: {
+        type: Object,
+        default: () => ({})
+    },
+    tiposPersonalIds: {
+        type: Object,
+        default: () => ({})
     }
 });
 
@@ -62,9 +71,8 @@ onMounted(async () => {
     }
 });
 
-const certificaciones = [
-    'ANFECA'
-];
+// OBS-027: las opciones provienen de las convocatorias vigentes en PostgreSQL (nunca de una lista fija).
+const certificaciones = props.convocatorias.certificaciones ?? [];
 
 const certificacionBloqueada = computed(() => {
     return historialConsultado.value !== null;
@@ -83,7 +91,18 @@ const certificacionCoincide = computed(() => {
         formulario.certificacion === certificacionGuardada;
 });
 
-const tiposPersonal = props.tiposPersonalReales;
+// OBS-027: tipos de personal admitidos por alguna convocatoria vigente de la modalidad en curso (primera vez o
+// refrendo, según se haya validado un certificado). Un borrador conserva la lista completa; el servidor valida.
+const tiposPersonal = computed(() => {
+    const vigentes = props.convocatorias.vigentes ?? [];
+    if (props.convocatorias.borrador || vigentes.length === 0) {
+        return props.tiposPersonalReales;
+    }
+    const tramite = historialConsultado.value || numeroCertificadoAnterior.value.trim() ? 'refrendo' : 'inicial';
+    const admitidos = new Set(vigentes.filter((c) => c.tramites.includes(tramite)).flatMap((c) => c.tipos_personal));
+
+    return props.tiposPersonalReales.filter((t) => admitidos.has(props.tiposPersonalIds[t]));
+});
 
 const areasCertificacion = props.areasReales;
 

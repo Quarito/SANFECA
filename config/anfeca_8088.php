@@ -172,6 +172,23 @@ return [
         'CACECA' => 'Certificación académica CACECA',
     ],
 
+    // OBS-027. Certificaciones con reglas funcionales implementadas. Una convocatoria vigente de otra certificación
+    // (CACSLA, CACECA) no se habilita y se reporta en el diagnóstico.
+    'certificaciones_soportadas' => ['ANFECA'],
+
+    // OBS-027. Condiciones de aplicación que el modelo físico NO registra (no tiene columnas de modalidad ni de tipo de
+    // personal por convocatoria). Clave: CONVOCATORIA.CONV_ID_CONVOCATORIA. Es la asociación aprobada para las tres
+    // convocatorias ANFECA registradas en 8090, que antes estaba fija en el código (Catalogo::convocatoria, con el año
+    // 2027 escrito). La vigencia (conv_fecha_inicio_registro / conv_fecha_fin_registro), la habilitación
+    // (tipo_convocatoria.tico_estado) y la certificación registrada (conv_id_certificacion → certificacion) se leen
+    // SIEMPRE de PostgreSQL. «certificacion» aquí solo se usa si la base no la registra; si la registra distinta, la
+    // convocatoria se marca inconsistente. Una convocatoria nueva requiere su regla autorizada (decisión institucional).
+    'convocatorias_reglas' => [
+        1 => ['certificacion' => 'ANFECA', 'tramites' => ['inicial'], 'tipos_personal' => [1, 2]],
+        2 => ['certificacion' => 'ANFECA', 'tramites' => ['refrendo'], 'tipos_personal' => [1, 2]],
+        3 => ['certificacion' => 'ANFECA', 'tramites' => ['inicial'], 'tipos_personal' => [3, 4]],
+    ],
+
     // ROL / PRIVILEGIO / ROL_PRIVILEGIO
     'roles' => [
         'solicitante' => ['solicitar_certificacion'],

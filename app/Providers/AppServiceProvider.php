@@ -18,6 +18,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // OBS-027: una sola lectura de convocatorias por petición.
+        $this->app->scoped(\App\Services\Anfeca\Convocatorias::class);
         //
     }
 

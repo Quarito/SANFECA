@@ -113,3 +113,387 @@
         grid-template-columns: 1fr !important;
     }
 }
+
+/* ==================================================================================================================
+   OBS-026 · COMPACTACIÓN INTEGRAL (pantallas del solicitante al 100 % de zoom)
+   Medido en navegador con viewport efectivo 1366×657 (1366×768 menos la interfaz del navegador). Se reducen alturas
+   de encabezado, barra de usuario, menú lateral, encabezado de proceso, separaciones, botones y pie. Sin zoom, sin
+   scale, sin ocultar campos ni mensajes y sin overflow:hidden: si el contenido real es mayor (mensajes de error,
+   texto ampliado, pantallas pequeñas) se conserva el desplazamiento natural.
+   ================================================================================================================== */
+@media screen and (min-width: 1024px) {
+    /* Barra de usuario */
+    .barra-usuario-certificacion {
+        min-height: 0 !important;
+        padding: 2px 16px !important;
+        margin: 0 !important;
+    }
+
+    .barra-usuario-certificacion .boton-cerrar-sesion {
+        padding: 5px 12px !important;
+    }
+
+    /* Estructura: menú lateral + contenido */
+    .cert-layout {
+        min-height: 0 !important;
+    }
+
+    .cert-layout .cert-sidebar {
+        padding: 10px 10px !important;
+    }
+
+    .cert-layout .cert-sidebar-title {
+        margin-bottom: 8px !important;
+        padding: 0 6px 6px !important;
+        font-size: 13.5px !important;
+        line-height: 1.3 !important;
+    }
+
+    .cert-layout .cert-sidebar nav {
+        gap: 5px !important;
+    }
+
+    .cert-layout .cert-sidebar-item {
+        min-height: 40px !important;
+        padding: 4px 9px !important;
+        gap: 9px !important;
+    }
+
+    .cert-layout .cert-step-number {
+        width: 24px !important;
+        height: 24px !important;
+        min-width: 24px !important;
+    }
+
+    .cert-layout .cert-step-text {
+        gap: 1px !important;
+    }
+
+    .cert-layout .cert-step-text strong,
+    .cert-layout .cert-step-text small {
+        line-height: 1.25 !important;
+    }
+
+    .cert-layout .cert-main {
+        padding: 8px 20px 8px !important;
+    }
+
+    /* Encabezado de cada etapa */
+    .encabezado-proceso {
+        margin: 0 auto 6px !important;
+    }
+
+    .encabezado-proceso__titulo {
+        padding: 5px 14px !important;
+    }
+
+    .encabezado-proceso h1,
+    .encabezado-proceso h2 {
+        font-size: 17px !important;
+        line-height: 1.25 !important;
+    }
+
+    .encabezado-proceso__descripcion {
+        margin: 4px auto 0 !important;
+        font-size: 13px !important;
+        line-height: 1.3 !important;
+    }
+
+    .encabezado-proceso__descripcion::after {
+        margin-top: 4px !important;
+    }
+
+    /* Navegación: Anterior / Siguiente / Guardar / Autorizar / Finalizar */
+    .cert-main .botones,
+    .contenido .botones {
+        padding-top: 10px !important;
+        margin-top: auto !important;
+    }
+
+    /* Avisos y mensajes: menos aire, mismo contenido */
+    .mensaje-exito,
+    .mensaje-error,
+    .anfeca-aviso {
+        margin-top: 4px !important;
+        margin-bottom: 6px !important;
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+    }
+
+    /* Pie de página institucional en una franja */
+    .pie-pagina {
+        min-height: 0 !important;
+        padding: 6px 22px !important;
+        font-size: 11px !important;
+        line-height: 1.3 !important;
+    }
+}
+
+/* OBS-026 · Formación académica: tarjetas, campos y documentos compactos (el contenido y las ayudas se conservan). */
+@media screen and (min-width: 1024px) {
+    #vue-formacion-academica .seccion {
+        padding: 8px 14px !important;
+    }
+
+    #vue-formacion-academica .seccion h2 {
+        margin: 0 0 6px !important;
+        padding-bottom: 4px !important;
+        font-size: 15px !important;
+        line-height: 1.25 !important;
+    }
+
+    #vue-formacion-academica .columnas {
+        gap: 14px !important;
+    }
+
+    #vue-formacion-academica .campo,
+    #vue-formacion-academica .ug-campo {
+        margin-top: 0 !important;
+        margin-bottom: 5px !important;
+    }
+
+    #vue-formacion-academica label {
+        margin-bottom: 2px !important;
+        line-height: 1.25 !important;
+    }
+
+    #vue-formacion-academica select,
+    #vue-formacion-academica input[type="text"] {
+        min-height: 30px !important;
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+    }
+
+    #vue-formacion-academica .fila-documento {
+        min-height: 0 !important;
+        padding-top: 3px !important;
+        padding-bottom: 3px !important;
+        margin: 0 !important;
+    }
+
+    #vue-formacion-academica .campo-documento {
+        margin-bottom: 2px !important;
+    }
+
+    #vue-formacion-academica .ayuda-documento {
+        margin-top: 0 !important;
+        margin-bottom: 2px !important;
+    }
+
+    #vue-formacion-academica .accion-documento {
+        padding: 4px 12px !important;
+    }
+
+    #vue-formacion-academica .ug-declaracion,
+    #vue-formacion-academica .aviso-catalogo-posgrados,
+    #vue-formacion-academica .ug-solo-licenciatura {
+        margin-top: 4px !important;
+        margin-bottom: 4px !important;
+        padding-top: 5px !important;
+        padding-bottom: 5px !important;
+    }
+}
+
+/* OBS-026 · Especificidad suficiente frente a los estilos con alcance de los componentes Vue. */
+@media screen and (min-width: 1024px) {
+    .cert-main .encabezado-proceso.encabezado-proceso {
+        margin-bottom: 6px !important;
+    }
+
+    .cert-main .encabezado-proceso .encabezado-proceso__titulo {
+        padding: 5px 14px !important;
+    }
+
+    .cert-main .encabezado-proceso .encabezado-proceso__descripcion {
+        margin-top: 4px !important;
+        font-size: 13px !important;
+    }
+
+    #vue-formacion-academica .columnas.columnas-formacion {
+        padding-top: 2px !important;
+    }
+
+    #vue-formacion-academica .ug-espacio-alineacion {
+        height: 8px !important;
+        min-height: 0 !important;
+    }
+
+    #vue-formacion-academica .ug-catalogo,
+    #vue-formacion-academica .fila-titulos-origen {
+        margin-bottom: 4px !important;
+    }
+
+    #vue-formacion-academica .selector-buscable .selector-disparador {
+        min-height: 32px !important;
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+    }
+
+    /* Título y cédula lado a lado dentro de cada tarjeta (cada uno conserva su ayuda y su acción). */
+    #vue-formacion-academica .documentos-vue.documentos-anfeca {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 12px;
+        margin-top: 4px !important;
+    }
+
+    #vue-formacion-academica .campo.campo-documento {
+        padding: 3px 0 !important;
+        border-bottom: 0 !important;
+    }
+
+    #vue-formacion-academica .campo-documento .fila-documento {
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+    }
+
+    #vue-formacion-academica .campo-documento .icono-documento {
+        font-size: 18px !important;
+    }
+
+    #vue-formacion-academica .campo-documento .nombre-documento {
+        font-size: 12.5px !important;
+        line-height: 1.2 !important;
+        min-width: 0 !important;
+    }
+
+    #vue-formacion-academica .procedencia {
+        margin-top: 6px !important;
+    }
+}
+
+/* OBS-026 · Ajuste fino: encabezado institucional, barra de usuario, campo de título y franjas de autorización. */
+@media screen and (min-width: 1024px) {
+    .pagina-anfeca > .encabezado {
+        min-height: 46px !important;
+    }
+
+    .pagina-anfeca > .encabezado .logos img {
+        max-height: 42px !important;
+    }
+
+    .barra-usuario-certificacion {
+        padding-top: 1px !important;
+        padding-bottom: 1px !important;
+    }
+
+    .barra-usuario-certificacion .boton-cerrar-sesion {
+        padding: 4px 12px !important;
+    }
+
+    #vue-formacion-academica .selector-buscable .selector-disparador,
+    #vue-formacion-academica input.ug-manual {
+        min-height: 32px !important;
+        height: auto !important;
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+    }
+
+    .cert-main .encabezado-proceso .encabezado-proceso__descripcion::after {
+        margin-top: 3px !important;
+    }
+
+    .cert-main .mensaje-autorizado,
+    .cert-main .seccion-autorizacion,
+    .cert-main .franja-autorizacion {
+        margin-top: 6px !important;
+        margin-bottom: 0 !important;
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+    }
+}
+
+@media screen and (min-width: 1024px) {
+    .cert-main .anfeca-autorizacion-confirmada {
+        margin-top: 6px !important;
+        margin-bottom: 4px !important;
+        padding-top: 5px !important;
+        padding-bottom: 5px !important;
+    }
+}
+
+/* OBS-026 · Mis datos y Panel (misma estructura, barra de usuario con otra clase). */
+@media screen and (min-width: 1024px) {
+    .pagina-anfeca .encabezado {
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+        min-height: 46px !important;
+    }
+
+    .pagina-anfeca .encabezado h1 {
+        font-size: 16px !important;
+        line-height: 1.08 !important;
+    }
+
+    .pagina-anfeca .encabezado .logos img {
+        max-height: 42px !important;
+    }
+
+    .barra-usuario.barra-usuario-acciones {
+        min-height: 0 !important;
+        padding-top: 1px !important;
+        padding-bottom: 1px !important;
+    }
+
+    .barra-usuario.barra-usuario-acciones .boton-cerrar-sesion,
+    .barra-usuario.barra-usuario-acciones button {
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+    }
+
+    .cert-main .panel-contenedor {
+        margin-bottom: 4px !important;
+    }
+
+    .cert-main .seccion-autorizacion {
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+    }
+}
+
+@media screen and (min-width: 1024px) {
+    body .pagina-anfeca > header.encabezado {
+        min-height: 46px !important;
+        height: auto !important;
+    }
+
+    body .barra-usuario.barra-usuario-acciones {
+        min-height: 0 !important;
+    }
+}
+
+@media screen and (min-width: 1024px) {
+    .cert-main .panel-contenedor {
+        margin-bottom: 0 !important;
+    }
+
+    .cert-main .seccion-autorizacion {
+        margin-top: 4px !important;
+    }
+}
+
+/* OBS-026 · Modificación del domicilio: los campos del domicilio en dos columnas dentro de su tarjeta. */
+@media screen and (min-width: 1024px) {
+    .panel-etapas-editando .tarjeta-etapa[data-grupo="Domicilio"] {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 10px;
+        align-content: start;
+    }
+
+    .panel-etapas-editando .tarjeta-etapa[data-grupo="Domicilio"] > h3 {
+        grid-column: 1 / -1;
+    }
+
+    .panel-etapas-editando .campo-actualizacion input,
+    .panel-etapas-editando .campo-actualizacion select {
+        min-height: 30px !important;
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+    }
+
+    .panel-etapas .tarjeta-etapa > h3 {
+        margin-top: 0 !important;
+        margin-bottom: 6px !important;
+    }
+}

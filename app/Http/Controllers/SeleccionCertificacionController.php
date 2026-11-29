@@ -25,6 +25,15 @@ class SeleccionCertificacionController extends Controller
 
     private const MENSAJE_AREA_SIN_EQUIVALENCIA = 'El área registrada en su certificado histórico no tiene equivalencia en el catálogo de áreas de certificación. Solicite a Coordinación su revisión.';
 
+    /** @return list<string> */
+    private function certificacionesPermitidas(Request $request): array
+    {
+        $disponibles = app(\App\Services\Anfeca\Convocatorias::class)->certificacionesDisponibles();
+        $borrador = $this->activa->borrador($request->user());
+
+        return array_values(array_unique(array_merge($disponibles, $borrador ? [(string) $borrador->certificacion] : [])));
+    }
+
     public function create(Request $request)
     {
         $cuenta = $request->user();
@@ -39,11 +48,20 @@ class SeleccionCertificacionController extends Controller
         $resultado = $this->refrendo->consultar($cuenta->id, $seleccion?->certificacion);
         $resultado['certificacion_consultada'] = $seleccion?->certificacion;
 
+        // OBS-027: certificaciones y convocatorias disponibles según PostgreSQL y la fecha del servidor.
+        $convocatorias = app(\App\Services\Anfeca\Convocatorias::class)->estadoPantalla();
+        if ($solicitud) {
+            // Un borrador conserva su certificación aunque la convocatoria haya cerrado (no se reasigna).
+            $convocatorias['borrador'] = true;
+            $convocatorias['certificaciones'] = array_values(array_unique(array_merge($convocatorias['certificaciones'], [$solicitud->certificacion])));
+        }
+        $tipos = DB::table('tipo_personal_academico')->where('tipa_estado', true)->orderBy('tipa_id_tipo_personal_academico')
+            ->get(['tipa_id_tipo_personal_academico as id', 'tipa_descripcion as descripcion']);
+
         return view('registro.certificacion', [
-            'tiposPersonalReales' => DB::table('tipo_personal_academico')
-                ->where('tipa_estado', true)
-                ->orderBy('tipa_id_tipo_personal_academico')
-                ->pluck('tipa_descripcion')->values(),
+            'convocatorias' => $convocatorias,
+            'tiposPersonalIds' => $tipos->pluck('id', 'descripcion'),
+            'tiposPersonalReales' => $tipos->pluck('descripcion')->values(),
             'areasReales' => DB::table('area_certificacion')
                 ->orderBy('area_id_area_certificacion')
                 ->pluck('area_descripcion')->values(),
@@ -65,7 +83,7 @@ class SeleccionCertificacionController extends Controller
 
         $mensajeNoDisponible = 'No fue posible verificar un certificado con los datos proporcionados.';
         $certificado = null;
-        foreach (array_keys((array) config('anfeca_8088.certificaciones')) as $certificacion) {
+        foreach ((array) config('anfeca_8088.certificaciones_soportadas') as $certificacion) {
             $certificado = $this->refrendo->validarCertificadoAnterior($cuenta->id, $certificacion, $datos['numero_certificado']);
             if ($certificado) {
                 break;
@@ -96,10 +114,15 @@ class SeleccionCertificacionController extends Controller
     {
         $request->session()->forget('certificado_anterior_validado');
         $datos = $request->validate([
-            'certificacion' => ['required', Rule::in(['ANFECA'])],
+            // OBS-027: solo certificaciones con convocatoria vigente (o la del borrador en curso); la convocatoria exacta
+            // se determina después en el servidor, dentro de la transacción.
+            'certificacion' => ['required', Rule::in($this->certificacionesPermitidas($request))],
             'tipo_personal' => ['required', 'string', 'max:150', Rule::exists('tipo_personal_academico', 'tipa_descripcion')->where('tipa_estado', true)],
             'area_certificacion' => ['required', 'string', 'max:200', Rule::exists('area_certificacion', 'area_descripcion')],
             'numero_certificado_anterior' => ['nullable', 'string', 'regex:/^[0-9]{1,7}$/'],
+        ], [
+            'certificacion.required' => \App\Services\Anfeca\Convocatorias::SIN_CONVOCATORIA,
+            'certificacion.in' => \App\Services\Anfeca\Convocatorias::SIN_CONVOCATORIA,
         ]);
         $cuenta = $request->user();
         $persona = (int) $cuenta->usua_id_persona;

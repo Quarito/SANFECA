@@ -171,11 +171,12 @@ function cancelar() {
     name="correo_electronico"
     :value="datos.correo_electronico ?? ''"
 >
-            <div class="panel-etapas">
+            <div class="panel-etapas" :class="{ 'panel-etapas-editando': editando }">
                 <section
                     v-for="grupo in grupos"
                     :key="grupo.titulo"
                     class="tarjeta-etapa"
+                    :data-grupo="grupo.titulo"
                 >
                     <h3>{{ grupo.titulo }}</h3>
 

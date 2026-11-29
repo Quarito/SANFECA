@@ -44,6 +44,9 @@ if (contenedorCertificacion) {
 
     createApp(SeleccionCertificacion, {
     tiposPersonalReales: JSON.parse(contenedorCertificacion.dataset.tiposPersonal || '[]'),
+    // OBS-027: certificaciones y convocatorias vigentes determinadas por el servidor desde PostgreSQL.
+    convocatorias: JSON.parse(contenedorCertificacion.dataset.convocatorias || '{}'),
+    tiposPersonalIds: JSON.parse(contenedorCertificacion.dataset.tiposPersonalIds || '{}'),
     areasReales: JSON.parse(contenedorCertificacion.dataset.areasCertificacion || '[]'),
     seleccion,
     antecedentes,

@@ -107,6 +107,13 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         return $resultado;
     }
 
+    private function dentroDePlazo(int $solicitud): bool
+    {
+        $convocatoria = DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->value('soli_id_convocatoria');
+
+        return app(\App\Services\Anfeca\Convocatorias::class)->registroAbierto($convocatoria !== null ? (int) $convocatoria : null);
+    }
+
     public function index(Request $request)
     {
         $solicitud = $this->obtenerSolicitud($request);
@@ -132,6 +139,12 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         }
 
         $requisitos = $this->requisitos($solicitud);
+
+        // OBS-027: un borrador cuya convocatoria cerró se conserva, pero no puede enviarse fuera del plazo.
+        if ($solicitud->estado === 'borrador' && !$this->dentroDePlazo($solicitud->id)) {
+            session()->now('error', \App\Services\Anfeca\Convocatorias::ENVIO_FUERA_DE_PLAZO);
+            $requisitos['convocatoria_vigente'] = false;
+        }
 
         return view('registro.completado', [
             'solicitud' => $solicitud,
@@ -181,6 +194,13 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
 
             if (!$actual || $actual->estado !== 'borrador') {
                 return false;
+            }
+
+            // OBS-027: la convocatoria de la solicitud debe seguir en periodo de registro al momento del envío.
+            if (!$this->dentroDePlazo($actual->id)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'solicitud' => \App\Services\Anfeca\Convocatorias::ENVIO_FUERA_DE_PLAZO,
+                ]);
             }
 
             if (in_array(false, $this->requisitos($actual), true)) {

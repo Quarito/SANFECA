@@ -29,7 +29,7 @@
           href="{{ asset('css/anfeca-layout-compacto-v3.css') }}?v=3">
 
     <link rel="stylesheet"
-          href="{{ asset('css/anfeca-compacto-v4.css') }}?v=4">
+          href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
     <link rel="stylesheet"
           href="{{ asset('css/anfeca-aceptacion-botones.css') }}?v=1">
 </head>

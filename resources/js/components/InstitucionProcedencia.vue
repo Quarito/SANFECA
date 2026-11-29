@@ -67,17 +67,20 @@ watch(() => numero.value.trim(), (afiliacion, _, limpiar) => {
     });
 }, { immediate: true });
 
-const campos = [
-    ['nombre', 'Institución'],
+// OBS-025: fila principal en tres columnas (afiliación · institución · zona) y fila complementaria dinámica.
+const complementarios = [
     ['escuela_facultad', 'Escuela o facultad'],
     ['campus', 'Campus'],
     ['sede', 'Sede'],
-    ['zona_anfeca', 'Zona ANFECA'],
 ];
-// Ficha dinámica: solo los atributos con información (no se reservan espacios ni se inventan valores).
+const texto = (clave) => String(institucion.value?.[clave] ?? '').trim();
+const nombreInstitucion = computed(() => texto('nombre'));
+const zona = computed(() => texto('zona_anfeca'));
+// Número de zona destacado; el texto completo del catálogo se conserva como descripción.
+const numeroZona = computed(() => zona.value.match(/\d+/)?.[0] ?? zona.value);
+// Solo los atributos con información: no se reservan espacios ni se muestran vacíos o NULL.
 const camposConValor = computed(() => (institucion.value
-    ? campos.filter(([clave]) => String(institucion.value[clave] ?? '').trim() !== '')
-        .map(([clave, etiqueta]) => [clave, etiqueta, String(institucion.value[clave]).trim()])
+    ? complementarios.filter(([clave]) => texto(clave) !== '').map(([clave, etiqueta]) => [clave, etiqueta, texto(clave)])
     : []));
 </script>
 
@@ -85,14 +88,15 @@ const camposConValor = computed(() => (institucion.value
     <section class="procedencia" aria-labelledby="titulo-procedencia">
         <h2 id="titulo-procedencia">Institución de Procedencia</h2>
 
-        <div class="procedencia-grid">
-            <div class="procedencia-campo">
-                <label for="numero_afiliacion">Número de Afiliación</label>
+        <div class="procedencia-principal">
+            <div class="procedencia-col procedencia-col-afiliacion">
+                <label for="numero_afiliacion">Número de afiliación</label>
                 <input
                     id="numero_afiliacion"
                     v-model="numero"
                     name="numero_afiliacion"
                     type="text"
+                    inputmode="text"
                     maxlength="7"
                     autocomplete="off"
                     spellcheck="false"
@@ -101,31 +105,43 @@ const camposConValor = computed(() => (institucion.value
                     :aria-invalid="estado === 'invalida' ? 'true' : undefined"
                     :aria-describedby="bloqueada ? undefined : 'ayuda-afiliacion aviso-afiliacion'"
                 >
-                <p v-if="!bloqueada" id="ayuda-afiliacion" class="procedencia-ayuda">
-                    Escríbelo tal como aparece, incluidos los ceros iniciales.
+                <p v-if="!bloqueada && !nombreInstitucion" id="ayuda-afiliacion" class="procedencia-ayuda">
+                    Tal como aparece, con ceros iniciales.
+                </p>
+                <p id="aviso-afiliacion" class="procedencia-aviso"
+                    :class="{ 'procedencia-error': ['invalida', 'error'].includes(estado), 'procedencia-ok': estado === 'encontrada' }"
+                    role="status">
+                    <span v-if="estado === 'encontrada'" aria-hidden="true">✓ </span>{{ aviso }}
                 </p>
             </div>
-                <dl v-if="camposConValor.length" class="procedencia-ficha">
-            <div v-for="[clave, etiqueta, valor] in camposConValor" :key="clave" class="procedencia-dato"
-                >
+
+            <div class="procedencia-col procedencia-col-institucion">
+                <span class="procedencia-etiqueta">Institución</span>
+                <span v-if="nombreInstitucion" class="procedencia-nombre">{{ nombreInstitucion }}</span>
+                <span v-else class="procedencia-vacio">Capture el número de afiliación</span>
+            </div>
+
+            <div class="procedencia-col procedencia-col-zona">
+                <span class="procedencia-etiqueta">Zona ANFECA</span>
+                <span v-if="zona" class="procedencia-zona" :title="zona">{{ numeroZona }}</span>
+                <span v-else class="procedencia-vacio">—</span>
+            </div>
+        </div>
+
+        <dl v-if="camposConValor.length" class="procedencia-ficha">
+            <div v-for="[clave, etiqueta, valor] in camposConValor" :key="clave" class="procedencia-dato">
                 <dt>{{ etiqueta }}:</dt>
                 <dd>{{ valor }}</dd>
             </div>
-            </dl>
-        </div>
-
-        <p id="aviso-afiliacion" class="procedencia-aviso"
-            :class="{ 'procedencia-error': ['invalida', 'error'].includes(estado) }" role="status">
-            {{ aviso }}
-        </p>
+        </dl>
     </section>
 </template>
 
 <style scoped>
-/* OBS-020: bloque compacto; captura (150–180 px) a la izquierda y ficha a la derecha; etiqueta y valor en la misma
-   línea; azul institucional; en pantallas angostas se apilan. La lógica de consulta no cambia. */
+/* OBS-025: contenedor horizontal de ancho completo y altura compacta; azul institucional suave, borde ligero, sin
+   sombras ni degradados. Columnas ~25 % · 60 % · 15 % con separadores verticales discretos; apilado en móvil. */
 .procedencia {
-    margin-top: 12px;
+    margin-top: 10px;
     padding: 8px 12px;
     border: 1px solid #b8cde3;
     border-radius: 8px;
@@ -140,29 +156,43 @@ const camposConValor = computed(() => (institucion.value
     font-weight: 700;
 }
 
-.procedencia-grid {
+.procedencia-principal {
     display: grid;
-    grid-template-columns: minmax(150px, 180px) minmax(0, 1fr);
-    gap: 6px 18px;
-    align-items: start;
+    grid-template-columns: minmax(170px, 25fr) minmax(0, 60fr) minmax(90px, 15fr);
+    align-items: stretch;
 }
 
-.procedencia-campo {
+.procedencia-col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
     min-width: 0;
-    margin: 0;
+    padding: 0 14px;
 }
 
-.procedencia-campo label {
-    display: block;
-    margin: 0 0 3px;
+.procedencia-col:first-child {
+    padding-left: 0;
+}
+
+.procedencia-col + .procedencia-col {
+    border-left: 1px solid #c3d6ea;
+}
+
+.procedencia-col-zona {
+    align-items: center;
+    text-align: center;
+}
+
+.procedencia label,
+.procedencia-etiqueta {
     color: #163b61;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
 }
 
-.procedencia-campo input {
+.procedencia input {
     width: 100%;
-    max-width: 180px;
+    max-width: 170px;
     box-sizing: border-box;
     border: 1px solid #6c92b7;
     border-radius: 5px;
@@ -173,35 +203,53 @@ const camposConValor = computed(() => (institucion.value
     letter-spacing: 0.5px;
 }
 
-.procedencia-campo input:focus-visible {
+.procedencia input:focus-visible {
     outline: 2px solid #215d95;
     outline-offset: 2px;
 }
 
-.procedencia-campo input[aria-invalid="true"] {
+.procedencia input[aria-invalid="true"] {
     border-color: #a52535;
+}
+
+.procedencia-nombre {
+    color: #0f3358;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.procedencia-zona {
+    color: #0f3358;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.procedencia-vacio {
+    color: #6a8299;
+    font-size: 12.5px;
 }
 
 .procedencia-ficha {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 0;
-    padding-top: 2px;
+    flex-wrap: wrap;
+    gap: 2px 22px;
+    margin: 7px 0 0;
+    padding-top: 6px;
+    border-top: 1px solid #c3d6ea;
 }
 
 .procedencia-dato {
     display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
+    gap: 5px;
     align-items: baseline;
     min-width: 0;
     font-size: 13px;
-    line-height: 1.35;
 }
 
 .procedencia-dato dt {
-    flex: 0 0 auto;
     margin: 0;
     color: #163b61;
     font-weight: 700;
@@ -209,8 +257,6 @@ const camposConValor = computed(() => (institucion.value
 }
 
 .procedencia-dato dd {
-    flex: 1 1 auto;
-    min-width: 0;
     margin: 0;
     color: #1d4f7f;
     overflow-wrap: anywhere;
@@ -218,7 +264,7 @@ const camposConValor = computed(() => (institucion.value
 
 .procedencia-ayuda,
 .procedencia-aviso {
-    margin: 4px 0 0;
+    margin: 0;
     font-size: 11.5px;
     line-height: 1.3;
 }
@@ -227,17 +273,28 @@ const camposConValor = computed(() => (institucion.value
     display: none;
 }
 
+.procedencia-ok {
+    color: #1f6b3a;
+}
+
 .procedencia-error {
     color: #922335;
 }
 
-@media (max-width: 640px) {
-    .procedencia-grid {
-        grid-template-columns: minmax(0, 1fr);
+@media (max-width: 720px) {
+    .procedencia-principal {
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 8px;
     }
 
-    .procedencia-dato {
-        flex-wrap: wrap;
+    .procedencia-col-afiliacion {
+        grid-column: 1 / -1;
+        padding: 0;
+    }
+
+    .procedencia-col-institucion {
+        padding-left: 0;
+        border-left: 0 !important;
     }
 }
 </style>

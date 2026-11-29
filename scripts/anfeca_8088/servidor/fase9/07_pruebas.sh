@@ -72,7 +72,10 @@ if [[ "$PARTE" == *B* ]]; then
     "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PRUEBAS/scripts/anfeca_8088/pruebas/estudios_sinteticos.sql" || alto "No se cargaron los programas sintéticos."
     # Convocatorias como en 8090: ANFECA usa las convocatorias 1, 2 y 3 con CONV_ANIO 2027 (Catalogo::convocatoria). Solo base de prueba.
     "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q \
-        -c "UPDATE convocatoria SET conv_anio = ${ANIO_CONVOCATORIA:-2027} WHERE conv_id_convocatoria IN (1, 2, 3) AND conv_anio IS NULL" || alto "No se fijó el año de las convocatorias de prueba."
+        -c "UPDATE convocatoria SET conv_anio = ${ANIO_CONVOCATORIA:-2027} WHERE conv_id_convocatoria IN (1, 2, 3) AND conv_anio IS NULL" \
+        -c "UPDATE convocatoria SET conv_fecha_inicio_registro = (now() at time zone 'America/Mexico_City')::date - 30, conv_fecha_fin_registro = (now() at time zone 'America/Mexico_City')::date + 60 WHERE conv_id_convocatoria IN (1, 2, 3)" \
+        || alto "No se fijaron el año y el periodo de registro de las convocatorias de prueba."
+    # OBS-027: el periodo de registro de las convocatorias FICTICIAS cubre la fecha de la prueba (solo base de prueba).
     CRED="$SALIDA/credenciales_ficticias.txt"; install -m 600 /dev/null "$CRED"
     for c in "coord.nacional@example.test coordinador_nacional - FICN800101HDFCRD01" "coord.zona7@example.test coordinador_zona 7 FICZ800101HDFCRD07" \
              "coord.zona6@example.test coordinador_zona 6 FICZ800101HDFCRD06"; do

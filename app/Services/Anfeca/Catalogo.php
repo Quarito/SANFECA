@@ -243,40 +243,19 @@ final class Catalogo
         return count($numeros) === 2 && $compuestos === [] ? $numeros[0].'.'.$numeros[1] : null;
     }
 
-    private const ANIO_CONVOCATORIA_8090 = 2027;
-
-    /** Proyección compartida para consultas con los alias c (convocatoria) y tc (tipo). */
+    /**
+     * OBS-027: la certificación de cada convocatoria se determina en PostgreSQL (Convocatorias::certificacionSql).
+     * Proyección compartida para consultas con los alias c (convocatoria) y tc (tipo).
+     */
     public static function certificacionConvocatoriaSql(): string
     {
-        return "CASE WHEN c.conv_anio = ".self::ANIO_CONVOCATORIA_8090."
-            AND c.conv_id_convocatoria IN (1, 2, 3) THEN 'ANFECA' ELSE tc.tico_siglas END";
+        return app(Convocatorias::class)->certificacionSql();
     }
 
-    /** Asociación temporal aprobada para las tres convocatorias registradas de ANFECA 2027. */
+    /** OBS-027: convocatoria vigente y aplicable a un trámite NUEVO, determinada en el servidor. */
     public static function convocatoria(string $certificacion, int $tipoPersonal = 0, bool $refrendo = false): int
     {
-        if ($certificacion !== 'ANFECA') {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'certificacion' => 'En esta convocatoria solo aplica ANFECA.'
-            ]);
-        }
-
-        $id = match (true) {
-            in_array($tipoPersonal, [1, 2], true) => $refrendo ? 2 : 1,
-            in_array($tipoPersonal, [3, 4], true) && !$refrendo => 3,
-            default => null,
-        };
-
-        if (!$id || !DB::table('convocatoria')
-            ->where('conv_id_convocatoria', $id)
-            ->where('conv_anio', self::ANIO_CONVOCATORIA_8090)
-            ->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'tipo_personal' => 'No existe una convocatoria aplicable al trámite seleccionado.'
-            ]);
-        }
-
-        return $id;
+        return app(Convocatorias::class)->aplicable($certificacion, $tipoPersonal, $refrendo);
     }
 
     /** Siglas (BO, RF, FA, DP, CA, EN) → [id de C_ESTADO_SOLICITUD, descripción]. */

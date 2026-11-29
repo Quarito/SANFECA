@@ -73,10 +73,14 @@ fijar SESSION_LIFETIME 120; limpiar
 { "$PHP" "$DIR/prueba_articulo_subindice.php" "$COPIA" && python3 "$DIR/prueba_obs_017_024.py"; } > "$SALIDA/08_obs_017_024.txt" 2>&1
 grep -h "^Resultado" "$SALIDA/08_obs_017_024.txt" | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print "Resultado: "ok"/"t" verificaciones aprobadas."}'
 
+echo "== 9. OBS-027 (convocatorias desde PostgreSQL) y OBS-028 (nombres propios)"
+fijar SESSION_LIFETIME 120; limpiar
+{ python3 "$DIR/prueba_obs_027_028.py"; } > "$SALIDA/09_obs_027_028.txt" 2>&1; tail -1 "$SALIDA/09_obs_027_028.txt"
+
 echo "== Totales"
 # Un grupo que termina sin «Resultado» (excepción, interrupción) cuenta como una verificación FALLIDA.
-for f in "$SALIDA"/0[1-8]_*.txt; do
+for f in "$SALIDA"/0[1-9]_*.txt; do
     grep -q "^Resultado" "$f" || { echo "Resultado: 0/1 verificaciones aprobadas. (sin resultado)" >> "$f"; echo "FALLIDA  $(basename "$f") terminó sin resultado" >> "$f"; }
 done
-grep -h "^Resultado" "$SALIDA"/0[1-8]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
-grep -h "^FALLIDA" "$SALIDA"/0[1-8]_*.txt || true
+grep -h "^Resultado" "$SALIDA"/0[1-9]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
+grep -h "^FALLIDA" "$SALIDA"/0[1-9]_*.txt || true
