@@ -65,3 +65,17 @@ Siglas de la evidencia:
 5. **Asignación documento–inciso** (Constancia 3 frente a Documento probatorio 4): confirmación de la CNCA.
 6. **Manual del solicitante.** Corresponde a la versión `d45c046`: no muestra el botón Registrarse ni el área bloqueada. El flujo es el mismo.
 7. **Pruebas en el servidor real** (8090 actualizado, servidor de pruebas y producción): las ejecuta el responsable institucional.
+
+## V2 · OBS-025 a OBS-028 (sobre `3480c68`)
+
+| Requisito | Estado | Evidencia |
+|---|---|---|
+| OBS-025 institución en tres columnas, segunda fila dinámica, sin vacíos/NULL | Cumplido | 8 casos con capturas antes/después (`docs/evidencias`) |
+| OBS-026 compactación sin zoom, escala, campos ocultos, `overflow: hidden` ni fuentes menores | Cumplido con 3 excepciones documentadas a 1366 × 768 | `MATRIZ_VISUAL_OBS_026.md` y `.xlsx` |
+| OBS-027 disponibilidad desde `convocatoria` (sin listas fijas), fecha del servidor, revalidación en transacción, sin folio al bloquear | Cumplido | 30 + 9 pruebas; `MATRIZ_CONVOCATORIAS_OBS_027.md` |
+| OBS-027 solicitudes enviadas y acuses conservados; borrador tras el cierre conservado y envío bloqueado | Cumplido (regla pendiente de ratificación) | Pruebas 18–20 |
+| OBS-028 nombres propios en Vue y Laravel, sin alterar histórico ni personas existentes | Cumplido | 8 pruebas + coincidencia con histórico |
+| Sin cambios de estructura, migraciones, catálogos, convocatorias reales, histórico, `.env` o APP_KEY | Cumplido | Parche de archivos; ensayo en réplica |
+| Parche incremental con huellas, respaldo, reversión automática | Cumplido | Ensayo: falla simulada → reversión; aplicación; reversión; reaplicación |
+| Batería integral con el código final | Ver `RESULTADOS_V2.md` | `docs/resultados/` |
+| Fechas reales de convocatorias de 8090 | **Pendiente institucional** | `diagnostico_convocatorias.sql` |
