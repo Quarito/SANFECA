@@ -116,7 +116,7 @@ echo "   esquema físico (37 tablas) → código $r"; [ "$r" = 0 ] || ok=0
         try { echo "   documento [".Catalogo::documento($c)."] ".config("anfeca_8088.documentos.$c").PHP_EOL; } catch (Throwable $e) { echo "   SIN documento: ".config("anfeca_8088.documentos.$c").PHP_EOL; $f = 1; } }
     try { echo "   estado inicial [".Catalogo::estadoDocumento("CARGADO")."] Entregado".PHP_EOL; } catch (Throwable $e) { echo "   SIN estado Entregado".PHP_EOL; $f = 1; }
     $h = Illuminate\Support\Facades\DB::table("historico_certificado")->selectRaw("hice_tipo, count(*) n")->groupBy("hice_tipo")->pluck("n", "hice_tipo");
-    foreach ($h as $t => $n) echo "   histórico hice_tipo «$t»: $n".PHP_EOL;
+    foreach ($h as $t => $n) echo "   histórico hice_tipo «{$t}»: {$n}".PHP_EOL;
     exit($f);') || ok=0
 [ "$ok" = 1 ] || revertir
 echo; echo "Parche OBS-017 a OBS-024 aplicado. Respaldo y reversión: $R"
