@@ -138,7 +138,8 @@ def principal():
            f'{est1} {a.headers.get("Location")}')
 
     c3 = Cliente()
-    persona3, sol3 = preparar(c3, 'e3' + sufijo, 'Disciplinas vinculadas al ámbito económico-administrativo')
+    # Descripción exacta del catálogo (la selección valida contra AREA_CERTIFICACION, OBS-003).
+    persona3, sol3 = preparar(c3, 'e3' + sufijo, uno('select area_descripcion from area_certificacion where area_id_area_certificacion = 5'))
     r = c3.post('/registro/formacion-academica', {
         'nivel_origen': 'Licenciatura', 'clave_licenciatura_catalogo': ep('Licenciatura Ficticia en Economía Aplicada', 'Licenciatura'),
         'cuenta_con_posgrado': '0', 'institucion_afiliada_id': inst,

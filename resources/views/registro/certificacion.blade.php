@@ -80,6 +80,13 @@
             </div>
         @endif
 
+        {{-- Los rechazos con redirect()->with('error') también deben verse (OBS-019 conserva los errores). --}}
+        @if(session('error'))
+            <div class="mensaje-error" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
         <form method="POST"
               action="{{ route('registro.certificacion.guardar') }}"
               class="formulario"
