@@ -146,7 +146,7 @@ def actualizar_y_exportar(docx, pdf):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         ctx = None
-        for _ in range(60):
+        for _ in range(240):
             try:
                 local = uno.getComponentContext()
                 res = local.ServiceManager.createInstanceWithContext('com.sun.star.bridge.UnoUrlResolver', local)
