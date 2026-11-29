@@ -77,3 +77,18 @@ Las capturas se generaron en el laboratorio a 1366 y 390 px, con datos ficticios
 - Ejecutar `diagnostico_articulo_subindice.sql` y confirmar la grafía real de `articulo_subindice`. El parche reconoce grafías distintas. Si un inciso no aparece, la pantalla lo informa y no se guarda el supuesto incompleto.
 - Confirmar en la CNCA la asignación documento-inciso descrita en `OBS_017_024_PARCHE_SOLICITANTE.md`.
 - Confirmar el funcionamiento con PHP-FPM 8.4.27 en el paso 6 del instalador.
+
+## Entrega final (ANFECA_ENTREGA_FINAL.tar.gz)
+
+Ensayos con el paquete único (laboratorio; las salidas completas están en `docs/resultados/` dentro del TAR):
+
+- **Modalidad 1:** sobre la réplica de 8090 revertida al estado de Work más la corrección local, `01_actualizar_8090.sh --ejecutar` aplicó con respaldo. `04_verificar.sh 8090` dio 0 fallas.
+- **Modalidad 2:** en orden, se ejecutaron:
+  - `02_exportar_referencia.sh` desde la base 8090 del laboratorio;
+  - `00_diagnostico.sh`, con 0 impedimentos;
+  - `03_instalar_nuevo.sh --ejecutar`: base, permisos, estructura 37/185/37/37/37/97, 21 catálogos con huellas idénticas, SEPOMEX completo, código del bundle, `.env` y APP_KEY propios;
+  - `06_historico.sh` exportar, importar, verificar y repetir la carga sin duplicar; también se comprobó que se detiene si el destino es 8090;
+  - `04_verificar.sh`, con 0 fallas;
+  - la batería OBS sobre la instalación nueva, 79/79;
+  - `05_revertir_instalacion.sh`, que conservó un volcado previo.
+- **No ensayado:** PHP-FPM, systemd, Apache y SELinux en un servidor nuevo, porque el laboratorio no los tiene. Tampoco PHP 8.4.27 ni SMTP institucional.
