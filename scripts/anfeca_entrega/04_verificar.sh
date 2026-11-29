@@ -2,7 +2,7 @@
 # =====================================================================================================================
 # ANFECA · VERIFICACIÓN POSTERIOR (SOLO LECTURA). Servidor nuevo: sudo CONF=<archivo> bash scripts/04_verificar.sh
 #                                                8090:           sudo bash scripts/04_verificar.sh 8090
-# Servicios, HTTP, conexión PostgreSQL con el rol de Laravel, estructura (37 tablas), catálogos, histórico, permisos de
+# Servicios, HTTP, conexión PostgreSQL con el rol de Laravel, estructura (38 tablas), catálogos, histórico, permisos de
 # almacenamiento, compilados Vite, generación de PDF (acuse) y rutas del solicitante. Código 0 = todo correcto.
 # =====================================================================================================================
 set -uo pipefail
@@ -47,7 +47,7 @@ e(config("app.env") === "production" && !config("app.debug"), "APP_ENV=productio
 e(strlen((string) config("app.key")) > 20, "APP_KEY propia");
 e(true, "sesión " . config("session.lifetime") . " min, cookie " . config("session.cookie") . ", correo " . config("mail.default"));
 $r = DB::selectOne("select current_user u, current_database() b, (select count(*) from pg_tables where schemaname=\x27public\x27) t");
-e($r->t == 37, "conexión como {$r->u} a {$r->b}: {$r->t} tablas");
+e($r->t == (int) (getenv("ANFECA_TABLAS_MODELO") ?: 38), "conexión como {$r->u} a {$r->b}: {$r->t} tablas (modelo vigente: 38)");
 $n = fn ($t) => DB::table($t)->count();
 foreach (["area_certificacion","tipo_personal_academico","convocatoria","articulo_subindice","documento","estado_documento","institucion","estudio_profesional","entidad_federativa","alcaldia_municipio","colonia"] as $t) { $c = $n($t); e($c > 0, "$t: $c"); }
 echo "   info  personas: " . $n("persona") . " · usuarios: " . $n("usuario") . " · solicitudes: " . $n("solicitud") . " (en una instalación nueva de producción deben ser 0)" . PHP_EOL;

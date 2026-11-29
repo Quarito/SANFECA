@@ -32,11 +32,17 @@ const props = defineProps({
     tiposPersonalIds: {
         type: Object,
         default: () => ({})
-    }
+    },
+    // H-023: public.organismo_accede_certificacion [{ id, siglas, organismo, activo }] y el de la persona.
+    organismos: { type: Array, default: () => [] },
+    organismoInicial: { type: [String, Number], default: '' }
 });
+const organismo = ref(props.organismoInicial === '' || props.organismoInicial === null ? '' : String(props.organismoInicial));
 
 const formulario = reactive({
-    certificacion: props.seleccion.certificacion ?? '',
+    // Con una sola certificación con convocatoria (independiente del organismo) se envía sin pedirla.
+    certificacion: props.seleccion.certificacion
+        ?? ((props.convocatorias.certificaciones ?? []).length === 1 ? props.convocatorias.certificaciones[0] : ''),
     tipo_personal: props.seleccion.tipo_personal ?? '',
     area_certificacion: props.seleccion.area_certificacion ?? ''
 });
@@ -93,15 +99,23 @@ const certificacionCoincide = computed(() => {
 
 // OBS-027: tipos de personal admitidos por alguna convocatoria vigente de la modalidad en curso (primera vez o
 // refrendo, según se haya validado un certificado). Un borrador conserva la lista completa; el servidor valida.
-const tiposPersonal = computed(() => {
+// H-024: se muestran TODOS los tipos activos de PostgreSQL; los que no admite ninguna convocatoria vigente de la
+// modalidad en curso quedan visibles pero inhabilitados. El servidor valida de forma definitiva.
+const tiposPersonal = computed(() => props.tiposPersonalReales);
+const tiposInhabilitados = computed(() => {
     const vigentes = props.convocatorias.vigentes ?? [];
     if (props.convocatorias.borrador || vigentes.length === 0) {
-        return props.tiposPersonalReales;
+        return new Set();
     }
     const tramite = historialConsultado.value || numeroCertificadoAnterior.value.trim() ? 'refrendo' : 'inicial';
     const admitidos = new Set(vigentes.filter((c) => c.tramites.includes(tramite)).flatMap((c) => c.tipos_personal));
 
-    return props.tiposPersonalReales.filter((t) => admitidos.has(props.tiposPersonalIds[t]));
+    return new Set(props.tiposPersonalReales.filter((t) => !admitidos.has(props.tiposPersonalIds[t])));
+});
+watch(tiposInhabilitados, (inhabilitados) => {
+    if (inhabilitados.has(formulario.tipo_personal)) {
+        formulario.tipo_personal = '';
+    }
 });
 
 const areasCertificacion = props.areasReales;
@@ -271,39 +285,43 @@ const versionActual = ++versionConsulta;
 
  <div class="columnas-certificacion-vue">
 
-            <!-- COLUMNA 1 -->
+            <!-- COLUMNA 1 · H-023: ORGANISMO (catálogo de PostgreSQL, independiente de convocatorias) -->
             <section class="seccion-certificacion-vue">
-                <h2>Certificación</h2>
+                <h2>Organismo</h2>
 
-                <p class="descripcion-certificacion">
-                    Seleccione la Certificación Académica
-                    a la que se aspira
-                </p>
+                <p class="descripcion-certificacion">Seleccione el organismo al que pertenece</p>
 
-                <!-- FIX_CERTIFICACION_DISABLED_97195 -->
-                <!-- Enviar la certificación aunque los radios estén bloqueados. -->
+                <div class="opciones-certificacion opciones-organismo" role="radiogroup" aria-label="Organismo">
+                    <label
+                        v-for="opcion in organismos"
+                        :key="opcion.id"
+                        class="opcion-certificacion"
+                        :class="{ inhabilitada: !opcion.activo }"
+                        :title="opcion.organismo"
+                    >
+                        <input
+                            v-model="organismo"
+                            type="radio"
+                            name="organismo"
+                            :value="String(opcion.id)"
+                            :disabled="!opcion.activo"
+                            required
+                        >
+                        <span>{{ opcion.siglas }}</span>
+                    </label>
+                </div>
+
+                <!-- La certificación (convocatoria) se conserva con su lógica independiente. -->
                 <input
-                    v-if="certificacionBloqueada"
+                    v-if="certificacionBloqueada || certificaciones.length === 1"
                     type="hidden"
                     name="certificacion"
                     :value="formulario.certificacion"
                 >
-
-                <div class="opciones-certificacion">
-                    <label
-                        v-for="opcion in certificaciones"
-                        :key="opcion"
-                        class="opcion-certificacion"
-                    >
-                        <input
-			    v-model="formulario.certificacion"
-			    type="radio"
-			    name="certificacion"
-			    :value="opcion"
-			    :disabled="certificacionBloqueada"
-			    required
-			>
-
+                <div v-if="certificaciones.length > 1" class="opciones-certificacion">
+                    <label v-for="opcion in certificaciones" :key="opcion" class="opcion-certificacion">
+                        <input v-model="formulario.certificacion" type="radio" name="certificacion" :value="opcion"
+                               :disabled="certificacionBloqueada" required>
                         <span>{{ opcion }}</span>
                     </label>
                 </div>
@@ -332,6 +350,7 @@ const versionActual = ++versionConsulta;
                             v-for="tipo in tiposPersonal"
                             :key="tipo"
                             :value="tipo"
+                            :disabled="tiposInhabilitados.has(tipo)"
                         >
                             {{ tipo }}
                         </option>
@@ -419,6 +438,9 @@ const versionActual = ++versionConsulta;
 </template>
 
 <style scoped>
+.opciones-organismo { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 22px; }
+.opciones-organismo .inhabilitada { opacity: .5; cursor: not-allowed; }
+
 .nota-area-historica {
     margin: 4px 0 0;
     font-size: 12px;

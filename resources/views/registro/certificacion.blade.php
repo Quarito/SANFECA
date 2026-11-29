@@ -140,6 +140,8 @@
 	    id="vue-seleccion-certificacion"
 	    data-convocatorias="{{ json_encode($convocatorias) }}"
 	    data-tipos-personal-ids="{{ json_encode($tiposPersonalIds ?? []) }}"
+	    data-organismos="{{ json_encode($organismos ?? []) }}"
+	    data-organismo="{{ old('organismo', $organismoPersona ?? '') }}"
         data-tipos-personal="{{ json_encode($tiposPersonalReales ?? []) }}"
         data-areas-certificacion="{{ json_encode($areasReales ?? []) }}"
 	    data-numero-certificado-anterior="{{ old('numero_certificado_anterior', $numeroCertificadoGuardado ?? '') }}"

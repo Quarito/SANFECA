@@ -1,0 +1,55 @@
+APROBADA [H-014.1] Antes de la apertura (hoy 2026-11-29, America/Mexico_City) se muestra el aviso «futura» centrado en el contenido
+APROBADA [H-014.2] Apertura 30/11/2026 y cierre 26/02/2027 destacadas (desde PostgreSQL)
+APROBADA [H-014.3] Sin instrucciones de selección ni botón Siguiente; se conservan Anterior, menú lateral y pie
+APROBADA [N-H014.1 1366px] Aviso centrado horizontal y verticalmente en el área de contenido — {"i":218,"d":218,"a":106.34375,"b":108.34375}
+APROBADA [N-H014.2] Fondo azul institucional suave y fechas destacadas (30/11/2026 y 26/02/2027 en negritas) — [["30/11/2026","700"],["26/02/2027","700"]]
+APROBADA [N-H014.3] Se conservan Anterior, menú lateral y pie; no hay selección ni instrucciones
+APROBADA [N-VITE.2] Certificación: sin errores de consola
+APROBADA [N-H014.1 1920px] Aviso centrado horizontal y verticalmente en el área de contenido — {"i":495,"d":495,"a":183.921875,"b":185.921875}
+APROBADA [N-H014.1 390px] Aviso centrado horizontal y verticalmente en el área de contenido — {"i":0,"d":0,"a":12,"b":12}
+APROBADA [H-014.4] Las fechas se leen de PostgreSQL en cada consulta (cambio solo en la base de laboratorio)
+APROBADA [H-014.5] La validación anticipada se conserva: POST antes de la apertura rechazado sin crear solicitud
+APROBADA [H-014.6] Con convocatoria vigente vuelven las instrucciones y la selección
+APROBADA [H-015.1] La pantalla ofrece exactamente las tres descripciones activas de PostgreSQL (sin «mínimo» ni «PAES 20 horas») — ["Profesoras y profesores de Tiempo Completo (40 horas)", "Profesoras y profesores de Medio Tiempo (20 horas)", "Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas"]
+APROBADA [H-015.2] Las etiquetas no están fijas en el código: un cambio en PostgreSQL se refleja en la pantalla
+APROBADA [H-015.3] El identificador 4 no se admite en solicitudes nuevas (POST manipulado rechazado)
+APROBADA [H-015.4] Asociaciones: personal 1 y 2 → PTC-PMT-PV (1); personal 3 → PAES-PV (3) — {1: '1', 2: '1', 3: '3'}
+APROBADA [H-013.1] Sin teléfonos: el mensaje aparece UNA sola vez y no se crea la cuenta — ['Debes proporcionar al menos un teléfono: particular o celular.']
+APROBADA [H-013.2] Otros mensajes de validación distintos se conservan junto al de teléfono — ['El nombre solo admite letras (con acentos y Ñ), espacios, guion y apóstrofo.', 'La calle solo admite letras (con acentos y Ñ), números, espacios y los signos . , ; : - / # ( ) ° &#039; y comillas.', 'Debes proporcionar al menos un teléfono: particular o celular.']
+APROBADA [H-013.3] Basta un teléfono (solo celular): se registra sin exigir ambos
+APROBADA [H-013.4] Un teléfono con menos de 10 dígitos muestra su propio mensaje — ['El teléfono particular debe contener exactamente 10 dígitos.']
+APROBADA [H-013.5] Mis datos (antes de autorizar): el mensaje también aparece una sola vez
+APROBADA [N-H016.1] Vue normaliza al salir del campo: «MARÍA FERNANDA» → «María Fernanda» y «AVENIDA UNIVERSIDAD» → «Avenida Universidad» — María Fernanda | Avenida Universidad
+APROBADA [N-H013.1] Envío real sin teléfonos: el mensaje se ve UNA sola vez en el navegador — 1 vez/veces
+APROBADA [N-VITE.1] Datos personales: sin errores de consola ni recursos Vite fallidos
+APROBADA [H-016.1] Laravel normaliza antes de guardar: «MARÍA FERNANDA» → «María Fernanda», «AVENIDA UNIVERSIDAD» → «Avenida Universidad» — [['María Fernanda', 'De la Cruz', 'Muñoz', 'FICT990622MDFCTA00', 'Avenida Universidad']]
+APROBADA [H-016.2] Excluidos: CURP y RFC sin capitalización de título; correo en minúsculas
+APROBADA [H-016.3] Caracteres no válidos en la calle se rechazan en el servidor
+APROBADA [H-016.4] No se reescriben registros existentes (solo la captura nueva)
+APROBADA [H-019.1] Persistencia real: el título manual se guarda normalizado (ACT, nivel y área) y se vincula en persona_estudio_profesional — 302 [['77', 'Ingeniería en Computación Lab90095856', 'Licenciatura', 'ACT', 'Administración'], ['78', 'Maestría en Administración Lab90095856', 'Maestría', 'ACT', 'Administración']]
+APROBADA [H-019.2] Reutilización: variantes de mayúsculas, acentos y espacios reutilizan el mismo título (sin duplicados)
+APROBADA [H-019.3] Mismo nombre ya registrado con otra área: se rechaza sin insertar ni vincular ni modificar el existente — {"message":"El nombre ya existe con otra clasificaci\u00f3n o estado. Consulte a la instituci\u00f3n.","errors":{"titulo_origen_manual":["El nombre ya existe con otra clasificaci\u00f3n o estado. Cons
+APROBADA [H-019.4] Prevención de duplicados con altas simultáneas (bloqueo consultivo): una sola fila y ambos vinculados a ella
+APROBADA [H-019.5] Integridad referencial: ningún vínculo sin título y el catálogo existente no cambió
+APROBADA [H-019.6] Un guardado rechazado (faltan documentos) no deja títulos manuales insertados
+APROBADA [N-VITE.3] Vue montado en Formación académica (buscador de títulos presente)
+APROBADA [N-H016.2] Título manual normalizado al salir del campo: «Ingeniería en Computación» — Ingeniería en Computación
+APROBADA [N-H017.1] «Volver al catálogo» se presenta como botón accesible y no está cubierto
+APROBADA [N-H017.2] Origen: el clic restablece de inmediato el buscador y retira la captura manual — {"manual":0,"buscador":1,"foco":"titulo_origen","area":"Administración","archivo":1,"afiliacion":"LAB0001","modo":0}
+APROBADA [N-H017.3] Origen: se conservan Área, documento cargado y la afiliación capturada — {"manual":0,"buscador":1,"foco":"titulo_origen","area":"Administración","archivo":1,"afiliacion":"LAB0001","modo":0}
+APROBADA [N-H017.4] Lo capturado sin guardar se descarta: al volver a la captura manual el campo está vacío
+APROBADA [N-H017.5] Con teclado (Enter) también vuelve al catálogo
+APROBADA [N-H017.6] Último grado: el clic restablece el buscador y conserva Nivel y Área
+APROBADA [N-H017.7] Tras volver, el formulario enviado es idéntico al inicial (no viaja ningún título manual) y no queda aviso de cambios — nivel_origen=Licenciatura&clave_licenciatura_catalogo=&titulo_origen_archivo=0&cedula_origen_archivo=0&cuenta_con_posgrado=0&numero_afiliacion=
+APROBADA [N-H018.1] «Cuento con estudios de posgrado»: 29 px (antes 36 px, −7 px) con casilla 16×16 y texto legible — {"declaracion":29,"casilla":[16,16],"nivelArea":[246,246],"titulos":[315,315],"documentos":[407,407],"fuente":"13px"}
+APROBADA [N-H018.2] Nivel/Área, títulos y documentos alineados entre ambas fichas — {"declaracion":29,"casilla":[16,16],"nivelArea":[246,246],"titulos":[315,315],"documentos":[407,407],"fuente":"13px"}
+APROBADA [N-VITE.4] Formación académica: sin errores de consola ni recursos Vite fallidos
+APROBADA [H-017.1] Volver al catálogo no inserta títulos manuales no guardados
+APROBADA [R.1] Guardar y Autorizar formación académica (títulos manuales) registra el evento FA
+APROBADA [R.2] Documentos: carga, estado Entregado y consulta del título de origen
+APROBADA [N-PDFJS.1] PDF.js carga bajo demanda (módulo y trabajador con HTTP 200 y JavaScript) y dibuja el documento — [["pdf-DgMHKLtX.js",200,"application/javascript"],["pdf.worker.min-DKtyq4oJ.js",200,"application/javascript"],["pdf.worker.min-Dkey6ZUl.mjs",200,"application/javascript"]]
+APROBADA [N-VITE.5] Visor: sin errores de consola ni recursos Vite fallidos
+APROBADA [R.3] Primera vez completa: compromiso, envío (EN) y acuse
+APROBADA [R.4] Refrendo: personal 2 → PTC-PMT-REF (2); PAES (3) no tiene convocatoria de refrendo — conv=2 paes=422
+APROBADA [R.5] Refrendo: formación con títulos manuales normalizados y vinculados — [['80', 'Licenciatura en Contaduría y Finanzas Lab90095856', 'Licenciatura', 'ACT', 'Administración'], ['81', 'Maestría en TIC para la Educación Lab90095856', 'Maestría', 'ACT', 'Administración']]
+Resultado: 54/54 verificaciones aprobadas.

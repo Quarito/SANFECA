@@ -47,6 +47,8 @@ if (contenedorCertificacion) {
     // OBS-027: certificaciones y convocatorias vigentes determinadas por el servidor desde PostgreSQL.
     convocatorias: JSON.parse(contenedorCertificacion.dataset.convocatorias || '{}'),
     tiposPersonalIds: JSON.parse(contenedorCertificacion.dataset.tiposPersonalIds || '{}'),
+    organismos: JSON.parse(contenedorCertificacion.dataset.organismos || '[]'),
+    organismoInicial: contenedorCertificacion.dataset.organismo || '',
     areasReales: JSON.parse(contenedorCertificacion.dataset.areasCertificacion || '[]'),
     seleccion,
     antecedentes,
@@ -85,6 +87,7 @@ const posgradoObligatorio =
     contenedorFormacion.dataset.posgradoObligatorio === 'true';
 
      createApp(FormacionAcademica, {
+        etiquetasAreas: JSON.parse(contenedorFormacion.dataset.etiquetasAreas || '{}'),
         institucionGuardada: JSON.parse(contenedorFormacion.dataset.institucionGuardada || 'null'),
         numeroAfiliacion: contenedorFormacion.dataset.numeroAfiliacion || '',
         urlInstitucion: contenedorFormacion.dataset.urlInstitucion || '',
@@ -225,7 +228,8 @@ if (contenedorCompromiso) {
         urlContinuar: contenedorCompromiso.dataset.urlContinuar || '',
         aceptadoInicialmente: contenedorCompromiso.dataset.aceptado === '1',
         aceptadoEn: contenedorCompromiso.dataset.aceptadoEn || '',
-        soloConsulta: contenedorCompromiso.dataset.soloConsulta === '1'
+        soloConsulta: contenedorCompromiso.dataset.soloConsulta === '1',
+        texto: JSON.parse(contenedorCompromiso.dataset.texto || 'null')
     }).mount(contenedorCompromiso);
 }
 

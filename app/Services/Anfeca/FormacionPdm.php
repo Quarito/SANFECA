@@ -210,7 +210,7 @@ final class FormacionPdm
     private function guardarAcademico(int $solicitud, string $campo, UploadedFile $archivo): string
     {
         $extension = strtolower($archivo->guessExtension() ?: '');
-        if (!in_array($extension, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+        if ($extension !== 'pdf') {   // H-027: solo PDF en cargas nuevas
             throw ValidationException::withMessages([
                 $campo => 'Formato de archivo no permitido.'
             ]);

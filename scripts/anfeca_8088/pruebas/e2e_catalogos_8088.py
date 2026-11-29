@@ -74,7 +74,7 @@ def principal():
         'modo_titulo_ultimo_grado': 'catalogo', 'clave_posgrado_catalogo': clave_mae, 'institucion_afiliada_id': inst,
     }
     archivos = {'titulo_origen_archivo': pdf('t1'), 'cedula_origen_archivo': pdf('c1'), 'titulo_ultimo_grado_archivo': pdf('t2'),
-                'cedula_ultimo_grado_archivo': png('c2')}
+                'cedula_ultimo_grado_archivo': pdf('c2')}
     malo = c.post('/registro/formacion-academica', dict(captura, clave_licenciatura_catalogo='EP-999999999'), archivos, desde='/registro/formacion-academica')
     cruzado = c.post('/registro/formacion-academica', dict(captura, clave_posgrado_catalogo=clave_lic), archivos, desde='/registro/formacion-academica')
     prueba(9, 'Validación del servidor: clave inexistente o de otro nivel rechazadas sin guardar', estudios(persona) == [], f'{malo.status_code} {cruzado.status_code}')

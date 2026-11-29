@@ -78,7 +78,7 @@ def formacion_manual(c, origen=None, posgrado=None, area='Administración', arch
         datos.update({'nivel_ultimo_grado': 'Maestría', 'titulo_ultimo_grado': 'Administración', 'modo_titulo_ultimo_grado': 'manual',
                       'titulo_ultimo_grado_manual': posgrado})
         if archivos:
-            adjuntos.update({'titulo_ultimo_grado_archivo': pdf('titulo_m'), 'cedula_ultimo_grado_archivo': png('cedula_m')})
+            adjuntos.update({'titulo_ultimo_grado_archivo': pdf('titulo_m'), 'cedula_ultimo_grado_archivo': pdf('cedula_m')})
     return c.post(FORMACION, datos, adjuntos, desde=FORMACION, json_=True)
 
 

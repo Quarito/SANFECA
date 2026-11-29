@@ -17,7 +17,9 @@ const props = defineProps({
     urlContinuar: { type: String, default: '' },
     aceptadoInicialmente: { type: Boolean, default: false },
     aceptadoEn: { type: String, default: '' },
-    soloConsulta: { type: Boolean, default: false }
+    soloConsulta: { type: Boolean, default: false },
+    // H-026: texto del servidor (vigente, o el anterior para aceptaciones previas a su entrada en vigor).
+    texto: { type: Object, default: null }
 });
 
 const aceptado = ref(props.aceptadoInicialmente);
@@ -27,7 +29,13 @@ const aceptado = ref(props.aceptadoInicialmente);
     <section class="aceptacion-compromiso">
         <h3>Compromiso de entrega de documentación</h3>
 
-        <p class="texto-compromiso">Para completar su solicitud, deberá entregar las fotografías indicadas en la convocatoria y el comprobante de pago original.</p>
+        <template v-if="texto">
+            <p v-for="parrafo in texto.parrafos" :key="parrafo" class="texto-compromiso">{{ parrafo }}</p>
+            <p v-if="texto.fecha_limite" class="texto-compromiso fecha-limite-compromiso">
+                La fecha límite de entrega de esta documentación será el <strong class="fecha-destacada">{{ texto.fecha_limite }}</strong>.
+            </p>
+        </template>
+        <p v-else class="texto-compromiso">Para completar su solicitud, deberá entregar las fotografías y el comprobante de pago conforme a lo estipulado en la convocatoria.</p>
 
         <p v-if="aceptadoInicialmente" class="estado-compromiso" role="status">
             Compromiso aceptado<span v-if="aceptadoEn"> el {{ aceptadoEn }}</span>.
@@ -79,6 +87,7 @@ const aceptado = ref(props.aceptadoInicialmente);
 </template>
 
 <style scoped>
+.fecha-destacada { display: inline-block; padding: 1px 8px; border-radius: 4px; background: #fdecee; color: #7a1020; font-weight: 700; }
 .aceptacion-compromiso {
     width: 100%;
     max-width: 680px;

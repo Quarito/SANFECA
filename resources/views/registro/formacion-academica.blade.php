@@ -357,6 +357,8 @@
     data-es-refrendo="{{ $solicitud?->tipo_tramite === 'refrendo' ? 'true' : 'false' }}"
     data-area-certificacion="{{ $areaCertificacion }}"
     data-titulos-permitidos="{{ json_encode($titulosPermitidos) }}"
+    {{-- H-025: descripciones reales de public.area_certificacion para cada categoría académica. --}}
+    data-etiquetas-areas="{{ json_encode(collect(config('anfeca_catalogos.categoria_por_area'))->mapWithKeys(fn ($categoria, $area) => [$categoria => \App\Services\Anfeca\Catalogo::descripcionArea($area) ?? $area])) }}"
     data-institucion-guardada="{{ json_encode($institucionGuardada ?? null) }}"
     data-numero-afiliacion="{{ is_string(old('numero_afiliacion')) ? old('numero_afiliacion') : ($institucionGuardada->numero_afiliacion ?? '') }}"
     data-url-institucion="{{ request()->is('preview/*') ? '' : route('registro.formacion.institucion') }}"

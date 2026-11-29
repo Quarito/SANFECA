@@ -20,6 +20,7 @@ PSQL = os.environ.get('PSQL', 'psql')
 COORDINACION = json.loads(os.environ.get('ANFECA_COORDINACION', '{}'))  # {"nacional": [correo, clave], "zona7": [...], "zona6": [...]}
 
 resultados = []
+ORGANISMO_POR_DEFECTO = os.environ.get('ANFECA_ORGANISMO_PRUEBAS', 'ANFECA')
 
 
 def sql(q, *args):
@@ -61,6 +62,10 @@ class Cliente:
 
     def post(self, ruta, datos=None, archivos=None, desde=None, seguir=False, json_=False):
         datos = dict(datos or {})
+        # H-023: las pruebas de regresión que no tratan del organismo envían el de siglas ORGANISMO_POR_DEFECTO.
+        if ORGANISMO_POR_DEFECTO and ruta == '/registro/certificacion' and 'certificacion' in datos and 'organismo' not in datos:
+            datos['organismo'] = uno('select orac_id_organismo_accede_certificacion from organismo_accede_certificacion where orac_siglas=%s',
+                                     ORGANISMO_POR_DEFECTO)
         datos['_token'] = self.token(desde or ruta)
         h = {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'} if json_ else {}
         if desde:
@@ -134,7 +139,7 @@ def flujo_formacion(c, persona, institucion, solicitud, sufijo, refrendo=False):
                        "e.espr_id_estudio_profesional = p.pees_id_estuido_profesional join nivel_profesional n on "
                        "n.nipr_id_nivel_profesional=e.espr_id_nivel_profesional "
                        "where p.pees_id_persona=%s and n.nipr_nivel_profesional='Licenciatura' limit 1", persona)
-    archivos = {'titulo_ultimo_grado_archivo': pdf('titulo_maestria_' + sufijo), 'cedula_ultimo_grado_archivo': png('cedula_maestria_' + sufijo)}
+    archivos = {'titulo_ultimo_grado_archivo': pdf('titulo_maestria_' + sufijo), 'cedula_ultimo_grado_archivo': pdf('cedula_maestria_' + sufijo)}
     if not refrendo or not tiene_origen:
         datos['clave_licenciatura_catalogo'] = lic
         archivos.update({'titulo_origen_archivo': pdf('titulo_lic_' + sufijo), 'cedula_origen_archivo': pdf('cedula_lic_' + sufijo)})
@@ -164,7 +169,7 @@ def flujo_formacion(c, persona, institucion, solicitud, sufijo, refrendo=False):
 
 
 def flujo_documentos(c, solicitud, articulo14=False):
-    archivos = {'constancia_antiguedad_archivo': pdf('constancia'), 'comprobante_pago_archivo': png('pago')}
+    archivos = {'constancia_antiguedad_archivo': pdf('constancia'), 'comprobante_pago_archivo': pdf('pago')}
     datos = {}
     if articulo14:
         archivos.update({'solicitud_articulo_14_archivo': pdf('solicitud14'), 'constancia_articulo_14_archivo': pdf('constancia14')})

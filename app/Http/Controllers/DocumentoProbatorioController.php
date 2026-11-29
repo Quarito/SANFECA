@@ -211,12 +211,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
         ];
 
         foreach ($camposDocumentos as $campo => $nombre) {
-            $reglas[$campo] = [
-                empty($actual?->{$campo}) ? 'required' : 'nullable',
-                'file',
-                'mimes:pdf,jpg,jpeg,png',
-                'max:5120',
-            ];
+            // H-027: nuevas cargas y sustituciones exclusivamente PDF (5 MB); lo ya guardado se conserva.
+            $reglas[$campo] = \App\Rules\PdfValido::reglas(empty($actual?->{$campo}));
         }
 
         $datos = $request->validate($reglas);

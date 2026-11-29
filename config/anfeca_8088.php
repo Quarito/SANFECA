@@ -183,6 +183,13 @@ return [
         3 => ['certificacion' => 'ANFECA', 'tramites' => ['inicial'], 'tipos_personal' => [3]],
     ],
 
+    // H-026. Compromiso de entrega de documentación. La fecha límite es independiente de la tabla convocatoria.
+    // vigente_desde (AAAA-MM-DD HH:MM, America/Mexico_City): aceptaciones previas conservan el texto anterior.
+    'compromiso' => [
+        'fecha_limite_documentacion' => env('ANFECA_COMPROMISO_FECHA_LIMITE', '2027-02-26'),
+        'vigente_desde' => env('ANFECA_COMPROMISO_VIGENTE_DESDE'),
+    ],
+
     // ROL / PRIVILEGIO / ROL_PRIVILEGIO
     'roles' => [
         'solicitante' => ['solicitar_certificacion'],

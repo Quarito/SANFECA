@@ -29,7 +29,8 @@ paso "0. Comprobaciones (solo lectura)"
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || alto "Manifiesto sin commit."
 [ -n "$REFERENCIA" ] && [ -f "$REFERENCIA/SHA256SUMS" ] || alto "Indique REFERENCIA=<directorio de 02_exportar_referencia.sh>."
 (cd "$REFERENCIA" && sha256sum --strict --check --quiet SHA256SUMS) || alto "La referencia no supera sus huellas."
-[ "$(cat "$REFERENCIA/estructura.txt")" = '37|185|37|37|37|97' ] || alto "La referencia no tiene la estructura aprobada."
+[ -n "${ESTRUCTURA_APROBADA:-}" ] || alto "Defina ESTRUCTURA_APROBADA (firma del esquema institucional de 38 tablas)."
+[ "$(cat "$REFERENCIA/estructura.txt")" = "$ESTRUCTURA_APROBADA" ] || alto "La referencia no tiene la estructura aprobada."
 for tabla_postal in entidad_federativa alcaldia_municipio colonia; do
     awk -F '|' -v tabla="$tabla_postal" '$1 == tabla && $2 ~ /^[0-9]+$/ && $2 > 0 { valido=1 } END { exit !valido }' "$REFERENCIA/catalogos.txt" ||
         alto "La referencia no contiene el catálogo postal $tabla_postal."
@@ -92,7 +93,7 @@ if [ "$EJECUTAR" = 1 ]; then
         (select count(*) from pg_constraint where contype='p' and connamespace='public'::regnamespace),
         (select count(*) from pg_constraint where contype='f' and connamespace='public'::regnamespace),
         (select count(*) from pg_sequences where schemaname='public'), (select count(*) from pg_indexes where schemaname='public'))")
-    [ "$e" = '37|185|37|37|37|97' ] && ok "estructura $e" || alto "Estructura distinta: $e"
+    [ "$e" = "$ESTRUCTURA_APROBADA" ] && ok "estructura $e" || alto "Estructura distinta: $e"
     while IFS='|' read -r t n m; do
         r=$(admin -d "$BD" -Atc "select count(*)||'|'||md5(coalesce(string_agg(to_jsonb(x)::text, chr(10) order by to_jsonb(x)::text collate \"C\"), '')) from public.$t x")
         [ "$r" = "$n|$m" ] && ok "$t ($n filas)" || alto "El catálogo $t no coincide con la referencia."

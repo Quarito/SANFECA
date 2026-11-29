@@ -183,12 +183,8 @@ public function create(Request $request)
 		    $archivoExiste = !empty($ruta)
 		        && Storage::disk(config('anfeca_8088.disco'))->exists($ruta);
 
-		    $reglas[$campo] = [
-		        $archivoExiste ? 'nullable' : 'required',
-		        'file',
-		        'mimes:pdf,jpg,jpeg,png',
-		        'max:5120',
-		    ];
+		    // H-027: nuevas cargas y sustituciones exclusivamente PDF (5 MB); lo ya guardado se conserva.
+		    $reglas[$campo] = \App\Rules\PdfValido::reglas(!$archivoExiste);
 		}
 
             // Reglas de selección del catálogo y de captura explícita de un título.

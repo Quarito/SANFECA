@@ -1,7 +1,7 @@
 #!/bin/bash
 # =====================================================================================================================
 # ANFECA · EXPORTA LA BASE DE REFERENCIA para un servidor nuevo (se ejecuta en 8090; SOLO LECTURA).
-# Contenido: estructura física completa (37 tablas, PK, FK, índices y secuencias) + DATOS SOLO de los catálogos
+# Contenido: estructura física completa (38 tablas, PK, FK, índices y secuencias) + DATOS SOLO de los catálogos
 # institucionales (áreas, estados, convocatorias, tipos de personal, artículos, documentos, estudios profesionales,
 # instituciones, sedes, roles, privilegios y SEPOMEX). NO contiene personas, usuarios, solicitudes, documentos,
 # domicilios ni el histórico (este viaja por su procedimiento protegido OBS-016).
@@ -21,7 +21,7 @@ D=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 mapfile -t CATALOGOS < "$D/catalogos_datos_final.txt"
 postgres() { sudo -u postgres env -u PGSERVICE -u PGSERVICEFILE -u PGHOSTADDR -u PGOPTIONS PGCLIENTENCODING=UTF8 PGCONNECT_TIMEOUT=8 "$@"; }
 q() { postgres "$PG_BIN/psql" -X -w -h "$PG_SOCKET" -p "$PG_PUERTO" -d "$BD_ORIGEN" -v ON_ERROR_STOP=1 -Atq "$@"; }
-[ "$(q -c 'select count(*) from pg_tables where schemaname = $$public$$')" = 37 ] || alto "El origen no tiene 37 tablas."
+[ "$(q -c 'select count(*) from pg_tables where schemaname = $$public$$')" = "${ANFECA_TABLAS_MODELO:-38}" ] || alto "El origen no tiene ${ANFECA_TABLAS_MODELO:-38} tablas."
 [[ "$(q -c "select string_agg(nspname,',' order by nspname) from pg_namespace where nspname !~ '^pg_' and nspname <> 'information_schema'")" = public ]] ||
     alto "La base contiene esquemas fuera del modelo público autorizado."
 install -d -m 700 "$SALIDA"
@@ -42,7 +42,10 @@ q -c "select concat_ws('|', (select count(*) from pg_tables where schemaname='pu
     (select count(*) from pg_constraint where contype='f' and connamespace='public'::regnamespace),
     (select count(*) from pg_sequences where schemaname='public'),
     (select count(*) from pg_indexes where schemaname='public'))" > "$SALIDA/estructura.txt"
-[ "$(cat "$SALIDA/estructura.txt")" = '37|185|37|37|37|97' ] || alto "La estructura del origen no es 37|185|37|37|37|97: $(cat "$SALIDA/estructura.txt")"
+# Firma (tablas|columnas|PK|FK|secuencias|índices) del modelo institucional de 38 tablas: se toma del SQL institucional
+# vigente (ESTRUCTURA_APROBADA). No se fija aquí por suposición.
+[ -n "${ESTRUCTURA_APROBADA:-}" ] || alto "Defina ESTRUCTURA_APROBADA con la firma del esquema institucional de 38 tablas."
+[ "$(cat "$SALIDA/estructura.txt")" = "$ESTRUCTURA_APROBADA" ] || alto "La estructura del origen no es $ESTRUCTURA_APROBADA: $(cat "$SALIDA/estructura.txt")"
 cat > "$SALIDA/manifiesto.txt" <<EOF
 referencia=$(basename "$SALIDA")
 origen=$BD_ORIGEN@$PG_SOCKET:$PG_PUERTO

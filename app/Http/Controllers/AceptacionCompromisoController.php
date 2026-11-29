@@ -34,6 +34,7 @@ class AceptacionCompromisoController extends Controller
             'aceptado' => (bool) $solicitud->compromiso_aceptado,
             'aceptadoEn' => $solicitud->compromiso_aceptado_en?->copy()->timezone('America/Mexico_City')->format('d/m/Y H:i'),
             'soloConsulta' => $solicitud->estado !== 'borrador',
+            'texto' => \App\Services\Anfeca\TextoCompromiso::para($solicitud->compromiso_aceptado ? $solicitud->compromiso_aceptado_en : null),
         ]);
     }
 

@@ -92,6 +92,9 @@ class SeleccionCertificacionController extends Controller
             'resultadoAntecedentes' => $resultado,
             'numeroCertificadoGuardado' => $solicitud?->tipo_tramite === 'refrendo' ? (string) $solicitud->numero_certificado : '',
             'consulta' => $enviada !== null,
+            // H-023: catálogo de organismos (PostgreSQL) y el registrado en la persona; sin valor predeterminado.
+            'organismos' => Catalogo::organismos(),
+            'organismoPersona' => Catalogo::organismoDePersona((int) $cuenta->usua_id_persona),
             'siguienteConsulta' => $enviada ? ($enviada->tipo_tramite === 'refrendo' ? route('registro.refrendo') : route('registro.formacion')) : null,
         ]);
     }
@@ -158,7 +161,14 @@ class SeleccionCertificacionController extends Controller
                 ->whereIn('tipa_id_tipo_personal_academico', Catalogo::TIPOS_PERSONAL_ADMITIDOS)->where('tipa_estado', true)],
             'area_certificacion' => ['required', 'string', 'max:200', Rule::exists('area_certificacion', 'area_descripcion')],
             'numero_certificado_anterior' => ['nullable', 'string', 'regex:/^[0-9]{1,7}$/'],
+            'organismo' => ['required', 'integer', function (string $atributo, mixed $valor, \Closure $falla) {
+                if (!Catalogo::organismoActivo((int) $valor)) {
+                    $falla('Seleccione un organismo válido y habilitado.');
+                }
+            }],
         ], [
+            'organismo.required' => 'Seleccione el organismo al que pertenece.',
+            'organismo.integer' => 'Seleccione un organismo válido y habilitado.',
             'certificacion.required' => \App\Services\Anfeca\Convocatorias::SIN_CONVOCATORIA,
             'certificacion.in' => \App\Services\Anfeca\Convocatorias::SIN_CONVOCATORIA,
         ]);
@@ -232,7 +242,12 @@ class SeleccionCertificacionController extends Controller
         try {
             $tipo = DB::transaction(function () use ($persona, $datos, $certificado, $borrador) {
                 // Serializa las selecciones simultáneas de la misma persona.
-                DB::table('persona')->where('pers_id_persona', $persona)->lockForUpdate()->first();
+                $filaPersona = DB::table('persona')->where('pers_id_persona', $persona)->lockForUpdate()->first();
+                // H-023: el organismo se guarda en la persona, en la misma transacción que la selección.
+                if ((int) ($filaPersona->pers_id_organismo_accede_certificacion ?? 0) !== (int) $datos['organismo']) {
+                    DB::table('persona')->where('pers_id_persona', $persona)
+                        ->update(['pers_id_organismo_accede_certificacion' => (int) $datos['organismo']]);
+                }
                 $actual = $this->tramites->borrador($persona);
                 if (($actual?->id) !== ($borrador?->id)) {
                     throw new \RuntimeException('borrador_incompatible');

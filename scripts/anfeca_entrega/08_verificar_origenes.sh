@@ -67,7 +67,8 @@ resumen() {
       COMMIT;"
     resumen_datos=$(printf '%s\n' "$sqls" | q) || alto "No se pudo leer el inventario de $BASE."
     grep -qx 'esquemas|public' <<< "$resumen_datos" || alto "Hay esquemas fuera del modelo público autorizado."
-    grep -qx 'estructura|37|185|37|37|37|97' <<< "$resumen_datos" || alto "El modelo físico no coincide."
+    [ -n "${ESTRUCTURA_APROBADA:-}" ] || alto "Defina ESTRUCTURA_APROBADA (firma del esquema institucional de 38 tablas)."
+    grep -qx "estructura|$ESTRUCTURA_APROBADA" <<< "$resumen_datos" || alto "El modelo físico no coincide."
     grep -qx 'personal_activo|1,2,3' <<< "$resumen_datos" || alto "El catálogo activo de personal no es 1,2,3."
     grep -qx 'personal_etiquetas|correctas' <<< "$resumen_datos" || alto 'Las etiquetas de personal no coinciden con OBS-033.'
     grep -qx 'historico|8544' <<< "$resumen_datos" || alto 'El histórico no contiene 8,544 registros.'

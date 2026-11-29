@@ -550,9 +550,12 @@ body {
     Compromiso de entrega de documentación
 </div>
 
+@php($textoCompromiso = \App\Services\Anfeca\TextoCompromiso::para($solicitud->compromiso_aceptado_en ?? null))
 <div class="aviso">
-    Para completar su solicitud, deberá entregar las fotografías
-    indicadas en la convocatoria y el comprobante de pago original.
+    @foreach($textoCompromiso['parrafos'] as $parrafo)<div>{{ $parrafo }}</div>@endforeach
+    @if($textoCompromiso['fecha_limite'])
+        <div style="margin-top: 3px;">La fecha límite de entrega de esta documentación será el <strong>{{ $textoCompromiso['fecha_limite'] }}</strong>.</div>
+    @endif
 
     <div style="margin-top: 5px;">
         <strong>Compromiso aceptado por el solicitante.</strong>

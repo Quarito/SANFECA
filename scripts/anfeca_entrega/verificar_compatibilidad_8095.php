@@ -63,7 +63,14 @@ try {
 }
 $linea('info', "base {$id->b}, rol {$id->u}, PostgreSQL {$id->v}, zona de la sesión {$id->z}");
 $tablas = (int) DB::scalar("select count(*) from pg_tables where schemaname = 'public'");
-$linea($tablas === 37 ? 'ok' : 'BLOQUEA', "$tablas tablas en public (se esperan 37; el parche no cambia la estructura)");
+$esperadas = (int) (getenv('ANFECA_TABLAS_MODELO') ?: 38);   // modelo físico institucional vigente (H-023)
+$linea($tablas === $esperadas ? 'ok' : 'BLOQUEA', "$tablas tablas en public (se esperan $esperadas; no se cambia la estructura)");
+$organismo = (bool) DB::scalar("select count(*) = 4 from information_schema.columns where table_schema='public' and table_name='organismo_accede_certificacion'
+    and column_name in ('orac_id_organismo_accede_certificacion','orac_organismo','orac_siglas','orac_estado')");
+$persona = (bool) DB::scalar("select count(*) = 1 from information_schema.columns where table_schema='public' and table_name='persona' and column_name='pers_id_organismo_accede_certificacion'");
+$linea($organismo && $persona ? 'ok' : 'BLOQUEA', 'catálogo organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion (H-023)');
+$linea((bool) DB::scalar("select has_table_privilege(current_user, 'public.organismo_accede_certificacion', 'SELECT') and has_column_privilege(current_user, 'public.persona', 'pers_id_organismo_accede_certificacion', 'UPDATE')") ? 'ok' : 'AVISO',
+    'SELECT en organismo_accede_certificacion y UPDATE de persona.pers_id_organismo_accede_certificacion (no se ejecuta GRANT)');
 $columnas = [
     'convocatoria' => ['conv_id_convocatoria', 'conv_id_tipo_convocatoria', 'conv_fecha_inicio_registro', 'conv_fecha_fin_registro', 'conv_id_certificacion'],
     'certificacion' => ['certi_id_certificacion', 'certi_nombre'],

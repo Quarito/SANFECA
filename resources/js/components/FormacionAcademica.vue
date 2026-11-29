@@ -3,12 +3,20 @@ import { ref, computed, watch, nextTick } from 'vue';
 import { normalizarCaptura } from '../utilidades/nombrePropio.js';
 import SelectorBuscable from './SelectorBuscable.vue';
 import InstitucionProcedencia from './InstitucionProcedencia.vue';
+import { validarPdf } from '../utilidades/archivoPdf.js';
 
 const archivosSeleccionados = ref({});
+const erroresArchivo = ref({});
 
+// H-027: solo PDF de máximo 5 MB. Un archivo rechazado se descarta; el documento ya guardado se conserva.
 function seleccionarArchivoAcademico(event, campo) {
-    archivosSeleccionados.value[campo] =
-        event.target.files?.[0]?.name ?? '';
+    const archivo = event.target.files?.[0] ?? null;
+    const error = validarPdf(archivo);
+    erroresArchivo.value[campo] = error;
+    if (error) {
+        event.target.value = '';
+    }
+    archivosSeleccionados.value[campo] = error ? '' : (archivo?.name ?? '');
 }
 
 const props = defineProps({
@@ -32,7 +40,10 @@ const props = defineProps({
     declaracionPosgrado: { type: Boolean, default: false },
     // El área de certificación exige posgrado (Disciplinas vinculadas: Reglamento arts. 1 y 13; Instrumento 1.1).
     posgradoObligatorio: { type: Boolean, default: false },
+    // H-025: categoría académica → descripción institucional de public.area_certificacion (desde el servidor).
+    etiquetasAreas: { type: Object, default: () => ({}) },
 });
+const etiquetaArea = (area) => props.etiquetasAreas[area] || area;
 
 const titulosOrigen = [
     'Administración',
@@ -214,7 +225,7 @@ function cambiarCasillaPosgrado(evento) {
                                         :key="area"
                                         :value="area"
                                         :disabled="!titulosPermitidos.includes(area)">
-                                    {{ area }}
+                                    {{ etiquetaArea(area) }}
                                 </option>
                             </select>
                             <p v-else id="area_origen_filtro" class="valor-academico">{{ f.area_real_origen || 'Sin área registrada' }}</p>
@@ -295,7 +306,7 @@ function cambiarCasillaPosgrado(evento) {
 		            type="file"
 		            class="archivo-oculto"
 		            name="titulo_origen_archivo"
-		            accept=".pdf,.jpg,.jpeg,.png"
+		            accept=".pdf,application/pdf"
 		            :required="!formacion?.titulo_origen_archivo"
 		            @change="seleccionarArchivoAcademico($event, 'titulo_origen_archivo')"
 		        >
@@ -311,8 +322,9 @@ function cambiarCasillaPosgrado(evento) {
 		            v-if="!formacionBloqueada && (!esRefrendo || !formacion?.titulo_origen_archivo)"
 		            class="ayuda-documento"
 		        >
-		            PDF, JPG o PNG. Máximo 5 MB.
+		            PDF. Máximo 5 MB.
 		        </small>
+<small v-if="erroresArchivo.titulo_origen_archivo" class="error-documento" role="alert">{{ erroresArchivo.titulo_origen_archivo }}</small>
 		    </div>
 
 		    <!-- CÉDULA PROFESIONAL -->
@@ -351,7 +363,7 @@ function cambiarCasillaPosgrado(evento) {
 		            type="file"
 		            class="archivo-oculto"
 		            name="cedula_origen_archivo"
-		            accept=".pdf,.jpg,.jpeg,.png"
+		            accept=".pdf,application/pdf"
 		            :required="!formacion?.cedula_origen_archivo"
 		            @change="seleccionarArchivoAcademico($event, 'cedula_origen_archivo')"
 		        >
@@ -367,8 +379,9 @@ function cambiarCasillaPosgrado(evento) {
 		            v-if="!formacionBloqueada && (!esRefrendo || !formacion?.cedula_origen_archivo)"
 		            class="ayuda-documento"
 		        >
-		            PDF, JPG o PNG. Máximo 5 MB.
+		            PDF. Máximo 5 MB.
 		        </small>
+<small v-if="erroresArchivo.cedula_origen_archivo" class="error-documento" role="alert">{{ erroresArchivo.cedula_origen_archivo }}</small>
 		    </div>
 
 		</div>
@@ -416,7 +429,7 @@ function cambiarCasillaPosgrado(evento) {
                             <select id="titulo_ultimo_grado" name="titulo_ultimo_grado" v-model="tituloUltimoGrado"
                                     :disabled="formacionBloqueada" required>
                                 <option value="">Seleccione</option>
-                                <option v-for="titulo in titulosUltimoGrado" :key="titulo" :value="titulo">{{ titulo }}</option>
+                                <option v-for="titulo in titulosUltimoGrado" :key="titulo" :value="titulo">{{ etiquetaArea(titulo) }}</option>
                             </select>
                         </div>
                     </div>
@@ -484,7 +497,7 @@ function cambiarCasillaPosgrado(evento) {
         type="file"
         class="archivo-oculto"
         name="titulo_ultimo_grado_archivo"
-        accept=".pdf,.jpg,.jpeg,.png"
+        accept=".pdf,application/pdf"
         :required="!formacion?.titulo_ultimo_grado_archivo"
         @change="seleccionarArchivoAcademico($event, 'titulo_ultimo_grado_archivo')"
     >
@@ -496,7 +509,8 @@ function cambiarCasillaPosgrado(evento) {
         {{ archivosSeleccionados['titulo_ultimo_grado_archivo'] }}
     </small>
 
-    <small v-if="!formacionBloqueada" class="ayuda-documento">PDF, JPG o PNG. Máximo 5 MB.</small>
+    <small v-if="!formacionBloqueada" class="ayuda-documento">PDF. Máximo 5 MB.</small>
+<small v-if="erroresArchivo.titulo_ultimo_grado_archivo" class="error-documento" role="alert">{{ erroresArchivo.titulo_ultimo_grado_archivo }}</small>
 </div>
 
 		    <div class="campo campo-documento">
@@ -528,7 +542,7 @@ function cambiarCasillaPosgrado(evento) {
         type="file"
         class="archivo-oculto"
         name="cedula_ultimo_grado_archivo"
-        accept=".pdf,.jpg,.jpeg,.png"
+        accept=".pdf,application/pdf"
         :required="!formacion?.cedula_ultimo_grado_archivo"
         @change="seleccionarArchivoAcademico($event, 'cedula_ultimo_grado_archivo')"
     >
@@ -540,7 +554,8 @@ function cambiarCasillaPosgrado(evento) {
         {{ archivosSeleccionados['cedula_ultimo_grado_archivo'] }}
     </small>
 
-    <small v-if="!formacionBloqueada" class="ayuda-documento">PDF, JPG o PNG. Máximo 5 MB.</small>
+    <small v-if="!formacionBloqueada" class="ayuda-documento">PDF. Máximo 5 MB.</small>
+<small v-if="erroresArchivo.cedula_ultimo_grado_archivo" class="error-documento" role="alert">{{ erroresArchivo.cedula_ultimo_grado_archivo }}</small>
 </div>
 		</div>
                 </template>
@@ -805,6 +820,7 @@ function cambiarCasillaPosgrado(evento) {
     text-align: left;
     line-height: 1.25;
 }
+#vue-formacion-academica .error-documento { display: block; margin-top: 2px; color: #b3261e; font-size: 12px; }
 #vue-formacion-academica .enlace-catalogo {
     display: inline-flex;
     align-items: center;

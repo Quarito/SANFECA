@@ -93,7 +93,8 @@
                 data-url-continuar="{{ route('registro.completado') }}"
                 data-aceptado="{{ $aceptado ? '1' : '0' }}"
                 data-aceptado-en="{{ $aceptadoEn ?? '' }}"
-                data-solo-consulta="{{ $soloConsulta ? '1' : '0' }}">
+                data-solo-consulta="{{ $soloConsulta ? '1' : '0' }}"
+                data-texto="{{ json_encode($texto) }}">
             </div>
 
         </main>

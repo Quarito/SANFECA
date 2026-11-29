@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue';
+import { validarPdf } from '../utilidades/archivoPdf.js';
 
 const props = defineProps({
     academicos: {
@@ -48,8 +49,17 @@ function documento(campo) {
     return props.nuevos[campo] ?? {};
 }
 
+const erroresArchivo = ref({});
+
+// H-027: solo PDF de máximo 5 MB. Un archivo rechazado se descarta; el documento ya guardado se conserva.
 function seleccionarArchivo(event, campo) {
-    archivos.value[campo] = event.target.files?.[0] ?? null;
+    const archivo = event.target.files?.[0] ?? null;
+    const error = validarPdf(archivo);
+    erroresArchivo.value[campo] = error;
+    if (error) {
+        event.target.value = '';
+    }
+    archivos.value[campo] = error ? null : archivo;
 }
 </script>
 
@@ -128,12 +138,13 @@ function seleccionarArchivo(event, campo) {
                             class="archivo-oculto"
                             type="file"
                             :name="campo"
-                            accept=".pdf,.jpg,.jpeg,.png"
+                            accept=".pdf,application/pdf"
                             :required="!documento(campo).disponible"
                             @change="seleccionarArchivo($event, campo)"
                         >
 
-                        <small v-if="!documentosBloqueados" class="ayuda-documento">PDF, JPG o PNG. Máximo 5 MB.</small>
+                        <small v-if="!documentosBloqueados" class="ayuda-documento">PDF. Máximo 5 MB.</small>
+                        <small v-if="erroresArchivo[campo]" class="error-documento" role="alert" style="display:block;color:#b3261e;font-size:12px">{{ erroresArchivo[campo] }}</small>
 
                         <small
                             v-if="archivos[campo]"
