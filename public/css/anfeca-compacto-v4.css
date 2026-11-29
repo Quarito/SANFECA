@@ -313,11 +313,6 @@
         padding-top: 2px !important;
     }
 
-    #vue-formacion-academica .ug-espacio-alineacion {
-        height: 8px !important;
-        min-height: 0 !important;
-    }
-
     #vue-formacion-academica .ug-catalogo,
     #vue-formacion-academica .fila-titulos-origen {
         margin-bottom: 4px !important;

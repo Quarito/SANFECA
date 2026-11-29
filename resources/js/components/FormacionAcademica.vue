@@ -776,6 +776,16 @@ function cambiarCasillaPosgrado(evento) {
 #vue-formacion-academica .ficha-academica {
     padding: 14px;
 }
+#vue-formacion-academica .ficha-titulo .campo-selector-origen {
+    align-items: stretch;
+}
+#vue-formacion-academica .ficha-titulo > label,
+#vue-formacion-academica .ficha-titulo .campo-selector-origen > label {
+    display: block;
+    margin: 0 0 4px;
+    text-align: left;
+    line-height: 1.25;
+}
 #vue-formacion-academica .valor-academico {
     min-height: 36px;
     margin: 0;
