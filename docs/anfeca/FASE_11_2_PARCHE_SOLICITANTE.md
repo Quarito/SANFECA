@@ -25,3 +25,7 @@ La referencia operativa fue el código de `ANFECA_8090_ACTUAL.tar.gz`. El primer
 El laboratorio utiliza PHP 8.4.28 y PostgreSQL 18.6, con el esquema físico incluido en el paquete. Los catálogos adjuntos solo contienen áreas y estados de solicitud. Los escenarios restantes usan una base desechable con nombres, asociaciones y casos ficticios concordantes con el inventario comunicado. La comprobación de los 1269 programas, del conjunto SEPOMEX cargado y de PHP-FPM 8.4.27 en AlmaLinux queda para 8090. Las pruebas de refrendo usan antecedentes ficticios y comparan el contenido del histórico antes y después.
 
 La aplicación y la reversión copian archivos del árbol de código y sus compilados. No invocan Artisan, Composer, npm, Git ni PostgreSQL. Un conflicto de huellas detiene la aplicación. El respaldo privado conserva los predecesores de los archivos afectados y permite invertir la operación, incluidos los archivos que esta entrega creó.
+
+## OBS-016 Carga del histórico institucional
+
+El [procedimiento independiente](OBS_016_HISTORICO_INSTITUCIONAL.md) preserva los eventos y las CURP nulas que evalúa OBS-015. El programa de carga y los datos institucionales viajan por separado. El instalador del parche de código no invoca la importación.

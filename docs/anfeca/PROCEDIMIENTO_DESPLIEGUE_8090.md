@@ -151,3 +151,7 @@ La autorización de datos y el envío **no dependen de `APP_ENV`**:
 de nuevo al modificar.
 
 Reversión: `PROCEDIMIENTO_REVERSION_8090.md`.
+
+## Histórico de certificados obligatorio para el cierre
+
+Después de preparar la base y SEPOMEX, use el [procedimiento OBS-016](OBS_016_HISTORICO_INSTITUCIONAL.md) para exportar, transferir por el canal institucional, importar y verificar el histórico. Un 8090 existente recibe este procedimiento independiente. El cierre requiere un histórico no vacío, coincidencia íntegra con la exportación autorizada y el código de vinculación OBS-015. El respaldo de solicitudes y catálogos sigue su procedimiento propio.
