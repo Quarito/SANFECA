@@ -127,16 +127,58 @@
     font-weight: 700;
 }
 
+/* H-014. Aviso de convocatoria en Certificación: azul institucional suave, fechas destacadas. */
 .certificacion-contenido .aviso-convocatoria {
-    width: min(100%, 42rem);
-    margin: 4px auto 12px;
+    width: min(100%, 40rem);
+    margin: 4px auto 10px;
+    padding: 16px 18px;
     background: #eef5fc;
     border-color: #bfd2e7;
     color: #163b61;
 }
-.certificacion-contenido .aviso-convocatoria time {
-    display: inline-block;
-    padding-inline: 5px;
-    border-radius: 4px;
-    background: #dbeafa;
+.certificacion-contenido .aviso-convocatoria h2 { color: #163b61; font-weight: 700; }
+
+.aviso-convocatoria-fechas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 10px 0 2px;
 }
+.aviso-convocatoria-fechas > div {
+    flex: 1 1 11rem;
+    padding: 8px 12px;
+    border: 1px solid #bfd2e7;
+    border-radius: 6px;
+    background: #ffffff;
+}
+.aviso-convocatoria-fechas dt {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: #3d5f82;
+}
+.aviso-convocatoria-fechas dd {
+    margin: 2px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f3557;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Sin convocatoria disponible: el aviso ocupa el centro del área de contenido; el botón Anterior queda debajo. */
+.certificacion-sin-convocatoria {
+    display: flex;
+    flex-direction: column;
+}
+.certificacion-sin-convocatoria .aviso-convocatoria-contenedor {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 0;
+}
+.certificacion-sin-convocatoria .aviso-convocatoria { margin: 0 auto; }
+.certificacion-sin-convocatoria .formulario { margin-top: 0; }
+.certificacion-sin-convocatoria .botones { margin-top: 4px; }

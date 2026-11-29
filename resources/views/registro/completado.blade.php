@@ -25,7 +25,7 @@
 
 
 <link rel="stylesheet" href="{{ asset('css/anfeca-layout-compacto-v3.css') }}?v=3">
-<link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v=1">
+<link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v={{ @filemtime(public_path('css/anfeca-avisos.css')) ?: 'h014' }}">
     <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
 </head>
 

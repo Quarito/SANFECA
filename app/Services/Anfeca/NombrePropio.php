@@ -31,16 +31,67 @@ final class NombrePropio
             ? (\Normalizer::normalize($valor, \Normalizer::FORM_C) ?: $valor) : $valor;
     }
 
-    public const PATRON_CAPTURA = "~^(?=.*\p{L})[\p{L}\p{M}\p{N} .,'’()/&–—-]+$~uD";
+    /**
+     * H-016. Texto libre de captura (títulos manuales y calle del domicilio): letras Unicode con acentos, diéresis y Ñ,
+     * dígitos y los signos propios de un título o de una dirección. Debe contener al menos una letra.
+     * Espejo exacto en resources/js/utilidades/nombrePropio.js (PATRON_CAPTURA).
+     */
+    public const PATRON_CAPTURA = "~^(?=.*\p{L})[\p{L}\p{M}\p{N} .,;:'’()/&#°ºª\"“”–—-]+$~uD";
 
-    public static function normalizarCaptura(string $valor): string
+    /** Siglas institucionales que conservan sus mayúsculas (espejo en nombrePropio.js). */
+    public const SIGLAS = ['ANFECA', 'ANUIES', 'CACECA', 'CACSLA', 'UNAM', 'IPN', 'UAM', 'UACM', 'UANL', 'UABC', 'BUAP',
+        'UAEM', 'UADY', 'UACJ', 'UVM', 'ITESM', 'ITAM', 'TECNM', 'SEP', 'CONAHCYT', 'CONACYT', 'IMSS', 'ISSSTE', 'CDMX',
+        'UNESCO', 'OCDE', 'PAES', 'PTC', 'PMT', 'TIC', 'TICS', 'TI', 'IA', 'MBA', 'ISO', 'SAT', 'INEGI', 'PYME', 'PYMES'];
+
+    /**
+     * Preposiciones y conjunciones en minúscula salvo al inicio o al final; los artículos (el, la, los, las) solo después
+     * de una preposición: «Maestría en Administración de las Organizaciones», pero «Calle La Paz». Espejo en nombrePropio.js.
+     */
+    private const ENLACES = ['de', 'del', 'al', 'en', 'para', 'con', 'por', 'sin', 'sobre', 'entre', 'ante', 'bajo',
+        'desde', 'hacia', 'hasta', 'según', 'tras', 'y', 'e'];
+
+    private const ARTICULOS = ['el', 'la', 'los', 'las'];
+
+    /** Números romanos de uso común en títulos y domicilios (I a XXXIX). */
+    private const ROMANO = '~^X{0,3}(?:IX|IV|V?I{0,3})$~u';
+
+    /** Espacios de captura: un solo espacio, sin espacios al inicio ni al final, forma compuesta NFC. */
+    public static function espaciosCaptura(?string $valor): string
     {
-        $siglas = 'ANFECA|UNAM|IPN|UAM|UACM|UANL|UABC|BUAP|SEP|CONAHCYT|IMSS|ISSSTE|TIC|TI|IA|MBA|ISO';
+        $valor = trim(preg_replace('/[\h\v\x{FEFF}]+/u', ' ', (string) $valor) ?? (string) $valor);
 
-        $texto = preg_replace_callback('~ (?:(?:En|Para|Con|Por))(?= |$)~u', fn ($m) => mb_strtolower($m[0]), self::normalizar($valor));
+        return class_exists(\Normalizer::class) && !\Normalizer::isNormalized($valor)
+            ? (\Normalizer::normalize($valor, \Normalizer::FORM_C) ?: $valor) : $valor;
+    }
 
-        return preg_replace_callback("~(?<![\p{L}\p{N}])(?:$siglas)(?![\p{L}\p{N}])~iu",
-            fn ($m) => mb_strtoupper($m[0]), $texto);
+    /**
+     * H-016. «IngeNIERía En Computación» → «Ingeniería en Computación»; «AVENIDA UNIVERSIDAD» → «Avenida Universidad»;
+     * «maestría en tic» → «Maestría en TIC»; «sección iii» → «Sección III». No agrega ni quita acentos ni signos.
+     */
+    public static function normalizarCaptura(?string $valor): string
+    {
+        $valor = self::espaciosCaptura($valor);
+        if ($valor === '') {
+            return '';
+        }
+        $palabras = explode(' ', $valor);
+        $ultima = count($palabras) - 1;
+        $minusculas = array_map(fn ($p) => mb_strtolower($p, 'UTF-8'), $palabras);
+        foreach ($palabras as $i => $palabra) {
+            $enlace = $i > 0 && $i < $ultima && (in_array($minusculas[$i], self::ENLACES, true)
+                || (in_array($minusculas[$i], self::ARTICULOS, true) && in_array($minusculas[$i - 1], self::ENLACES, true)));
+            $palabras[$i] = $enlace ? $minusculas[$i] : (preg_replace_callback('~[\p{L}\p{M}\p{N}]+~u', function ($m) {
+                $mayusculas = mb_strtoupper($m[0], 'UTF-8');
+                if (in_array($mayusculas, self::SIGLAS, true) || preg_match(self::ROMANO, $mayusculas) === 1) {
+                    return $mayusculas;
+                }
+                $texto = mb_strtolower($m[0], 'UTF-8');
+
+                return mb_strtoupper(mb_substr($texto, 0, 1, 'UTF-8'), 'UTF-8').mb_substr($texto, 1, null, 'UTF-8');
+            }, $palabra) ?? $palabra);
+        }
+
+        return implode(' ', $palabras);
     }
 
     public static function normalizar(?string $valor): string

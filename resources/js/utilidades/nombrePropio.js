@@ -12,9 +12,46 @@ export function normalizarNombrePropio(valor) {
         : palabra.replace(/(^|[-'’])(\p{L})/gu, (_, sep, letra) => sep + letra.toLocaleUpperCase('es-MX')))).join(' ');
 }
 
+// H-016. Espejo exacto de App\Services\Anfeca\NombrePropio::normalizarCaptura (el servidor normaliza y valida de forma
+// definitiva antes de guardar). Títulos capturados manualmente y calle del domicilio. No agrega ni quita acentos.
+export const PATRON_CAPTURA = /^(?=.*\p{L})[\p{L}\p{M}\p{N} .,;:'’()/&#°ºª"“”–—-]+$/u;
+
+export const SIGLAS = new Set(['ANFECA', 'ANUIES', 'CACECA', 'CACSLA', 'UNAM', 'IPN', 'UAM', 'UACM', 'UANL', 'UABC', 'BUAP',
+    'UAEM', 'UADY', 'UACJ', 'UVM', 'ITESM', 'ITAM', 'TECNM', 'SEP', 'CONAHCYT', 'CONACYT', 'IMSS', 'ISSSTE', 'CDMX',
+    'UNESCO', 'OCDE', 'PAES', 'PTC', 'PMT', 'TIC', 'TICS', 'TI', 'IA', 'MBA', 'ISO', 'SAT', 'INEGI', 'PYME', 'PYMES']);
+const ENLACES = new Set(['de', 'del', 'al', 'en', 'para', 'con', 'por', 'sin', 'sobre', 'entre', 'ante', 'bajo',
+    'desde', 'hacia', 'hasta', 'según', 'tras', 'y', 'e']);
+const ARTICULOS = new Set(['el', 'la', 'los', 'las']);
+const ROMANO = /^X{0,3}(?:IX|IV|V?I{0,3})$/u;
+
+export function espaciosCaptura(valor) {
+    return String(valor ?? '').replace(/[\s\u0085\u180E]+/gu, ' ').trim().normalize('NFC');
+}
+
 export function normalizarCaptura(valor) {
-    return normalizarNombrePropio(valor).replace(/ (?:En|Para|Con|Por)(?= |$)/gu, palabra => palabra.toLowerCase()).replace(
-        /(?<![\p{L}\p{N}])(?:ANFECA|UNAM|IPN|UAM|UACM|UANL|UABC|BUAP|SEP|CONAHCYT|IMSS|ISSSTE|TIC|TI|IA|MBA|ISO)(?![\p{L}\p{N}])/giu,
-        sigla => sigla.toLocaleUpperCase('es-MX'),
-    );
+    const limpio = espaciosCaptura(valor);
+    if (!limpio) {
+        return '';
+    }
+    const palabras = limpio.split(' ');
+    const ultima = palabras.length - 1;
+    const minusculas = palabras.map(p => p.toLocaleLowerCase('es-MX'));
+
+    return palabras.map((palabra, i) => {
+        const enlace = i > 0 && i < ultima && (ENLACES.has(minusculas[i])
+            || (ARTICULOS.has(minusculas[i]) && ENLACES.has(minusculas[i - 1])));
+        if (enlace) {
+            return minusculas[i];
+        }
+
+        return palabra.replace(/[\p{L}\p{M}\p{N}]+/gu, (nucleo) => {
+            const mayusculas = nucleo.toLocaleUpperCase('es-MX');
+            if (SIGLAS.has(mayusculas) || ROMANO.test(mayusculas)) {
+                return mayusculas;
+            }
+            const texto = nucleo.toLocaleLowerCase('es-MX');
+
+            return texto.charAt(0).toLocaleUpperCase('es-MX') + texto.slice(1);
+        });
+    }).join(' ');
 }

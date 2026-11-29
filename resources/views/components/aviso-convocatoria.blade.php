@@ -19,8 +19,17 @@
         <h2 id="titulo-aviso-convocatoria">{{ $aviso['titulo'] }}</h2>
         <p>{{ $aviso['mensaje'] }}</p>
         @if($aviso['inicio'] && $aviso['fin'])
-            <p>Registro del <time datetime="{{ $aviso['inicio'] }}">{{ \Illuminate\Support\Carbon::parse($aviso['inicio'])->format('d/m/Y') }}</time>
-                al <time datetime="{{ $aviso['fin'] }}">{{ \Illuminate\Support\Carbon::parse($aviso['fin'])->format('d/m/Y') }}</time>.</p>
+            {{-- H-014: fechas de PostgreSQL (convocatoria.conv_fecha_inicio_registro / conv_fecha_fin_registro), sin conversión de zona. --}}
+            <dl class="aviso-convocatoria-fechas">
+                <div>
+                    <dt>Apertura del registro</dt>
+                    <dd><time datetime="{{ $aviso['inicio'] }}">{{ \Illuminate\Support\Carbon::parse($aviso['inicio'])->format('d/m/Y') }}</time></dd>
+                </div>
+                <div>
+                    <dt>Cierre del registro</dt>
+                    <dd><time datetime="{{ $aviso['fin'] }}">{{ \Illuminate\Support\Carbon::parse($aviso['fin'])->format('d/m/Y') }}</time></dd>
+                </div>
+            </dl>
         @endif
         <p>Puede consultar sus datos y, cuando corresponda, los documentos guardados y sus acuses.</p>
     </div>

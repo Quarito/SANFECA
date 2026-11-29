@@ -79,6 +79,24 @@ function notificarCambio(elemento) {
     nextTick(() => elemento.value?.dispatchEvent(new Event('input', { bubbles: true })));
 }
 
+/*
+ * H-017. «Volver al catálogo»: descarta la captura manual NO guardada (nada se inserta en estudio_profesional hasta
+ * Guardar), vuelve a mostrar el buscador de public.estudio_profesional y conserva Nivel, Área, documentos y las demás
+ * secciones. Recalcula el aviso de cambios pendientes y deja el foco en el buscador restablecido.
+ */
+function volverAlCatalogo(origen) {
+    if (origen) {
+        tituloManualOrigen.value = '';
+        manualOrigen.value = false;
+        notificarCambio(campoClaveOrigen);
+    } else {
+        tituloManualPosgrado.value = '';
+        manualPosgrado.value = false;
+        notificarCambio(campoClave);
+    }
+    nextTick(() => document.getElementById(origen ? 'titulo_origen' : 'clave_posgrado_selector')?.focus({ preventScroll: true }));
+}
+
 async function buscarPosgrados(texto) {
     const parametros = new URLSearchParams({ nivel: nivelUltimoGrado.value, area: tituloUltimoGrado.value, q: texto });
     const respuesta = await fetch(`${props.catalogo.url}?${parametros}`, {
@@ -213,7 +231,7 @@ function cambiarCasillaPosgrado(evento) {
                                 <input id="titulo_origen" v-model="tituloManualOrigen" @blur="tituloManualOrigen = normalizarCaptura(tituloManualOrigen)" name="titulo_origen_manual"
                                        class="ug-manual" maxlength="150" minlength="3" required placeholder="Nombre del título"><small>Escriba el nombre completo de su título, como aparece en el documento.</small>
                                 <input type="hidden" name="area_titulo_origen_manual" :value="areaOrigenFiltro">
-                                <button type="button" class="enlace-catalogo" @click.stop="tituloManualOrigen = ''; manualOrigen = false">Volver al catálogo</button>
+                                <button type="button" class="enlace-catalogo" data-volver-catalogo="origen" @mousedown.prevent @click.stop="volverAlCatalogo(true)"><span aria-hidden="true">←</span> Volver al catálogo</button>
                             </div>
                             <SelectorBuscable
                                 v-else
@@ -413,7 +431,7 @@ function cambiarCasillaPosgrado(evento) {
                                 <input id="clave_posgrado_selector" v-model="tituloManualPosgrado" @blur="tituloManualPosgrado = normalizarCaptura(tituloManualPosgrado)" name="titulo_ultimo_grado_manual"
                                        class="ug-manual" maxlength="150" minlength="3" required placeholder="Nombre del título"><small>Escriba el nombre completo de su título, como aparece en el documento.</small>
 
-                                <button type="button" class="enlace-catalogo" @click.stop="tituloManualPosgrado = ''; manualPosgrado = false">Volver al catálogo</button>
+                                <button type="button" class="enlace-catalogo" data-volver-catalogo="posgrado" @mousedown.prevent @click.stop="volverAlCatalogo(false)"><span aria-hidden="true">←</span> Volver al catálogo</button>
                             </div>
                             <SelectorBuscable
                                 v-else
@@ -788,13 +806,21 @@ function cambiarCasillaPosgrado(evento) {
     line-height: 1.25;
 }
 #vue-formacion-academica .enlace-catalogo {
-    display: block;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     margin-top: 6px;
-    padding: 4px 0;
+    padding: 4px 2px;
+    border: 0;
+    background: transparent;
     color: #184c7c;
+    font: inherit;
+    font-weight: 600;
     text-decoration: underline;
     cursor: pointer;
 }
+#vue-formacion-academica .enlace-catalogo:hover { color: #0f3557; }
+#vue-formacion-academica .enlace-catalogo:focus-visible { outline: 2px solid #184c7c; outline-offset: 2px; border-radius: 3px; }
 #vue-formacion-academica .valor-academico {
     min-height: 36px;
     margin: 0;

@@ -24,7 +24,7 @@
 
 <link rel="stylesheet" href="{{ asset('css/anfeca-layout-compacto-v3.css') }}?v=3">
     {{-- OBS-027: avisos institucionales de convocatoria --}}
-    <link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v={{ @filemtime(public_path('css/anfeca-avisos.css')) ?: 'h014' }}">
     <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
 </head>
 <body @if(request()->is("preview/*")) class="modo-preview" @endif>
@@ -57,13 +57,14 @@
     <div class="cert-layout">
     @include('components.sidebar-certificacion')
 
-    <main class="contenido cert-main certificacion-contenido">
-
 	@php
 	    $convocatorias = $convocatorias ?? ['puede_iniciar' => false, 'certificaciones' => [], 'mensaje' => null, 'proxima' => null];
 	    $sinConvocatoria = !($convocatorias['puede_iniciar'] ?? false) && empty($convocatorias['borrador']);
 	    $sinConvocatoria = $sinConvocatoria || !empty($convocatorias['bloquear_avance']);
 	@endphp
+
+    {{-- H-014: sin convocatoria disponible, el aviso se centra en el área de contenido (encabezado, menú y pie se conservan). --}}
+    <main @class(['contenido', 'cert-main', 'certificacion-contenido', 'certificacion-sin-convocatoria' => $sinConvocatoria])>
 
         <!-- ENCABEZADO INSTITUCIONAL REUTILIZABLE VUE 3 -->
         <div
@@ -96,7 +97,9 @@
                 ?? ($errorConvocatoria ? $servicioConvocatorias->aviso($errorConvocatoria) : null);
         @endphp
         @if($avisoConvocatoria)
-            <x-aviso-convocatoria :aviso="$avisoConvocatoria" />
+            <div class="aviso-convocatoria-contenedor">
+                <x-aviso-convocatoria :aviso="$avisoConvocatoria" />
+            </div>
         @endif
 
         @if($erroresFormulario !== [])

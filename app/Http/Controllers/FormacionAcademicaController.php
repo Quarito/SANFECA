@@ -206,6 +206,12 @@ public function create(Request $request)
                 && $tituloOrigen->usaCatalogo($solicitud, $formacion);
             $manualPosgrado = $request->input('modo_titulo_ultimo_grado') === 'manual' && !$sinPosgrado;
             $reglaTituloManual = ['required', 'string', 'min:3', 'max:150', 'regex:'.\App\Services\Anfeca\NombrePropio::PATRON_CAPTURA];
+            // H-016: espacios normalizados antes de validar; formato y equivalencia en RegistrarTituloProfesional.
+            foreach (['titulo_origen_manual', 'titulo_ultimo_grado_manual'] as $campoManual) {
+                if (is_string($request->input($campoManual))) {
+                    $request->merge([$campoManual => \App\Services\Anfeca\NombrePropio::espaciosCaptura($request->input($campoManual))]);
+                }
+            }
 
             if ($manualOrigen) {
                 $reglas['modo_titulo_origen'] = ['required', Rule::in(['manual'])];
@@ -230,7 +236,11 @@ public function create(Request $request)
             $datos = $request->validate($reglas, array_merge(
                 $tituloUltimoGrado->mensajes(),
                 $tituloOrigen->mensajes(),
-                RequisitosFormacion::mensajesDeclaracion($solicitud->area_certificacion)
+                RequisitosFormacion::mensajesDeclaracion($solicitud->area_certificacion),
+                [
+                    'titulo_origen_manual.regex' => 'El nombre del título admite letras (con acentos y Ñ), números, espacios y los signos . , ; : - / ( ) y comillas.',
+                    'titulo_ultimo_grado_manual.regex' => 'El nombre del título admite letras (con acentos y Ñ), números, espacios y los signos . , ; : - / ( ) y comillas.',
+                ]
             ));
 
             if ($capturaManual) {

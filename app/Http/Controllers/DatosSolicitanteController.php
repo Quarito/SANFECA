@@ -21,7 +21,16 @@ class DatosSolicitanteController extends Controller
         'telefono_celular.required_without' => 'Debes proporcionar al menos un teléfono: particular o celular.',
         'telefono_particular.digits' => 'El teléfono particular debe contener exactamente 10 dígitos.',
         'telefono_celular.digits' => 'El teléfono celular debe contener exactamente 10 dígitos.',
+        'calle.regex' => 'La calle solo admite letras (con acentos y Ñ), números, espacios y los signos . , ; : - / # ( ) ° \' y comillas.',
     ];
+
+    /** H-016: espacios de la calle normalizados antes de validar; el formato (Avenida Universidad) se aplica después. */
+    private function prepararCalle(Request $request): void
+    {
+        if ($request->has('calle')) {
+            $request->merge(['calle' => \App\Services\Anfeca\NombrePropio::espaciosCaptura($request->input('calle'))]);
+        }
+    }
 
     public function __construct(
         private readonly ExpedienteSolicitante $expediente,
@@ -73,6 +82,7 @@ class DatosSolicitanteController extends Controller
             return redirect()->route('mis-datos.edit')->with('error', 'Ya existe un registro de datos personales para esta cuenta.');
         }
 
+        $this->prepararCalle($request);
         $request->merge([
             'curp' => strtoupper(trim($request->input('curp', ''))),
             'rfc' => strtoupper(trim($request->input('rfc', ''))),
@@ -149,6 +159,7 @@ class DatosSolicitanteController extends Controller
             return redirect()->route('mis-datos.edit')->with('error', 'Los datos personales ya fueron autorizados y no pueden modificarse.');
         }
 
+        $this->prepararCalle($request);
         $datos = $this->validarDomicilioCapturado($request->validate($this->reglasDomicilio(), self::MENSAJES));
         $this->expediente->actualizarDomicilioYTelefonos($cuenta, $datos);
 
@@ -185,7 +196,7 @@ class DatosSolicitanteController extends Controller
             'correo_electronico' => ['required', 'email'],
             'telefono_particular' => ['nullable', 'required_without:telefono_celular', 'digits:10'],
             'telefono_celular' => ['nullable', 'required_without:telefono_particular', 'digits:10'],
-        ], ['curp.required' => 'Debes registrar tu CURP antes de autorizar tus datos.']);
+        ], self::MENSAJES + ['curp.required' => 'Debes registrar tu CURP antes de autorizar tus datos.']);
 
         if ($validador->fails()) {
             return redirect()->route('mis-datos.edit')->withErrors($validador)
