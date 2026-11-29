@@ -42,19 +42,8 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
 
         $formacion = $solicitud->formacionAcademica;
         $documentos = $solicitud->documentosProbatorios;
-	// Identificar refrendos que aplican al artículo 14.
-	$datosRefrendo = $solicitud->datosRefrendo;
-
-	$esArticulo14 = (
-	    $solicitud->tipo_tramite === 'refrendo'
-	    && $datosRefrendo !== null
-	    && (int) $datosRefrendo->aplica_articulo_14 === 1
-	    && in_array(
-	        $datosRefrendo->inciso_articulo_14,
-	        ['13.1', '14', '14.1', '14.2', '14.3'],
-	        true
-	    )
-	);
+        // OBS-023: documentos adicionales del inciso con la misma regla que Documentos probatorios y el acuse.
+        $documentosArticulo = array_keys(\App\Services\Anfeca\RequisitosArticulo::documentos($solicitud));
 
         $resultado = [
             'datos_personales' => $datos !== null
@@ -68,6 +57,7 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
                 || (
                     $solicitud->tipo_tramite === 'refrendo'
                     && $solicitud->datosRefrendo !== null
+                    && !\App\Services\Anfeca\RequisitosArticulo::incisoPendiente($solicitud)
                 ),
             'formacion_academica' => $formacion !== null,
             'documentos_probatorios' => $documentos !== null,
@@ -100,19 +90,8 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
 	        }
 	    }
 
-        // VALIDACION_ART14_97184
-        // Artículo 14 exige cuatro documentos probatorios.
-        $camposProbatorios = self::PROBATORIOS;
-
-        if ($esArticulo14) {
-            $camposProbatorios = array_merge(
-                $camposProbatorios,
-                [
-                    'solicitud_articulo_14_archivo',
-                    'constancia_articulo_14_archivo',
-                ]
-            );
-        }
+        // VALIDACION_ART14_97184 / OBS-023: los ordinarios más los del inciso; sin ellos no se envía.
+        $camposProbatorios = array_merge(self::PROBATORIOS, $documentosArticulo);
 
         foreach ($camposProbatorios as $campo) {
             $ruta = $documentos?->{$campo};

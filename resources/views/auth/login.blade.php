@@ -11,7 +11,7 @@
     <link rel="stylesheet"
           href="{{ asset('css/anfeca-avisos.css') }}?v=1">
     <link rel="stylesheet"
-          href="{{ asset('css/login.css') }}?v=avisos-homologados-1">
+          href="{{ asset('css/login.css') }}?v=obs-021">
 </head>
 <body>
 
@@ -68,6 +68,13 @@
             </p>
         </aside>
 
+        {{-- OBS-021: acceso visible al registro, antes de usuario y contraseña. --}}
+        <div class="registro-acceso">
+            <a href="{{ route('registro.datos') }}" class="boton-registrarse">
+                Registrarse
+            </a>
+        </div>
+
 
 	    {{-- Mensaje de confirmación de recuperación de contraseña --}}
 	    @if (session('status'))
@@ -101,10 +108,6 @@
                 @enderror
 
                 <div class="enlaces">
-                    <a href="{{ route('registro.datos') }}" class="enlace-registro">
-                        Registrarse
-                    </a> 
-
                     <a href="{{ route('password.request') }}">
                         Recuperar contraseña
                     </a>

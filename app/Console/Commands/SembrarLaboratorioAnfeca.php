@@ -53,7 +53,8 @@ class SembrarLaboratorioAnfeca extends Command
                     if (!$existe) {
                         DB::table('historico_certificado')->insert([
                             'hice_anio_certificacion' => $anio, 'hice_numero_certificacion' => (string) $numero,
-                            'hice_tipo' => $certificacion, 'hice_folio_certificado' => $folio, 'hice_curp' => $curp,
+                            // OBS-017: HICE_TIPO es la naturaleza del evento, como en el histórico institucional.
+                            'hice_tipo' => $numero === 0 ? 'Certificación' : 'Refrendo', 'hice_folio_certificado' => $folio, 'hice_curp' => $curp,
                             'hice_area_certificacion' => $area,
                         ]);
                     }

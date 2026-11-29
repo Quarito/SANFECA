@@ -27,32 +27,22 @@ const props = defineProps({
     formatoArticulo14Url: {
         type: String,
         default: ''
+    },
+    // OBS-024: el Link de evidencias solo aplica a la certificación por primera vez (lo decide el servidor).
+    pideLink: {
+        type: Boolean,
+        default: false
     }
 });
 
-const esArticulo14 = props.esArticulo14 ||
-    Object.prototype.hasOwnProperty.call(
-        props.nuevos,
-        'solicitud_articulo_14_archivo'
-    );
+const esArticulo14 = props.esArticulo14;
 
 const link = ref(props.linkInicial);
 
-const archivos = ref({
-    constancia_antiguedad_archivo: null,
-    comprobante_pago_archivo: null,
-    solicitud_articulo_14_archivo: null,
-    constancia_articulo_14_archivo: null
-});
+// OBS-023: la lista y su orden provienen del servidor (documentos ordinarios y los del inciso seleccionado).
+const probatorios = Object.keys(props.nuevos);
 
-const probatorios = [
-    'constancia_antiguedad_archivo',
-    'comprobante_pago_archivo',
-    ...(esArticulo14 ? [
-        'solicitud_articulo_14_archivo',
-        'constancia_articulo_14_archivo'
-    ] : [])
-];
+const archivos = ref(Object.fromEntries(probatorios.map((campo) => [campo, null])));
 
 function documento(campo) {
     return props.nuevos[campo] ?? {};
@@ -66,7 +56,7 @@ function seleccionarArchivo(event, campo) {
 <template>
     <div
         class="documentos-vue documentos-anfeca"
-        :class="{ 'documentos-refrendo-articulo': esArticulo14 }"
+        :class="{ 'documentos-refrendo-articulo': esArticulo14, 'documentos-sin-link': !pideLink }"
     >
 
         <section class="seccion-documentos">
@@ -153,8 +143,8 @@ function seleccionarArchivo(event, campo) {
 
                 </div>
 
-                <!-- COLUMNA DERECHA: LINK -->
-                <div v-if="!esArticulo14" class="grupo-link">
+                <!-- COLUMNA DERECHA: LINK (solo primera vez, OBS-024) -->
+                <div v-if="pideLink" class="grupo-link">
                     <label for="link_probatorio">Link</label>
 
                     <input
@@ -176,6 +166,7 @@ function seleccionarArchivo(event, campo) {
 </template>
 
 <style scoped>
+/* OBS-024: distribución sin Link en public/css/documentos-probatorios.css (documentos-sin-link). */
 /* Aspecto homologado: public/css/anfeca-avisos.css (anfeca-aviso--info). */
 .formato-articulo-14 {
     margin: 0 0 16px;

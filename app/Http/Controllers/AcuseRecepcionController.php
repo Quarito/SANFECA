@@ -38,23 +38,11 @@ class AcuseRecepcionController extends Controller
             unset($archivos['Título del último grado'], $archivos['Cédula del último grado']);
         }
 
-        $refrendo = $solicitud->datosRefrendo;
-
-        $esArticulo14 = $solicitud->tipo_tramite === 'refrendo'
-            && $refrendo !== null
-            && (int) $refrendo->aplica_articulo_14 === 1
-            && in_array(
-                $refrendo->inciso_articulo_14,
-                ['13.1', '14', '14.1', '14.2', '14.3'],
-                true
-            );
-
-        if ($esArticulo14) {
-            $archivos['Solicitud artículo 14'] =
-                $documentos?->solicitud_articulo_14_archivo;
-
-            $archivos['Constancia artículo 14'] =
-                $documentos?->constancia_articulo_14_archivo;
+        // OBS-023: documentos del inciso con el nombre del catálogo DOCUMENTO; solo se listan los comprobados.
+        $documentosArticulo = [];
+        foreach (\App\Services\Anfeca\RequisitosArticulo::documentos($solicitud) as $campo => $nombre) {
+            $archivos[$nombre] = $documentos?->{$campo};
+            $documentosArticulo[] = $nombre;
         }
 
         $documentosRecibidos = [];
@@ -78,6 +66,7 @@ class AcuseRecepcionController extends Controller
                 'formacion' => $formacion,
             'institucion' => $institucion,
             'documentosRecibidos' => $documentosRecibidos,
+            'documentosArticulo' => $documentosArticulo,
             'fechaRecepcion' => $fechaRecepcion,
         ])->setPaper('letter', 'portrait');
 

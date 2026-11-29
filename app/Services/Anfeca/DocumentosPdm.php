@@ -155,7 +155,7 @@ final class DocumentosPdm
         return $v ? $this->rutaDe($solicitud, $v->socu) : null;
     }
 
-    public const PROBATORIOS = ['constancia_antiguedad_archivo', 'comprobante_pago_archivo', 'solicitud_articulo_14_archivo', 'constancia_articulo_14_archivo'];
+    public const PROBATORIOS = ['constancia_antiguedad_archivo', 'comprobante_pago_archivo', 'solicitud_articulo_14_archivo', 'constancia_articulo_14_archivo', 'probatorio_articulo_14_archivo'];
 
     /** Documentos probatorios con los nombres de campo de las pantallas, o null si aún no se guardaron. */
     public function probatorios(int $solicitud): ?Fluent

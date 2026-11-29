@@ -55,9 +55,6 @@ class SeguimientoRegistros
 
     /** Documentos probatorios (los académicos se definen en RequisitosFormacion, igual que en el módulo de solicitantes). */
     private const PROBATORIOS = ['constancia_antiguedad_archivo', 'comprobante_pago_archivo'];
-    private const ARTICULO = ['solicitud_articulo_14_archivo', 'constancia_articulo_14_archivo'];
-    /** Incisos que el sistema actual acepta (ver discrepancia normativa sobre 13.1 en docs/anfeca/normativa). */
-    private const INCISOS_SISTEMA = ['13.1', '14', '14.1', '14.2', '14.3'];
 
     public function __construct(
         private readonly AlcanceZona $alcance,
@@ -128,8 +125,9 @@ class SeguimientoRegistros
     public function evaluar(object $usuario, ?object $datos, ?object $solicitud, ?object $formacion, ?object $documentos, ?object $refrendo): array
     {
         $refrendoTramite = $solicitud?->tipo_tramite === 'refrendo';
-        $articulo = $refrendoTramite && $refrendo !== null && (int) $refrendo->aplica_articulo_14 === 1
-            && in_array((string) $refrendo->inciso_articulo_14, self::INCISOS_SISTEMA, true);
+        // OBS-023: misma regla por inciso que el módulo de solicitantes.
+        $documentosArticulo = $solicitud ? array_keys(\App\Services\Anfeca\RequisitosArticulo::documentos($solicitud)) : [];
+        $articulo = $refrendoTramite && $documentosArticulo !== [];
         $existe = fn (?object $r, string $campo) => $r !== null && filled($r->{$campo} ?? null) && app(\App\Services\Anfeca\DocumentosPdm::class)->disco()->exists($r->{$campo});
         $estado = fn (bool $completa, bool $iniciada = false) => $completa ? self::COMPLETADA : ($iniciada ? self::EN_PROCESO : self::PENDIENTE);
 
@@ -150,7 +148,7 @@ class SeguimientoRegistros
             // (sin formacion_completada_at el sistema no permite avanzar a documentos probatorios).
             'formacion' => $estado($formacionCompleta && $formacion->formacion_completada_at !== null, $formacion !== null),
             'probatorios' => $estado(collect(self::PROBATORIOS)->every(fn ($c) => $existe($documentos, $c)), $documentos !== null),
-            'adicionales' => $articulo ? $estado(collect(self::ARTICULO)->every(fn ($c) => $existe($documentos, $c)), $documentos !== null) : self::NO_APLICA,
+            'adicionales' => $articulo ? $estado(collect($documentosArticulo)->every(fn ($c) => $existe($documentos, $c)), $documentos !== null) : self::NO_APLICA,
             'compromiso' => $estado($solicitud !== null && (bool) $solicitud->compromiso_aceptado),
             'envio' => $estado($solicitud?->estado === 'enviado'),
         ];

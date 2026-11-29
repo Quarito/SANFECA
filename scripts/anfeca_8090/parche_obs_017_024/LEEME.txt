@@ -1,0 +1,30 @@
+ANFECA 8090 · Parche incremental OBS-017 a OBS-024 (sobre el parche OBS-001 a OBS-016 de Work, commit 397772e)
+
+Contenido
+  archivos/          archivos de ejecución nuevos (PHP, Blade, Vue fuente, CSS y configuración)
+  archivos.tsv       ruta · huella del predecesor en 397772e ("-" si es nuevo) · huella nueva
+  build/             compilado de Vite (se agregan los assets nuevos; los anteriores se conservan)
+  aplicar_parche.sh  simula por omisión; con --ejecutar respalda, aplica, comprueba y revierte solo si algo falla
+  revertir_parche.sh restaura el respaldo que generó la aplicación
+  diagnostico_articulo_subindice.sql   consulta de SOLO LECTURA (artículo 13/14, documentos, histórico)
+  manifiesto.txt, SHA256SUMS
+
+No ejecuta migraciones, seeders, ALTER TABLE, GRANT ni anfeca:catalogos. No toca .env, APP_KEY, vendor/, la estructura
+ni los datos de PostgreSQL, el histórico, SEPOMEX, solicitudes, usuarios ni documentos. Solo reconstruye la caché de
+configuración (si existía) y la de vistas, y recarga php-fpm-anfeca8090.
+
+HistoricoCertificados.php: se acepta la versión de Work (397772e) o la corrección local del servidor (tres
+whereIn('hice_tipo', $certificacion === 'ANFECA' ? ['Certificación', 'Refrendo'] : []) y certificacion = 'ANFECA').
+La corrección local queda respaldada y consolidada en el archivo del parche.
+
+Comando único (desde la carpeta donde se copió el .tar y su .sha256; sustituya <id>):
+
+  P=ANFECA_8090_parche_OBS-017-024_<id>; sha256sum -c $P.tar.sha256 && tar -xf $P.tar && cd $P && sudo bash aplicar_parche.sh && sudo bash aplicar_parche.sh --ejecutar
+
+Diagnóstico previo o posterior (solo lectura):
+
+  psql -h /run/anfeca-pg8088 -p 5488 -d certificacion_anfeca_8090 -f diagnostico_articulo_subindice.sql
+
+Reversión:
+
+  sudo bash "$(cat /var/backups/anfeca8090/ultimo_parche_obs_017_024.txt)/revertir_parche.sh" --ejecutar

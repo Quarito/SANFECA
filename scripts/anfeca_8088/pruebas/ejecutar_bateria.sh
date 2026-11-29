@@ -68,6 +68,11 @@ echo "== 7. Pantallas desde navegador (solicitante y coordinación, 1366/768/390
 fijar SESSION_LIFETIME 120; limpiar
 ANFECA_COORDINACION="$COORD" ANFECA_SOLICITANTE="${ANA%%:*}:NuevaClaveFicticia#2026:${ANA##*:}" ANFECA_CAPTURAS="$SALIDA/capturas_pantallas" node "$DIR/prueba_pantallas_navegador.cjs" > "$SALIDA/07_pantallas.txt" 2>&1; tail -1 "$SALIDA/07_pantallas.txt"
 
+echo "== 8. OBS-017 a OBS-024: histórico, área histórica, artículo 13/14 por inciso, Link solo en primera vez"
+fijar SESSION_LIFETIME 120; limpiar
+{ "$PHP" "$DIR/prueba_articulo_subindice.php" "$COPIA" && python3 "$DIR/prueba_obs_017_024.py"; } > "$SALIDA/08_obs_017_024.txt" 2>&1
+grep -h "^Resultado" "$SALIDA/08_obs_017_024.txt" | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print "Resultado: "ok"/"t" verificaciones aprobadas."}'
+
 echo "== Totales"
-grep -h "^Resultado" "$SALIDA"/0[1-7]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
-grep -h "^FALLIDA" "$SALIDA"/0[1-7]_*.txt || true
+grep -h "^Resultado" "$SALIDA"/0[1-8]_*.txt | awk '{split($2,a,"/"); ok+=a[1]; t+=a[2]} END {print ok"/"t" verificaciones aprobadas"}' | tee "$SALIDA/totales.txt"
+grep -h "^FALLIDA" "$SALIDA"/0[1-8]_*.txt || true

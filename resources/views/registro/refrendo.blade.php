@@ -96,7 +96,8 @@
 
                 <div id="vue-datos-refrendo"
                      data-datos='@json($datosRefrendo ?? new stdClass())'
-                     data-automaticos='@json($datosAutomaticos)'>
+                     data-automaticos='@json($datosAutomaticos)'
+                     data-incisos='@json($incisos ?? [])'>
                 </div>
 
                 <div class="botones">

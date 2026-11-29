@@ -18,7 +18,7 @@
           href="{{ asset('css/certificacion.css') }}">
 
     <link rel="stylesheet"
-          href="{{ asset('css/documentos-probatorios.css') }}">
+          href="{{ asset('css/documentos-probatorios.css') }}?v=obs-024">
     <link rel="stylesheet"
           href="{{ asset('css/documentos-compartidos.css') }}">
 
@@ -121,6 +121,7 @@
                 data-es-articulo-14="{{ $esArticulo14 ? '1' : '0' }}"
                 data-documentos-bloqueados="{{ $documentosBloqueados ? '1' : '0' }}"
                 data-formato-articulo14-url="{{ $formatoArticulo14Url ?? '' }}"
+                data-pide-link="{{ ($pideLink ?? false) ? '1' : '0' }}"
             ></div>
 
             <div class="botones">

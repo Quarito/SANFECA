@@ -519,12 +519,9 @@ body {
 
     // Los documentos del artículo 14 se agregan al final.
     // Solo se muestran cuando corresponden al expediente.
-    if ($esRefrendoArticulo) {
-        $ordenDocumentos[] = [
-            'Solicitud artículo 14',
-            'Constancia artículo 14',
-            null,
-        ];
+    // OBS-023: nombres del catálogo DOCUMENTO según el inciso (RequisitosArticulo).
+    if ($esRefrendoArticulo && !empty($documentosArticulo)) {
+        $ordenDocumentos[] = array_pad(array_slice(array_values($documentosArticulo), 0, 3), 3, null);
     }
 @endphp
 

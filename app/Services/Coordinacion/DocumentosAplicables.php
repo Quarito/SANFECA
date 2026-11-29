@@ -20,8 +20,9 @@ class DocumentosAplicables
         'cedula_ultimo_grado_archivo' => ['formacion', 'Cédula del último grado'],
         'constancia_antiguedad_archivo' => ['probatorios', 'Constancia de antigüedad'],
         'comprobante_pago_archivo' => ['probatorios', 'Comprobante de pago'],
-        'solicitud_articulo_14_archivo' => ['probatorios', 'Solicitud por artículo'],
-        'constancia_articulo_14_archivo' => ['probatorios', 'Constancia probatoria de artículo'],
+        'solicitud_articulo_14_archivo' => ['probatorios', 'Carta solicitud de refrendo por Art. 14'],
+        'constancia_articulo_14_archivo' => ['probatorios', 'Constancia de refrendo por Art. 14'],
+        'probatorio_articulo_14_archivo' => ['probatorios', 'Documento probatorio por Art. 14'],
     ];
 
     public static function existe(string $campo): bool
@@ -36,12 +37,7 @@ class DocumentosAplicables
 
     public function aplicaArticulo13o14(SolicitudCertificacion $solicitud): bool
     {
-        $datos = $solicitud->datosRefrendo;
-
-        return $solicitud->tipo_tramite === 'refrendo'
-            && $datos !== null
-            && (int) $datos->aplica_articulo_14 === 1
-            && in_array((string) $datos->inciso_articulo_14, ['13.1', '14', '14.1', '14.2', '14.3'], true);
+        return \App\Services\Anfeca\RequisitosArticulo::aplica($solicitud);
     }
 
     /**
@@ -50,7 +46,9 @@ class DocumentosAplicables
      */
     public function aplica(SolicitudCertificacion $solicitud, string $campo): bool
     {
-        return self::existe($campo) && (!self::esArticulo($campo) || $this->aplicaArticulo13o14($solicitud))
+        // OBS-023: del artículo solo aplican los documentos del inciso (misma regla que el solicitante).
+        return self::existe($campo)
+            && (!self::esArticulo($campo) || array_key_exists($campo, \App\Services\Anfeca\RequisitosArticulo::documentos($solicitud)))
             && \App\Services\Formacion\RequisitosFormacion::documentoAplica($solicitud->formacionAcademica, $campo);
     }
 

@@ -221,7 +221,7 @@ function cambiarCasillaPosgrado(evento) {
                         <small v-else-if="licActivo && !formacionBloqueada && !claveOrigen && tituloOrigenGuardado">
                             Título registrado: {{ tituloOrigenGuardado }}
                         </small>
-                        <small v-if="licActivo && !formacionBloqueada">Si su título no aparece, consulte a Coordinación.</small>
+                        <p v-if="licActivo && !formacionBloqueada" class="nota-titulo-coordinacion"><span class="nota-titulo-icono" aria-hidden="true">i</span>Si su título no aparece, consulte a Coordinación.</p>
                     </div>
                 </div>
 
@@ -406,7 +406,7 @@ function cambiarCasillaPosgrado(evento) {
                                 @elegido="seleccionarTitulo"
                             />
                             <small v-if="!claveTitulo && tituloPosgradoGuardado">Título registrado: {{ tituloPosgradoGuardado }}</small>
-                            <small>Si su título no aparece, consulte a Coordinación.</small>
+                            <p class="nota-titulo-coordinacion"><span class="nota-titulo-icono" aria-hidden="true">i</span>Si su título no aparece, consulte a Coordinación.</p>
                         </template>
                         <input v-else id="clave_posgrado_selector" class="ug-manual" :value="tituloPosgradoGuardado" readonly>
                     </div>
@@ -736,5 +736,38 @@ function cambiarCasillaPosgrado(evento) {
     #vue-formacion-academica .ug-espacio-alineacion {
         display: none;
     }
+}
+
+/* OBS-022: nota homologada en licenciatura y posgrado (izquierda, discreta, azul grisáceo). */
+#vue-formacion-academica .nota-titulo-coordinacion,
+.nota-titulo-coordinacion {
+    display: flex;
+    align-self: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 5px;
+    margin: 4px 0 0;
+    text-align: left;
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: #50677a;
+}
+
+.nota-titulo-icono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #7d93a5;
+    border-radius: 50%;
+    font-size: 9px;
+    font-style: italic;
+    font-weight: 700;
+    font-family: Georgia, serif;
+    color: #50677a;
 }
 </style>

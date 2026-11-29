@@ -8,7 +8,8 @@ use Illuminate\Support\Fluent;
 /**
  * Antecedentes en HISTORICO_CERTIFICADO. Cada fila es un EVENTO de un certificado:
  *   HICE_FOLIO_CERTIFICADO     número de certificado (el que captura la persona, 1 a 7 dígitos)
- *   HICE_TIPO                  certificación (ANFECA, CACSLA o CACECA)
+ *   HICE_TIPO                  naturaleza del evento («Certificación» o «Refrendo»), NO el nombre de la
+ *                              certificación. En el alcance institucional vigente todo el histórico es ANFECA (OBS-017).
  *   HICE_NUMERO_CERTIFICACION  0 = certificación por primera vez; 1…7 = número de refrendo
  *   HICE_ANIO_CERTIFICACION    año del evento
  *   HICE_CURP                  CURP de la persona certificada (vínculo con PERSONA.PERS_CURP)
@@ -23,7 +24,7 @@ final class HistoricoCertificados
         $folio = trim($folio);
         $eventos = DB::table('historico_certificado')
             ->where('hice_folio_certificado', $folio)
-            ->when($certificacion, fn ($q) => $q->where('hice_tipo', $certificacion))
+            ->when($certificacion, fn ($q) => $q->whereIn('hice_tipo', $certificacion === 'ANFECA' ? ['Certificación', 'Refrendo'] : []))
             ->orderBy('hice_id_historico_certificado')->get();
 
         return $eventos->isEmpty() ? null : $this->armar($folio, $eventos);
@@ -34,7 +35,7 @@ final class HistoricoCertificados
     {
         $curp = self::normalizarIdentidad($persona->pers_curp);
         $nombre = self::nombreAutorizado($persona);
-        $candidatos = DB::table('historico_certificado')->where('hice_tipo', $certificacion)
+        $candidatos = DB::table('historico_certificado')->whereIn('hice_tipo', $certificacion === 'ANFECA' ? ['Certificación', 'Refrendo'] : [])
             ->where(function ($consulta) use ($curp, $nombre) {
                 $consulta->whereRaw('upper(btrim(hice_curp)) = ?', [$curp])
                     ->orWhere(function ($sinCurp) use ($nombre) {
@@ -45,7 +46,7 @@ final class HistoricoCertificados
                     });
             })->select('hice_folio_certificado');
 
-        return DB::table('historico_certificado')->where('hice_tipo', $certificacion)
+        return DB::table('historico_certificado')->whereIn('hice_tipo', $certificacion === 'ANFECA' ? ['Certificación', 'Refrendo'] : [])
             ->whereIn('hice_folio_certificado', $candidatos)->orderBy('hice_id_historico_certificado')->get()
             ->groupBy('hice_folio_certificado')
             ->map(fn ($eventos, $folio) => $this->armar((string) $folio, $eventos))
@@ -91,7 +92,8 @@ final class HistoricoCertificados
         $datos = [
             'id' => (int) ltrim($folio, '0') ?: 0,
             'numero_certificado' => $folio,
-            'certificacion' => $primero->hice_tipo,
+            // OBS-017: HICE_TIPO es la naturaleza del evento; la certificación del alcance vigente es ANFECA.
+            'certificacion' => 'ANFECA',
             'curp_historica' => $eventos->pluck('hice_curp')->filter()->first(),
             'area_certificacion' => $eventos->pluck('hice_area_certificacion')->filter()->last(),
             'primera_vez' => null,

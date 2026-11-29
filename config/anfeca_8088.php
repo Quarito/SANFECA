@@ -89,7 +89,23 @@ return [
         'comprobante_pago_archivo' => 'Comprobante de pago',
         'solicitud_articulo_14_archivo' => 'Carta solicitud de refrendo por Art. 14',
         'constancia_articulo_14_archivo' => 'Constancia de refrendo por Art. 14',
+        'probatorio_articulo_14_archivo' => 'Documento probatorio por Art. 14',
         'link' => 'Enlace de evidencias',
+    ],
+
+    // OBS-023. Documentos adicionales del refrendo por artículo 13 o 14, por inciso (claves de DOCUMENTO arriba).
+    // Regla aprobada (ART-07, D07 y D18): en todos los supuestos se presenta la solicitud (formato oficial firmado
+    // con el inciso marcado) y un documento probatorio. El probatorio se identifica con el documento del catálogo
+    // que corresponde al supuesto:
+    //   13.1 y 14.1: titulares en el cargo, constancia con aval de la Secretaría Académica (ART-01, ART-03);
+    //   14, 14.2 y 14.3: nombramiento de emérito u honoris causa, PRODEP vigente o SNII vigente (ART-02, ART-04, ART-05).
+    // Los documentos académicos siguen siendo obligatorios en todo refrendo. El Link no aplica a ningún refrendo.
+    'documentos_articulo' => [
+        '13.1' => ['solicitud_articulo_14_archivo', 'constancia_articulo_14_archivo'],
+        '14' => ['solicitud_articulo_14_archivo', 'probatorio_articulo_14_archivo'],
+        '14.1' => ['solicitud_articulo_14_archivo', 'constancia_articulo_14_archivo'],
+        '14.2' => ['solicitud_articulo_14_archivo', 'probatorio_articulo_14_archivo'],
+        '14.3' => ['solicitud_articulo_14_archivo', 'probatorio_articulo_14_archivo'],
     ],
 
     // ESTADO_DOCUMENTO.ESDO_ESTADO_DOCUMENTO (VARCHAR 250)
@@ -128,6 +144,9 @@ return [
         'Disciplinas vinculadas al ámbito económico-administrativo' => [
             'Otras Disciplinas Vinculadas al Ámbito Económico Administrativo',
             'Otras disciplinas vinculadas al ámbito económico-administrativo',
+            // OBS-018: denominaciones del histórico (HICE_AREA_CERTIFICACION).
+            'Otras Profesiones',
+            'Otras Disciplinas',
         ],
     ],
 

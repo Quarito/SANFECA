@@ -70,6 +70,11 @@ const certificacionBloqueada = computed(() => {
     return historialConsultado.value !== null;
 });
 
+// OBS-018: con certificado histórico validado, el área es la del certificado y no se modifica.
+const areaBloqueada = computed(() => {
+    return historialConsultado.value !== null && !!historialConsultado.value.area;
+});
+
 const certificacionCoincide = computed(() => {
     const certificacionGuardada =
         props.antecedentes.certificacion_consultada ?? '';
@@ -137,6 +142,10 @@ const versionActual = ++versionConsulta;
 	       actualizandoCertificacionHistorica = true;
 
 		formulario.certificacion = resultado.historial.certificacion;
+
+		if (resultado.historial.area) {
+		    formulario.area_certificacion = resultado.historial.area;
+		}
 
 		actualizandoCertificacionHistorica = false;
 
@@ -315,10 +324,20 @@ const versionActual = ++versionConsulta;
                         Área de Certificación Personal
                     </label>
 
+                    <!-- OBS-018: el select bloqueado no se envía; el valor viaja oculto y el servidor lo contrasta. -->
+                    <input
+                        v-if="areaBloqueada"
+                        type="hidden"
+                        name="area_certificacion"
+                        :value="formulario.area_certificacion"
+                    >
+
                     <select
                         id="area_certificacion"
                         v-model="formulario.area_certificacion"
-                        name="area_certificacion"
+                        :name="areaBloqueada ? null : 'area_certificacion'"
+                        :disabled="areaBloqueada"
+                        :aria-describedby="areaBloqueada ? 'area-historica-nota' : null"
                         required
                     >
                         <option value="">
@@ -333,6 +352,14 @@ const versionActual = ++versionConsulta;
                             {{ area }}
                         </option>
                     </select>
+
+                    <p
+                        v-if="areaBloqueada"
+                        id="area-historica-nota"
+                        class="nota-area-historica"
+                    >
+                        Área registrada en su certificado histórico.
+                    </p>
                 </div>
             </section>
 
@@ -373,6 +400,12 @@ const versionActual = ++versionConsulta;
 </template>
 
 <style scoped>
+.nota-area-historica {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #4a6274;
+}
+
 .aviso-certificado {
     display: flex;
     align-items: flex-start;

@@ -29,3 +29,7 @@ La aplicación y la reversión copian archivos del árbol de código y sus compi
 ## OBS-016 Carga del histórico institucional
 
 El [procedimiento independiente](OBS_016_HISTORICO_INSTITUCIONAL.md) preserva los eventos y las CURP nulas que evalúa OBS-015. El programa de carga y los datos institucionales viajan por separado. El instalador del parche de código no invoca la importación.
+
+## Continuación
+
+Las correcciones posteriores (OBS-017 a OBS-024) viajan en un parche incremental propio: [OBS_017_024_PARCHE_SOLICITANTE.md](OBS_017_024_PARCHE_SOLICITANTE.md).

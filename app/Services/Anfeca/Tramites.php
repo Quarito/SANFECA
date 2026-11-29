@@ -41,7 +41,7 @@ final class Tramites
                 's.soli_id_solicitud as id', 'u.usua_id_usuario as user_id', 's.soli_id_persona as persona_id',
                 's.soli_folio_solicitud as folio', DB::raw(Catalogo::certificacionConvocatoriaSql().' as certificacion'),
                 'a.area_descripcion as area_certificacion', 'tp.tipa_descripcion as tipo_personal',
-                's.soli_numero_certificado as numero_certificado', 's.soli_art13', 's.soli_art14',
+                's.soli_numero_certificado as numero_certificado', 's.soli_art13', 's.soli_art14', 's.soli_id_articulo',
                 'ar.arce_subindice as inciso', 's.soli_fecha_registro_solicitud as fecha_registro',
             ])
             ->selectSub($evento('EN', 'en'), 'enviada_en')
@@ -100,8 +100,13 @@ final class Tramites
             'certificado_historico_id' => $esRefrendo ? ((int) ltrim((string) $f->numero_certificado, '0') ?: 0) : null,
         ]);
         $solicitud->refrendoRegistrado = $f->refrendo_en !== null;
-        $solicitud->articulo14 = (bool) $f->soli_art14;
-        $solicitud->inciso = $f->inciso;
+        // OBS-023: el supuesto se reconstruye de SOLI_ART13, SOLI_ART14 y SOLI_ID_ARTICULO, y el inciso se expresa
+        // con la clave aprobada aunque el catálogo lo registre con otra grafía. Un expediente marcado sin inciso
+        // reconocible conserva el supuesto con inciso null y se devuelve a Datos de refrendo para completarlo.
+        $idArticulo = $f->soli_id_articulo !== null ? (int) $f->soli_id_articulo : null;
+        $solicitud->articulo14 = (bool) $f->soli_art14 || (bool) $f->soli_art13 || $idArticulo !== null;
+        $solicitud->inciso = Catalogo::incisoPorId($idArticulo)
+            ?? ((bool) $f->soli_art13 && !(bool) $f->soli_art14 ? '13.1' : null);
 
         return $solicitud;
     }
@@ -185,10 +190,20 @@ final class Tramites
 
     public function guardarRefrendo(int $solicitud, bool $articulo14, ?string $inciso): void
     {
+        // OBS-023: nunca se guarda el supuesto sin su inciso del catálogo. Antes quedaba SOLI_ID_ARTICULO en null y
+        // Documentos probatorios dejaba de reconocer el artículo 14.
+        $idArticulo = null;
+        if ($articulo14) {
+            $idArticulo = $inciso !== null ? Catalogo::articulo($inciso) : null;
+            if ($idArticulo === null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['inciso_articulo_14' =>
+                    'El inciso seleccionado no está disponible en el catálogo de artículos. Solicite a Coordinación su verificación.']);
+            }
+        }
         DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->update([
-            'soli_art14' => $articulo14,
+            'soli_art14' => $articulo14 && $inciso !== '13.1',
             'soli_art13' => $articulo14 && $inciso === '13.1',
-            'soli_id_articulo' => $articulo14 && $inciso ? Catalogo::articulo($inciso) : null,
+            'soli_id_articulo' => $idArticulo,
         ]);
         if (!$this->tieneEvento($solicitud, 'RF')) {
             $this->registrarEvento($solicitud, 'RF');

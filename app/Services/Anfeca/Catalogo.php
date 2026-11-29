@@ -124,6 +124,42 @@ final class Catalogo
         return trim((string) $descripcion);
     }
 
+    /**
+     * OBS-018. Área del histórico (HICE_AREA_CERTIFICACION, texto libre) → fila de AREA_CERTIFICACION:
+     *   1) descripción exacta o equivalente configurada (sin distinguir acentos, mayúsculas ni signos);
+     *   2) si no, la única área cuya descripción comienza con las mismas palabras («Contaduría» → «Contaduría Pública»).
+     * Sin equivalencia, o con más de una posible, devuelve null: la pantalla lo informa y no se elige un área.
+     *
+     * @return object{id:int, descripcion:string}|null
+     */
+    public static function areaHistorica(?string $texto): ?object
+    {
+        $clave = self::clave($texto);
+        if ($clave === '') {
+            return null;
+        }
+
+        return self::recordar("area-historica:{$clave}", function () use ($texto, $clave) {
+            $areas = DB::table('area_certificacion')->orderBy('area_id_area_certificacion')->get();
+            $id = self::area((string) $texto);
+            if ($id === null) {
+                $posibles = $areas->filter(fn ($a) => str_starts_with(self::clave($a->area_descripcion).' ', $clave.' '));
+                $id = $posibles->count() === 1 ? (int) $posibles->first()->area_id_area_certificacion : null;
+            }
+            $fila = $id === null ? null : $areas->firstWhere('area_id_area_certificacion', $id);
+
+            return $fila ? (object) ['id' => (int) $fila->area_id_area_certificacion, 'descripcion' => (string) $fila->area_descripcion] : null;
+        });
+    }
+
+    /** Nombre interno o descripción → descripción exacta de AREA_CERTIFICACION (la que muestra el formulario). */
+    public static function descripcionArea(?string $area): ?string
+    {
+        $id = $area === null || $area === '' ? null : self::area($area);
+
+        return $id === null ? null : DB::table('area_certificacion')->where('area_id_area_certificacion', $id)->value('area_descripcion');
+    }
+
     public static function mismaArea(?string $a, ?string $b): bool
     {
         return self::clave(self::areaInterna($a)) === self::clave(self::areaInterna($b));
@@ -135,10 +171,76 @@ final class Catalogo
             ->where('tipa_descripcion', $descripcion)->where('tipa_estado', true)->value('tipa_id_tipo_personal_academico'));
     }
 
+    /**
+     * OBS-023. Inciso aprobado (13.1, 14, 14.1, 14.2, 14.3) → ARCE_ID_ARTICULO existente.
+     * El catálogo institucional puede registrar el subíndice con otra grafía («14.1», «Art. 14.1», «14 inciso 1»,
+     * «14-1», «14,1») o solo en la descripción. Se reconoce el número del subíndice y, si no lo tiene, el de la
+     * descripción. Nunca se inserta ni se modifica el catálogo. Devuelve null si no existe o si es ambiguo.
+     */
     public static function articulo(string $subindice): ?int
     {
-        return self::recordar("arce:{$subindice}", fn () => DB::table('articulo_subindice')
-            ->where('arce_subindice', $subindice)->value('arce_id_articulo'));
+        $ids = array_keys(self::articulosPorId(), self::incisoNormalizado($subindice), true);
+
+        return count($ids) === 1 ? $ids[0] : null;
+    }
+
+    /** ARCE_ID_ARTICULO → inciso aprobado; null si la fila no corresponde a un inciso aprobado. */
+    public static function incisoPorId(?int $id): ?string
+    {
+        return $id === null ? null : (self::articulosPorId()[$id] ?? null);
+    }
+
+    /** @return list<string> incisos aprobados (config) presentes sin ambigüedad en ARTICULO_SUBINDICE, en orden. */
+    public static function incisosDisponibles(): array
+    {
+        return array_values(array_filter(array_map('strval', array_keys((array) config('anfeca_8088.articulos_subindice'))),
+            fn ($inciso) => self::articulo($inciso) !== null));
+    }
+
+    /** @return array<int, string> ARCE_ID_ARTICULO → inciso aprobado reconocido */
+    public static function articulosPorId(): array
+    {
+        return self::recordar('arce:todos', function () {
+            $aprobados = array_map('strval', array_keys((array) config('anfeca_8088.articulos_subindice')));
+            $mapa = [];
+            foreach (DB::table('articulo_subindice')->orderBy('arce_id_articulo')->get() as $fila) {
+                $inciso = self::incisoNormalizado((string) $fila->arce_subindice);
+                if (!in_array($inciso, $aprobados, true)) {
+                    $inciso = self::incisoNormalizado((string) $fila->arce_descripcion, true);
+                }
+                if (in_array($inciso, $aprobados, true)) {
+                    $mapa[(int) $fila->arce_id_articulo] = $inciso;
+                }
+            }
+
+            return $mapa;
+        });
+    }
+
+    /**
+     * Clave aprobada de un subíndice: «14.1», «Art. 14.1», «14-1», «14,1», «14 inciso 1» → 14.1; «Artículo 14» → 14.
+     * Solo cifras arábigas. En una descripción («Artículo 14, inciso 14.1») se toma el último número compuesto o,
+     * si no lo hay, el único número presente.
+     */
+    public static function incisoNormalizado(?string $texto, bool $descripcion = false): ?string
+    {
+        if (preg_match_all('/\d+(?:\s*[.,\-]\s*\d+)?/', trim((string) $texto), $m) === 0) {
+            return null;
+        }
+        $numeros = array_map(fn ($n) => (string) preg_replace('/\s*[.,\-]\s*/', '.', $n), $m[0]);
+        $compuestos = array_values(array_filter($numeros, fn ($n) => str_contains($n, '.')));
+        $unicos = array_values(array_unique($numeros));
+        if ($descripcion) {
+            return $compuestos !== [] ? end($compuestos) : (count($unicos) === 1 ? $unicos[0] : null);
+        }
+        if (count($unicos) === 1) {
+            return $unicos[0];
+        }
+        if (count($compuestos) === 1) {
+            return $compuestos[0];
+        }
+
+        return count($numeros) === 2 && $compuestos === [] ? $numeros[0].'.'.$numeros[1] : null;
     }
 
     private const ANIO_CONVOCATORIA_8090 = 2027;

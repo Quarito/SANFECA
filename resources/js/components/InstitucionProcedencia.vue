@@ -107,7 +107,7 @@ const camposConValor = computed(() => (institucion.value
             </div>
                 <dl v-if="camposConValor.length" class="procedencia-ficha">
             <div v-for="[clave, etiqueta, valor] in camposConValor" :key="clave" class="procedencia-dato"
-                :class="{ 'procedencia-dato-amplio': clave === 'nombre' || clave === 'escuela_facultad' }">
+                >
                 <dt>{{ etiqueta }}:</dt>
                 <dd>{{ valor }}</dd>
             </div>
@@ -122,26 +122,29 @@ const camposConValor = computed(() => (institucion.value
 </template>
 
 <style scoped>
+/* OBS-020: bloque compacto; captura (150–180 px) a la izquierda y ficha a la derecha; etiqueta y valor en la misma
+   línea; azul institucional; en pantallas angostas se apilan. La lógica de consulta no cambia. */
 .procedencia {
-    margin-top: 18px;
-    padding: 10px 14px;
+    margin-top: 12px;
+    padding: 8px 12px;
     border: 1px solid #b8cde3;
-    border-radius: 10px;
+    border-radius: 8px;
     background: #edf4fb;
     color: #163b61;
 }
 
 .procedencia h2 {
-    margin: 0 0 8px;
+    margin: 0 0 6px;
     color: #163b61;
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 700;
 }
 
 .procedencia-grid {
     display: grid;
-    grid-template-columns: minmax(0, 28fr) minmax(0, 72fr);
-    gap: 12px;
+    grid-template-columns: minmax(150px, 180px) minmax(0, 1fr);
+    gap: 6px 18px;
+    align-items: start;
 }
 
 .procedencia-campo {
@@ -149,23 +152,25 @@ const camposConValor = computed(() => (institucion.value
     margin: 0;
 }
 
-.procedencia-campo label,
-.procedencia-campo dt {
+.procedencia-campo label {
     display: block;
-    margin: 0 0 5px;
+    margin: 0 0 3px;
     color: #163b61;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
 }
 
 .procedencia-campo input {
     width: 100%;
+    max-width: 180px;
     box-sizing: border-box;
     border: 1px solid #6c92b7;
     border-radius: 5px;
-    padding: 7px 9px;
+    padding: 5px 8px;
     background: white;
     color: #102e4c;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.5px;
 }
 
 .procedencia-campo input:focus-visible {
@@ -178,47 +183,48 @@ const camposConValor = computed(() => (institucion.value
 }
 
 .procedencia-ficha {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 3px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     margin: 0;
+    padding-top: 2px;
 }
 
 .procedencia-dato {
     display: flex;
+    flex-wrap: nowrap;
     gap: 6px;
     align-items: baseline;
     min-width: 0;
     font-size: 13px;
-}
-
-.procedencia-dato-amplio {
-    grid-column: 1 / -1;
+    line-height: 1.35;
 }
 
 .procedencia-dato dt {
-    flex: 0 1 auto;
-    overflow-wrap: anywhere;
+    flex: 0 0 auto;
     margin: 0;
     color: #163b61;
     font-weight: 700;
+    white-space: nowrap;
 }
 
 .procedencia-dato dd {
+    flex: 1 1 auto;
     min-width: 0;
     margin: 0;
-    color: #102e4c;
+    color: #1d4f7f;
     overflow-wrap: anywhere;
 }
 
 .procedencia-ayuda,
 .procedencia-aviso {
-    margin: 6px 0 0;
-    font-size: 12px;
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    line-height: 1.3;
 }
 
 .procedencia-aviso:empty {
-    margin: 0;
+    display: none;
 }
 
 .procedencia-error {
@@ -227,8 +233,11 @@ const camposConValor = computed(() => (institucion.value
 
 @media (max-width: 640px) {
     .procedencia-grid {
-        gap: 7px;
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .procedencia-dato {
+        flex-wrap: wrap;
     }
 }
 </style>

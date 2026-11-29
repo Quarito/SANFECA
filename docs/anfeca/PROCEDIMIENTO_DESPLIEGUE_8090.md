@@ -103,7 +103,7 @@ cd "$R" && sudo env REPO="$PWD" COMMIT_8090="$COMMIT_8090" PAQUETE_8090="$PAQUET
   - la cookie propia y que `.env` esté protegido.
 - **10.4** crea los perfiles ficticios:
   - coordinación nacional, zona 6 y zona 7;
-  - antecedentes de refrendo: un certificado, dos certificados (ANFECA y CACECA) y artículo 14.
+  - antecedentes de refrendo: un certificado, dos certificados ANFECA de áreas distintas y artículo 14 (`hice_tipo` «Certificación», OBS-017).
 
   Primera vez y posgrado se registran desde cero. Las contraseñas quedan en `$RESPALDO_8090/coordinacion-ficticia.tsv`
   (privado, fuera de Git).
@@ -155,3 +155,7 @@ Reversión: `PROCEDIMIENTO_REVERSION_8090.md`.
 ## Histórico de certificados obligatorio para el cierre
 
 Después de preparar la base y SEPOMEX, use el [procedimiento OBS-016](OBS_016_HISTORICO_INSTITUCIONAL.md) para exportar, transferir por el canal institucional, importar y verificar el histórico. Un 8090 existente recibe este procedimiento independiente. El cierre requiere un histórico no vacío, coincidencia íntegra con la exportación autorizada y el código de vinculación OBS-015. El respaldo de solicitudes y catálogos sigue su procedimiento propio.
+
+## Parche incremental OBS-017 a OBS-024
+
+Después del parche OBS-001 a OBS-016 de Work, aplique el [parche OBS-017 a OBS-024](OBS_017_024_PARCHE_SOLICITANTE.md) con su comando único. Consolida la corrección local de `HistoricoCertificados.php`, no reinstala 8090 y no modifica PostgreSQL.

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Anfeca\DocumentosPdm;
+use App\Services\Anfeca\RequisitosArticulo;
 use App\Services\Anfeca\SolicitudActiva;
 use App\Services\Anfeca\SolicitudVista as SolicitudCertificacion;
 use App\Services\Anfeca\Tramites;
@@ -35,24 +36,17 @@ class DocumentoProbatorioController extends Controller
         'comprobante_pago_archivo' => 'Comprobante de Pago',
     ];
 
-    // ARTICULO_14_DOCUMENTOS_97182
-    private const ARTICULO_14 = [
-        'solicitud_articulo_14_archivo' => 'Solicitud por artículo',
-        'constancia_articulo_14_archivo' => 'Constancia probatoria de artículo',
-    ];
-
+    // OBS-023: los documentos adicionales por inciso y el formato Word se determinan en RequisitosArticulo, la
+    // misma regla que usan Finalización, el acuse y la consulta.
     private function esArticulo14(SolicitudCertificacion $solicitud): bool
     {
-        $datos = $solicitud->datosRefrendo;
+        return RequisitosArticulo::aplica($solicitud);
+    }
 
-        return $solicitud->tipo_tramite === 'refrendo'
-            && $datos !== null
-            && (int) $datos->aplica_articulo_14 === 1
-            && in_array(
-                $datos->inciso_articulo_14,
-                ['13.1', '14', '14.1', '14.2', '14.3'],
-                true
-            );
+    /** @return array<string, string> campo => nombre de los documentos que se capturan en esta pantalla */
+    private function camposDocumentos(SolicitudCertificacion $solicitud): array
+    {
+        return array_merge(self::NUEVOS, RequisitosArticulo::documentos($solicitud));
     }
 
     // FORMATO_ARTICULO_14_ANFECA
@@ -67,16 +61,7 @@ class DocumentoProbatorioController extends Controller
      */
     private function ofreceFormatoArticulo14(SolicitudCertificacion $solicitud): bool
     {
-        $datos = $solicitud->datosRefrendo;
-
-        return $solicitud->tipo_tramite === 'refrendo'
-            && $datos !== null
-            && (int) $datos->aplica_articulo_14 === 1
-            && in_array(
-                (string) $datos->inciso_articulo_14,
-                ['14', '14.1', '14.2', '14.3'],
-                true
-            );
+        return RequisitosArticulo::ofreceFormato($solicitud);
     }
 
 private function solicitudActiva(Request $request): ?SolicitudCertificacion
@@ -101,6 +86,14 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
             return redirect()
                 ->route('registro.refrendo')
                 ->with('error', 'Primero debe completar los datos de refrendo.');
+        }
+
+        // OBS-023: un refrendo marcado por artículo 13 o 14 sin inciso reconocible (expedientes guardados antes de
+        // esta corrección) vuelve a Datos de refrendo; nunca se le presentan solo los documentos ordinarios.
+        if (RequisitosArticulo::incisoPendiente($solicitud)) {
+            return redirect()
+                ->route('registro.refrendo')
+                ->with('error', 'Seleccione nuevamente el inciso del artículo 13 o 14 para continuar con sus documentos probatorios.');
         }
 
         // FORMACION_OBLIGATORIA_ETAPA_1_ANFECA
@@ -157,9 +150,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
         $nuevos = [];
 
         $esArticulo14 = $this->esArticulo14($solicitud);
-        $camposDocumentos = $esArticulo14
-            ? array_merge(self::NUEVOS, self::ARTICULO_14)
-            : self::NUEVOS;
+        $camposDocumentos = $this->camposDocumentos($solicitud);
+        $pideLink = RequisitosArticulo::pideLink($solicitud);
 
         foreach ($camposDocumentos as $campo => $nombre) {
             $ruta = $documentos?->{$campo};
@@ -178,7 +170,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
         return view('registro.documentos-probatorios', [
             'academicos' => $academicos,
             'nuevos' => $nuevos,
-            'link' => old('link', $documentos?->link ?? ''),
+            'link' => $pideLink ? old('link', $documentos?->link ?? '') : '',
+            'pideLink' => $pideLink,
             'esArticulo14' => $esArticulo14,
             'documentosBloqueados' => $solicitud->estado === 'enviado' || $documentos !== null,
             'formatoArticulo14Url' => $this->ofreceFormatoArticulo14($solicitud)
@@ -207,16 +200,14 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
                 );
         }
 
-        $esArticulo14 = $this->esArticulo14($solicitud);
+        $camposDocumentos = $this->camposDocumentos($solicitud);
 
-        $camposDocumentos = $esArticulo14
-            ? array_merge(self::NUEVOS, self::ARTICULO_14)
-            : self::NUEVOS;
-
+        // OBS-024: el Link solo se pide y se valida en primera vez. En refrendo se descarta lo que llegue y
+        // SODO_URL queda en NULL.
         $reglas = [
-            'link' => $esArticulo14
-                ? ['exclude']
-                : ['required', 'url:http,https', 'max:300'],
+            'link' => RequisitosArticulo::pideLink($solicitud)
+                ? ['required', 'url:http,https', 'max:300']
+                : ['exclude'],
         ];
 
         foreach ($camposDocumentos as $campo => $nombre) {
@@ -285,12 +276,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
         }
 
         // NAVEGACION_COMPROMISO_ANFECA_20261119
-        return redirect()
-            ->route('registro.compromiso')
-            ->with(
-                'success',
-                'Documentos guardados correctamente. Revise y acepte el compromiso de entrega de documentación para continuar.'
-            );
+        // OBS-019: sin confirmación transitoria de la etapa anterior al entrar a Compromiso.
+        return redirect()->route('registro.compromiso');
     }
 
     /**
@@ -332,13 +319,7 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
 
         if (array_key_exists($campo, self::ACADEMICOS)) {
             $registro = $solicitud->formacionAcademica;
-        } elseif (
-            array_key_exists($campo, self::NUEVOS)
-            || (
-                $this->esArticulo14($solicitud)
-                && array_key_exists($campo, self::ARTICULO_14)
-            )
-        ) {
+        } elseif (array_key_exists($campo, $this->camposDocumentos($solicitud))) {
             $registro = $solicitud->documentosProbatorios;
         } else {
             abort(404);

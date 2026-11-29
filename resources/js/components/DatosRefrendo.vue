@@ -9,10 +9,15 @@ const props = defineProps({
     automaticos: {
         type: Object,
         default: () => ({})
+    },
+    // OBS-023: lista del servidor (incisos aprobados presentes en el catálogo ARTICULO_SUBINDICE).
+    incisos: {
+        type: Array,
+        default: () => []
     }
 });
 
-const incisos = ['13.1', '14.1', '14.2', '14.3'];
+const incisos = props.incisos;
 
 const aplicaArticulo14 = ref(
     props.datos.aplica_articulo_14 === null ||
@@ -97,6 +102,14 @@ const refrendoActual = computed(
                     {{ inciso }}
                 </option>
             </select>
+
+            <p
+                v-if="incisos.length === 0"
+                class="mensaje-error"
+                role="alert"
+            >
+                El catálogo de artículos no tiene incisos disponibles. Solicite a Coordinación su verificación.
+            </p>
         </div>
 
         <div

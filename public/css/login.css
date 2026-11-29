@@ -370,3 +370,35 @@ body {
         padding: 12px 14px;
     }
 }
+
+/* OBS-021: botón «Registrarse» debajo del aviso de bienvenida, estilo guinda institucional. */
+.registro-acceso {
+    display: flex;
+    justify-content: center;
+    margin: 12px 0 16px;
+}
+
+.boton-registrarse {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 180px;
+    min-height: 38px;
+    padding: 9px 22px;
+    border-radius: 8px;
+    background: #7b1e34;
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    text-decoration: none;
+    letter-spacing: 0.3px;
+}
+
+.boton-registrarse:hover {
+    background: #5e1527;
+}
+
+.boton-registrarse:focus-visible {
+    outline: 2px solid #7b1e34;
+    outline-offset: 2px;
+}

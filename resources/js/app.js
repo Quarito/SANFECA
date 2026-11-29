@@ -122,7 +122,8 @@ if (contenedorDocumentos) {
         documentosBloqueados:
             contenedorDocumentos.dataset.documentosBloqueados === '1',
         formatoArticulo14Url:
-            contenedorDocumentos.dataset.formatoArticulo14Url || ''
+            contenedorDocumentos.dataset.formatoArticulo14Url || '',
+        pideLink: contenedorDocumentos.dataset.pideLink === '1'
     }).mount(contenedorDocumentos);
 }
 // Recuperación de contraseña
@@ -188,7 +189,9 @@ if (contenedorRefrendo) {
 
     createApp(DatosRefrendo, {
         datos,
-        automaticos
+        automaticos,
+        // OBS-023: incisos aprobados presentes en ARTICULO_SUBINDICE (los decide el servidor).
+        incisos: JSON.parse(contenedorRefrendo.dataset.incisos || '[]')
     }).mount(contenedorRefrendo);
 }
 

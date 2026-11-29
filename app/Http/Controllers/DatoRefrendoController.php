@@ -40,6 +40,7 @@ class DatoRefrendoController extends Controller
         $certificado = $this->historico->certificado((string) $solicitud->numero_certificado, $solicitud->certificacion);
 
         return view('registro.refrendo', [
+            'incisos' => \App\Services\Anfeca\Catalogo::incisosDisponibles(),
             'solicitud' => $solicitud,
             'datosRefrendo' => $solicitud->datosRefrendo,
             'datosAutomaticos' => $this->refrendo->obtenerDatosRefrendo($certificado),
@@ -53,9 +54,13 @@ class DatoRefrendoController extends Controller
             return redirect()->route('registro.certificacion')->with('error', 'No existe una solicitud de refrendo activa.');
         }
 
+        // OBS-023: solo incisos aprobados presentes en ARTICULO_SUBINDICE (misma lista que la pantalla).
         $datos = $request->validate([
             'aplica_articulo_14' => ['required', 'boolean'],
-            'inciso_articulo_14' => ['nullable', 'required_if:aplica_articulo_14,1', 'in:13.1,14.1,14.2,14.3'],
+            'inciso_articulo_14' => ['nullable', 'required_if:aplica_articulo_14,1', \Illuminate\Validation\Rule::in(\App\Services\Anfeca\Catalogo::incisosDisponibles())],
+        ], [
+            'inciso_articulo_14.required_if' => 'Seleccione el inciso del artículo 13 o 14.',
+            'inciso_articulo_14.in' => 'El inciso seleccionado no está disponible en el catálogo de artículos.',
         ]);
         $aplica = (int) $datos['aplica_articulo_14'] === 1;
 
@@ -66,6 +71,7 @@ class DatoRefrendoController extends Controller
         });
 
         // Todos los refrendos, incluido artículo 14, continúan a Formación académica.
-        return redirect()->route('registro.formacion')->with('success', 'Datos de refrendo guardados correctamente.');
+        // OBS-019: sin confirmación transitoria; el indicador verde de la barra lateral refleja la etapa concluida.
+        return redirect()->route('registro.formacion');
     }
 }

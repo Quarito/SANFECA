@@ -23,6 +23,8 @@ class SeleccionCertificacionController extends Controller
     ) {
     }
 
+    private const MENSAJE_AREA_SIN_EQUIVALENCIA = 'El área registrada en su certificado histórico no tiene equivalencia en el catálogo de áreas de certificación. Solicite a Coordinación su revisión.';
+
     public function create(Request $request)
     {
         $cuenta = $request->user();
@@ -30,7 +32,8 @@ class SeleccionCertificacionController extends Controller
         $seleccion = $solicitud ? (object) [
             'certificacion' => $solicitud->certificacion,
             'tipo_personal' => $solicitud->tipo_personal,
-            'area_certificacion' => $solicitud->area_certificacion,
+            // La vista guarda el nombre interno; el formulario muestra la descripción exacta del catálogo.
+            'area_certificacion' => \App\Services\Anfeca\Catalogo::descripcionArea($solicitud->area_certificacion) ?? $solicitud->area_certificacion,
         ] : null;
 
         $resultado = $this->refrendo->consultar($cuenta->id, $seleccion?->certificacion);
@@ -71,11 +74,17 @@ class SeleccionCertificacionController extends Controller
         if (!$certificado) {
             return response()->json(['encontrado' => false, 'mensaje' => $mensajeNoDisponible]);
         }
+        // OBS-018: el área del refrendo es la del certificado histórico seleccionado.
+        $area = \App\Services\Anfeca\Catalogo::areaHistorica($certificado->area_certificacion);
+        if (!$area) {
+            return response()->json(['encontrado' => false, 'mensaje' => self::MENSAJE_AREA_SIN_EQUIVALENCIA]);
+        }
 
         return response()->json([
             'encontrado' => true,
             'mensaje' => 'Certificado verificado correctamente.',
             'historial' => [
+                'area' => $area->descripcion,
                 'certificacion' => $certificado->certificacion,
                 'primera_vez' => $certificado->primera_vez,
                 'refrendos' => $this->refrendo->refrendos($certificado),
@@ -125,6 +134,16 @@ class SeleccionCertificacionController extends Controller
                         : 'No fue posible validar el certificado anterior. Verifique el número y la certificación seleccionada.',
                 ])->withInput();
             }
+            // OBS-018: el área no se elige en refrendo; debe ser la del certificado histórico seleccionado.
+            $areaHistorica = \App\Services\Anfeca\Catalogo::areaHistorica($certificado->area_certificacion);
+            if (!$areaHistorica) {
+                return back()->withErrors(['area_certificacion' => self::MENSAJE_AREA_SIN_EQUIVALENCIA])->withInput();
+            }
+            if (\App\Services\Anfeca\Catalogo::area($datos['area_certificacion']) !== $areaHistorica->id) {
+                return back()->withErrors(['area_certificacion' => 'El área de certificación debe ser la registrada en su certificado histórico: '
+                    .$areaHistorica->descripcion.'.'])->withInput();
+            }
+            $datos['area_certificacion'] = $areaHistorica->descripcion;
             if (!$borrador) {
                 $vigencia = $this->refrendo->verificarVigenciaRefrendo($certificado);
                 if (!$vigencia['elegible']) {

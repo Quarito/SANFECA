@@ -66,10 +66,13 @@ if [[ "$PARTE" == *B* ]]; then
     (cd "$PRUEBAS" && "$PHP" artisan key:generate --force -q && "$PHP" artisan config:clear -q)
     paso "B3 · Datos de prueba: SEPOMEX, catálogos, datos ficticios y coordinación ficticia"
     (cd "$PRUEBAS" && "$PHP" -d memory_limit=1024M artisan anfeca:sepomex "$SEPOMEX" --aplicar --base="$BD_PRUEBAS" --sha256="$SEPOMEX_SHA256" | grep -E 'nuev|segundos|memoria' \
-        && "$PHP" artisan anfeca:catalogos --convocatoria-anio="$(date +%Y)" && APP_ENV=testing "$PHP" artisan anfeca:laboratorio) || alto "Preparación de datos de prueba fallida."
+        && "$PHP" artisan anfeca:catalogos --convocatoria-anio="${ANIO_CONVOCATORIA:-2027}" && APP_ENV=testing "$PHP" artisan anfeca:laboratorio) || alto "Preparación de datos de prueba fallida."
     # (anfeca:laboratorio solo siembra datos ficticios fuera de production; la copia SERVIDA a las pruebas sigue en production)
     # Programas académicos SINTÉTICOS en ESTUDIO_PROFESIONAL (la fuente única; sin JSON ANUIES), solo en la base de prueba.
     "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q -f "$PRUEBAS/scripts/anfeca_8088/pruebas/estudios_sinteticos.sql" || alto "No se cargaron los programas sintéticos."
+    # Convocatorias como en 8090: ANFECA usa las convocatorias 1, 2 y 3 con CONV_ANIO 2027 (Catalogo::convocatoria). Solo base de prueba.
+    "$PG_BIN/psql" -X -U "$ROL_APP" -d "$BD_PRUEBAS" -v ON_ERROR_STOP=1 -q \
+        -c "UPDATE convocatoria SET conv_anio = ${ANIO_CONVOCATORIA:-2027} WHERE conv_id_convocatoria IN (1, 2, 3) AND conv_anio IS NULL" || alto "No se fijó el año de las convocatorias de prueba."
     CRED="$SALIDA/credenciales_ficticias.txt"; install -m 600 /dev/null "$CRED"
     for c in "coord.nacional@example.test coordinador_nacional - FICN800101HDFCRD01" "coord.zona7@example.test coordinador_zona 7 FICZ800101HDFCRD07" \
              "coord.zona6@example.test coordinador_zona 6 FICZ800101HDFCRD06"; do

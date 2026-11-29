@@ -309,9 +309,13 @@ def principal():
                'join estado_solicitud_documento e on e.esdo_id_documentacion = s.socu_id_documentacion join estado_documento ed on '
                'ed.esdo_id_estado_documento = e.esdo_id_estado_documento where s.socu_id_solicitud = %s order by s.socu_id_documentacion', solicitud)
     pago = uno('select pago_url_comprobante from pago where pago_id_solicitud = %s', solicitud)
-    prueba(10, 'Carga de documentos: SOLICITUD_DOCUMENTO + estado «Cargado», PAGO y enlace de evidencias',
-           r.status_code == 302 and '/registro/compromiso' in r.headers.get('Location', '') and len(docs) == 7 and pago
-           and any(d[0] == 'Enlace de evidencias' for d in docs), f'{len(docs)} documentos, pago={pago}')
+    # OBS-007/OBS-012 (Work): títulos y cédulas en PERSONA_ESTUDIO_PROFESIONAL; el Link en SODO_URL de la constancia.
+    enlace = uno("select s.sodo_url from solicitud_documento s join documento d on d.docu_id_documento = s.socu_id_documento "
+                 "where s.socu_id_solicitud = %s and d.docu_descripcion = 'Constancia de antigüedad'", solicitud)
+    prueba(10, 'Carga de documentos: SOLICITUD_DOCUMENTO + estado «Entregado», PAGO y Link en SODO_URL de la constancia',
+           r.status_code == 302 and '/registro/compromiso' in r.headers.get('Location', '') and len(docs) == 2 and pago
+           and all(d[1] == 'Entregado' for d in docs) and enlace == 'https://evidencias.example/anfeca/' + str(solicitud),
+           f'{len(docs)} documentos, pago={pago}, enlace={enlace}')
     v1 = c.get('/registro/documentos-probatorios/ver/constancia_antiguedad_archivo')
     v2 = c.get('/registro/documentos-probatorios/ver/titulo_origen_archivo')
     otro = Cliente()
@@ -319,7 +323,7 @@ def principal():
            v1.status_code == 200 and v1.content.startswith(b'%PDF') and b'constancia' in v1.content and v2.status_code == 200
            and otro.get('/registro/documentos-probatorios/ver/constancia_antiguedad_archivo').status_code == 302)
     r_rep = flujo_documentos(c, solicitud)
-    prueba(10, 'Los documentos guardados quedan en solo consulta', uno('select count(*) from solicitud_documento where socu_id_solicitud = %s', solicitud) == '7')
+    prueba(10, 'Los documentos guardados quedan en solo consulta', uno('select count(*) from solicitud_documento where socu_id_solicitud = %s', solicitud) == '2')
 
     # ------------------------------------------------------------------ 12 · Compromiso
     sin = c.post('/registro/compromiso/guardar', {}, desde='/registro/compromiso')
@@ -471,7 +475,7 @@ def principal():
         '/recuperar': (Cliente(), 'Recuperación de contraseña'),
         '/mis-datos': (c, 'Autorización de Datos'), '/registro/certificacion': (c, 'Certificación'),
         '/registro/formacion-academica': (cr, 'Formación'), '/registro/documentos-probatorios': (cr, 'Documentos'),
-        '/registro/compromiso': (c, 'Aceptación y compromiso'), '/registro/completado': (c, 'Solicitud enviada correctamente'),
+        '/registro/compromiso': (c, 'Aceptación y compromiso'), '/registro/completado': (c, 'Su solicitud fue registrada correctamente.'),
         '/panel': (c, 'Datos Personales'),
     }
     if COORDINACION:

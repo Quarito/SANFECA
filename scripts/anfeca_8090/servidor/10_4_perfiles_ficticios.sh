@@ -85,15 +85,16 @@ SELECT u.usua_id_persona,t.tico_id_tipo_comunicacion,u.usua_nombre,true
 FROM usuarios u JOIN public.tipo_comunicacion t ON t.tico_tipo_comunicacion='Correo electrónico';
 
 -- Solo antecedentes: las personas solicitantes se registran por el formulario.
+-- OBS-017: HICE_TIPO es la naturaleza del evento («Certificación» = primera vez, «Refrendo»); todo es ANFECA.
 INSERT INTO public.historico_certificado
     (hice_folio_certificado,hice_curp,hice_tipo,hice_area_certificacion,hice_numero_certificacion,hice_anio_certificacion)
 SELECT f.folio,f.curp,f.tipo,f.area,'0',
        (EXTRACT(YEAR FROM now() AT TIME ZONE 'America/Mexico_City')::int - 4)::text
 FROM (VALUES
-    ('9809001','FICT800101HDFCTA01','ANFECA','Administración'),
-    ('9809002','FICT800101HDFCTA02','ANFECA','Administración'),
-    ('9809003','FICT800101HDFCTA02','CACECA','Contaduría Pública'),
-    ('9809004','FICT800101HDFCTA03','ANFECA','Administración')
+    ('9809001','FICT800101HDFCTA01','Certificación','Administración'),
+    ('9809002','FICT800101HDFCTA02','Certificación','Administración'),
+    ('9809003','FICT800101HDFCTA02','Certificación','Contaduría Pública'),
+    ('9809004','FICT800101HDFCTA03','Certificación','Administración')
 ) AS f(folio,curp,tipo,area);
 COMMIT;
 SQL
