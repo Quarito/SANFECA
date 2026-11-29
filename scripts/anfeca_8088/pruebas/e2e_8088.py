@@ -41,6 +41,10 @@ def prueba(num, nombre, condicion, detalle=''):
     print(('APROBADA ' if condicion else 'FALLIDA  ') + f'[{num}] {nombre}' + (f' — {detalle}' if detalle else ''))
 
 
+def tipo_personal(identificador):
+    return uno('select tipa_descripcion from tipo_personal_academico where tipa_id_tipo_personal_academico=%s', identificador)
+
+
 class Cliente:
     def __init__(self):
         self.s = requests.Session()
@@ -264,7 +268,7 @@ def principal():
 
     # ------------------------------------------------------------------ 6/7 · Selección y solicitud inicial
     inst = uno("select inst_id_institucion from institucion where inst_numero_afiliacion = 'LAB0002'")
-    r = c.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': 'Profesoras y profesores de Tiempo Completo',
+    r = c.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(1),
                                            'area_certificacion': 'Administración', 'numero_certificado_anterior': ''}, desde='/registro/certificacion')
     sol = sql('select s.soli_id_solicitud, s.soli_folio_solicitud, a.area_descripcion, tp.tipa_descripcion, tc.tico_siglas, s.soli_numero_certificado '
               'from solicitud s join area_certificacion a on a.area_id_area_certificacion = s.soli_id_area_certificacion join tipo_personal_academico tp '
@@ -273,7 +277,7 @@ def principal():
     solicitud = sol[0][0] if sol else None
     prueba(6, 'Selección de certificación, tipo de personal y área (catálogos FK)',
            r.status_code == 302 and '/registro/formacion-academica' in r.headers.get('Location', '') and sol
-           and sol[0][2:5] == ['Administración', 'Profesoras y profesores de Tiempo Completo', 'ANFECA'], str(sol))
+           and sol[0][2:5] == ['Administración', tipo_personal(1), 'ANFECA'], str(sol))
     prueba(7, 'Solicitud inicial persistida en SOLICITUD (folio = id, sin certificado) con evento «Borrador»',
            sol and sol[0][0] == sol[0][1] and sol[0][5] == '' and uno("select count(*) from estado_solicitud where esso_id_solicitud = %s and esso_siglas = 'BO'", solicitud) == '1')
 
@@ -401,12 +405,12 @@ def principal():
     cr.post('/mis-datos/autorizar', {'confirmacion_datos': '1'}, desde='/mis-datos')
     consulta = cr.post('/registro/certificacion/consultar', {'numero_certificado': '1001'}, desde='/registro/certificacion', json_=True)
     ajeno = cr.post('/registro/certificacion/consultar', {'numero_certificado': '1003'}, desde='/registro/certificacion', json_=True)
-    vigente = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': 'Profesoras y profesores de Medio Tiempo',
+    vigente = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(2),
                                                   'area_certificacion': 'Contaduría Pública', 'numero_certificado_anterior': '1002'}, desde='/registro/certificacion')
-    automatica = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': 'Profesoras y profesores de Medio Tiempo',
+    automatica = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(2),
                                                      'area_certificacion': 'Administración', 'numero_certificado_anterior': ''}, desde='/registro/certificacion')
     sin_sol = uno('select count(*) from solicitud where soli_id_persona = %s', persona_r)
-    r = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': 'Profesoras y profesores de Medio Tiempo',
+    r = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(2),
                                             'area_certificacion': 'Administración', 'numero_certificado_anterior': '1001'}, desde='/registro/certificacion')
     sol_r = uno('select soli_id_solicitud from solicitud where soli_id_persona = %s and soli_numero_certificado = %s', persona_r, '1001')
     ref = cr.get('/registro/refrendo').text
@@ -419,7 +423,7 @@ def principal():
     cr.post('/registro/completado/confirmar', {}, desde='/registro/completado')
     en_r = uno("select count(*) from estado_solicitud where esso_id_solicitud = %s and esso_siglas = 'EN'", sol_r)
     hist = uno('select count(*) from historico_certificado where hice_folio_certificado = %s', '1001')
-    duplicado = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': 'Profesoras y profesores de Medio Tiempo',
+    duplicado = cr.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(2),
                                                     'area_certificacion': 'Administración', 'numero_certificado_anterior': '1001'}, desde='/registro/certificacion', seguir=True)
     total_r = uno('select count(*) from solicitud where soli_id_persona = %s', persona_r)
     acuse_r = cr.get(f'/registro/acuse/{sol_r}')

@@ -76,9 +76,6 @@ class CargarCatalogosAnfeca extends Command
                     $this->asegurar('area_certificacion', ['area_descripcion' => $area]);
                 }
             }
-            foreach ((array) config('anfeca_8088.tipos_personal_academico') as $tipo) {
-                $this->asegurar('tipo_personal_academico', ['tipa_descripcion' => $tipo], ['tipa_estado' => true]);
-            }
             foreach ((array) config('anfeca_8088.articulos_subindice') as $subindice => $descripcion) {
                 $this->asegurar('articulo_subindice', ['arce_subindice' => (string) $subindice], ['arce_descripcion' => $descripcion]);
             }

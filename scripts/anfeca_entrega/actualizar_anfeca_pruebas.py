@@ -16,7 +16,7 @@ from pathlib import Path
 APP = Path('/var/www/ANFECA_PRUEBAS')
 PATRON = re.compile(
     r'app/(?:Http/Controllers|Providers|Services)/[\w/-]+\.php|config/anfeca_8088\.php'
-    r'|resources/views/[\w/.-]+|public/css/[\w.-]+\.css'
+    r'|app/Console/Commands/CargarCatalogosAnfeca\.php|resources/views/[\w/.-]+|public/css/[\w.-]+\.css'
     r'|public/build/(?:assets/[\w.-]+|manifest\.json)'
 )
 
@@ -74,6 +74,10 @@ def plan(origen, huella):
         raise ValueError('La huella del manifiesto de actualización no coincide.')
     manifiesto = json.loads(datos)
     validar_dependencias(manifiesto)
+    for guarda in manifiesto.get('guardas', []):
+        ruta = archivo_seguro(destino(guarda['ruta']))
+        if sha(ruta.read_bytes()) != guarda['sha256']:
+            raise ValueError(f'No se pudo confirmar el origen aprobado: {ruta}')
     cambios = []
     archivos = manifiesto['archivos']
     rutas = [fila['ruta'] for fila in archivos]

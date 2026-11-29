@@ -10,7 +10,7 @@ set -euo pipefail
 MODO="${1:-simular}"
 APP="${APP:-/var/www/ANFECA_8090}"; USUARIO_WEB="${USUARIO_WEB:-apache}"; PHP_BIN="${PHP_BIN:-/usr/bin/php}"
 FPM_SERVICIO="${FPM_SERVICIO:-php-fpm-anfeca8090}"; PUERTO_WEB="${PUERTO_WEB:-8090}"
-R="${RESPALDO:-$(cat /var/backups/anfeca8090/ultimo_parche_obs_025_032.txt 2> /dev/null || true)}"
+R="${RESPALDO:-$(cat /var/backups/anfeca8090/ultimo_parche_obs_025_033.txt 2> /dev/null || true)}"
 alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
 [ -n "$R" ] && [ -d "$R" ] || alto "Indique RESPALDO=<directorio del respaldo del parche>."
 [ "$MODO" = simular ] || [ "$(id -u)" = 0 ] || alto "Ejecute con sudo."

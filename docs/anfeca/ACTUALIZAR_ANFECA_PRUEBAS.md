@@ -5,7 +5,7 @@ Procedimiento exclusivo de la instalación existente `/var/www/ANFECA_PRUEBAS` e
 ## Preparación íntegramente fuera del servidor
 
 1. Verificar el SHA-256 del TAR del sistema, extraerlo en la estación autorizada y verificar su `SHA256SUMS` interno.
-2. Identificar qué base está instalada. Utilizar `institucional` para 3480c68 o `claude` para 87e20c8. Obtener por lectura el Vite `public/build/manifest.json` de esa base y cotejarlo contra el compilado aprobado o su huella documentada. Su sola presencia en el servidor no lo acredita como predecesor.
+2. Identificar qué base está instalada. Utilizar `institucional` para 3480c68, `claude` para 87e20c8 u `obs032` para 0ceee6a. Obtener por lectura el Vite `public/build/manifest.json` de esa base y cotejarlo contra el compilado aprobado o su huella documentada. Su sola presencia en el servidor no lo acredita como predecesor.
 3. En la estación ejecutar el preparador. La salida contiene archivos planos, numerados por su SHA-256. Guardar las huellas del manifiesto y del actualizador que imprime el programa y transferir los archivos como binarios a la ubicación existente de transferencia, sin subir el TAR ni extraerlo en el servidor.
 
 ```bash

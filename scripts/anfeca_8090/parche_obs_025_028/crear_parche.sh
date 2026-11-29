@@ -18,7 +18,7 @@ BASE="${1:-3480c68f077adafc324065119ebde6c7b8351238}"
 COMMIT="$(git -C "$REPO" rev-parse "${2:-HEAD}")"
 DESTINO="${3:-$PWD}"
 : "${NODE_MODULES:=}"; [ -n "$NODE_MODULES" ] || [ -n "${BUILD_DIR:-}" ] || { echo "Indique NODE_MODULES o BUILD_DIR" >&2; exit 1; }
-NOMBRE="ANFECA_8090_parche_OBS-025-032_${COMMIT:0:12}"
+NOMBRE="ANFECA_8090_parche_OBS-025-033_${COMMIT:0:12}"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 P="$T/$NOMBRE"; mkdir -p "$P/archivos"
 alto() { echo "DETENIDO: $*" >&2; exit 1; }
@@ -43,6 +43,15 @@ git -C "$REPO" diff --no-renames --name-status "$BASE" "$COMMIT" -- "${RUTAS[@]}
 done
 [ -s "$P/archivos.tsv" ] || alto "No hay archivos de ejecución que cambien."
 
+if [ "$BASE" = 0ceee6aa908aeea99ad7e4abd2f50749e4523833 ]; then
+    : > "$P/base.tsv"
+    for ruta in app/Services/Catalogos/RegistrarTituloProfesional.php \
+        resources/views/registro/formacion-academica.blade.php resources/views/registro/datos-personales.blade.php; do
+        anterior=$(git -C "$REPO" show "$BASE:$ruta" | sha256sum | cut -d' ' -f1)
+        printf '%s\t%s\n' "$ruta" "$anterior" >> "$P/base.tsv"
+    done
+fi
+
 mkdir -p "$P/build"
 if [ -n "${BUILD_DIR:-}" ]; then
     # Entrega final: el MISMO public/build de la instalación completa (una sola versión de los compilados).
@@ -60,7 +69,7 @@ grep -q fonts.bunny.net -r "$P/build" && alto "El compilado intenta cargar fuent
 D="$(dirname "$0")"
 cp "$D/aplicar_parche.sh" "$D/revertir_parche.sh" "$D/diagnostico_convocatorias.sql" "$D/LEEME.txt" "$P/"
 {
-    echo "parche=OBS-025 a OBS-032 (actualización consolidada)"
+    echo "parche=OBS-025 a OBS-033 (actualización consolidada)"
     echo "base=$BASE"
     echo "commit=$COMMIT"
     echo "rama=$(git -C "$REPO" rev-parse --abbrev-ref HEAD)"

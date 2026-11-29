@@ -23,7 +23,7 @@
 | `solicitud.soli_id_convocatoria` | FK, admite NULL | Vínculo de cada solicitud con su convocatoria; históricas intactas |
 
 No existen columnas de **modalidad** (primera vez/refrendo) ni de **tipo de personal**. Se resuelven con la regla aprobada en
-`config/anfeca_8088.php` → `convocatorias_reglas` (por id de convocatoria), pendiente de ratificación institucional (SEC-012).
+`config/anfeca_8088.php` → `convocatorias_reglas` (por id de convocatoria), conforme a las asociaciones verificadas para OBS-033 (ver sección 4).
 
 Precedencia para la certificación de una convocatoria: 1) `certificacion.certi_nombre`; 2) regla de configuración; 3) `tico_siglas`.
 Si 1 y 2 discrepan, la convocatoria es **inconsistente** y no se ofrece. Una discrepancia solo de siglas se informa (diagnóstico) sin bloquear.
@@ -54,10 +54,15 @@ Si 1 y 2 discrepan, la convocatoria es **inconsistente** y no se ofrece. Una dis
 `scripts/anfeca_8090/parche_obs_025_028/diagnostico_convocatorias.sql` lista cada convocatoria con su situación calculada a la fecha de
 `America/Mexico_City`, la certificación por cada fuente y las discrepancias. **Debe ejecutarse en 8090 antes de aplicar el parche.**
 
-> **Hallazgo importante:** en el laboratorio (copia de 8090) las tres convocatorias tienen registro del 01/01/2027 al 31/12/2027,
-> es decir, son **futuras** hoy. Si 8090 tiene las mismas fechas, al aplicar OBS-027 **no podrán iniciarse solicitudes nuevas**
-> hasta el 01/01/2027 (las ya enviadas y sus acuses no se afectan). No se cambiaron fechas institucionales; la ANFECA debe confirmar
-> el periodo real o actualizarlo por su procedimiento autorizado antes de liberar.
+### Cotejo institucional comunicado para OBS-033
+
+| Convocatoria | Modalidad | Personal activo autorizado | Inicio | Cierre | Año | Estado |
+|---|---|---|---|---|---:|---|
+| 1, PTC-PMT-PV | Primera vez | 1 y 2 | 2026-11-30 | 2027-02-26 | 2027 | ACT |
+| 2, PTC-PMT-REF | Refrendo | 1 y 2 | 2026-11-30 | 2027-02-26 | 2027 | ACT |
+| 3, PAES-PV | Primera vez | 3 | 2026-11-30 | 2027-02-26 | 2027 | ACT |
+
+Las fechas y el estado de la tabla son evidencia comunicada por la administración. La aplicación consulta PostgreSQL en ejecución. En America/Mexico_City ambos días extremos están incluidos. Los trámites nuevos se bloquean antes de la apertura y el envío se bloquea después del cierre. Los borradores ya registrados y los acuses siguen disponibles conforme a sus reglas.
 
 ## 5. Pruebas (30 obligatorias + servicio)
 
@@ -68,8 +73,6 @@ Las fechas se simulan modificando únicamente filas de la base de **laboratorio*
 
 ## 6. Decisiones institucionales pendientes
 
-1. Confirmar el periodo de registro real de las convocatorias de 8090 (hoy figuran como futuras).
-2. Ratificar `convocatorias_reglas` (modalidad y tipos de personal por convocatoria) o poblar `certificacion` y `conv_id_certificacion`.
-3. Regla definitiva para borradores al cierre: hoy se conservan y se bloquea el envío extemporáneo.
-4. Corregir `tico_siglas` de las convocatorias 2 y 3 (CACSLA/CACECA) si deben corresponder a ANFECA.
-5. Activación futura de CACECA/CACSLA solo con soporte funcional completo.
+1. Cotejar las conexiones reales de 8080 y 8090 antes de generar el paquete de datos.
+2. Conservar la regla de clasificación autorizada para las tres convocatorias y revisar expresamente cualquier convocatoria futura.
+3. Activación futura de CACECA/CACSLA solo con soporte funcional completo.

@@ -13,6 +13,7 @@ BASE_WORK=397772e157e5e4e4d61f0f3ba760c95bac6dcd26
 # Base de la actualización incremental de 8090 y carpeta de su parche (V2: 3480c68 + parche_obs_025_028).
 BASE_INSTITUCIONAL=3480c68f077adafc324065119ebde6c7b8351238
 BASE_CLAUDE=87e20c88bd3ed8787fd3666e45cff1e532737414
+BASE_OBS_032=0ceee6aa908aeea99ad7e4abd2f50749e4523833
 PARCHE_DIR="${PARCHE_DIR:-parche_obs_025_028}"
 DESTINO="${DESTINO:-$PWD}"
 : "${MANUAL:?}" "${RESULTADOS:?}" "${DOCUMENTACION:?}"
@@ -51,10 +52,13 @@ PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platf
 [ "${PHP_MINIMO:-99999}" -le 80427 ] || alto "vendor/ exige PHP_VERSION_ID >= $PHP_MINIMO (> 8.4.27)."
 tar -C "$T/fuente" --exclude=.git -czf "$P/aplicacion/dependencias.tar.gz" vendor public/build
 
-echo "==> 3. Una actualización incremental desde cualquiera de las dos bases verificadas"
-for variante in institucional claude; do
-    base=$BASE_INSTITUCIONAL
-    [ "$variante" != claude ] || base=$BASE_CLAUDE
+echo "==> 3. Una actualización incremental desde la versión que ya está instalada"
+for variante in institucional claude obs032; do
+    case "$variante" in
+        institucional) base=$BASE_INSTITUCIONAL ;;
+        claude) base=$BASE_CLAUDE ;;
+        obs032) base=$BASE_OBS_032 ;;
+    esac
     mkdir "$T/$variante" "$P/actualizacion_8090/$variante"
     BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/$PARCHE_DIR/crear_parche.sh" "$base" "$COMMIT" "$T/$variante"
     tar -xf "$T/$variante"/ANFECA_8090_parche_*.tar -C "$T/$variante"
@@ -73,6 +77,7 @@ for d in LEEME_ENTREGA_FINAL.md MATRIZ_CUMPLIMIENTO_ENTREGA_FINAL.md OBS_025_028
 done
 cp "$REPO/docs/anfeca/OBS_029_032_ENTREGA_FINAL.md" "$P/LEEME.md"
 cp "$REPO/docs/anfeca/ACTUALIZAR_ANFECA_PRUEBAS.md" "$P/docs/"
+cp "$REPO/docs/anfeca/EXPORTAR_DATOS_OBS_033.md" "$P/docs/"
 cp -a "$MANUAL"/. "$P/docs/"
 cp -a "$DOCUMENTACION"/. "$P/docs/"
 cp "$RESULTADOS"/*.txt "$P/docs/resultados/"
@@ -99,6 +104,7 @@ sha256_composer_lock=$(h composer.lock)
 sha256_package_lock=$(h package-lock.json)
 sha256_esquema_sql=$(h database/modelo_actual_8088/esquema.sql)
 sha256_vite_manifest=$(h public/build/manifest.json)
+base_obs032=$BASE_OBS_032
 base_claude=$BASE_CLAUDE
 base_institucional=$BASE_INSTITUCIONAL
 modalidad_1=actualizacion_8090 (scripts/01_actualizar_8090.sh)

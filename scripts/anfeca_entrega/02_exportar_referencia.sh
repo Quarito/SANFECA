@@ -17,21 +17,24 @@ SALIDA="${SALIDA:-/var/backups/anfeca_referencia/referencia_$(date +%Y%m%d_%H%M%
 alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || alto "Ejecute con sudo."
 [ -e "$SALIDA" ] && alto "$SALIDA ya existe: no se sobrescriben respaldos."
-CATALOGOS=(area_certificacion c_estado_solicitud certificacion tipo_convocatoria convocatoria tipo_personal_academico
-    articulo_subindice documento estado_documento tipo_comunicacion tipo_dictamen nivel_profesional estudio_profesional
-    institucion sede rol privilegio rol_privilegio entidad_federativa alcaldia_municipio colonia)
-q() { sudo -u postgres "$PG_BIN/psql" -X -h "$PG_SOCKET" -p "$PG_PUERTO" -d "$BD_ORIGEN" -v ON_ERROR_STOP=1 -Atq "$@"; }
+D=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+mapfile -t CATALOGOS < "$D/catalogos_datos_final.txt"
+postgres() { sudo -u postgres env -u PGSERVICE -u PGSERVICEFILE -u PGHOSTADDR -u PGOPTIONS PGCLIENTENCODING=UTF8 PGCONNECT_TIMEOUT=8 "$@"; }
+q() { postgres "$PG_BIN/psql" -X -w -h "$PG_SOCKET" -p "$PG_PUERTO" -d "$BD_ORIGEN" -v ON_ERROR_STOP=1 -Atq "$@"; }
 [ "$(q -c 'select count(*) from pg_tables where schemaname = $$public$$')" = 37 ] || alto "El origen no tiene 37 tablas."
+[[ "$(q -c "select string_agg(nspname,',' order by nspname) from pg_namespace where nspname !~ '^pg_' and nspname <> 'information_schema'")" = public ]] ||
+    alto "La base contiene esquemas fuera del modelo público autorizado."
 install -d -m 700 "$SALIDA"
 lista=$(printf "'%s'," "${CATALOGOS[@]}"); lista=${lista%,}
 excluir=()
-while IFS= read -r t; do excluir+=(--exclude-table-data="public.$t"); done < <(q -c "select tablename from pg_tables where schemaname='public' and tablename not in ($lista) order by 1")
+excluidas=$(q -c "select tablename from pg_tables where schemaname='public' and tablename not in ($lista) order by 1")
+while IFS= read -r t; do excluir+=(--exclude-table-data="public.$t"); done <<< "$excluidas"
 echo "Tablas sin datos (solo estructura): ${#excluir[@]} · catálogos con datos: ${#CATALOGOS[@]}"
 # pg_dump toma una instantánea consistente y solo lee.
-sudo -u postgres "$PG_BIN/pg_dump" -h "$PG_SOCKET" -p "$PG_PUERTO" -d "$BD_ORIGEN" -Fc "${excluir[@]}" > "$SALIDA/base.dump"
+postgres "$PG_BIN/pg_dump" -w -h "$PG_SOCKET" -p "$PG_PUERTO" -d "$BD_ORIGEN" -Fc --no-large-objects "${excluir[@]}" > "$SALIDA/base.dump"
 "$PG_BIN/pg_restore" --list "$SALIDA/base.dump" > "$SALIDA/contenido.txt"
 for t in "${CATALOGOS[@]}"; do
-    q -c "select '$t', count(*), md5(coalesce(string_agg(to_jsonb(x)::text, chr(10) order by to_jsonb(x)::text collate \"C\"), '')) from public.$t x"
+    q -c "SET timezone TO 'UTC'; SET datestyle TO 'ISO, YMD'; select '$t', count(*), md5(coalesce(string_agg(to_jsonb(x)::text, chr(10) order by to_jsonb(x)::text collate \"C\"), '')) from public.$t x"
 done > "$SALIDA/catalogos.txt"
 q -c "select concat_ws('|', (select count(*) from pg_tables where schemaname='public'),
     (select count(*) from information_schema.columns where table_schema='public'),

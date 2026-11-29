@@ -2,12 +2,13 @@
 
 namespace App\Services\Anfeca;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
  * Catálogos del modelo oficial (36 tablas). Resuelve identificadores por descripción y conserva en
- * memoria lo ya consultado durante la petición. Las descripciones viven en config/anfeca_8088.php.
+ * memoria lo ya consultado durante la petición. El personal académico se consulta directamente en PostgreSQL.
  *
  * Los catálogos se cargan con «php artisan anfeca:catalogos» (solo datos; nunca crea estructuras).
  */
@@ -165,10 +166,19 @@ final class Catalogo
         return self::clave(self::areaInterna($a)) === self::clave(self::areaInterna($b));
     }
 
+    public const TIPOS_PERSONAL_ADMITIDOS = [1, 2, 3];
+
+    public static function personalAcademicoActivo(): Builder
+    {
+        return DB::table('tipo_personal_academico')
+            ->whereIn('tipa_id_tipo_personal_academico', self::TIPOS_PERSONAL_ADMITIDOS)
+            ->where('tipa_estado', true);
+    }
+
     public static function tipoPersonal(string $descripcion): ?int
     {
-        return self::recordar("tipa:{$descripcion}", fn () => DB::table('tipo_personal_academico')
-            ->where('tipa_descripcion', $descripcion)->where('tipa_estado', true)->value('tipa_id_tipo_personal_academico'));
+        return self::recordar("tipa:{$descripcion}", fn () => self::personalAcademicoActivo()
+            ->where('tipa_descripcion', $descripcion)->value('tipa_id_tipo_personal_academico'));
     }
 
     /**

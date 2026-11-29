@@ -14,7 +14,7 @@ FORMACION = '/registro/formacion-academica'
 
 
 def principal():
-    if os.environ.get('PGHOST') != '127.0.0.1' or uno('select current_database()') != 'anfeca_obs_029_032_lab':
+    if os.environ.get('PGHOST') != '127.0.0.1' or uno('select current_database()') not in ('anfeca_obs_029_032_lab', 'anfeca_obs_033_lab'):
         raise RuntimeError('Se requiere la base aislada anfeca_obs_029_032_lab.')
 
     invitado = Cliente()

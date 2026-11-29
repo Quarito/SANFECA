@@ -40,6 +40,25 @@ Carbon::setTestNow();
 
 DB::beginTransaction();
 try {
+    // Fechas comunicadas por la institución reproducidas únicamente en la base de prueba.
+    DB::table('convocatoria')->whereIn('conv_id_convocatoria', [1, 2, 3])->update([
+        'conv_fecha_inicio_registro' => '2026-11-30',
+        'conv_fecha_fin_registro' => '2027-02-26',
+        'conv_anio' => 2027,
+    ]);
+    foreach ([
+        ['2026-11-30 05:59:59', false, 'Un segundo antes de apertura'],
+        ['2026-11-30 06:00:00', true, 'Apertura a medianoche'],
+        ['2027-02-27 05:59:59', true, 'Último segundo de cierre'],
+        ['2027-02-27 06:00:00', false, 'Primer segundo después del cierre'],
+    ] as [$utc, $vigente, $caso]) {
+        Carbon::setTestNow(Carbon::parse($utc, 'UTC'));
+        $reglas = $nuevo();
+        $prueba("OBS-033 {$caso} en Ciudad de México", $reglas->registroAbierto(1) === $vigente
+            && $reglas->registroAbierto(2) === $vigente && $reglas->registroAbierto(3) === $vigente);
+    }
+    Carbon::setTestNow();
+
     $hoy = $nuevo()->hoy();
     DB::table('convocatoria')->whereIn('conv_id_convocatoria', [1, 2, 3])->update([
         'conv_fecha_inicio_registro' => Carbon::parse($hoy)->subDays(5)->toDateString(), 'conv_fecha_fin_registro' => Carbon::parse($hoy)->addDays(5)->toDateString()]);

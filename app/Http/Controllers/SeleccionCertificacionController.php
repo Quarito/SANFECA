@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Anfeca\Catalogo;
 use App\Services\Anfeca\ConsultaRefrendo;
 use App\Services\Anfeca\SolicitudActiva;
 use App\Services\Anfeca\Tramites;
@@ -55,7 +56,7 @@ class SeleccionCertificacionController extends Controller
             $convocatorias['borrador'] = true;
             $convocatorias['certificaciones'] = array_values(array_unique(array_merge($convocatorias['certificaciones'], [$solicitud->certificacion])));
         }
-        $tipos = DB::table('tipo_personal_academico')->where('tipa_estado', true)->orderBy('tipa_id_tipo_personal_academico')
+        $tipos = Catalogo::personalAcademicoActivo()->orderBy('tipa_id_tipo_personal_academico')
             ->get(['tipa_id_tipo_personal_academico as id', 'tipa_descripcion as descripcion']);
 
         return view('registro.certificacion', [
@@ -117,7 +118,8 @@ class SeleccionCertificacionController extends Controller
             // OBS-027: solo certificaciones con convocatoria vigente (o la del borrador en curso); la convocatoria exacta
             // se determina después en el servidor, dentro de la transacción.
             'certificacion' => ['required', Rule::in($this->certificacionesPermitidas($request))],
-            'tipo_personal' => ['required', 'string', 'max:150', Rule::exists('tipo_personal_academico', 'tipa_descripcion')->where('tipa_estado', true)],
+            'tipo_personal' => ['required', 'string', 'max:150', Rule::exists('tipo_personal_academico', 'tipa_descripcion')
+                ->whereIn('tipa_id_tipo_personal_academico', Catalogo::TIPOS_PERSONAL_ADMITIDOS)->where('tipa_estado', true)],
             'area_certificacion' => ['required', 'string', 'max:200', Rule::exists('area_certificacion', 'area_descripcion')],
             'numero_certificado_anterior' => ['nullable', 'string', 'regex:/^[0-9]{1,7}$/'],
         ], [

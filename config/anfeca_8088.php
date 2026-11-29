@@ -150,12 +150,6 @@ return [
         ],
     ],
 
-    'tipos_personal_academico' => [
-        'Profesoras y profesores de Tiempo Completo',
-        'Profesoras y profesores de Medio Tiempo',
-        'Profesoras y profesores de Asignatura de Educación Superior',
-    ],
-
     // ARTICULO_SUBINDICE (subíndice VARCHAR 10 => descripción VARCHAR 100)
     'articulos_subindice' => [
         '13.1' => 'Artículo 13, inciso 13.1',
@@ -186,7 +180,7 @@ return [
     'convocatorias_reglas' => [
         1 => ['certificacion' => 'ANFECA', 'tramites' => ['inicial'], 'tipos_personal' => [1, 2]],
         2 => ['certificacion' => 'ANFECA', 'tramites' => ['refrendo'], 'tipos_personal' => [1, 2]],
-        3 => ['certificacion' => 'ANFECA', 'tramites' => ['inicial'], 'tipos_personal' => [3, 4]],
+        3 => ['certificacion' => 'ANFECA', 'tramites' => ['inicial'], 'tipos_personal' => [3]],
     ],
 
     // ROL / PRIVILEGIO / ROL_PRIVILEGIO

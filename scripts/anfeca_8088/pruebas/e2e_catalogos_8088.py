@@ -6,7 +6,7 @@ Escenario 2: título de licenciatura y de maestría desde el catálogo. Escenari
 """
 import html, json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from e2e_8088 import Cliente, curp_ficticia, pdf, png, prueba, registrar, resultados, sql, uno, flujo_documentos
+from e2e_8088 import Cliente, curp_ficticia, pdf, png, prueba, registrar, resultados, sql, tipo_personal, uno, flujo_documentos
 
 
 def formacion_pantalla(c):
@@ -20,7 +20,7 @@ def preparar(c, sufijo, area, *, nombres='Ana Prueba'):
     registrar(c, curp, f'catalogo.{sufijo}@example.test', 'ClaveFicticia#2026', nombres=nombres)
     persona = uno('select pers_id_persona from persona where pers_curp = %s', curp)
     c.post('/mis-datos/autorizar', {'confirmacion_datos': '1'}, desde='/mis-datos')
-    c.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': 'Profesoras y profesores de Asignatura de Educación Superior',
+    c.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': tipo_personal(3),
                                        'area_certificacion': area}, desde='/registro/certificacion')
     return persona, uno('select soli_id_solicitud from solicitud where soli_id_persona = %s', persona)
 

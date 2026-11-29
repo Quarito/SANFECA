@@ -16,7 +16,7 @@ def huella(archivo):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('paquete', type=Path, help='Raíz ya extraída de ANFECA_SISTEMA_FINAL')
-    p.add_argument('base', choices=('institucional', 'claude'))
+    p.add_argument('base', choices=('institucional', 'claude', 'obs032'))
     p.add_argument('manifiesto_vite_anterior', type=Path, help='Manifiesto Vite del predecesor aprobado')
     p.add_argument('salida', type=Path)
     a = p.parse_args()
@@ -46,7 +46,14 @@ def main():
         fila(f'public/build/assets/{archivo.name}', archivo, None)
     fila('public/build/manifest.json', kit / 'build/manifest.json', huella(a.manifiesto_vite_anterior))
     metadatos = dict(linea.split('=', 1) for linea in (a.paquete / 'manifiesto.txt').read_text().splitlines())
-    manifiesto = {'base': a.base, 'commit': metadatos['commit'], 'composer_lock': metadatos['sha256_composer_lock'], 'archivos': filas}
+    guardas = []
+    if (kit / 'base.tsv').is_file():
+        for linea in (kit / 'base.tsv').read_text().splitlines():
+            ruta, digest = linea.split('\t')
+            validar_ruta(ruta)
+            guardas.append({'ruta': ruta, 'sha256': digest})
+    manifiesto = {'base': a.base, 'commit': metadatos['commit'], 'composer_lock': metadatos['sha256_composer_lock'],
+                  'archivos': filas, 'guardas': guardas}
     a.salida.mkdir(mode=0o700)
     for sha, origen in payload.items():
         shutil.copyfile(origen, a.salida / f'{sha}.bin')

@@ -42,6 +42,12 @@ paso "1. Integridad del parche"
 sed 's/^/   /' "$D/manifiesto.txt"
 
 paso "2. Huellas de los archivos actuales de 8090"
+if [ -f "$D/base.tsv" ]; then
+    while IFS=$'\t' read -r ruta esperada; do
+        [ -f "$APP/$ruta" ] && [ "$(huella "$APP/$ruta")" = "$esperada" ] ||
+            alto "Falta confirmar OBS-032 en $ruta."
+    done < "$D/base.tsv"
+fi
 conflictos=0; aplicados=0; LOCAL=""
 while IFS=$'\t' read -r ruta anterior nueva; do
     destino="$APP/$ruta"
@@ -65,7 +71,7 @@ echo "   compilado Vite: $(find "$D/build/assets" -type f | wc -l) archivos nuev
 
 paso "3. Respaldo verificable"
 install -d -m 700 "$RESPALDOS"
-R=$(mktemp -d "$RESPALDOS/parche_obs_025_032_${FECHA}.XXXXXXXX")
+R=$(mktemp -d "$RESPALDOS/parche_obs_025_033_${FECHA}.XXXXXXXX")
 cut -f1 "$D/archivos.tsv" | while read -r ruta; do [ -e "$APP/$ruta" ] && echo "$ruta"; done > "$R/existentes.txt"
 cut -f1 "$D/archivos.tsv" | while read -r ruta; do [ -e "$APP/$ruta" ] || echo "$ruta"; done > "$R/creados.txt"
 (cd "$APP" && xargs -r -d '\n' sha256sum < "$R/existentes.txt") > "$R/huellas_anteriores.txt"
@@ -78,7 +84,7 @@ cp -a "$APP/public/build/manifest.json" "$R/manifest_anterior.json"
 cp "$D/manifiesto.txt" "$D/archivos.tsv" "$D/revertir_parche.sh" "$R/"
 (cd "$R" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS)
 (cd "$R" && sha256sum --strict --check --quiet SHA256SUMS) || alto "No se verificó el respaldo."
-echo "$R" > "$RESPALDOS/ultimo_parche_obs_025_032.txt"; echo "   $R"
+echo "$R" > "$RESPALDOS/ultimo_parche_obs_025_033.txt"; echo "   $R"
 
 revertir() {
     echo "Comprobación fallida: se intenta restaurar el respaldo."
