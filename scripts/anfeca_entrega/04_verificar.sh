@@ -13,7 +13,7 @@ if [ "${1:-}" = 8090 ]; then
     APP=/var/www/ANFECA_8090; FPM_SERVICIO=php-fpm-anfeca8090; USUARIO_WEB="${USUARIO_WEB:-apache}"; PHP_BIN="${PHP_BIN:-/usr/bin/php}"
     URL="http://127.0.0.1:8090"
 else
-    cargar_conf; URL="http://$ESCUCHA_IP:$PUERTO_WEB"
+    cargar_conf; URL="$APP_URL"
 fi
 URL="${URL_VERIFICACION:-$URL}"
 A() { (cd "$APP" && sudo -u "$USUARIO_WEB" "$PHP_BIN" "$@"); }
@@ -34,6 +34,8 @@ for ruta in /.env /storage/logs/laravel.log /vendor/autoload.php /composer.json;
     c=$(curl -s -o /dev/null -w '%{http_code}' "$URL$ruta"); [[ "$c" = 403 || "$c" = 404 ]] && ok "$ruta protegido ($c)" || falla "$ruta → $c"
 done
 pagina=$(curl -s "$URL/login"); grep -q 'boton-registrarse' <<< "$pagina" && ok "login con botón Registrarse (OBS-021)" || falla "login sin botón Registrarse"
+
+python3 -B "$D/verificar_recursos.py" "$APP/public" "$URL" || falla "recursos Vite por HTTP (rutas, MIME y SHA-256)"
 
 paso "3. Configuración, PostgreSQL con el rol de Laravel, estructura, catálogos e histórico"
 A -r '

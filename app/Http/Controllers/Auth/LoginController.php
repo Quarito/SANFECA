@@ -36,21 +36,8 @@ class LoginController extends Controller
             return redirect()->route('coordinacion.inicio');
         }
 
-        $tramites = app(\App\Services\Anfeca\Tramites::class);
-        $persona = (int) $request->user()->usua_id_persona;
-
-        // Priorizar cualquier solicitud pendiente del usuario.
-        if ($tramites->borrador($persona)) {
-            return redirect()->route('mis-datos.edit');
-        }
-
-        // Si solamente tiene trámites enviados, mostrar su conclusión.
-        if ($tramites->ultimaEnviada($persona)) {
-            return redirect()->route('registro.completado');
-        }
-
-        // Usuario sin solicitudes: conservar el flujo original.
-        return redirect()->route('mis-datos.edit');
+        return redirect()->route(app(\App\Services\Anfeca\SolicitudActiva::class)
+            ->rutaInicio($request->user()));
     }
 
     // Cerrar sesión

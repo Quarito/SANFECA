@@ -53,6 +53,13 @@ if [ "$MODO" = nuevo ]; then
 fi
 
 paso "4. PostgreSQL"
+for herramienta in psql pg_dump pg_restore; do
+    if [ -x "$PG_BIN/$herramienta" ] && "$PG_BIN/$herramienta" --version | grep -Eq "\b18\.[0-9]+"; then
+        ok "$herramienta compatible con PostgreSQL 18"
+    else
+        falla "Se requiere $PG_BIN/$herramienta de PostgreSQL 18."
+    fi
+done
 if [ -x "$PG_BIN/psql" ]; then
     echo "   cliente $("$PG_BIN/psql" --version)"
     sv=$(sudo -u postgres "$PG_BIN/psql" -X -h "$PG_SOCKET" -p "$PG_PUERTO" -Atc 'show server_version' 2>/dev/null)

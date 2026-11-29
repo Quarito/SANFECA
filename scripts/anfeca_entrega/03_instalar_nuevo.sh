@@ -35,6 +35,18 @@ for tabla_postal in entidad_federativa alcaldia_municipio colonia; do
         alto "La referencia no contiene el catálogo postal $tabla_postal."
 done
 bash "$D/00_diagnostico.sh" > /dev/null 2>&1 || alto "El diagnóstico previo encontró impedimentos: ejecute 00_diagnostico.sh y revise el informe."
+if [ "${MODO_PRODUCCION:-0}" = 1 ]; then
+    [[ "$APP_URL" = "https://$DOMINIO" || "$APP_URL" = "https://$DOMINIO:$PUERTO_WEB" ]] ||
+        alto "Producción requiere una URL HTTPS del VirtualHost autorizado."
+    for certificado in "${TLS_CERTIFICADO:-}" "${TLS_CLAVE:-}"; do
+        [[ "$certificado" =~ ^/[A-Za-z0-9_./-]+$ && -r "$certificado" ]] || alto "Certificado o clave TLS sin verificar."
+    done
+    openssl x509 -in "$TLS_CERTIFICADO" -noout -checkhost "$DOMINIO" | grep -q 'does match' ||
+        alto "El certificado no corresponde al dominio."
+    openssl x509 -in "$TLS_CERTIFICADO" -noout -checkend 0 || alto "El certificado no está vigente."
+    [ "$MAIL_MAILER" = log ] || alto "SMTP requiere validación y autorización independientes."
+    [ "${ENSAYO_SIN_SERVICIOS:-0}" = 0 ] || alto "No se pueden omitir servicios en producción."
+fi
 v=$("$PHP_BIN" -r 'echo PHP_VERSION;'); echo "   PHP $v · commit ${COMMIT:0:12} ($RAMA) · base $BD en $PG_SOCKET:$PG_PUERTO · $APP en $ESCUCHA_IP:$PUERTO_WEB"
 if [ "$EJECUTAR" = 1 ]; then
     install -d -m 700 "$R"; : > "$R/creados.txt"; cp "$CONF" "$R/instalacion.conf"; cp "$REFERENCIA/manifiesto.txt" "$R/referencia.txt"
@@ -91,11 +103,11 @@ fi
 
 paso "6. Código (bundle verificado), vendor/ y public/build/ del paquete, sin red"
 run "git clone -q --branch '$RAMA' --no-checkout '$RAIZ/aplicacion/repositorio.bundle' '$APP'"; creado "directorio $APP"
-run "git -C '$APP' checkout -q --detach '$COMMIT' && test \"\$(git -C '$APP' rev-parse HEAD)\" = '$COMMIT'"
+run "git -C '$APP' checkout -q --detach '$COMMIT' && test \"$(git -C '$APP' rev-parse HEAD)\" = '$COMMIT'"
 run "git -C '$APP' remote set-url origin https://github.com/Quarito/SANFECA.git"
 run "tar -xzf '$RAIZ/aplicacion/dependencias.tar.gz' -C '$APP' vendor public/build"
-run "test \"\$(sha256sum '$APP/public/build/manifest.json' | cut -d' ' -f1)\" = \"\$(sed -n 's/^sha256_vite_manifest=//p' '$RAIZ/manifiesto.txt')\""
-run "test \"\$(sha256sum '$APP/composer.lock' | cut -d' ' -f1)\" = \"\$(sed -n 's/^sha256_composer_lock=//p' '$RAIZ/manifiesto.txt')\""
+run "test \"$(sha256sum '$APP/public/build/manifest.json' | cut -d' ' -f1)\" = \"$(sed -n 's/^sha256_vite_manifest=//p' '$RAIZ/manifiesto.txt')\""
+run "test \"$(sha256sum '$APP/composer.lock' | cut -d' ' -f1)\" = \"$(sed -n 's/^sha256_composer_lock=//p' '$RAIZ/manifiesto.txt')\""
 
 paso "7. Configuración propia (.env nuevo, APP_KEY nueva, cookie, caché, sesiones, correo)"
 run "install -m 640 -o root -g '$USUARIO_WEB' '$D/env.instalacion.ejemplo' '$APP/.env'"
@@ -130,11 +142,14 @@ run "systemctl daemon-reload && systemctl enable --now '$FPM_SERVICIO'"
 paso "10. Apache: VirtualHost propio en $ESCUCHA_IP:$PUERTO_WEB (no edita otros sitios)"
 ACCESO="Require local"; [ -n "${RED_PERMITIDA:-}" ] && ACCESO="Require ip $RED_PERMITIDA"
 run "sed -e 's#INSTANCIA#$INSTANCIA#g' -e 's#ESCUCHA#$ESCUCHA_IP:$PUERTO_WEB#g' -e 's#DOMINIO#$DOMINIO#g' -e 's#RUTA_APP#$APP#g' -e 's#ACCESO#$ACCESO#g' '$D/plantillas/vhost.conf' > '/etc/httpd/conf.d/$INSTANCIA.conf'"; creado "vhost /etc/httpd/conf.d/$INSTANCIA.conf"
+if [ "${MODO_PRODUCCION:-0}" = 1 ]; then
+    run "sed -i '/ServerName/a\\    SSLEngine on\\n    SSLCertificateFile $TLS_CERTIFICADO\\n    SSLCertificateKeyFile $TLS_CLAVE' '/etc/httpd/conf.d/$INSTANCIA.conf'"
+fi
 if command -v semanage > /dev/null; then run "semanage port -l | grep -qw '$PUERTO_WEB' || { semanage port -a -t http_port_t -p tcp '$PUERTO_WEB' && echo 'puerto $PUERTO_WEB' >> '$R/creados.txt'; }"; fi
 run "apachectl configtest && systemctl reload httpd"
 fi
 
 paso "11. Comprobación final"
 run "CONF='$CONF' bash '$D/04_verificar.sh'"
-[ "$EJECUTAR" = 1 ] && { (cd "$R" && sha256sum ./* 2>/dev/null > SHA256SUMS || true); echo; echo "Instalación $INSTANCIA lista. Registro y reversión: $R"; echo "Siguiente: cargar el histórico con scripts/06_historico.sh"; } \
+[ "$EJECUTAR" = 1 ] && { (cd "$R" && sha256sum ./* 2>/dev/null > SHA256SUMS || true); echo; echo "Aplicación preparada. Registro y reversión: $R"; echo "Pendiente de liberación: importar y verificar el histórico, HTTPS y las pruebas funcionales."; } \
     || { echo; echo "SIMULACIÓN: no se cambió nada. Repita con --ejecutar."; }

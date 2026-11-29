@@ -263,6 +263,7 @@
 
 
 <style id="botones-formacion-navegacion-8086">
+#guardar-formacion[hidden], #autorizacion-formacion[hidden] { display: none !important; }
 .cert-main .botones-formacion-navegacion {
     display: flex !important;
     justify-content: space-between !important;
@@ -380,6 +381,7 @@
         'origen_titulo_ultimo_grado' => $formacion?->origen_titulo_ultimo_grado,
         'clave_posgrado_catalogo' => $formacion?->clave_posgrado_catalogo,
         'nivel_origen_guardado' => $formacion?->nivel_origen,
+        'area_real_origen' => $formacion?->area_real_origen,
         'titulo_origen_guardado' => $formacion?->titulo_origen,
         'nivel_ultimo_grado_guardado' => $formacion?->nivel_ultimo_grado,
         'titulo_ultimo_grado_guardado' => $formacion?->titulo_ultimo_grado,
@@ -430,7 +432,7 @@
                         Siguiente
                     </a>
                 @else
-                    <button type="submit" class="boton">
+                    <button type="submit" class="boton" id="guardar-formacion" @if($formacion && !$errors->any()) hidden @endif>
                         Guardar
                     </button>
                 @endif
@@ -599,7 +601,11 @@ document.addEventListener('DOMContentLoaded', function () {
             aviso.hidden = !cambiosPendientes;
             aviso.style.display = cambiosPendientes ? 'flex' : 'none';
 
-            if (cambiosPendientes) {
+            const debeGuardar = cambiosPendientes || @json($errors->any());
+            formularioCaptura.querySelector('#guardar-formacion').hidden = !debeGuardar;
+            confirmacion.closest('form').hidden = debeGuardar;
+
+            if (debeGuardar) {
                 confirmacion.checked = false;
                 confirmacion.disabled = true;
                 boton.disabled = true;

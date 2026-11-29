@@ -123,7 +123,7 @@
 
             <div class="botones" style="justify-content:flex-end;">
                 @guest
-                    <a href="{{ route('login') }}" class="boton boton-secundario">Cancelar</a>
+                    <a href="{{ route('login') }}" class="boton boton-secundario" style="margin-right: auto">Cancelar</a>
                 @endguest
 		    <button type="submit" class="boton">
 		        Guardar y continuar

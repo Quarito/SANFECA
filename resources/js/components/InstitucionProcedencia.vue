@@ -121,10 +121,9 @@ const camposConValor = computed(() => (institucion.value
                 <span v-else class="procedencia-vacio">Capture el número de afiliación</span>
             </div>
 
-            <div class="procedencia-col procedencia-col-zona">
+            <div class="procedencia-col procedencia-col-zona" v-if="zona">
                 <span class="procedencia-etiqueta">Zona ANFECA</span>
                 <span v-if="zona" class="procedencia-zona" :title="zona">{{ numeroZona }}</span>
-                <span v-else class="procedencia-vacio">—</span>
             </div>
         </div>
 
@@ -141,7 +140,9 @@ const camposConValor = computed(() => (institucion.value
 /* OBS-025: contenedor horizontal de ancho completo y altura compacta; azul institucional suave, borde ligero, sin
    sombras ni degradados. Columnas ~25 % · 60 % · 15 % con separadores verticales discretos; apilado en móvil. */
 .procedencia {
-    margin-top: 10px;
+    width: min(85%, 1080px);
+    margin: 10px auto 0;
+    box-sizing: border-box;
     padding: 8px 12px;
     border: 1px solid #b8cde3;
     border-radius: 8px;
@@ -297,4 +298,5 @@ const camposConValor = computed(() => (institucion.value
         border-left: 0 !important;
     }
 }
+@media (max-width: 768px) { .procedencia { width: 100%; } }
 </style>

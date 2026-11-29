@@ -72,10 +72,27 @@
             </div>
         @endif
 
-        @if($errors->any())
+        @php
+            $servicioConvocatorias = app(\App\Services\Anfeca\Convocatorias::class);
+            $avisosConocidos = [
+                $servicioConvocatorias::FUTURA, $servicioConvocatorias::VENCIDA, $servicioConvocatorias::DESHABILITADA,
+                $servicioConvocatorias::SIN_CONVOCATORIA, $servicioConvocatorias::PERSONAL,
+                $servicioConvocatorias::MODALIDAD, $servicioConvocatorias::AMBIGUA,
+            ];
+            $errorConvocatoria = collect($errors->all())->first(fn ($mensaje) => in_array($mensaje, $avisosConocidos, true));
+            $erroresFormulario = array_diff($errors->all(), $avisosConocidos);
+            $avisoConvocatoria = session('aviso_convocatoria')
+                ?? ($errorConvocatoria ? $servicioConvocatorias->aviso($errorConvocatoria) : null)
+                ?? ($convocatorias['aviso'] ?? null);
+        @endphp
+        @if($avisoConvocatoria)
+            <x-aviso-convocatoria :aviso="$avisoConvocatoria" />
+        @endif
+
+        @if($erroresFormulario !== [])
             <div class="mensaje-error">
                 <ul>
-                    @foreach($errors->all() as $error)
+                    @foreach($erroresFormulario as $error)
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>
@@ -102,23 +119,10 @@
 	@php
 	    $convocatorias = $convocatorias ?? ['puede_iniciar' => false, 'certificaciones' => [], 'mensaje' => null, 'proxima' => null];
 	    $sinConvocatoria = !($convocatorias['puede_iniciar'] ?? false) && empty($convocatorias['borrador']);
-	    $fecha = fn ($f) => $f ? \Illuminate\Support\Carbon::parse($f)->format('d/m/Y') : '';
+	    $sinConvocatoria = $sinConvocatoria || !empty($convocatorias['bloquear_avance']);
 	@endphp
 
-	@if($sinConvocatoria)
-	{{-- OBS-027: sin convocatoria vigente no se ofrece el formulario ni se puede iniciar un trámite nuevo. --}}
-	<div class="anfeca-aviso anfeca-aviso--info aviso-convocatoria" role="status" id="aviso-convocatoria">
-	    <p class="aviso-convocatoria-texto">{{ $convocatorias['mensaje'] }}</p>
-	    @if(!empty($convocatorias['proxima']))
-	        <p class="aviso-convocatoria-fechas">
-	            {{ $convocatorias['proxima']['nombre'] }}: registro del
-	            <strong>{{ $fecha($convocatorias['proxima']['inicio']) }}</strong> al
-	            <strong>{{ $fecha($convocatorias['proxima']['fin']) }}</strong>.
-	        </p>
-	    @endif
-	    <p class="aviso-convocatoria-nota">Puede consultar sus datos personales y, en su caso, sus solicitudes enviadas y acuses.</p>
-	</div>
-	@else
+	@if(!$sinConvocatoria)
 	<!-- SELECCIÓN DE CERTIFICACIÓN CON VUE 3 -->
 	<div
 	    id="vue-seleccion-certificacion"

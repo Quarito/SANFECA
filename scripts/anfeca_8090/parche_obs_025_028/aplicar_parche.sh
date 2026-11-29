@@ -103,9 +103,9 @@ while IFS=$'\t' read -r ruta anterior nueva; do
     [ "$(huella "$destino")" = "$nueva" ] || { echo "Huella distinta tras copiar: $ruta"; revertir; }
 done < "$D/archivos.tsv"
 (cd "$D/build" && find assets -type f) | while read -r a; do
-    [ -e "$APP/public/build/$a" ] || { install -d "$(dirname "$APP/public/build/$a")" && cp --no-preserve=all "$D/build/$a" "$APP/public/build/$a"; }
+    [ -e "$APP/public/build/$a" ] || { install -d "$(dirname "$APP/public/build/$a")" && install -m 0644 "$D/build/$a" "$APP/public/build/$a"; }
 done || revertir
-cp --no-preserve=all "$D/build/manifest.json" "$APP/public/build/manifest.json.parche_tmp" && mv -f "$APP/public/build/manifest.json.parche_tmp" "$APP/public/build/manifest.json" || revertir
+install -m 0644 "$D/build/manifest.json" "$APP/public/build/manifest.json.parche_tmp" && mv -f "$APP/public/build/manifest.json.parche_tmp" "$APP/public/build/manifest.json" || revertir
 chown -R --reference="$APP/public" "$APP/public/build" || revertir
 [ "$(huella "$APP/public/build/manifest.json")" = "$(sed -n 's/^sha256_vite_manifest=//p' "$D/manifiesto.txt")" ] || revertir
 command -v restorecon > /dev/null && { restorecon -R "$APP/app" "$APP/config" "$APP/resources" "$APP/public" 2> /dev/null || true; }

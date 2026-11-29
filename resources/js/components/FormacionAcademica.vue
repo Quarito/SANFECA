@@ -172,14 +172,14 @@ function cambiarCasillaPosgrado(evento) {
         <div class="columnas columnas-formacion">
 
             <!-- FORMACIÓN ACADÉMICA DE ORIGEN -->
-            <section class="seccion mejora-columnas-97153">
+            <section class="seccion mejora-columnas-97153 ficha-academica">
 		<h2>Formación Académica de Origen</h2>
 
                 <div v-if="declaracion"
                      class="ug-espacio-alineacion"
                      aria-hidden="true"></div>
                 <div class="ug-catalogo">
-                    <div :class="licActivo ? 'ug-fila-nivel-area' : ''">
+                    <div class="ug-fila-nivel-area">
                         <div class="ug-campo">
                             <label for="nivel_origen_visible">Nivel</label>
                             <select id="nivel_origen_visible" disabled>
@@ -188,9 +188,9 @@ function cambiarCasillaPosgrado(evento) {
                             <input type="hidden" name="nivel_origen" value="Licenciatura">
                         </div>
 
-                        <div v-if="licActivo" class="ug-campo">
+                        <div class="ug-campo">
                             <label for="area_origen_filtro">Área</label>
-                            <select id="area_origen_filtro"
+                            <select v-if="licActivo && !formacionBloqueada" id="area_origen_filtro"
                                     v-model="areaOrigenFiltro"
                                     :disabled="formacionBloqueada"
                                     @change="cambiarAreaOrigen">
@@ -201,6 +201,7 @@ function cambiarCasillaPosgrado(evento) {
                                     {{ area }}
                                 </option>
                             </select>
+                            <p v-else id="area_origen_filtro" class="valor-academico">{{ f.area_real_origen || 'Sin área registrada' }}</p>
                         </div>
                     </div>
                 </div>
@@ -212,7 +213,7 @@ function cambiarCasillaPosgrado(evento) {
                             <div v-if="manualOrigen" class="captura-titulo">
                                 <input type="hidden" name="modo_titulo_origen" value="manual">
                                 <input id="titulo_origen" v-model="tituloManualOrigen" name="titulo_origen_manual"
-                                       class="ug-manual" maxlength="150" minlength="3" required placeholder="Escriba el nombre de su título">
+                                       class="ug-manual" maxlength="150" minlength="3" required placeholder="Nombre del título"><small>Escriba el nombre completo de su título, como aparece en el documento.</small>
                                 <input type="hidden" name="area_titulo_origen_manual" :value="areaOrigenFiltro">
                                 <button type="button" class="enlace-catalogo" @click="manualOrigen = false">Volver al catálogo</button>
                             </div>
@@ -230,7 +231,7 @@ function cambiarCasillaPosgrado(evento) {
                                 @elegido="elegirOrigen"
                             />
                         </template>
-                        <input v-else id="titulo_origen" class="ug-manual" :value="tituloOrigenGuardado" readonly>
+                        <p v-else id="titulo_origen" class="valor-academico">{{ tituloOrigenGuardado }}</p>
                         <small v-if="licError" role="status">No hay licenciaturas activas disponibles. Consulte a Coordinación.</small>
                         <small v-else-if="licActivo && !formacionBloqueada && !claveOrigen && tituloOrigenGuardado">
                             Título registrado: {{ tituloOrigenGuardado }}
@@ -358,7 +359,7 @@ function cambiarCasillaPosgrado(evento) {
 	</section>
 
             <!-- ÚLTIMO GRADO DE ESTUDIOS -->
-            <section class="seccion mejora-columnas-97153">
+            <section class="seccion mejora-columnas-97153 ficha-academica">
                 <h2>Último Grado de Estudios</h2>
                 <p v-if="catalogoConError" class="aviso-catalogo-posgrados" role="status">
                     No hay posgrados activos disponibles. Consulte a Coordinación.
@@ -411,7 +412,7 @@ function cambiarCasillaPosgrado(evento) {
                             <div v-if="manualPosgrado" class="captura-titulo">
                                 <input type="hidden" name="modo_titulo_ultimo_grado" value="manual">
                                 <input id="clave_posgrado_selector" v-model="tituloManualPosgrado" name="titulo_ultimo_grado_manual"
-                                       class="ug-manual" maxlength="150" minlength="3" required placeholder="Escriba el nombre de su título">
+                                       class="ug-manual" maxlength="150" minlength="3" required placeholder="Nombre del título"><small>Escriba el nombre completo de su título, como aparece en el documento.</small>
 
                                 <button type="button" class="enlace-catalogo" @click="manualPosgrado = false">Volver al catálogo</button>
                             </div>
@@ -432,7 +433,7 @@ function cambiarCasillaPosgrado(evento) {
                             <small v-if="!claveTitulo && tituloPosgradoGuardado">Título registrado: {{ tituloPosgradoGuardado }}</small>
                             <p class="nota-titulo-coordinacion"><span class="nota-titulo-icono" aria-hidden="true">i</span>Si su título no aparece, elija «No encuentro mi título».</p>
                         </template>
-                        <input v-else id="clave_posgrado_selector" class="ug-manual" :value="tituloPosgradoGuardado" readonly>
+                        <p v-else id="clave_posgrado_selector" class="valor-academico">{{ tituloPosgradoGuardado }}</p>
                     </div>
                 </div>
 
@@ -674,12 +675,6 @@ function cambiarCasillaPosgrado(evento) {
 
 
 
-/* ANFECA: alineación vertical de Último Grado */
-@media (min-width: 769px) {
-    .fila-ultimo-grado {
-        transform: translateY(-16px);
-    }
-}
 
 
 /* Ajuste rápido: mostrar títulos completos */
@@ -733,7 +728,7 @@ function cambiarCasillaPosgrado(evento) {
 
 <style>
 /* Formación de origen con catálogo de licenciaturas y declaración de posgrado (sin campos nuevos salvo la casilla). */
-#vue-formacion-academica .ug-declaracion { margin: -8px 0 10px; }
+#vue-formacion-academica .ug-declaracion { margin: 0 0 10px; }
 #vue-formacion-academica .ug-casilla { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-weight: 600; cursor: pointer; }
 #vue-formacion-academica .ug-casilla input { width: 16px; height: 16px; margin: 0; accent-color: #9e1b32; }
 #vue-formacion-academica .ug-solo-licenciatura { margin-top: 8px; padding: 8px 10px; border: 1px solid #d8e6dc; border-radius: 6px;
@@ -793,5 +788,26 @@ function cambiarCasillaPosgrado(evento) {
     font-weight: 700;
     font-family: Georgia, serif;
     color: #50677a;
+}
+</style>
+
+<style>
+#vue-formacion-academica .ficha-academica {
+    padding: 14px;
+}
+#vue-formacion-academica .valor-academico {
+    min-height: 36px;
+    margin: 0;
+    padding: 7px 9px;
+    border: 1px solid #e3d6d6;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+    background: #fbf9f9;
+}
+@media (min-width: 769px) {
+    #vue-formacion-academica .columnas-formacion { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #vue-formacion-academica .ug-espacio-alineacion { height: 36px; }
+    #vue-formacion-academica .ug-declaracion { min-height: 36px; margin: 0; }
+    #vue-formacion-academica .documentos-anfeca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 </style>

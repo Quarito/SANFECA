@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Anfeca\Catalogo;
 use App\Services\Anfeca\ConsultaRefrendo;
+use App\Services\Anfeca\Convocatorias;
 use App\Services\Anfeca\SolicitudActiva;
 use App\Services\Anfeca\Tramites;
 use Illuminate\Http\Request;
@@ -131,6 +132,14 @@ class SeleccionCertificacionController extends Controller
         $numero = trim((string) ($datos['numero_certificado_anterior'] ?? ''));
 
         $borrador = $this->tramites->borrador($persona);
+        if ($borrador && ($aviso = app(Convocatorias::class)->avisoBorrador($borrador))) {
+            if ($request->expectsJson()) {
+                throw ValidationException::withMessages(['convocatoria' => $aviso['mensaje']]);
+            }
+
+            return redirect()->route('registro.certificacion')->with('aviso_convocatoria', $aviso);
+        }
+
         if ($borrador && $borrador->certificacion !== $datos['certificacion']) {
             return redirect()->route('registro.certificacion')->withErrors([
                 'certificacion' => 'Ya tiene una solicitud en proceso. Debe continuarla antes de iniciar otra certificación.',

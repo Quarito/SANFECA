@@ -62,6 +62,8 @@ final class FormacionPdm
         $datos = ['solicitud_id' => $solicitud, 'persona_id' => $persona];
         $datos += $this->decodificar($origen, 'origen');
         $datos += $this->decodificar($ultimo, 'ultimo_grado');
+        $datos['area_real_origen'] = $origen?->espr_id_area_certificacion === null ? null
+            : DB::table('area_certificacion')->where('area_id_area_certificacion', $origen->espr_id_area_certificacion)->value('area_descripcion');
         $datos['nivel_origen'] = $origen ? ProgramasAnuiesPostgres::nivelCanonico($origen->nipr_nivel_profesional) : null;
         $datos['institucion_afiliada_id'] = DB::table('persona')->where('pers_id_persona', $persona)->value('pers_id_institucion');
         $datos['titulo_origen_archivo'] = $origen?->pees_url_titulo;

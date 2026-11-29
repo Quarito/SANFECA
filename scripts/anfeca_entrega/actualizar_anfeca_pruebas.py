@@ -15,8 +15,8 @@ from pathlib import Path
 
 APP = Path('/var/www/ANFECA_PRUEBAS')
 PATRON = re.compile(
-    r'app/(?:Http/Controllers|Providers|Services)/[\w/-]+\.php|config/anfeca_8088\.php'
-    r'|app/Console/Commands/CargarCatalogosAnfeca\.php|resources/views/[\w/.-]+|public/css/[\w.-]+\.css'
+    r'app/(?:Http/Controllers|Middleware|Providers|Services)/[\w/-]+\.php|config/anfeca_8088\.php'
+    r'|app/Console/Commands/CargarCatalogosAnfeca\.php|routes/web\.php|resources/views/[\w/.-]+|public/css/[\w.-]+\.css'
     r'|public/build/(?:assets/[\w.-]+|manifest\.json)'
 )
 

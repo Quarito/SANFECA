@@ -67,6 +67,9 @@
 
 
 
+                @if(!empty($avisoConvocatoria))
+                    <x-aviso-convocatoria :aviso="$avisoConvocatoria" />
+                @endif
                 @if(session('error'))
                     <p role="alert">
                         {{ session('error') }}
@@ -171,7 +174,7 @@
                             </button>
                         </form>
 
-                    @else
+                    @elseif(empty($avisoConvocatoria))
 
                         <h2>Su expediente está incompleto</h2>
 
@@ -189,7 +192,7 @@
 
                 @endif
 
-                @if(!($enviada ?? false))
+                @if(!($enviada ?? false) && empty($avisoConvocatoria))
                     <a href="{{ route('mis-datos.edit') }}"
                        class="boton-completado boton-finalizar">Revisar mi registro</a>
                 @endif

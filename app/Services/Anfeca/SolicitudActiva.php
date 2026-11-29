@@ -30,6 +30,34 @@ final class SolicitudActiva
         return $solicitud;
     }
 
+    public function rutaInicio(Cuenta $cuenta): string
+    {
+        if (!$cuenta->datosAutorizados()) {
+            return 'mis-datos.edit';
+        }
+
+        $solicitud = $this->paraConsulta($cuenta);
+        if (!$solicitud) {
+            return 'registro.certificacion';
+        }
+        if ($solicitud->estado === 'enviado') {
+            return 'registro.completado';
+        }
+        if (app(Convocatorias::class)->avisoBorrador($solicitud)) {
+            return 'registro.certificacion';
+        }
+
+        $etapas = $this->tramites->eventos($solicitud->id);
+
+        return match (true) {
+            $solicitud->tipo_tramite === 'refrendo' && !in_array('RF', $etapas, true) => 'registro.refrendo',
+            !in_array('FA', $etapas, true) => 'registro.formacion',
+            !in_array('DP', $etapas, true) => 'registro.documentos',
+            !in_array('CA', $etapas, true) => 'registro.compromiso',
+            default => 'registro.completado',
+        };
+    }
+
     public function paraConsulta(Cuenta $cuenta): ?SolicitudVista
     {
         return $this->borrador($cuenta) ?? $this->tramites->ultimaEnviada((int) $cuenta->usua_id_persona);

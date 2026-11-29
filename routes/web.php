@@ -286,7 +286,7 @@ Route::post('/registro/certificacion/consultar', [
     Route::post('/registro/refrendo', [
         \App\Http\Controllers\DatoRefrendoController::class,
         'store'
-    ])->name('registro.refrendo.guardar');
+    ])->middleware(\App\Http\Middleware\ConvocatoriaOperativa::class)->name('registro.refrendo.guardar');
 
 
     /*
@@ -313,12 +313,12 @@ Route::post('/registro/certificacion/consultar', [
     Route::post('/registro/formacion-academica', [
         FormacionAcademicaController::class,
         'store'
-    ])->name('registro.formacion.guardar');
+    ])->middleware(\App\Http\Middleware\ConvocatoriaOperativa::class)->name('registro.formacion.guardar');
 
     Route::post('/registro/formacion-academica/autorizar', [
         FormacionAcademicaController::class,
         'autorizar'
-    ])->name('registro.formacion.autorizar');
+    ])->middleware(\App\Http\Middleware\ConvocatoriaOperativa::class)->name('registro.formacion.autorizar');
 
 
 
@@ -338,7 +338,7 @@ Route::post('/registro/certificacion/consultar', [
     Route::post('/registro/documentos-probatorios', [
         DocumentoProbatorioController::class,
         'store'
-    ])->name('registro.documentos.guardar');
+    ])->middleware(\App\Http\Middleware\ConvocatoriaOperativa::class)->name('registro.documentos.guardar');
 
     // Formato oficial de refrendo por artículo 14 (Word, solo trámites elegibles)
     Route::get('/registro/documentos-probatorios/formato-articulo-14', [
@@ -368,7 +368,7 @@ Route::post('/registro/certificacion/consultar', [
     Route::post(
         '/registro/compromiso/guardar',
         [\App\Http\Controllers\AceptacionCompromisoController::class, 'guardar']
-    )->name('registro.compromiso.guardar');
+    )->middleware(\App\Http\Middleware\ConvocatoriaOperativa::class)->name('registro.compromiso.guardar');
 
     Route::get(
     '/registro/completado',

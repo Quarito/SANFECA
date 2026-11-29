@@ -141,8 +141,10 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         $requisitos = $this->requisitos($solicitud);
 
         // OBS-027: un borrador cuya convocatoria cerró se conserva, pero no puede enviarse fuera del plazo.
-        if ($solicitud->estado === 'borrador' && !$this->dentroDePlazo($solicitud->id)) {
-            session()->now('error', \App\Services\Anfeca\Convocatorias::ENVIO_FUERA_DE_PLAZO);
+        $avisoConvocatoria = $solicitud->estado === 'borrador'
+            ? app(\App\Services\Anfeca\Convocatorias::class)->avisoBorrador($solicitud, paraEnvio: true)
+            : null;
+        if ($avisoConvocatoria) {
             $requisitos['convocatoria_vigente'] = false;
         }
 
@@ -151,6 +153,7 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             'requisitos' => $requisitos,
             'registroCompleto' => !in_array(false, $requisitos, true),
             'enviada' => $solicitud->estado === 'enviado',
+            'avisoConvocatoria' => $avisoConvocatoria,
         ]);
     }
 
@@ -170,6 +173,15 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
                 ->with('success', 'La solicitud ya fue enviada.');
         }
 
+
+        $aviso = app(\App\Services\Anfeca\Convocatorias::class)->avisoBorrador($solicitud, paraEnvio: true);
+        if ($aviso) {
+            if ($request->expectsJson()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['solicitud' => $aviso['mensaje']]);
+            }
+
+            return redirect()->route('registro.certificacion')->with('aviso_convocatoria', $aviso);
+        }
 
         $requisitos = $this->requisitos($solicitud);
 
@@ -199,7 +211,8 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             // OBS-027: la convocatoria de la solicitud debe seguir en periodo de registro al momento del envío.
             if (!$this->dentroDePlazo($actual->id)) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'solicitud' => \App\Services\Anfeca\Convocatorias::ENVIO_FUERA_DE_PLAZO,
+                    'solicitud' => app(\App\Services\Anfeca\Convocatorias::class)->avisoBorrador($actual, paraEnvio: true)['mensaje']
+                        ?? \App\Services\Anfeca\Convocatorias::SIN_CONVOCATORIA,
                 ]);
             }
 

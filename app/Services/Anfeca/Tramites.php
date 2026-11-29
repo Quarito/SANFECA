@@ -39,7 +39,7 @@ final class Tramites
             ->leftJoin('articulo_subindice as ar', 'ar.arce_id_articulo', '=', 's.soli_id_articulo')
             ->select([
                 's.soli_id_solicitud as id', 'u.usua_id_usuario as user_id', 's.soli_id_persona as persona_id',
-                's.soli_folio_solicitud as folio', DB::raw(Catalogo::certificacionConvocatoriaSql().' as certificacion'),
+                's.soli_id_convocatoria as convocatoria_id', 's.soli_folio_solicitud as folio', DB::raw(Catalogo::certificacionConvocatoriaSql().' as certificacion'),
                 'a.area_descripcion as area_certificacion', 'tp.tipa_descripcion as tipo_personal',
                 's.soli_numero_certificado as numero_certificado', 's.soli_art13', 's.soli_art14', 's.soli_id_articulo',
                 'ar.arce_subindice as inciso', 's.soli_fecha_registro_solicitud as fecha_registro',
@@ -87,6 +87,7 @@ final class Tramites
             'user_id' => (int) $f->user_id,
             'persona_id' => (int) $f->persona_id,
             'folio' => (int) $f->folio,
+            'convocatoria_id' => $f->convocatoria_id,
             'certificacion' => $f->certificacion,
             'tipo_tramite' => $esRefrendo ? 'refrendo' : 'inicial',
             'estado' => $f->enviada_en ? 'enviado' : 'borrador',

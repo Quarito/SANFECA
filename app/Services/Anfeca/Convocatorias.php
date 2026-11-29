@@ -33,6 +33,10 @@ final class Convocatorias
     public const AMBIGUA = 'Existe más de una convocatoria vigente aplicable a su selección. Solicite a la Coordinación la revisión de las convocatorias.';
     public const ENVIO_FUERA_DE_PLAZO = 'El periodo de registro de la convocatoria de su solicitud ha concluido. Su información se conserva, pero no es posible enviarla fuera del plazo.';
 
+    public const PERSONAL = self::NO_APLICA.' Revise el tipo de personal académico.';
+    public const MODALIDAD = self::NO_APLICA.' Revise la modalidad del trámite.';
+    public const DESHABILITADA = self::SIN_CONVOCATORIA.' La convocatoria está deshabilitada.';
+
     private ?array $cache = null;
 
     public function hoy(): string
@@ -124,6 +128,45 @@ final class Convocatorias
             fn ($c) => in_array($c, $vigentes, true)));
     }
 
+    public function aviso(string $mensaje, ?object $convocatoria = null): array
+    {
+        [$tipo, $titulo] = match ($mensaje) {
+            self::FUTURA => ['futura', 'El registro abre próximamente'],
+            self::VENCIDA => ['vencida', 'El periodo de registro terminó'],
+            self::DESHABILITADA => ['deshabilitada', 'Convocatoria deshabilitada'],
+            self::PERSONAL => ['personal', 'Tipo de personal incompatible'],
+            self::MODALIDAD => ['modalidad', 'Modalidad de trámite incompatible'],
+            self::AMBIGUA => ['ambigua', 'Hay más de una convocatoria aplicable'],
+            self::ENVIO_FUERA_DE_PLAZO => ['envio', 'El envío está fuera del periodo autorizado'],
+            default => ['sin_vigente', 'Sin convocatoria vigente'],
+        };
+
+        if (!$convocatoria && in_array($mensaje, [self::FUTURA, self::VENCIDA, self::DESHABILITADA], true)) {
+            $situacion = $mensaje === self::FUTURA ? 'futura' : ($mensaje === self::VENCIDA ? 'vencida' : 'deshabilitada');
+            $coincidencias = array_values(array_filter($this->todas(), fn ($fila) => $fila->situacion === $situacion));
+            $convocatoria = $situacion === 'vencida' ? end($coincidencias) ?: null : ($coincidencias[0] ?? null);
+        }
+
+        return compact('tipo', 'titulo', 'mensaje') + [
+            'inicio' => $convocatoria?->inicio,
+            'fin' => $convocatoria?->fin,
+        ];
+    }
+
+    public function avisoBorrador(SolicitudVista $solicitud, bool $paraEnvio = false): ?array
+    {
+        $convocatoria = collect($this->todas())->firstWhere('id', (int) $solicitud->convocatoria_id);
+        $mensaje = match ($convocatoria?->situacion) {
+            'vigente' => null,
+            'futura' => self::FUTURA,
+            'vencida' => $paraEnvio ? self::ENVIO_FUERA_DE_PLAZO : self::VENCIDA,
+            'deshabilitada' => self::DESHABILITADA,
+            default => self::SIN_CONVOCATORIA,
+        };
+
+        return $mensaje === null ? null : $this->aviso($mensaje, $convocatoria);
+    }
+
     /**
      * Estado para la pantalla Certificación: opciones, convocatorias vigentes con sus fechas y, si no hay ninguna,
      * el mensaje institucional (futura, vencida o sin convocatoria) con fechas recuperadas de PostgreSQL.
@@ -143,7 +186,7 @@ final class Convocatorias
             } elseif ($vencidas !== []) {
                 $mensaje = self::VENCIDA;
             } else {
-                $mensaje = self::SIN_CONVOCATORIA;
+                $mensaje = collect($this->todas())->contains('situacion', 'deshabilitada') ? self::DESHABILITADA : self::SIN_CONVOCATORIA;
             }
         }
         $vista = fn ($c) => ['id' => $c->id, 'nombre' => $c->nombre, 'certificacion' => $c->certificacion,
@@ -153,6 +196,7 @@ final class Convocatorias
             'certificaciones' => $this->certificacionesDisponibles(),
             'vigentes' => array_map($vista, $vigentes),
             'mensaje' => $mensaje,
+            'aviso' => $mensaje ? $this->aviso($mensaje, $proxima) : null,
             'proxima' => $proxima ? $vista($proxima) : null,
             'puede_iniciar' => $vigentes !== [],
         ];
@@ -181,9 +225,11 @@ final class Convocatorias
             in_array('futura', $situaciones, true) => self::FUTURA,
             in_array('vencida', $situaciones, true) => self::VENCIDA,
             $this->certificacionesDisponibles() === [] => self::SIN_CONVOCATORIA,
-            default => self::NO_APLICA,
+            collect($deCertificacion)->contains(fn ($c) => $c->situacion === 'vigente'
+                && in_array($tramite, $c->tramites, true)) => self::PERSONAL,
+            default => self::MODALIDAD,
         };
-        throw ValidationException::withMessages([($mensaje === self::NO_APLICA ? 'tipo_personal' : 'certificacion') => $mensaje]);
+        throw ValidationException::withMessages([(in_array($mensaje, [self::PERSONAL, self::MODALIDAD], true) ? 'tipo_personal' : 'certificacion') => $mensaje]);
     }
 
     /** ¿La convocatoria admite el tipo de personal y la modalidad (para cambios en un borrador)? */
