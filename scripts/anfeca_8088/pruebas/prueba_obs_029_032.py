@@ -27,7 +27,11 @@ def principal():
 
     cliente = Cliente()
     sufijo = str(time.time_ns())
-    persona, solicitud = preparar(cliente, 'obs29' + sufijo, 'Administración')
+    # OBS-028 deja un histórico sin CURP para Ana Prueba Ficticia Ocho en la misma batería.
+    # Usar otro nombre evita que la regla OBS-015 vincule esa identidad al iniciar una primera vez.
+    persona, solicitud = preparar(cliente, 'obs29' + sufijo, 'Administración', nombres='Beatriz Control Académico')
+    if not persona or not solicitud:
+        raise RuntimeError('No se pudo preparar el trámite de primera vez para OBS-029 a 032.')
     pagina = cliente.get(FORMACION).text
     prueba(2, 'Cancelar se limita al registro de cuenta',
            not re.search(r'<a[^>]*>Cancelar</a>', cliente.get('/registro/datos-personales', seguir=True).text))

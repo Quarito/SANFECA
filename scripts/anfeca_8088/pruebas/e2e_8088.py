@@ -101,9 +101,9 @@ def ultimo_enlace_restablecer(correo):
     return propios[-1][0] if propios else None
 
 
-def registrar(c, curp, correo, clave, telefono_particular='5511112222'):
+def registrar(c, curp, correo, clave, telefono_particular='5511112222', *, nombres='Ana Prueba'):
     return c.post('/registro/datos-personales', {
-        'curp': curp, 'rfc': curp[:10] + 'AB1', 'nombres': 'Ana Prueba', 'apellido_paterno': 'Ficticia',
+        'curp': curp, 'rfc': curp[:10] + 'AB1', 'nombres': nombres, 'apellido_paterno': 'Ficticia',
         'apellido_materno': 'Ocho', 'genero': 'Femenino', 'password': clave, 'password_confirmation': clave,
         'calle': 'Calle Ficticia', 'numero_exterior': '12', 'numero_interior': '3', 'codigo_postal': '04510',
         'entidad_federativa': 'Ciudad de México', 'colonia': 'Universidad Nacional Autónoma de México', 'municipio': 'Coyoacán',

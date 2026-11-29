@@ -15,9 +15,9 @@ def formacion_pantalla(c):
     return json.loads(html.unescape(m.group(1))) if m else {}
 
 
-def preparar(c, sufijo, area):
+def preparar(c, sufijo, area, *, nombres='Ana Prueba'):
     curp = curp_ficticia()
-    registrar(c, curp, f'catalogo.{sufijo}@example.test', 'ClaveFicticia#2026')
+    registrar(c, curp, f'catalogo.{sufijo}@example.test', 'ClaveFicticia#2026', nombres=nombres)
     persona = uno('select pers_id_persona from persona where pers_curp = %s', curp)
     c.post('/mis-datos/autorizar', {'confirmacion_datos': '1'}, desde='/mis-datos')
     c.post('/registro/certificacion', {'certificacion': 'ANFECA', 'tipo_personal': 'Profesoras y profesores de Asignatura de Educación Superior',
