@@ -17,7 +17,7 @@ REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 BASE="${1:-397772e157e5e4e4d61f0f3ba760c95bac6dcd26}"
 COMMIT="$(git -C "$REPO" rev-parse "${2:-HEAD}")"
 DESTINO="${3:-$PWD}"
-: "${NODE_MODULES:?Indique NODE_MODULES (directorio node_modules ya instalado con npm ci)}"
+: "${NODE_MODULES:=}"; [ -n "$NODE_MODULES" ] || [ -n "${BUILD_DIR:-}" ] || { echo "Indique NODE_MODULES o BUILD_DIR" >&2; exit 1; }
 NOMBRE="ANFECA_8090_parche_OBS-017-024_${COMMIT:0:12}"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 P="$T/$NOMBRE"; mkdir -p "$P/archivos"
@@ -43,11 +43,18 @@ git -C "$REPO" diff --no-renames --name-status "$BASE" "$COMMIT" -- "${RUTAS[@]}
 done
 [ -s "$P/archivos.tsv" ] || alto "No hay archivos de ejecución que cambien."
 
-echo "==> Compilado Vite del commit $COMMIT (sin fuentes remotas, como el paquete fuera de línea)"
-mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
-ln -s "$NODE_MODULES" "$T/fuente/node_modules"
-(cd "$T/fuente" && ANFECA_SIN_FUENTES_REMOTAS=1 npx vite build > "$T/vite.log" 2>&1) || { cat "$T/vite.log"; alto "Falló la compilación de Vite."; }
-mkdir -p "$P/build" && cp -a "$T/fuente/public/build/." "$P/build/"
+mkdir -p "$P/build"
+if [ -n "${BUILD_DIR:-}" ]; then
+    # Entrega final: el MISMO public/build de la instalación completa (una sola versión de los compilados).
+    [ -f "$BUILD_DIR/manifest.json" ] || alto "BUILD_DIR sin manifest.json."
+    cp -a "$BUILD_DIR/." "$P/build/"
+else
+    echo "==> Compilado Vite del commit $COMMIT (sin fuentes remotas, como el paquete fuera de línea)"
+    mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
+    ln -s "$NODE_MODULES" "$T/fuente/node_modules"
+    (cd "$T/fuente" && ANFECA_SIN_FUENTES_REMOTAS=1 npx vite build > "$T/vite.log" 2>&1) || { cat "$T/vite.log"; alto "Falló la compilación de Vite."; }
+    cp -a "$T/fuente/public/build/." "$P/build/"
+fi
 grep -q fonts.bunny.net -r "$P/build" && alto "El compilado intenta cargar fuentes remotas."
 
 D="$(dirname "$0")"
@@ -60,7 +67,7 @@ cp "$D/aplicar_parche.sh" "$D/revertir_parche.sh" "$D/diagnostico_articulo_subin
     echo "fecha=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "archivos=$(wc -l < "$P/archivos.tsv")"
     echo "sha256_vite_manifest=$(sha256sum "$P/build/manifest.json" | cut -d' ' -f1)"
-    echo "node=$(node -v) npm=$(npm -v) vite=$(cd "$T/fuente" && npx vite --version | head -1)"
+    echo "node=$(node -v) npm=$(npm -v)"
     echo "sin_estructura_postgresql=si sin_migraciones=si sin_catalogos=si sin_env=si"
 } > "$P/manifiesto.txt"
 (cd "$P" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS)

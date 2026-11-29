@@ -39,7 +39,7 @@ PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platf
 tar -C "$T/fuente" --exclude=.git -czf "$P/aplicacion/dependencias.tar.gz" vendor public/build
 
 echo "==> 3. Modalidad 1: actualización incremental de 8090 (base $BASE_WORK)"
-NODE_MODULES="$T/fuente/node_modules" bash "$REPO/scripts/anfeca_8090/parche_obs_017_024/crear_parche.sh" "$BASE_WORK" "$COMMIT" "$T" > "$T/parche.log"
+BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/parche_obs_017_024/crear_parche.sh" "$BASE_WORK" "$COMMIT" "$T" > "$T/parche.log"
 tar -xf "$T"/ANFECA_8090_parche_OBS-017-024_*.tar -C "$T"
 cp -a "$T"/ANFECA_8090_parche_OBS-017-024_*/. "$P/actualizacion_8090/"
 [ "$(sha256sum "$P/actualizacion_8090/build/manifest.json" | cut -d' ' -f1)" = "$(sha256sum "$T/fuente/public/build/manifest.json" | cut -d' ' -f1)" ] ||
