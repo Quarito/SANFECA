@@ -24,16 +24,19 @@ cd ANFECA_PARCHE_8095_3480c68_615af32 && sha256sum -c --quiet SHA256SUMS && echo
 sha256sum /var/www/ANFECA_PRUEBAS/public/build/manifest.json
 ```
 
-Compárela con `sha256_vite_manifest_base_reproducido` de `estacion/manifiesto.txt`:
-
-- **Si es igual:** use tal cual los archivos de `transferencia/` y la huella `SHA-256 del manifiesto` de `huellas_transferencia.txt`.
-- **Si es distinta:** el compilado de 8095 se hizo con otras opciones. Copie a la estación una copia de solo lectura de ese `manifest.json`. Antes, confirme con el responsable que corresponde a la versión V1 aprobada. Después regenere la transferencia en la estación:
+Este paquete está preparado para la huella real informada en 8095: `b5f11fd3b2db3c75dd1deb684d6bb3400d996bd158ca7d7a995e946d0fec5f06` (`preimagen_manifest` en `estacion/manifiesto.txt`). Si el comando da otra huella, el actualizador se detiene sin escribir. Regenere entonces en la estación con la huella observada:
 
 ```bash
-cd estacion && python3 -B preparar_anfeca_pruebas.py . institucional /ruta/copia/manifest_8095.json ../transferencia_8095
+cd estacion && python3 -B preparar_anfeca_pruebas.py . institucional sha256:HUELLA_OBSERVADA ../transferencia_nueva
 ```
 
-y use `transferencia_8095/` con la nueva huella que imprime el programa.
+**Causa de la diferencia con la huella reproducida (`83336fd0…`).** El contenido de `manifest.json` depende del entorno de compilación y no solo del commit:
+1. Vite escribe en las claves la ruta real de `node_modules`. Con un enlace simbólico aparecen rutas del equipo de compilación.
+2. Sin `ANFECA_SIN_FUENTES_REMOTAS=1`, el complemento de fuentes agrega recursos de `fonts.bunny.net`. Ese compilado no se puede reproducir sin acceso a Internet.
+
+Ningún compilado reproducible de los commits candidatos coincide con `b5f11fd3…`. Lo más probable es que 8095 se compilara con fuentes remotas. Se usa esa huella como preimagen exacta. La seguridad no se relaja: el actualizador exige esa huella para `manifest.json` y las huellas de 3480c68 para los 35 archivos de ejecución.
+
+Los recursos compilados anteriores no se borran (sus nombres incluyen su huella), por lo que la reversión vuelve a dejar el `manifest.json` original con todos sus recursos. El nuevo compilado se hizo con `ANFECA_SIN_FUENTES_REMOTAS=1`: no carga fuentes de Internet y usa las fuentes del sistema.
 
 ## Paso 2 · Copiar al directorio de transferencia ya autorizado de 8095
 

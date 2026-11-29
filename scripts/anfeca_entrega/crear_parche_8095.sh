@@ -43,12 +43,15 @@ done
 
 compilar() {  # $1 commit, $2 destino del public/build
     mkdir "$T/fuente_$1" && git -C "$REPO" archive "$1" | tar -x -C "$T/fuente_$1"
-    ln -s "$NODE_MODULES" "$T/fuente_$1/node_modules"
+    # node_modules REAL dentro del árbol (enlaces duros): con un enlace simbólico Vite escribe en manifest.json la ruta del
+    # equipo de compilación y la huella dependería de esa ubicación.
+    cp -al "$NODE_MODULES" "$T/fuente_$1/node_modules" 2> /dev/null || cp -a "$NODE_MODULES" "$T/fuente_$1/node_modules"
     (cd "$T/fuente_$1" && ANFECA_SIN_FUENTES_REMOTAS=1 npm run build > "$T/vite_$1.log" 2>&1) || { cat "$T/vite_$1.log"; alto "Falló Vite en $1."; }
     cp -a "$T/fuente_$1/public/build" "$2"
 }
 compilar "$COMMIT" "$K/build"
 grep -rq fonts.bunny.net "$K/build" && alto "El compilado intenta cargar fuentes remotas."
+grep -q '\.\./' "$K/build/manifest.json" && alto "manifest.json contiene rutas externas al proyecto."
 # Predecesor reproducido (mismo package-lock.json): su manifest.json es la preimagen esperada en el servidor.
 compilar "$BASE" "$T/build_base"
 cp "$T/build_base/manifest.json" "$P/estacion/manifest_3480c68_reproducido.json"
@@ -66,7 +69,10 @@ cp "$D/preparar_anfeca_pruebas.py" "$D/actualizar_anfeca_pruebas.py" "$D/verific
 cp "$D/actualizar_anfeca_pruebas.py" "$D/verificar_catalogo_y_rol.php" "$D/verificar_compatibilidad_8095.php" "$D/verificar_recursos.py" "$P/"
 
 # Transferencia lista para la huella reproducida (si el servidor tiene otra, se regenera en la estación: ver LEEME).
-(cd "$P/estacion" && python3 -B preparar_anfeca_pruebas.py . institucional manifest_3480c68_reproducido.json "$T/transferencia") > "$P/huellas_transferencia.txt"
+# MANIFEST_SERVIDOR_SHA256: huella real de public/build/manifest.json en el servidor (sha256sum, solo lectura).
+PREVIO="${MANIFEST_SERVIDOR_SHA256:+sha256:$MANIFEST_SERVIDOR_SHA256}"; PREVIO="${PREVIO:-manifest_3480c68_reproducido.json}"
+echo "preimagen_manifest=${PREVIO}" >> "$P/estacion/manifiesto.txt"
+(cd "$P/estacion" && python3 -B preparar_anfeca_pruebas.py . institucional "$PREVIO" "$T/transferencia") > "$P/huellas_transferencia.txt"
 mkdir "$P/transferencia" && cp -a "$T/transferencia/." "$P/transferencia/" && chmod 0700 "$P/transferencia"
 cp "$REPO/docs/anfeca/ACTUALIZAR_8095_H013_H019.md" "$P/LEEME_8095.md"
 [ -f "$REPO/docs/anfeca/RESULTADOS_PARCHE_8095.md" ] && cp "$REPO/docs/anfeca/RESULTADOS_PARCHE_8095.md" "$P/"

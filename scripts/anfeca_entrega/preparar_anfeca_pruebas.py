@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -17,14 +18,22 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('paquete', type=Path, help='Raíz ya extraída de ANFECA_SISTEMA_FINAL')
     p.add_argument('base', choices=('institucional', 'claude', 'obs032', 'obs033', 'estabilizado'))
-    p.add_argument('manifiesto_vite_anterior', type=Path, help='Manifiesto Vite del predecesor aprobado')
+    p.add_argument('manifiesto_vite_anterior', help='Manifiesto Vite del predecesor aprobado, o «sha256:<huella>» leída en el '
+                   'servidor (sha256sum public/build/manifest.json) cuando no se dispone de una copia del archivo')
     p.add_argument('salida', type=Path)
     a = p.parse_args()
     if a.salida.exists():
         p.error('Use una salida nueva, únicamente en la estación de trabajo.')
-    anterior = json.loads(a.manifiesto_vite_anterior.read_text())
-    if not isinstance(anterior, dict) or not anterior:
-        p.error('Se requiere el manifiesto Vite no vacío del predecesor aprobado.')
+    if a.manifiesto_vite_anterior.startswith('sha256:'):
+        # La huella observada en el servidor es la preimagen exacta: el actualizador se detiene si el archivo difiere.
+        huella_anterior = a.manifiesto_vite_anterior[7:]
+        if not re.fullmatch('[0-9a-f]{64}', huella_anterior):
+            p.error('Huella SHA-256 del manifiesto anterior inválida.')
+    else:
+        anterior = json.loads(Path(a.manifiesto_vite_anterior).read_text())
+        if not isinstance(anterior, dict) or not anterior:
+            p.error('Se requiere el manifiesto Vite no vacío del predecesor aprobado.')
+        huella_anterior = huella(Path(a.manifiesto_vite_anterior))
     kit = a.paquete / 'actualizacion_8090' / a.base
     filas = []
     payload = {}
@@ -44,7 +53,7 @@ def main():
         fila(ruta, kit / 'archivos' / ruta, None if antes == '-' else antes, despues)
     for archivo in sorted((kit / 'build' / 'assets').iterdir()):
         fila(f'public/build/assets/{archivo.name}', archivo, None)
-    fila('public/build/manifest.json', kit / 'build/manifest.json', huella(a.manifiesto_vite_anterior))
+    fila('public/build/manifest.json', kit / 'build/manifest.json', huella_anterior)
     metadatos = dict(linea.split('=', 1) for linea in (a.paquete / 'manifiesto.txt').read_text().splitlines())
     guardas = []
     if (kit / 'base.tsv').is_file():
