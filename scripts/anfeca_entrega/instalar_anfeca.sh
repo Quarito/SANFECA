@@ -125,24 +125,20 @@ umask 077
 sed -e "s#^APP_URL=.*#APP_URL=$APP_URL#" -e "s#^DB_HOST=.*#DB_HOST=$DB_HOST#" -e "s#^DB_PORT=.*#DB_PORT=$DB_PORT#" \
     -e "s#^DB_DATABASE=.*#DB_DATABASE=$DB_DATABASE#" -e "s#^DB_USERNAME=.*#DB_USERNAME=$DB_USERNAME#" \
     -e "s#^SESSION_SECURE_COOKIE=.*#SESSION_SECURE_COOKIE=$([[ $APP_URL == https://* ]] && echo true || echo false)#" "$PLANTILLA" > "$APP_DIR/.env"
-python3 - "$APP_DIR/.env" "$DB_PASSWORD_ARCHIVO" <<'PY'
+escribir_clave() {   # escribe VARIABLE="contenido del archivo 0600" en .env sin pasar el secreto por la línea de órdenes
+    python3 - "$APP_DIR/.env" "$1" "$2" <<'PY'
 import sys
-env, archivo = sys.argv[1], sys.argv[2]
+env, variable, archivo = sys.argv[1:4]
 clave = open(archivo, encoding='utf-8').read().rstrip('\r\n').replace('\\', '\\\\').replace('"', '\\"')
-lineas = [f'DB_PASSWORD="{clave}"' if l.startswith('DB_PASSWORD=') else l for l in open(env, encoding='utf-8').read().split('\n')]
-open(env, 'w', encoding='utf-8').write('\n'.join(lineas))
+lineas = open(env, encoding='utf-8').read().split('\n')
+open(env, 'w', encoding='utf-8').write('\n'.join(variable + '="' + clave + '"' if l.startswith(variable + '=') else l for l in lineas))
 PY
+}
+escribir_clave DB_PASSWORD "$DB_PASSWORD_ARCHIVO"
 for v in MAIL_MAILER MAIL_HOST MAIL_PORT MAIL_USERNAME MAIL_FROM_ADDRESS MAIL_FROM_NAME SESSION_LIFETIME; do
     [ -n "${!v:-}" ] && sed -i "s#^$v=.*#$v=${!v}#" "$APP_DIR/.env"
 done
-if [ -n "${MAIL_PASSWORD_ARCHIVO:-}" ]; then
-    python3 - "$APP_DIR/.env" "$MAIL_PASSWORD_ARCHIVO" <<'PY'
-import sys
-env, archivo = sys.argv[1], sys.argv[2]
-clave = open(archivo, encoding='utf-8').read().rstrip('\r\n').replace('\\', '\\\\').replace('"', '\\"')
-open(env, 'w', encoding='utf-8').write('\n'.join(f'MAIL_PASSWORD="{clave}"' if l.startswith('MAIL_PASSWORD=') else l for l in open(env, encoding='utf-8').read().split('\n')))
-PY
-fi
+[ -n "${MAIL_PASSWORD_ARCHIVO:-}" ] && escribir_clave MAIL_PASSWORD "$MAIL_PASSWORD_ARCHIVO"
 chown root:"$GRUPO_WEB" "$APP_DIR/.env" && chmod 0640 "$APP_DIR/.env"; umask 022
 CLAVE=$(como_web artisan key:generate --show --no-interaction)
 [[ "$CLAVE" == base64:* ]] || alto "No se generó APP_KEY."
