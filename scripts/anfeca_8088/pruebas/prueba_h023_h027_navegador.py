@@ -11,12 +11,18 @@ from e2e_8088 import URL, Cliente, flujo_documentos, prueba, resultados, sql, un
 from prueba_h013_h019 import fechas, formacion_manual, solicitante
 
 
+def base_de_laboratorio(nombre):
+    """Base local de laboratorio: nombre *_lab, o el nombre definitivo confirmado explícitamente con datos ficticios
+    (ANFECA_BASE_LAB_CONFIRMADA=<nombre exacto>, solo en 127.0.0.1)."""
+    return nombre.endswith('_lab') or (nombre != '' and os.environ.get('ANFECA_BASE_LAB_CONFIRMADA') == nombre
+                                       and os.environ.get('PGHOST') == '127.0.0.1')
+
 def cookies(c):
     return [{'name': k.name, 'value': k.value} for k in c.s.cookies]
 
 
 def principal():
-    if not (uno('select current_database()') or '').endswith('_lab'):
+    if not base_de_laboratorio(uno('select current_database()') or ''):
         raise RuntimeError('Solo en laboratorio.')
     hoy = uno("select (now() at time zone 'America/Mexico_City')::date")
     original = sql('select conv_id_convocatoria, conv_fecha_inicio_registro, conv_fecha_fin_registro from convocatoria where conv_id_convocatoria in (1,2,3)')

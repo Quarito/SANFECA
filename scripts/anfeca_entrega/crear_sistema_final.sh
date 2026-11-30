@@ -93,8 +93,14 @@ NOMBRE=ANFECA_ACTUALIZACION_8090 BUILD_DIR="$T/fuente/public/build" bash "$REPO/
 tar -xzf "$T/ANFECA_ACTUALIZACION_8090.tar.gz" -C "$P/actualizacion/8090" --strip-components=1
 
 echo "==> 7. Instalación nueva, referencia de base de datos y documentación"
-cp -a "$D/." "$P/instalacion_nueva/"; rm -rf "$P/instalacion_nueva"/crear_* "$P/instalacion_nueva/preimagenes_locales_8095.tsv" \
-    "$P/instalacion_nueva/01_actualizar_8090.sh" "$P/instalacion_nueva/__pycache__"
+# Solo el instalador desde cero y sus verificadores de solo lectura (lista explícita). Los scripts históricos que crean o
+# cargan bases (02/03/07) NO se incluyen: la base se restaura y administra por separado.
+mkdir -p "$P/instalacion_nueva/plantillas" "$P/instalacion_nueva/sql"
+cp "$D/instalar_anfeca.sh" "$D/desinstalar_anfeca.sh" "$D/instalacion_anfeca.conf.ejemplo" "$D/env.produccion.ejemplo" \
+   "$D/verificar_instalacion.php" "$D/verificar_catalogo_y_rol.php" "$D/verificar_recursos.py" "$P/instalacion_nueva/"
+cp "$D/plantillas/apache-vhost.conf" "$D/plantillas/php-fpm-pool.conf" "$P/instalacion_nueva/plantillas/"
+cp "$D/sql/permisos_minimos_rol_operativo.sql" "$P/instalacion_nueva/sql/"
+chmod 0755 "$P/instalacion_nueva/"*.sh
 cp "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql.sha256" "$P/referencia/"
 (cd "$P/referencia" && sha256sum -c --quiet anfeca_modelo_38_tablas_vigente.sql.sha256) || alto "El esquema de referencia no coincide con su huella."
 M="$REPO/docs/anfeca/manual_final"

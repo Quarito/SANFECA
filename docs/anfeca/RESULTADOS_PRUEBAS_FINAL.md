@@ -91,3 +91,33 @@ Evidencias: `evidencias_final/validacion_tar_final/`.
 | Variante AUD-010 | Con `certificado.cert_id_evaluacion` NULL, el verificador no reporta diferencias; un cambio de tipo en esa columna sí se reporta |
 
 Evidencias: `evidencias_final/validacion_tar_definitivo/`.
+
+## Instalación desde cero con `instalar_anfeca.sh` (Apache + PHP-FPM reales, base `certificacion_anfeca`)
+
+**Entorno de laboratorio:**
+- Contenedor limpio Ubuntu 26.04 con Apache 2.4 y PHP-FPM 8.5.
+- PostgreSQL 18.6, base `certificacion_anfeca` con 38 tablas y datos ficticios.
+- Rol `anfeca_app` sin privilegios previos, con los otorgados manualmente por `permisos_minimos_rol_operativo.sql` (simulación y aplicación).
+- Un VirtualHost y un pool ajenos previos para comprobar que no se tocan.
+
+**Candidato preliminar (antes de la versión final del paquete):**
+
+| Prueba | Resultado |
+|---|---|
+| `--verificar`: requisitos, puerto, extensiones, conexión a 38 tablas, huellas | Aprobado |
+| `--instalar`: extracción y huellas, permisos sin 777, `.env` con `APP_KEY` nueva, `verificar-esquema` (sin diferencias), `verificar_instalacion.php` (catálogos y privilegios mínimos completos, sin privilegios de más) | Aprobado |
+| HTTP: `/login` 200; ruta protegida 302; `.env`, `.git`, `vendor`, `storage`, `composer.json`, `artisan`, SQL y `.bak` 403; recursos Vite y PDF.js | Aprobado |
+| Límites efectivos: 20 MB llegan a Laravel (419); 30 MB, 413 en Apache; `php-fpm -tt` con 20M y 25M | Aprobado |
+| VirtualHost y pool ajenos sin cambios (SHA-256) | Aprobado |
+| AUD-003/010 | 9/9 |
+| H-023 a H-027 | 27/27 |
+| H-020 | 11/11 |
+| H-013 a H-019 | 54/54 |
+| Navegador | 44/44 |
+| Recuperación | 7/10 → **10/10** tras dos correcciones (ver abajo) |
+
+**Hallazgos del candidato y su corrección:**
+- **R9:** la plantilla de Apache sustituía el `Referrer-Policy: no-referrer` de `/restablecer`. Ahora solo pone valores por omisión cuando la aplicación no los envía, y el instalador lo comprueba.
+- **R3 y R7:** con PHP-FPM, el correo se envía con `defer()` después de la respuesta (diseño contra la enumeración por tiempo). La prueba ahora espera al correo. No hubo cambios en la aplicación.
+
+Los resultados del TAR **definitivo** (el mismo archivo publicado, con su SHA-256), en PHP 8.5 y 8.4, se publican junto al TAR en `entregas/` (`RESULTADOS_TAR_DEFINITIVO.md` y evidencias).

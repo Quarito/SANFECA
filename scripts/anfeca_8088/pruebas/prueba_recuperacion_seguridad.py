@@ -94,10 +94,19 @@ def cuenta(etiqueta, sufijo, clave='ClaveInicialFicticia#2026'):
     return curp, correo, usuario
 
 
+def esperar_correos(antes, cuantos=1, limite=20):
+    """El correo se envía con defer() DESPUÉS de la respuesta (con PHP-FPM, tras fastcgi_finish_request), para que el
+    tiempo de respuesta no distinga cuentas existentes; la prueba espera a que el registro de correo lo contenga."""
+    fin = time.time() + limite
+    while e2e.total_enlaces() < antes + cuantos and time.time() < fin:
+        time.sleep(0.25)
+    return e2e.total_enlaces() >= antes + cuantos
+
+
 def nuevo_enlace(curp, correo, c=None):
     antes = e2e.total_enlaces()
     solicitar(c or e2e.Cliente(), curp, correo)
-    return e2e.ultimo_enlace_restablecer(correo) if e2e.total_enlaces() > antes else None
+    return e2e.ultimo_enlace_restablecer(correo) if esperar_correos(antes) else None
 
 
 def main():
@@ -126,9 +135,11 @@ def main():
     tokens.append(e2e.ultimo_enlace_restablecer(correo))
 
     # R3 · Solicitudes simultáneas: dos enlaces vigentes; al usar uno, el otro deja de servir
+    antes_r3 = e2e.total_enlaces()
     with cf.ThreadPoolExecutor(2) as ex:   # dos solicitudes realmente simultáneas
         ritmo('recuperacion'); ritmo('recuperacion')
         list(ex.map(lambda _: solicitar(e2e.Cliente(), curp_b, correo_b, pausar=False), range(2)))
+    esperar_correos(antes_r3, 4)   # dos correos, cada uno con el enlace en texto y en HTML
     texto = ''.join(open(a, errors='ignore').read() for a in e2e._registros_correo())
     propios = list(dict.fromkeys(t for t, e in e2e.ENLACE.findall(texto) if requests.utils.unquote(e) == correo_b))  # el correo repite el enlace (texto y HTML)
     # El token es determinista (usuario | caducidad en segundos | correo | hash vigente): dos solicitudes en el mismo

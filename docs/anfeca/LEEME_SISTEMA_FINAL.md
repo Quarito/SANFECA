@@ -1,6 +1,6 @@
 # ANFECA · Sistema final del módulo solicitante (ANFECA_SISTEMA_FINAL.tar.gz)
 
-Este es el paquete **único de la aplicación**. Incluye OBS-001 a OBS-033, H-013 a H-027, H-020.1 y la integración SMTP institucional.
+Este es el paquete **único y autónomo de la aplicación**: se instala desde cero en un servidor nuevo (`MANUAL_INSTALACION_DESDE_CERO.md`), sin depender de 8008, 8086, 8088, 8090 ni 8095. Las actualizaciones de 8095 y 8090 se conservan como modalidad secundaria. Incluye OBS-001 a OBS-033, H-013 a H-027, H-020.1 y la integración SMTP institucional.
 
 **La base de datos se administra por separado.** Este paquete **no ejecuta SQL**, migraciones, restauraciones ni cargas de datos. Tampoco usa Docker, Composer ni npm en el servidor, ni requiere Internet. No incluye `.env`, `APP_KEY`, credenciales ni datos personales.
 
@@ -10,7 +10,7 @@ Este es el paquete **único de la aplicación**. Incluye OBS-001 a OBS-033, H-01
 | `aplicacion/HUELLAS_APLICACION.txt` | SHA-256 de cada archivo de la aplicación, sin contar `vendor/` |
 | `actualizacion/8095/` | Actualización de `/var/www/ANFECA_PRUEBAS`. Parte de H-020.1 (`f44eca0`), con las preimágenes reales de 8095 (SMTP local y `manifest.json` `7c2c20ec…`) |
 | `actualizacion/8090/` | Actualización de `/var/www/ANFECA_8090` desde `923ad5d`: `aplicar_parche.sh` y `revertir_parche.sh` |
-| `instalacion_nueva/` | Diagnóstico, instalación nueva, verificación, reversión y plantillas de Apache y PHP-FPM, parametrizables |
+| `instalacion_nueva/` | **Instalación desde cero** (modalidad principal): `instalar_anfeca.sh` (`--verificar`, `--instalar`, `--publicar`), `desinstalar_anfeca.sh`, `instalacion_anfeca.conf.ejemplo`, `env.produccion.ejemplo`, plantillas de Apache y PHP-FPM, `verificar_instalacion.php` (base, catálogos y privilegios efectivos) y `sql/permisos_minimos_rol_operativo.sql` (lo ejecuta manualmente el administrador) |
 | `referencia/` | `anfeca_modelo_38_tablas_vigente.sql` (solo estructura, de 8095) y su SHA-256. Firma `38\|190\|38\|38\|38\|98` |
 | `docs/` | Manual de usuario (DOCX, PDF y matriz), manual técnico, matriz de observaciones, resultados, dictamen, seguridad pendiente y evidencias |
 
@@ -88,42 +88,33 @@ sudo RESPALDO="$(cat /var/backups/anfeca8090/ultimo_parche_h013_h019.txt)" bash 
 
 Variables opcionales: `APP`, `USUARIO_WEB` (apache), `PHP_BIN`, `FPM_SERVICIO` (php-fpm-anfeca8090), `PUERTO_WEB` (8090) y `RESPALDOS`.
 
-## 4. Instalación nueva de producción (aplicación)
+## 4. Instalación desde cero (modalidad principal)
 
-La **base de datos** la crea y carga el administrador con el modelo de 38 tablas y el paquete de datos institucional, que se maneja por separado. Una vez lista:
+El procedimiento completo, con los 27 pasos, está en `docs/MANUAL_INSTALACION_DESDE_CERO.md`. Resumen:
 
-1. **Extraiga la aplicación.**
+1. **Base de datos (por separado).** El administrador de PostgreSQL restaura `certificacion_anfeca` (38 tablas, firma `38|190|38|38|38|98`) y crea el rol operativo. Después aplica, a mano, `instalacion_nueva/sql/permisos_minimos_rol_operativo.sql` (primero con `-v simular=1`).
+2. **Configuración.** Copie `instalacion_nueva/instalacion_anfeca.conf.ejemplo` a `/root/anfeca_instalacion.conf` (0600) y ajuste rutas, puerto, dominio y base. La contraseña va en un archivo 0600.
+3. **Verifique los requisitos.** No cambia nada.
    ```bash
-   sudo mkdir -p /var/www/ANFECA && sudo tar -xzf aplicacion/anfeca_aplicacion.tar.gz -C /var/www/ANFECA
+   sudo bash instalacion_nueva/instalar_anfeca.sh --verificar /root/anfeca_instalacion.conf
    ```
-2. **Configure el entorno.** Cree `/var/www/ANFECA/.env` a partir de `instalacion_nueva/env.instalacion.ejemplo`, con:
-   - `APP_URL` (https), `DB_*` (rol operativo, no propietario) y `MAIL_*` (`MAIL_MAILER=anfeca-smtp` solo con TLS confirmado);
-   - `SESSION_SECURE_COOKIE=true`.
-3. **Genere la llave y las cachés.** `key:generate` solo se ejecuta en una instalación nueva.
+4. **Instale.** Queda escuchando solo en 127.0.0.1 y se detiene ante cualquier impedimento.
    ```bash
-   cd /var/www/ANFECA && sudo -u apache /usr/bin/php artisan key:generate --force
-   sudo -u apache /usr/bin/php artisan config:cache && sudo -u apache /usr/bin/php artisan view:cache
+   sudo bash instalacion_nueva/instalar_anfeca.sh --instalar /root/anfeca_instalacion.conf
    ```
-4. **Asigne permisos.** Código 0644 y directorios 0755, dueño `root:apache`. Escritura solo en `storage/` y `bootstrap/cache`, sin 777. Después, contexto SELinux:
+5. **Pruebe** con una cuenta ficticia, configure **HTTPS** y, tras validar, publique:
    ```bash
-   sudo restorecon -R /var/www/ANFECA
+   sudo bash instalacion_nueva/instalar_anfeca.sh --publicar /root/anfeca_instalacion.conf
    ```
-5. **Configure los servicios.** Apache y PHP-FPM exclusivos con `instalacion_nueva/plantillas/` (`vhost.conf`, `php-fpm.conf`, `php-fpm.service`, `anfeca.ini` con `upload_max_filesize = 20M`).
-6. **Verifique.**
+6. **Si algo falla**, retire solo lo instalado (sin tocar la base):
    ```bash
-   sudo -u apache /usr/bin/php artisan anfeca:verificar-esquema --referencia=fisica   # 38/38, sin diferencias
-   sudo -u apache /usr/bin/php instalacion_nueva/verificar_catalogo_y_rol.php /var/www/ANFECA
-   python3 -B instalacion_nueva/verificar_recursos.py /var/www/ANFECA/public https://<dominio>
+   sudo bash instalacion_nueva/desinstalar_anfeca.sh /root/anfeca_instalacion.conf --ejecutar
    ```
 
-`instalacion_nueva/03_instalar_nuevo.sh` sigue disponible para un ambiente donde el administrador decida instalar base y aplicación juntas. Exige la referencia de datos exportada (`02_exportar_referencia.sh`) y la firma `38|190|38|38|38|98`. No se ejecuta como parte de una actualización.
+Requisitos de infraestructura y extensiones de PHP: `docs/REQUISITOS_INFRAESTRUCTURA.md`. Respaldo y recuperación: `docs/RESPALDO_RECUPERACION.md`.
 
 ## 5. Privilegios mínimos del rol operativo (ningún GRANT se ejecuta automáticamente)
 
-**SQL**, referencia para el administrador:
-```sql
--- Lectura de catálogos, escritura solo en tablas del trámite (ver instalacion_nueva/03_instalar_nuevo.sh, paso 3)
-GRANT INSERT (espr_id_nivel_profesional, espr_nombre, espr_estado, espr_id_area_certificacion) ON public.estudio_profesional TO <rol>;
-GRANT USAGE ON SEQUENCE public.estudio_profesional_espr_id_estudio_profesional_seq TO <rol>;
--- H-023: SELECT en organismo_accede_certificacion y UPDATE en persona (incluye pers_id_organismo_accede_certificacion)
-```
+- **SQL** (lo ejecuta el administrador): `instalacion_nueva/sql/permisos_minimos_rol_operativo.sql`.
+- **Detalle y verificación de privilegios efectivos:** `docs/POSTGRESQL_PRIVILEGIOS.md`.
+- **Verificador:** `verificar_instalacion.php` bloquea la puesta en marcha si falta un privilegio y avisa si hay privilegios de más.

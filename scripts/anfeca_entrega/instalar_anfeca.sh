@@ -185,8 +185,18 @@ c=$(codigo /registro/certificacion); [ "$c" = 302 ] && ok "/registro/certificaci
 for r in /.env /.git/config /vendor/autoload.php /storage/logs/laravel.log /composer.json /artisan /database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql /index.php.bak; do
     c=$(codigo "$r"); { [ "$c" = 403 ] || [ "$c" = 404 ]; } && ok "$r → $c" || { aviso "$r accesible ($c)"; fallo=1; }
 done
+# Límites EFECTIVOS de carga en PHP-FPM y Apache (no los del CLI): 20 MB deben llegar a Laravel (419 por CSRF; un
+# post_max_size menor daría 413 de Laravel) y 30 MB deben cortarse en Apache (LimitRequestBody 25 MB → 413).
+T20=$(mktemp); head -c 20000000 /dev/zero > "$T20"
+c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -F "archivo=@$T20;type=application/pdf" "$URL_LOCAL/login"); rm -f "$T20"
+[ "$c" = 419 ] && ok "PHP-FPM acepta un envío de 20 MB (post_max_size/upload_max_filesize efectivos ≥ 20 MB)" || { aviso "envío de 20 MB → $c (se esperaba 419)"; fallo=1; }
+c=$(head -c 30000000 /dev/zero | curl -s -o /dev/null -w '%{http_code}' --max-time 60 -H 'Content-Type: application/octet-stream' --data-binary @- "$URL_LOCAL/login")
+[ "$c" = 413 ] && ok "Apache rechaza 30 MB (LimitRequestBody)" || { aviso "envío de 30 MB → $c (se esperaba 413)"; fallo=1; }
+"$PHP_FPM_BIN" -tt 2>&1 | grep -E "upload_max_filesize|post_max_size" | grep -q 20M && ok "php-fpm -tt: límites del pool $NOMBRE cargados" || aviso "php-fpm -tt no muestra los límites del pool"
 python3 -B "$D/verificar_recursos.py" "$APP_DIR/public" "$URL_LOCAL" > "$RESPALDOS/recursos_$NOMBRE.txt" 2>&1 \
     && ok "recursos Vite, Vue y PDF.js por HTTP: $(grep -c Verificado "$RESPALDOS/recursos_$NOMBRE.txt") (200, MIME, SHA-256)" || { aviso "recursos Vite"; fallo=1; }
+rp=$(curl -sI --max-time 15 "$URL_LOCAL/restablecer" | tr -d '\r' | grep -i '^referrer-policy:' | tr '\n' ' ')
+[ "$rp" = "Referrer-Policy: no-referrer " ] && ok "/restablecer conserva Referrer-Policy no-referrer de la aplicación" || { aviso "/restablecer: ${rp:-sin Referrer-Policy}"; fallo=1; }
 [ "$fallo" = 0 ] || alto "La validación HTTP falló. Revise y, si procede, ejecute desinstalar_anfeca.sh $CONF."
 echo "validada=si" >> "$REGISTRO"
 
