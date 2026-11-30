@@ -1,0 +1,131 @@
+
+==> 1. Integridad del parche
+   parche=H-013 a H-019 (incremental)
+   base=923ad5db8b36ca8159bbaab9e34b45f1fd686ad3
+   commit=4bf23d87ebafa0d144738c9b0c3c67d59e9765cb
+   rama=claude/festive-mccarthy-8f9oa3
+   fecha=2026-11-30T00:22:48Z
+   archivos=29
+   compilados=7
+   sha256_vite_manifest=bf5957bf5f5506c1201707721761c3e7760a2f56b215d32965fd14474edd8ba8
+   sha256_package_lock=91d639b5e26cebaf544208eb08e13df1a996577027a0afab7d62c8564fdca2be
+   node=v22.23.5 npm=10.9.9
+   php_objetivo=8.4.27 y 8.5.12 · postgresql_objetivo=18.6 · almalinux
+   sin_estructura_postgresql=si sin_migraciones=si sin_seeders=si sin_env=si sin_app_key=si sin_npm_en_servidor=si sin_composer_en_servidor=si
+   excluidos=app/Services/Anfeca/Convocatorias.php app/Services/Anfeca/HistoricoCertificados.php
+   PHP del servidor: 8.4.11
+
+==> 2. Verificación previa: huellas de origen (923ad5d) y de destino (parche) frente a la instalación
+   cambia       app/Http/Controllers/AceptacionCompromisoController.php
+   cambia       app/Http/Controllers/DatosSolicitanteController.php
+   cambia       app/Http/Controllers/DocumentoProbatorioController.php
+   cambia       app/Http/Controllers/FormacionAcademicaController.php
+   cambia       app/Http/Controllers/SeleccionCertificacionController.php
+   cambia       app/Notifications/EnlaceRecuperacion.php
+   cambia       app/Providers/AppServiceProvider.php
+   cambia       app/Services/Anfeca/Catalogo.php
+   cambia       app/Services/Anfeca/FormacionPdm.php
+   cambia       app/Services/Anfeca/NombrePropio.php
+   nuevo        app/Services/Anfeca/PdfValido.php
+   nuevo        app/Services/Anfeca/TextoCompromiso.php
+   cambia       app/Services/Catalogos/RegistrarTituloProfesional.php
+   cambia       config/anfeca_8088.php
+   cambia       config/mail.php
+   nuevo        database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql
+   cambia       public/css/anfeca-avisos.css
+   nuevo        public/css/anfeca-estructura.css
+   cambia       resources/views/components/aviso-convocatoria.blade.php
+   cambia       resources/views/registro/aceptacion-compromiso.blade.php
+   cambia       resources/views/registro/acuse-recepcion.blade.php
+   nuevo        resources/views/registro/certificacion-consulta.blade.php
+   cambia       resources/views/registro/certificacion.blade.php
+   cambia       resources/views/registro/completado.blade.php
+   cambia       resources/views/registro/datos-personales.blade.php
+   cambia       resources/views/registro/documentos-probatorios.blade.php
+   cambia       resources/views/registro/formacion-academica.blade.php
+   cambia       resources/views/registro/refrendo.blade.php
+   cambia       resources/views/solicitante/mis-datos.blade.php
+   no se toca   app/Services/Anfeca/Convocatorias.php: MODIFICACIÓN LOCAL conservada (el parche no la toca ni la traslada)
+   no se toca   app/Services/Anfeca/HistoricoCertificados.php: MODIFICACIÓN LOCAL conservada (el parche no la toca ni la traslada)
+   ATENCIÓN     app/Services/Anfeca/Convocatorias.php no calcula la fecha con now(): probable fecha SIMULADA de pruebas. Retírela antes de cualquier uso real (ver referencia/).
+   recursos Vite:
+     3 archivos nuevos; los existentes se conservan; manifest.json se activa al final
+   sintaxis PHP con el PHP del servidor:
+     correcta
+
+==> 3. Catálogo de personal (H-015) y privilegios del rol operativo (H-019), solo lectura
+Base anfeca_final_lab, rol operativo anfeca_lab, PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1), PHP 8.4.11
+          personal activo 1: Profesoras y profesores de Tiempo Completo (40 horas)
+          personal activo 2: Profesoras y profesores de Medio Tiempo (20 horas)
+          personal activo 3: Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas
+   ok     H-015 catálogo activo de personal académico = referencia autorizada 1–3
+   ok     H-015 sin etiquetas anteriores activas («mínimo 40», «PAES 20 horas»)
+   ok     H-015 convocatoria 1: personal 1, 2 activo y dentro de 1–3
+   ok     H-015 convocatoria 2: personal 1, 2 activo y dentro de 1–3
+   ok     H-015 convocatoria 3: personal 3 activo y dentro de 1–3
+   ok     H-019 INSERT en estudio_profesional.espr_id_nivel_profesional
+   ok     H-019 INSERT en estudio_profesional.espr_nombre
+   ok     H-019 INSERT en estudio_profesional.espr_estado
+   ok     H-019 INSERT en estudio_profesional.espr_id_area_certificacion
+   ok     H-019 USAGE en la secuencia estudio_profesional_espr_id_estudio_profesional_seq
+   ok     H-019 SELECT en estudio_profesional (reutilización de títulos equivalentes)
+   ok     H-019 INSERT en persona_estudio_profesional (vinculación)
+   ok     H-019 sin escritura general (INSERT de tabla, UPDATE, DELETE, TRUNCATE) en estudio_profesional
+Catálogo de personal y privilegios de títulos verificados.
+
+==> 4. Respaldo verificable
+   /tmp/claude-0/resp8090F/parche_h013_h019_20261130_003053.RTGe9LK4
+
+==> 5. Archivos de ejecución (cada uno con nombre temporal y renombrado atómico)
+   app/Http/Controllers/AceptacionCompromisoController.php
+   app/Http/Controllers/DatosSolicitanteController.php
+   app/Http/Controllers/DocumentoProbatorioController.php
+   app/Http/Controllers/FormacionAcademicaController.php
+   app/Http/Controllers/SeleccionCertificacionController.php
+   app/Notifications/EnlaceRecuperacion.php
+   app/Providers/AppServiceProvider.php
+   app/Services/Anfeca/Catalogo.php
+   app/Services/Anfeca/FormacionPdm.php
+   app/Services/Anfeca/NombrePropio.php
+   app/Services/Anfeca/PdfValido.php
+   app/Services/Anfeca/TextoCompromiso.php
+   app/Services/Catalogos/RegistrarTituloProfesional.php
+   config/anfeca_8088.php
+   config/mail.php
+   database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql
+   public/css/anfeca-avisos.css
+   public/css/anfeca-estructura.css
+   resources/views/components/aviso-convocatoria.blade.php
+   resources/views/registro/aceptacion-compromiso.blade.php
+   resources/views/registro/acuse-recepcion.blade.php
+   resources/views/registro/certificacion-consulta.blade.php
+   resources/views/registro/certificacion.blade.php
+   resources/views/registro/completado.blade.php
+   resources/views/registro/datos-personales.blade.php
+   resources/views/registro/documentos-probatorios.blade.php
+   resources/views/registro/formacion-academica.blade.php
+   resources/views/registro/refrendo.blade.php
+   resources/views/solicitante/mis-datos.blade.php
+
+==> 6. Recursos Vite: primero los recursos, después manifest.json
+
+==> 7. Cachés de Laravel (vistas; configuración solo si ya estaba en caché) y PHP-FPM
+
+==> 8. Verificación (solo lectura)
+   /login → 200
+   /registro/datos-personales → 200
+   /build/assets/app-C4uLdyrL.css → 200 text/css; charset=UTF-8
+   /build/assets/app-D7fWofzM.js → 200 application/javascript
+   /build/assets/app-DmyRtfRu.css → 200 text/css; charset=UTF-8
+   /registro/certificacion sin sesión → 302 (302)
+   /.env → 404
+   recursos Vite por HTTP: 9 verificados (HTTP 200, Content-Type y SHA-256)
+   esquema físico: sin diferencias
+   catálogo y privilegios: verificados
+   fecha institucional del servidor (America/Mexico_City): 2026-11-30
+   convocatoria 1 «PTC-PMT-PV»: vigente · registro 2026-11-30 a 2027-02-26
+   convocatoria 2 «PTC-PMT-REF»: vigente · registro 2026-11-30 a 2027-02-26
+   convocatoria 3 «PAES-PV»: vigente · registro 2026-11-30 a 2027-02-26
+
+Actualización ANFECA aplicada. Respaldo: /tmp/claude-0/resp8090F/parche_h013_h019_20261130_003053.RTGe9LK4
+Reversión: sudo RESPALDO=/tmp/claude-0/resp8090F/parche_h013_h019_20261130_003053.RTGe9LK4 bash /tmp/claude-0/resp8090F/parche_h013_h019_20261130_003053.RTGe9LK4/revertir_parche.sh --ejecutar

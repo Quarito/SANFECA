@@ -86,8 +86,13 @@ def png(nombre):
 
 
 def curp_ficticia():
-    d = f'{random.randint(70, 99):02d}{random.randint(1, 12):02d}{random.randint(1, 28):02d}'
-    return f'FICT{d}MDFCTA{random.randint(0, 9)}{random.randint(0, 9)}'
+    # El RFC de prueba se deriva de los 10 primeros caracteres: se evita repetir CURP o prefijo ya registrados.
+    for _ in range(200):
+        d = f'{random.randint(70, 99):02d}{random.randint(1, 12):02d}{random.randint(1, 28):02d}'
+        curp = f'FICT{d}MDFCTA{random.randint(0, 9)}{random.randint(0, 9)}'
+        if uno("select count(*) from persona where pers_curp=%s or substr(pers_rfc, 1, 10)=%s", curp, curp[:10]) == '0':
+            return curp
+    raise RuntimeError('No se encontró una CURP ficticia libre.')
 
 
 # Registros donde el transporte «log» de PRUEBA escribe los correos (laravel*.log o correo_pruebas.log).

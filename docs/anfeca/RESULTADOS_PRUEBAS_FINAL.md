@@ -62,3 +62,21 @@ Las salidas completas están en `docs/evidencias/` (`validacion_paquete/val_nuev
 - HTTPS.
 
 Deben ejecutarse en 8095 con los comandos de `LEEME.md`.
+
+## Validación del TAR final entregado (SHA-256 32d3c51a6f8dfac716115e8b6e5bf172a36e3263bfa055e49efc39e975c85753)
+
+Este documento, dentro del TAR, describe la validación del paquete candidato. El TAR final se generó del mismo commit, con estas diferencias:
+- `vendor/` sin `tests/` ni `.github/` de las dependencias.
+- Sin `entregas/`, `CLAUDE.md`, `AGENTS.md` ni `__pycache__`.
+
+Con **ese archivo exacto** se volvió a ejecutar:
+
+| Modalidad | Resultado |
+|---|---|
+| Instalación nueva | H-023 a H-027 27/27; H-020 11/11; H-013 a H-019 54/54; navegador 44/44; recuperación 10/10 (146/146) |
+| Actualización de 8095 | Compatible; 18 sustituciones; 27/27, 11/11 y 44/44; reversión limpia; archivos locales intactos |
+| Actualización de 8090 (PHP 8.4) | 27/27 y 11/11; reversión limpia; archivos locales intactos |
+
+Evidencias: `evidencias_final/validacion_tar_final/`.
+
+**Nota.** El generador de CURP ficticias de las pruebas se ajustó para no repetir prefijos de RFC (colisión aleatoria en la base de laboratorio); no es un cambio del producto.
