@@ -114,7 +114,8 @@ for x in "$T/revision" "$P"; do
 done
 find "$T/revision" \( -name '.env' -o -name '.env.*' ! -name '.env.example' -o -name '.git' -o -name node_modules -o -name '*.log' -o -name '*.sqlite' \
     -o -name '*.key' -o -name '*.pem' -o -name '*.p12' -o -name '*.bak*' -o -path '*/storage/app/private/*' -type f ! -name .gitignore -o -path '*/storage/framework/sessions/*' -type f ! -name .gitignore \) | grep . && alto "El TAR interno contiene archivos no permitidos."
-grep -rIlE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD="?[^"$ ]{4,}|APP_KEY=base64:|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|adminlab|lab-app-solo' "$T/revision" --exclude-dir=vendor && alto "Posible secreto en el TAR interno."
+grep -rIE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD="?[^"$ ]{4,}|APP_KEY=base64:|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|adminlab|lab-app-solo' "$T/revision" --exclude-dir=vendor \
+    | grep -vE 'PASSWORD=null$' | grep . && alto "Posible secreto en el TAR interno."
 grep -rIl 'lab-app-solo\|adminlab' "$T/revision/vendor" && alto "Posible secreto en vendor."
 [ -z "$(ls "$T/revision/tests" "$T/revision/database/seeders" 2> /dev/null)" ] || alto "El TAR interno contiene pruebas o seeders."
 (cd "$T/revision" && find . -type f | sed 's|^\./||' | awk -F/ '{print ($1=="vendor"?"vendor/ (dependencias de producción)":$1"/"$2)}' | sort | uniq -c) > "$T/inventario_app.txt"
