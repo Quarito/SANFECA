@@ -40,7 +40,7 @@ mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
 echo "==> 2. vendor/ de producción y autoload optimizado"
 [ -f "$VENDOR_PROD/autoload.php" ] || alto "VENDOR_PROD sin autoload.php."
 cp -a "$VENDOR_PROD" "$T/fuente/vendor"
-(cd "$T/fuente" && "$PHP" "$COMPOSER" dump-autoload --no-dev --optimize --no-interaction -q && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q --ignore-platform-req=ext-*) \
+(cd "$T/fuente" && "$PHP" "$COMPOSER" dump-autoload --no-dev --optimize --no-interaction -q && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q) \
     || alto "Falló el autoload o la verificación de plataforma."
 PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platform_check.php" | head -1 | grep -o '[0-9]*$')
 [ "${PHP_MINIMO:-99999}" -le 80427 ] || alto "vendor/ exige PHP_VERSION_ID >= $PHP_MINIMO (> 8.4.27)."
