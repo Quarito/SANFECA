@@ -39,4 +39,4 @@ if [ "$FPM_SERVICIO" != ninguno ]; then systemctl reload "$FPM_SERVICIO"; sleep 
 cmp -s "$R/manifest_anterior.json" "$APP/public/build/manifest.json" || alto "manifest.json no coincide con el respaldo."
 codigo=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$URL/login") || alto "Archivos restaurados. Queda pendiente la comprobación HTTP."
 [ "$codigo" = 200 ] || alto "Archivos restaurados. /login devolvió HTTP $codigo."
-echo "Parche H-013 a H-019 revertido. Huellas de 923ad5d restauradas. /login → $codigo."
+echo "Actualización ANFECA revertida. Huellas anteriores restauradas. /login → $codigo."

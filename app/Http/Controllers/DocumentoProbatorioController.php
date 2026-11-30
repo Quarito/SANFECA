@@ -212,7 +212,7 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
 
         foreach ($camposDocumentos as $campo => $nombre) {
             // H-027: nuevas cargas y sustituciones exclusivamente PDF (5 MB); lo ya guardado se conserva.
-            $reglas[$campo] = \App\Rules\PdfValido::reglas(empty($actual?->{$campo}));
+            $reglas[$campo] = \App\Services\Anfeca\PdfValido::reglas(empty($actual?->{$campo}));
         }
 
         $datos = $request->validate($reglas);

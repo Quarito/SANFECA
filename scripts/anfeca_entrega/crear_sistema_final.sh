@@ -1,0 +1,124 @@
+#!/bin/bash
+# =====================================================================================================================
+# ANFECA · GENERA ANFECA_SISTEMA_FINAL.tar.gz: paquete ÚNICO de la APLICACIÓN (módulo solicitante, H-001…H-027).
+# Solo en el equipo de compilación. El paquete NO ejecuta SQL, migraciones, restauraciones ni cargas de datos: la base de
+# datos se administra por separado (modelo institucional de 38 tablas).
+#
+# Contenido:
+#   aplicacion/anfeca_aplicacion.tar.gz   árbol listo para servir: código, vendor/ (--no-dev), public/build (Vite + PDF.js)
+#   actualizacion/8095/                    transferencia para actualizar_anfeca_pruebas.py (preimágenes reales de 8095)
+#   actualizacion/8090/                    aplicar_parche.sh / revertir_parche.sh sobre 923ad5d
+#   instalacion_nueva/                     scripts de diagnóstico, instalación, verificación y reversión (parametrizables)
+#   referencia/                            esquema institucional de 38 tablas (solo estructura) y su huella
+#   docs/                                  manual de usuario (DOCX, PDF, matriz), manual técnico, matriz de observaciones,
+#                                          resultados, dictamen y requisitos de seguridad pendientes
+#
+# Uso: VENDOR_PROD=<vendor --no-dev> NODE_MODULES=<node_modules> PHP=<php> bash crear_sistema_final.sh [DESTINO]
+# =====================================================================================================================
+set -euo pipefail
+D="$(cd "$(dirname "$0")" && pwd)"; REPO="$(git -C "$D" rev-parse --show-toplevel)"
+DESTINO="$(cd "${1:-$PWD}" && pwd)"; PHP="${PHP:-php}"; COMPOSER="${COMPOSER_BIN:-$(command -v composer)}"
+: "${VENDOR_PROD:?Indique VENDOR_PROD}" "${NODE_MODULES:?Indique NODE_MODULES}"
+BASE_8095=$(git -C "$REPO" rev-parse f44eca0)
+BASE_8090=923ad5db8b36ca8159bbaab9e34b45f1fd686ad3
+MANIFEST_8095=7c2c20ec9e0283636d2e6db93f59ab2387668bfacfa576259a8b518ecd08bf67   # compilado instalado por e7ef421
+N=ANFECA_SISTEMA_FINAL
+alto() { printf '\nDETENIDO: %s\n' "$*" >&2; exit 1; }
+[ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] || alto "Hay cambios sin commit."
+RAMA=$(git -C "$REPO" rev-parse --abbrev-ref HEAD); COMMIT=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" fetch -q origin "$RAMA" && [ "$(git -C "$REPO" rev-parse FETCH_HEAD)" = "$COMMIT" ] || alto "origin/$RAMA no coincide con HEAD: publique primero."
+grep -q "now(self::ZONA)->toDateString()" <(git -C "$REPO" show "$COMMIT:app/Services/Anfeca/Convocatorias.php") || alto "Convocatorias.php no usa la fecha real del servidor."
+T="$(mktemp -d "${TMPDIR:-/tmp}/anfeca_final.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+P="$T/$N"; mkdir -p "$P"/{aplicacion,actualizacion/8095,actualizacion/8090,instalacion_nueva,referencia,docs}
+echo "Rama $RAMA · commit $COMMIT"
+
+echo "==> 1. Árbol de la aplicación (sin .env, sin respaldos de interfaz ni archivos temporales)"
+mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
+(cd "$T/fuente" && rm -rf docs respaldos_interfaz .github && find . \( -name '*.bak*' -o -name '*.respaldo*' -o -name '*.antes_*' -o -name '* - copia*' -o -name '*(1)*' \) -prune -exec rm -rf {} +)
+[ ! -e "$T/fuente/.env" ] || alto "El árbol contiene .env."
+
+echo "==> 2. vendor/ de producción y autoload optimizado"
+[ -f "$VENDOR_PROD/autoload.php" ] || alto "VENDOR_PROD sin autoload.php."
+cp -a "$VENDOR_PROD" "$T/fuente/vendor"
+(cd "$T/fuente" && "$PHP" "$COMPOSER" dump-autoload --no-dev --optimize --no-interaction -q && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q --ignore-platform-req=ext-*) \
+    || alto "Falló el autoload o la verificación de plataforma."
+PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platform_check.php" | head -1 | grep -o '[0-9]*$')
+[ "${PHP_MINIMO:-99999}" -le 80427 ] || alto "vendor/ exige PHP_VERSION_ID >= $PHP_MINIMO (> 8.4.27)."
+
+echo "==> 3. public/build (Vite, sin fuentes remotas, manifest portable)"
+cp -al "$NODE_MODULES" "$T/fuente/node_modules" 2> /dev/null || cp -a "$NODE_MODULES" "$T/fuente/node_modules"
+(cd "$T/fuente" && ANFECA_SIN_FUENTES_REMOTAS=1 npm run build > "$T/vite.log" 2>&1) || { cat "$T/vite.log"; alto "Falló Vite."; }
+rm -rf "$T/fuente/node_modules"
+grep -rq fonts.bunny.net "$T/fuente/public/build" && alto "El compilado intenta cargar fuentes remotas."
+grep -q '\.\./\|/home/\|/tmp/' "$T/fuente/public/build/manifest.json" && alto "manifest.json contiene rutas del equipo de compilación."
+grep -q 'pdf.worker' "$T/fuente/public/build/manifest.json" || alto "Falta el trabajador de PDF.js."
+
+echo "==> 4. Paquete de la aplicación"
+mkdir -p "$T/fuente/storage/framework/"{cache/data,sessions,views} "$T/fuente/storage/logs" "$T/fuente/storage/app/private"
+find "$T/fuente" -type d -exec chmod 0755 {} + && find "$T/fuente" -type f -exec chmod 0644 {} + && chmod 0755 "$T/fuente/artisan"
+tar -C "$T/fuente" --owner=0 --group=0 --numeric-owner --sort=name -czf "$P/aplicacion/anfeca_aplicacion.tar.gz" .
+(cd "$T/fuente" && find . -type f ! -path './vendor/*' -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum) > "$P/aplicacion/HUELLAS_APLICACION.txt"
+
+echo "==> 5. Actualización de 8095 (actualizar_anfeca_pruebas.py; preimágenes reales del servidor)"
+K="$T/estacion8095/actualizacion_8090/institucional"; mkdir -p "$K/archivos"
+declare -A LOCAL; while IFS=$'\t' read -r r h; do LOCAL[$r]=$h; done < "$D/preimagenes_locales_8095.tsv"
+: > "$K/archivos.tsv"
+git -C "$REPO" diff --no-renames --name-status "$BASE_8095" "$COMMIT" -- app config resources/views routes public/css | while IFS=$'\t' read -r estado ruta; do
+    case "$ruta" in *.bak*|*.respaldo*|*.antes_*|app/Services/Anfeca/Convocatorias.php) continue;; esac
+    [ "$estado" != D ] || alto "La actualización de 8095 no elimina archivos ($ruta)."
+    nueva=$(git -C "$REPO" show "$COMMIT:$ruta" | sha256sum | cut -d' ' -f1)
+    if [ -n "${LOCAL[$ruta]:-}" ]; then antes=${LOCAL[$ruta]}; [ "$antes" = "$nueva" ] && continue   # SMTP local idéntico: no se toca
+    elif [ "$estado" = A ]; then antes=-; else antes=$(git -C "$REPO" show "$BASE_8095:$ruta" | sha256sum | cut -d' ' -f1); fi
+    mkdir -p "$K/archivos/$(dirname "$ruta")"; git -C "$REPO" show "$COMMIT:$ruta" > "$K/archivos/$ruta"
+    printf '%s\t%s\t%s\n' "$ruta" "$antes" "$nueva" >> "$K/archivos.tsv"
+done
+cp -a "$T/fuente/public/build" "$K/build"
+printf 'commit=%s\nsha256_composer_lock=%s\n' "$COMMIT" "$(sha256sum "$T/fuente/composer.lock" | cut -d' ' -f1)" > "$T/estacion8095/manifiesto.txt"
+cp "$D/preparar_anfeca_pruebas.py" "$D/actualizar_anfeca_pruebas.py" "$D/verificar_catalogo_y_rol.php" "$T/estacion8095/"
+(cd "$T/estacion8095" && python3 -B preparar_anfeca_pruebas.py . institucional "sha256:$MANIFEST_8095" "$T/transferencia8095") > "$P/actualizacion/8095/huellas_transferencia.txt"
+cp -a "$T/transferencia8095" "$P/actualizacion/8095/transferencia"
+cp "$D/verificar_compatibilidad_8095.php" "$D/verificar_recursos.py" "$P/actualizacion/8095/"
+cp -a "$T/estacion8095" "$P/actualizacion/8095/estacion"
+{ printf 'ruta\tsha256_en_8095\tsha256_nuevo\n'; cat "$K/archivos.tsv"; } > "$P/actualizacion/8095/MANIFIESTO-ARCHIVOS.tsv"
+
+echo "==> 6. Actualización de 8090 (aplicar_parche.sh sobre 923ad5d)"
+NOMBRE=ANFECA_ACTUALIZACION_8090 BUILD_DIR="$T/fuente/public/build" bash "$REPO/scripts/anfeca_8090/parche_h013_h019/crear_parche.sh" "$BASE_8090" "$COMMIT" "$T" > "$T/8090.log" 2>&1 || { cat "$T/8090.log"; alto "Falló la actualización de 8090."; }
+tar -xzf "$T/ANFECA_ACTUALIZACION_8090.tar.gz" -C "$P/actualizacion/8090" --strip-components=1
+
+echo "==> 7. Instalación nueva, referencia de base de datos y documentación"
+cp -a "$D/." "$P/instalacion_nueva/"; rm -f "$P/instalacion_nueva"/crear_* "$P/instalacion_nueva/preimagenes_locales_8095.tsv"
+cp "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql.sha256" "$P/referencia/"
+(cd "$P/referencia" && sha256sum -c --quiet anfeca_modelo_38_tablas_vigente.sql.sha256) || alto "El esquema de referencia no coincide con su huella."
+M="$REPO/docs/anfeca/manual_final"
+cp "$M/MANUAL_USUARIO_ANFECA_FINAL.docx" "$M/MANUAL_USUARIO_ANFECA_FINAL.pdf" "$M/ANFECA_MATRIZ_PANTALLA_CAPTURA_SECCION.xlsx" "$P/docs/"
+for doc in LEEME_SISTEMA_FINAL.md MANUAL_TECNICO_ANFECA.md MATRIZ_OBSERVACIONES_ANFECA.md RESULTADOS_PRUEBAS_FINAL.md DICTAMEN_LIBERACION_ANFECA.md \
+           SEGURIDAD_PENDIENTE_HTTPS_SMTP.md ESTADO_H023_H027.md ACTUALIZAR_ANFECA_PRUEBAS.md; do
+    [ -f "$REPO/docs/anfeca/$doc" ] && cp "$REPO/docs/anfeca/$doc" "$P/docs/"
+done
+cp "$P/docs/LEEME_SISTEMA_FINAL.md" "$P/LEEME.md" 2> /dev/null || true
+[ -d "$REPO/docs/anfeca/evidencias_final" ] && cp -a "$REPO/docs/anfeca/evidencias_final" "$P/docs/evidencias"
+grep -rIlE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD=[^$ ]{4,}|APP_KEY=base64:|BEGIN (RSA|OPENSSH) PRIVATE' "$P" && alto "Se detectó un posible secreto en el paquete."
+find "$P" \( -name '.env' -o -name '* - copia*' -o -name '*(1)*' \) | grep -q . && alto "Nombres de archivo no permitidos en el paquete."
+
+echo "==> 8. Manifiesto y huellas"
+cat > "$P/manifiesto.txt" <<EOF
+entrega=$N
+rama=$RAMA
+commit=$COMMIT
+generado=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+php_vendor_minimo=PHP_VERSION_ID>=$PHP_MINIMO (compatible con 8.4.27 y 8.5.12)
+node=$(node -v) npm=$(npm -v)
+sha256_composer_lock=$(sha256sum "$T/fuente/composer.lock" | cut -d' ' -f1)
+sha256_package_lock=$(sha256sum "$T/fuente/package-lock.json" | cut -d' ' -f1)
+sha256_vite_manifest=$(sha256sum "$T/fuente/public/build/manifest.json" | cut -d' ' -f1)
+sha256_esquema_38_tablas=$(cut -d' ' -f1 "$P/referencia/anfeca_modelo_38_tablas_vigente.sql.sha256")
+firma_modelo=38|190|38|38|38|98
+base_8095=$BASE_8095 (H-020.1, manifest $MANIFEST_8095)
+base_8090=$BASE_8090
+ejecuta_sql=no migraciones=no seeders=no brokers=no anuies_externo=no docker=no composer_en_servidor=no npm_en_servidor=no
+sin_datos_personales=si sin_credenciales=si sin_env=si
+EOF
+(cd "$P" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS)
+tar -C "$T" --owner=0 --group=0 --numeric-owner --sort=name -czf "$DESTINO/$N.tar.gz" "$N"
+(cd "$DESTINO" && sha256sum "$N.tar.gz" > SHA256SUMS_ANFECA_FINAL.txt)
+cat "$P/manifiesto.txt"; ls -l "$DESTINO/$N.tar.gz"; cat "$DESTINO/SHA256SUMS_ANFECA_FINAL.txt"; cat "$P/actualizacion/8095/huellas_transferencia.txt"

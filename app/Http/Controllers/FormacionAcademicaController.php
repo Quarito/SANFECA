@@ -184,7 +184,7 @@ public function create(Request $request)
 		        && Storage::disk(config('anfeca_8088.disco'))->exists($ruta);
 
 		    // H-027: nuevas cargas y sustituciones exclusivamente PDF (5 MB); lo ya guardado se conserva.
-		    $reglas[$campo] = \App\Rules\PdfValido::reglas(!$archivoExiste);
+		    $reglas[$campo] = \App\Services\Anfeca\PdfValido::reglas(!$archivoExiste);
 		}
 
             // Reglas de selección del catálogo y de captura explícita de un título.

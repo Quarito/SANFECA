@@ -18,7 +18,7 @@ REPO="$(git -C "$D" rev-parse --show-toplevel)"
 BASE="${1:-923ad5db8b36ca8159bbaab9e34b45f1fd686ad3}"
 COMMIT="$(git -C "$REPO" rev-parse "${2:-HEAD}")"
 DESTINO="$(cd "${3:-$PWD}" && pwd)"
-NOMBRE=ANFECA_PARCHE_H013_H019
+NOMBRE="${NOMBRE:-ANFECA_PARCHE_H013_H019}"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 P="$T/$NOMBRE"; mkdir -p "$P/archivos" "$P/referencia" "$P/scripts" "$P/sql" "$P/documentacion"
 alto() { echo "DETENIDO: $*" >&2; exit 1; }
@@ -29,10 +29,10 @@ git -C "$REPO" merge-base --is-ancestor "$BASE" "$COMMIT" || alto "$COMMIT no de
 
 # Archivos locales de 8090 que el parche NUNCA lleva (fecha simulada y corrección histórica de HICE_TIPO).
 PROTEGIDOS=(app/Services/Anfeca/Convocatorias.php app/Services/Anfeca/HistoricoCertificados.php)
-RUTAS=(app config resources routes public/css public/images public/documentos bootstrap/app.php)
+RUTAS=(app config resources routes public/css public/images public/documentos bootstrap/app.php database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql)
 : > "$P/archivos.tsv"
 git -C "$REPO" diff --no-renames --name-status "$BASE" "$COMMIT" -- "${RUTAS[@]}" | while IFS=$'\t' read -r estado ruta; do
-    case "$ruta" in public/build/*|*.bak*|*.respaldo*|*.antes_*) continue;; esac
+    case "$ruta" in public/build/*|resources/js/*|*.bak*|*.respaldo*|*.antes_*) continue;; esac
     for protegido in "${PROTEGIDOS[@]}"; do [ "$ruta" != "$protegido" ] || alto "El parche no debe incluir $ruta."; done
     case "$estado" in
         D) alto "El parche no elimina archivos ($ruta)." ;;
@@ -84,7 +84,7 @@ PY
 cp "$D/aplicar_parche.sh" "$D/revertir_parche.sh" "$D/LEEME.txt" "$P/"
 cp "$REPO/scripts/anfeca_entrega/verificar_catalogo_y_rol.php" "$REPO/scripts/anfeca_entrega/verificar_recursos.py" "$P/scripts/"
 cp "$D"/sql/*.sql "$P/sql/"
-cp "$REPO/docs/anfeca/PARCHE_H013_H019.md" "$REPO/docs/anfeca/MATRIZ_H013_H019.md" "$REPO/docs/anfeca/RESULTADOS_PRUEBAS_H013_H019.md" "$P/documentacion/"
+for doc in ${DOCS_PARCHE:-}; do cp "$REPO/$doc" "$P/documentacion/"; done
 [ -d "$REPO/docs/anfeca/evidencias_h013_h019" ] && cp -a "$REPO/docs/anfeca/evidencias_h013_h019" "$P/documentacion/evidencias"
 chmod 0755 "$P/aplicar_parche.sh" "$P/revertir_parche.sh"
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================================================================================
-# ANFECA · APLICA el parche incremental H-013 a H-019 sobre una instalación del commit 923ad5d (por omisión
+# ANFECA · APLICA la actualización consolidada de ANFECA sobre una instalación del commit 923ad5d (por omisión
 # /var/www/ANFECA_8090). Se ejecuta desde el directorio extraído del parche.
 #
 #  Sin --ejecutar SIMULA: integridad del parche, verificación previa, inventario y huellas de origen y destino, sintaxis
@@ -191,5 +191,5 @@ como_web -r '
     $s = app(App\Services\Anfeca\Convocatorias::class);
     echo "   fecha institucional del servidor (America/Mexico_City): ".$s->hoy().PHP_EOL;
     foreach ($s->todas() as $c) { echo "   convocatoria {$c->id} «{$c->nombre}»: {$c->situacion} · registro {$c->inicio} a {$c->fin}".PHP_EOL; }' || true
-echo; echo "Parche H-013 a H-019 aplicado. Respaldo: $R"
+echo; echo "Actualización ANFECA aplicada. Respaldo: $R"
 echo "Reversión: sudo RESPALDO=$R bash $R/revertir_parche.sh --ejecutar"

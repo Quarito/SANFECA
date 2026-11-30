@@ -1,36 +1,15 @@
-APROBADA [H023.1] Catálogo de organismos desde PostgreSQL: ANFECA, CACECA y CACSLA (siglas) — [{'id': 1, 'siglas': 'ANFECA', 'organismo': 'Asociación Nacional de Facultades y Escuelas de Contaduría y Administración', 'activo': True}, {'id': 2, 'siglas': 'CACECA', 'organismo': 'Consejo de Acreditación en Ciencias Administrativas, Contables y Afines', 'activo': True}, {'id': 3, 'siglas': 'CACSLA', 'organismo': 'Consejo de Acreditación en Ciencias Sociales, Contables y Administrativas en Latinoamérica', 'activo': True}]
-APROBADA [H023.2] Usuario nuevo: ningún organismo preseleccionado
-APROBADA [H023.3] El organismo es obligatorio (sin selección: 422 y sin solicitud)
-APROBADA [H023.4] Organismo inexistente rechazado por el servidor
-APROBADA [H023.5] Organismo inactivo (orac_estado): visible pero inhabilitado y rechazado por petición directa
-APROBADA [H023.6] Guardado en persona.pers_id_organismo_accede_certificacion; independiente de la convocatoria (CACECA con PTC-PMT-PV) — 302 organismo=2 conv=1
-APROBADA [H023.7] Persistencia al cerrar sesión e ingresar: el organismo registrado se recupera
-APROBADA [H023.8] En borrador se puede cambiar el organismo sin crear otra solicitud
-APROBADA [H023.9] Las personas existentes conservan su asociación (no se actualizan masivamente)
-APROBADA [H024.1] Se entregan los tres tipos activos de PostgreSQL aunque la convocatoria PAES no esté vigente — ['Profesoras y profesores de Tiempo Completo (40 horas)', 'Profesoras y profesores de Medio Tiempo (20 horas)', 'Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas']
-APROBADA [H024.2] PAES sin convocatoria vigente: rechazado por el servidor (petición directa) sin solicitud — {"message":"El periodo de registro de esta convocatoria a\u00fan no ha iniciado. Consulte las fechas establecidas para realizar su solicitud.","errors":{"certif
-APROBADA [H024.3] Medio Tiempo (admitido) se registra y se recupera
-APROBADA [H025.1] Formación muestra las descripciones institucionales de area_certificacion — {"Contaduría": "Contaduría Pública", "Administración": "Administración", "Informática": "Informática Administrativa", "Negocios Internacionales": "Negocios Internacionales", "Otro": "Otras Disciplinas Vinculadas al Ámbito Económico Administrativo"}
-APROBADA [H027.1] Formación: JPG, JPEG, PNG, renombrado, vacío, inválido y > 5 MB rechazados (422) — {'JPG': 422, 'JPEG': 422, 'PNG': 422, 'PNG renombrado .pdf': 422, 'vacío': 422, 'PDF inválido (sin %%EOF)': 422, 'PDF > 5 MB': 422}
-APROBADA [H027.2] Formación: ningún rechazo guarda estudios
-APROBADA [H027.3] Formación: PDF de exactamente 5 MB aceptado — 302 <!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="UTF-8" />
-        <meta http-equiv="refresh" content="0;url='ht
-APROBADA [H027.4] Formación: sustitución rechazada (PNG) conserva el documento registrado
-APROBADA [H027.5] Formación: sustitución válida con PDF
-APROBADA [H027.6] Documentos: JPG, JPEG, PNG, renombrado, vacío, inválido y > 5 MB rechazados; comprobante PNG rechazado — {'JPG': 422, 'JPEG': 422, 'PNG': 422, 'PNG renombrado .pdf': 422, 'vacío': 422, 'PDF inválido (sin %%EOF)': 422, 'PDF > 5 MB': 422}
-APROBADA [H027.7] Documentos: PDF de exactamente 5 MB y comprobante PDF aceptados — 302 <!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="UTF-8" />
-        <meta http-equiv="refresh" content="0;url='ht
-APROBADA [H027.8] Documentos: consulta del PDF guardado
-APROBADA [H027.9] Documento histórico PNG (reglas anteriores) se conserva y se consulta en el visor — 200 image/png
-APROBADA [H026.1] Compromiso: texto definitivo en dos párrafos y fecha límite 26/02/2027 (sin tocar convocatoria)
-APROBADA [H026.2] No se continúa sin aceptar (validación del servidor)
-APROBADA [H026.3] Aceptación registrada y consultable; solicitud enviada
-APROBADA [H026.4] Acuse PDF generado tras el envío — application/pdf
-APROBADA [H023.10] Solicitud enviada: organismo mostrado y bloqueado; el servidor rechaza cambiarlo (409)
-Resultado: 27/27 verificaciones aprobadas.
+FALLIDA  [H023.1] Catálogo de organismos desde PostgreSQL: ANFECA, CACECA y CACSLA (siglas) — []
+FALLIDA  [H023.2] Usuario nuevo: ningún organismo preseleccionado
+FALLIDA  [H023.3] El organismo es obligatorio (sin selección: 422 y sin solicitud)
+FALLIDA  [H023.4] Organismo inexistente rechazado por el servidor
+Traceback (most recent call last):
+  File "/home/user/SANFECA/scripts/anfeca_8088/pruebas/prueba_h023_h027.py", line 210, in <module>
+    raise SystemExit(0 if principal() else 1)
+                          ~~~~~~~~~^^
+  File "/home/user/SANFECA/scripts/anfeca_8088/pruebas/prueba_h023_h027.py", line 71, in principal
+    inactivo = [o for o in json.loads(atributo(c.get(CERT).text, 'organismos')) if o['siglas'] == 'CACSLA'][0]
+                           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/json/__init__.py", line 345, in loads
+    raise TypeError(f'the JSON object must be str, bytes or bytearray, '
+                    f'not {s.__class__.__name__}')
+TypeError: the JSON object must be str, bytes or bytearray, not NoneType
