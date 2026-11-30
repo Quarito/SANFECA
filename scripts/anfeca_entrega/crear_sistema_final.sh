@@ -34,7 +34,7 @@ echo "Rama $RAMA · commit $COMMIT"
 
 echo "==> 1. Árbol de la aplicación (sin .env, sin respaldos de interfaz ni archivos temporales)"
 mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
-(cd "$T/fuente" && rm -rf docs respaldos_interfaz .github && find . \( -name '*.bak*' -o -name '*.respaldo*' -o -name '*.antes_*' -o -name '* - copia*' -o -name '*(1)*' \) -prune -exec rm -rf {} +)
+(cd "$T/fuente" && rm -rf docs respaldos_interfaz entregas .github CLAUDE.md AGENTS.md && find . \( -name '*.bak*' -o -name '*.respaldo*' -o -name '*.antes_*' -o -name '* - copia*' -o -name '*(1)*' \) -prune -exec rm -rf {} +)
 [ ! -e "$T/fuente/.env" ] || alto "El árbol contiene .env."
 
 echo "==> 2. vendor/ de producción y autoload optimizado"
@@ -86,7 +86,8 @@ NOMBRE=ANFECA_ACTUALIZACION_8090 BUILD_DIR="$T/fuente/public/build" bash "$REPO/
 tar -xzf "$T/ANFECA_ACTUALIZACION_8090.tar.gz" -C "$P/actualizacion/8090" --strip-components=1
 
 echo "==> 7. Instalación nueva, referencia de base de datos y documentación"
-cp -a "$D/." "$P/instalacion_nueva/"; rm -f "$P/instalacion_nueva"/crear_* "$P/instalacion_nueva/preimagenes_locales_8095.tsv"
+cp -a "$D/." "$P/instalacion_nueva/"; rm -rf "$P/instalacion_nueva"/crear_* "$P/instalacion_nueva/preimagenes_locales_8095.tsv" \
+    "$P/instalacion_nueva/01_actualizar_8090.sh" "$P/instalacion_nueva/__pycache__"
 cp "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql.sha256" "$P/referencia/"
 (cd "$P/referencia" && sha256sum -c --quiet anfeca_modelo_38_tablas_vigente.sql.sha256) || alto "El esquema de referencia no coincide con su huella."
 M="$REPO/docs/anfeca/manual_final"
@@ -98,7 +99,7 @@ done
 cp "$P/docs/LEEME_SISTEMA_FINAL.md" "$P/LEEME.md" 2> /dev/null || true
 [ -d "$REPO/docs/anfeca/evidencias_final" ] && cp -a "$REPO/docs/anfeca/evidencias_final" "$P/docs/evidencias"
 grep -rIlE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD=[^$ ]{4,}|APP_KEY=base64:|BEGIN (RSA|OPENSSH) PRIVATE' "$P" && alto "Se detectó un posible secreto en el paquete."
-find "$P" \( -name '.env' -o -name '* - copia*' -o -name '*(1)*' \) | grep -q . && alto "Nombres de archivo no permitidos en el paquete."
+find "$P" \( -name '.env' -o -name '* - copia*' -o -name '*(1)*' -o -name '__pycache__' -o -name '*.pyc' \) | grep -q . && alto "Nombres de archivo no permitidos en el paquete."
 
 echo "==> 8. Manifiesto y huellas"
 cat > "$P/manifiesto.txt" <<EOF

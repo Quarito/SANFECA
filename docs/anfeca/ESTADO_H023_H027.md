@@ -22,10 +22,8 @@
 | Lint de PHP 8.4 y 8.5 | 0 errores |
 | Pruebas unitarias | 8/8 |
 
-## Bloqueos (instrucciones 8 y 11: solicitar, no suponer)
+## Insumos institucionales (resueltos el 30/11/2026)
 
-1. **SQL institucional de 38 tablas.** No está en el repositorio. En el laboratorio, `organismo_accede_certificacion` es un *fixture* propio, con `orac_estado` VARCHAR y el valor 'ACT'. El código reconoce ACT/A/ACTIVO, true/t/1 y S/SI, pero el tipo y los valores reales deben confirmarse con el SQL institucional. Sin él no se puede preparar la instalación nueva ni la firma `ESTRUCTURA_APROBADA`.
-2. **Cambios SMTP locales de 8095** (`EnlaceRecuperacion.php`, `AppServiceProvider.php`, `config/mail.php`, sin secretos). No están en GitHub y no se reconstruyen.
-3. Por lo anterior, todavía no se generaron `ANFECA_SISTEMA_FINAL.tar.gz`, el paquete de datos, `SHA256SUMS_ANFECA_FINAL.txt` ni el manual definitivo en Word y PDF.
-4. **Validación nativa.** El laboratorio usa contenedores. La instalación del TAR definitivo en AlmaLinux con Apache, PHP-FPM y SELinux debe hacerse en un equipo institucional equivalente.
-5. **Seguridad.** HTTPS y SMTP cifrado (TLS) siguen pendientes de evidencia. La recuperación de contraseña no debe abrirse al público sin ellos.
+1. El esquema institucional de 38 tablas se integró como `database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql`. `orac_estado` es BOOLEAN; firma `38|190|38|38|38|98`. El *fixture* de laboratorio se sustituyó por la estructura real.
+2. El código SMTP real de 8095 quedó integrado sin credenciales. `AppServiceProvider.php` combina `anfeca-smtp` con el registro *scoped* de convocatorias.
+3. Los pendientes de infraestructura (validación nativa, HTTPS y TLS) están en `DICTAMEN_LIBERACION_ANFECA.md` y `SEGURIDAD_PENDIENTE_HTTPS_SMTP.md`.

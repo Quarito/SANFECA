@@ -1,0 +1,90 @@
+APROBADA [N-H023.1] Sección «Organismo» con el texto exacto y ANFECA, CACECA, CACSLA horizontales sin preselección — {"titulo":["Organismo","Personal Académico"],"texto":"Seleccione el organismo al que pertenece","opciones":[["ANFECA",false,false],["CACECA",false,false],["CACSLA",false,false]],"filas":1,"personal":[["Profesoras y profesores de Tiempo Completo (40 horas)",false],["Profesoras y profesores de Medio Tiempo (20 horas)",false],["Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas",true]]}
+APROBADA [N-H024.1] Tipo de personal: tres opciones visibles; PAES inhabilitado sin convocatoria vigente — [["Profesoras y profesores de Tiempo Completo (40 horas)",false],["Profesoras y profesores de Medio Tiempo (20 horas)",false],["Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas",true]]
+APROBADA [N-H023.2] Selección única con clic real
+APROBADA [N-VITE.1] Certificación: Vue montado sin errores de consola
+APROBADA [N-H021.cert.1366x768] Certificación (captura) 1366x768: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.cert.1440x900] Certificación (captura) 1440x900: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.cert.1536x864] Certificación (captura) 1536x864: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.cert.1920x1080] Certificación (captura) 1920x1080: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H025.1] Formación de origen: áreas con las descripciones institucionales — ["Administración","Contaduría Pública","Informática Administrativa","Negocios Internacionales","Otras Disciplinas Vinculadas al Ámbito Económico Administrativo"]
+APROBADA [N-H025.2] Último grado: mismas descripciones institucionales — ["Administración","Contaduría Pública","Informática Administrativa","Negocios Internacionales","Otras Disciplinas Vinculadas al Ámbito Económico Administrativo"]
+APROBADA [N-H027.1] Leyenda «PDF. Máximo 5 MB.» en cada carga y selector solo PDF
+APROBADA [N-H027.2] Navegador: un PNG se rechaza con mensaje claro y se descarta — Solo se admiten archivos PDF. Máximo 5 MB.
+APROBADA [N-H027.3] Documentos: leyenda «PDF. Máximo 5 MB.» y rechazo de un PDF mayor de 5 MB en el navegador — El archivo excede el tamaño máximo de 5 MB.
+APROBADA [N-H026.1] Compromiso: encabezado, dos párrafos exactos, fecha 26/02/2027 destacada y leyenda original — {"titulo":"Compromiso de entrega de documentación","parrafos":["Para completar su solicitud, deberá entregar las fotografías y el comprobante de pago conforme a lo estipulado en la convocatoria.","La fecha límite de entrega de esta documentación será el 26/02/2027."],"fecha":"26/02/2027","peso":"700","leyenda":"He leído la información y acepto el compromiso de entregar la documentación indicada."}
+APROBADA [N-H021.comp.1366x768] Compromiso 1366x768: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.comp.1440x900] Compromiso 1440x900: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.comp.1536x864] Compromiso 1536x864: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.comp.1920x1080] Compromiso 1920x1080: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1366x768] Consulta mis-datos 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":30,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1440x900] Consulta mis-datos 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1536x864] Consulta mis-datos 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1920x1080] Consulta mis-datos 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H023.3] Expediente enviado: organismo registrado marcado y todos los controles bloqueados — {"marcado":"ANFECA","habilitados":0}
+APROBADA [N-H021.certificacion.1366x768] Consulta certificacion 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.certificacion.1440x900] Consulta certificacion 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.certificacion.1536x864] Consulta certificacion 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.certificacion.1920x1080] Consulta certificacion 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1366x768] Consulta formacion-academica 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1440x900] Consulta formacion-academica 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1536x864] Consulta formacion-academica 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1920x1080] Consulta formacion-academica 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1366x768] Consulta documentos-probatorios 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1440x900] Consulta documentos-probatorios 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1536x864] Consulta documentos-probatorios 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1920x1080] Consulta documentos-probatorios 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1366x768] Consulta compromiso 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1440x900] Consulta compromiso 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1536x864] Consulta compromiso 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1920x1080] Consulta compromiso 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1366x768] Consulta completado 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1440x900] Consulta completado 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1536x864] Consulta completado 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1920x1080] Consulta completado 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-VITE.2] Consulta: sin errores de consola en las seis etapas
+ 
+APROBADA [N-H023.1] Sección «Organismo» con el texto exacto y ANFECA, CACECA, CACSLA horizontales sin preselección — {"titulo":["Organismo","Personal Académico"],"texto":"Seleccione el organismo al que pertenece","opciones":[["ANFECA",false,false],["CACECA",false,false],["CACSLA",false,false]],"filas":1,"personal":[["Profesoras y profesores de Tiempo Completo (40 horas)",false],["Profesoras y profesores de Medio Tiempo (20 horas)",false],["Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas",true]]}
+APROBADA [N-H024.1] Tipo de personal: tres opciones visibles; PAES inhabilitado sin convocatoria vigente — [["Profesoras y profesores de Tiempo Completo (40 horas)",false],["Profesoras y profesores de Medio Tiempo (20 horas)",false],["Profesoras y profesores de Asignatura de Educación Superior (PAES) de 8 a 19 horas",true]]
+APROBADA [N-H023.2] Selección única con clic real
+APROBADA [N-VITE.1] Certificación: Vue montado sin errores de consola
+APROBADA [N-H021.cert.1366x768] Certificación (captura) 1366x768: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.cert.1440x900] Certificación (captura) 1440x900: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.cert.1536x864] Certificación (captura) 1536x864: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.cert.1920x1080] Certificación (captura) 1920x1080: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H025.1] Formación de origen: áreas con las descripciones institucionales — ["Administración","Contaduría Pública","Informática Administrativa","Negocios Internacionales","Otras Disciplinas Vinculadas al Ámbito Económico Administrativo"]
+APROBADA [N-H025.2] Último grado: mismas descripciones institucionales — ["Administración","Contaduría Pública","Informática Administrativa","Negocios Internacionales","Otras Disciplinas Vinculadas al Ámbito Económico Administrativo"]
+APROBADA [N-H027.1] Leyenda «PDF. Máximo 5 MB.» en cada carga y selector solo PDF
+APROBADA [N-H027.2] Navegador: un PNG se rechaza con mensaje claro y se descarta — Solo se admiten archivos PDF. Máximo 5 MB.
+APROBADA [N-H027.3] Documentos: leyenda «PDF. Máximo 5 MB.» y rechazo de un PDF mayor de 5 MB en el navegador — El archivo excede el tamaño máximo de 5 MB.
+APROBADA [N-H026.1] Compromiso: encabezado, dos párrafos exactos, fecha 26/02/2027 destacada y leyenda original — {"titulo":"Compromiso de entrega de documentación","parrafos":["Para completar su solicitud, deberá entregar las fotografías y el comprobante de pago conforme a lo estipulado en la convocatoria.","La fecha límite de entrega de esta documentación será el 26/02/2027."],"fecha":"26/02/2027","peso":"700","leyenda":"He leído la información y acepto el compromiso de entregar la documentación indicada."}
+APROBADA [N-H021.comp.1366x768] Compromiso 1366x768: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.comp.1440x900] Compromiso 1440x900: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.comp.1536x864] Compromiso 1536x864: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.comp.1920x1080] Compromiso 1920x1080: sin desbordamiento y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1366x768] Consulta mis-datos 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":30,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1440x900] Consulta mis-datos 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1536x864] Consulta mis-datos 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.mis-datos.1920x1080] Consulta mis-datos 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H023.3] Expediente enviado: organismo registrado marcado y todos los controles bloqueados — {"marcado":"ANFECA","habilitados":0}
+APROBADA [N-H021.certificacion.1366x768] Consulta certificacion 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.certificacion.1440x900] Consulta certificacion 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.certificacion.1536x864] Consulta certificacion 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.certificacion.1920x1080] Consulta certificacion 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1366x768] Consulta formacion-academica 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1440x900] Consulta formacion-academica 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1536x864] Consulta formacion-academica 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.formacion-academica.1920x1080] Consulta formacion-academica 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1366x768] Consulta documentos-probatorios 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1440x900] Consulta documentos-probatorios 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1536x864] Consulta documentos-probatorios 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.documentos-probatorios.1920x1080] Consulta documentos-probatorios 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1366x768] Consulta compromiso 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1440x900] Consulta compromiso 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1536x864] Consulta compromiso 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.compromiso.1920x1080] Consulta compromiso 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1366x768] Consulta completado 1366x768: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1440x900] Consulta completado 1440x900: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1536x864] Consulta completado 1536x864: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-H021.completado.1920x1080] Consulta completado 1920x1080: sin desbordamiento horizontal y pie al fondo — {"v":0,"h":0,"pie":true}
+APROBADA [N-VITE.2] Consulta: sin errores de consola en las seis etapas
+Resultado: 44/44 verificaciones aprobadas.
