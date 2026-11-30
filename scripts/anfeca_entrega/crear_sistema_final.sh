@@ -34,7 +34,7 @@ echo "Rama $RAMA · commit $COMMIT"
 
 echo "==> 1. Árbol de la aplicación (sin .env, sin respaldos de interfaz ni archivos temporales)"
 mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
-(cd "$T/fuente" && rm -rf docs respaldos_interfaz entregas .github CLAUDE.md AGENTS.md tests phpunit.xml database/seeders database/modelo_actual_8088 \
+(cd "$T/fuente" && rm -rf docs respaldos_interfaz entregas .github CLAUDE.md AGENTS.md tests phpunit.xml database/seeders database/modelo_actual_8088 app/Console/Commands/SembrarLaboratorioAnfeca.php \
     && mkdir -p ../conservar && cp scripts/anfeca_8088/ModeloOficial.php scripts/anfeca_8088/ModeloFisico.php ../conservar/ && rm -rf scripts \
     && mkdir -p scripts/anfeca_8088 && mv ../conservar/*.php scripts/anfeca_8088/ && find . \( -name '*.bak*' -o -name '*.respaldo*' -o -name '*.antes_*' -o -name '* - copia*' -o -name '*(1)*' \) -prune -exec rm -rf {} +)
 [ ! -e "$T/fuente/.env" ] || alto "El árbol contiene .env."
@@ -124,6 +124,7 @@ grep -rIE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD="?[^"$ ]{4,}|APP_KEY=base64:|B
     | grep -vE 'PASSWORD=null$' | grep . && alto "Posible secreto en el TAR interno."
 grep -rIl 'lab-app-solo\|adminlab' "$T/revision/vendor" && alto "Posible secreto en vendor."
 [ -z "$(ls "$T/revision/tests" "$T/revision/database/seeders" 2> /dev/null)" ] || alto "El TAR interno contiene pruebas o seeders."
+[ ! -e "$T/revision/app/Console/Commands/SembrarLaboratorioAnfeca.php" ] || alto "El TAR interno contiene el sembrado de laboratorio."
 (cd "$T/revision" && find . -type f | sed 's|^\./||' | awk -F/ '{print ($1=="vendor"?"vendor/ (dependencias de producción)":$1"/"$2)}' | sort | uniq -c) > "$T/inventario_app.txt"
 rm -rf "$T/revision"
 grep -rIlE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD=[^$ ]{4,}|APP_KEY=base64:|BEGIN (RSA|OPENSSH) PRIVATE' "$P" && alto "Se detectó un posible secreto en el paquete."

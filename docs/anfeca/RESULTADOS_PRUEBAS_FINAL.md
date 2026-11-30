@@ -121,3 +121,7 @@ Evidencias: `evidencias_final/validacion_tar_definitivo/`.
 - **R3 y R7:** con PHP-FPM, el correo se envía con `defer()` después de la respuesta (diseño contra la enumeración por tiempo). La prueba ahora espera al correo. No hubo cambios en la aplicación.
 
 Los resultados del TAR **definitivo** (el mismo archivo publicado, con su SHA-256), en PHP 8.5 y 8.4, se publican junto al TAR en `entregas/` (`RESULTADOS_TAR_DEFINITIVO.md` y evidencias).
+
+**Candidato descartado.** El candidato `cc26e190…` se instaló y validó desde cero, pero la revisión independiente de su contenido encontró el comando de laboratorio `anfeca:laboratorio` (`SembrarLaboratorioAnfeca.php`, datos ficticios; bloqueado fuera de `APP_ENV=local/testing`).
+- Se excluyó del paquete y el constructor ahora lo verifica.
+- El TAR definitivo se reconstruyó y se volvió a probar completo.
