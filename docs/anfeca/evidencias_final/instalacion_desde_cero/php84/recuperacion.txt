@@ -1,0 +1,11 @@
+APROBADA [R1] CURP con formato inválido se rechaza sin enviar enlace
+APROBADA [R2] Sin enumeración: respuesta idéntica exista o no la cuenta (estado, destino y pantalla) — {(302, 'http://127.0.0.1:8202/recuperacion-enviada')}
+APROBADA [R3] Dos solicitudes simultáneas: enlaces vigentes; al usar uno, ninguno vuelve a servir — enlaces distintos=1
+APROBADA [R4] Uso concurrente del mismo token (4 peticiones simultáneas): exactamente un restablecimiento; los demás se rechazan — éxitos=1 rechazos=3
+APROBADA [R5] Caducidad: token con firma válida y vencido se rechaza; el vigente se acepta — vencido=False vigente=True
+APROBADA [R6] Token con correo distinto, truncado o con carga alterada se rechaza
+APROBADA [R7] La sesión abierta con la contraseña anterior se cierra tras restablecer
+APROBADA [R8] El token no aparece en laravel.log, en el registro de peticiones del servidor ni en las sesiones (solo en el correo de prueba, 0600) — tokens=5 registro_servidor=/tmp/claude-0/lab_anfeca-inst84/logs/anfeca_access.log:leído permisos_correo=0o600
+APROBADA [R9] Pantalla de restablecimiento: sin token en el HTML, Referrer-Policy no-referrer y no-store
+APROBADA [R10] Limitación de intentos: 429 al exceder el límite de solicitud y de validación — solicitud=[302, 429, 429, 429, 429] validación=[429, 429, 429, 429, 429, 429, 429]
+Resultado: 10/10 verificaciones aprobadas.

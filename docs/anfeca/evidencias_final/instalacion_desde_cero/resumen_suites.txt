@@ -1,0 +1,13 @@
+prueba_aud_003_010: Resultado: 9/9 verificaciones aprobadas.
+prueba_h023_h027: Resultado: 27/27 verificaciones aprobadas.
+prueba_h020: Resultado: 11/11 verificaciones aprobadas.
+prueba_h013_h019: Resultado: 54/54 verificaciones aprobadas.
+navegador: Resultado: 44/44 verificaciones aprobadas.
+recuperación: Resultado: 10/10 verificaciones aprobadas.
+=== 8.4
+prueba_aud_003_010: Resultado: 9/9 verificaciones aprobadas.
+prueba_h023_h027: Resultado: 27/27 verificaciones aprobadas.
+prueba_h020: Resultado: 11/11 verificaciones aprobadas.
+prueba_h013_h019: Resultado: 54/54 verificaciones aprobadas.
+navegador: Resultado: 44/44 verificaciones aprobadas.
+recuperación: Resultado: 10/10 verificaciones aprobadas.

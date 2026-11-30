@@ -1,0 +1,10 @@
+APROBADA [AUD010.1] Refrendo identificado desde el histórico real: último refrendo (1) + 1 = 2 — {"refrendo_actual": 2, "numero_refrendo_asignado": null}
+APROBADA [AUD010.2] La solicitud se vincula al certificado histórico (soli_numero_certificado = folio) y a la convocatoria de refrendo — ['633891', 'f', 'f', '', '2']
+APROBADA [AUD010.3] Solicitud de refrendo enviada (EN) sin evaluación
+APROBADA [AUD010.4] Refrendo por artículo 14.1: número 3 identificado, artículo persistido y vinculado al folio — {'refrendo_actual': 3, 'numero_refrendo_asignado': None} ['377220', 't', 't']
+APROBADA [AUD010.5] No se crean certificados, refrendos otorgados, evaluaciones ni dictámenes ficticios — {'certificado': '0', 'refrendo_certificado': '0', 'evaluacion': '0', 'dictamen': '0'} → {'certificado': '0', 'refrendo_certificado': '0', 'evaluacion': '0', 'dictamen': '0'}
+APROBADA [AUD010.6] El histórico institucional no se modifica (solo se agregaron los históricos ficticios de esta prueba)
+APROBADA [AUD010.7] Acuse de recepción del refrendo generado
+APROBADA [AUD003.1] La fecha límite (26/02/2027) no proviene de conv_fecha_fin_registro ni de conv_fecha_entrega_certificados — {'vigente': True, 'parrafos': ['Para completar su solicitud, deberá entregar las fotografías y el comprobante de pago conforme a lo estipulado en la convocatoria.'], 'fecha_limite': '26/02/2027'} → {'vigente': True, 'parrafos': ['Para completar su solicitud, deberá entregar las fotografías y el comprobante de pago conforme a lo estipulado en la convocatoria.'], 'fecha_limite': '26/02/2027'}
+APROBADA [AUD003.2] El código del compromiso no consulta la base ni campos conv_* (fecha configurada por ambiente)
+Resultado: 9/9 verificaciones aprobadas.

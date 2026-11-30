@@ -1,0 +1,10 @@
+Contenedor anfeca-pub85 (PHP 8.5, puerto 8203), mismo TAR 0e165683…c02d
+--- 2.ª instalación sobre la existente: DETENIDO: Ya existe /etc/apache2/sites-enabled/anfeca.conf: no se sobrescriben VirtualHosts.
+--- --publicar: Syntax OK · Aplicación publicada en 127.0.0.2:8203 · Listen 127.0.0.2:8203 · local 000, pública 200
+--- desinstalar (simulación): lista pool y VirtualHost propios, no cambia nada
+--- desinstalar --ejecutar: Instalación retirada. La base de datos no se modificó. /srv/anfeca movido a /root/anfeca_respaldos/retirada_anfeca_20261130_021323;
+    sites-enabled: otro-sitio.conf · pool.d: www.conf · ajenos OK (SHA-256) · puerto tras retiro: 000
+--- reinstalación tras el retiro: INSTALACIÓN VALIDADA
+--- base inexistente (no_existe_anfeca): DETENIDO: Sin conexión a no_existe_anfeca o el modelo no tiene 38 tablas. (no se creó /srv/anfeca)
+--- base con certificado.cert_id_evaluacion NULL (copia de laboratorio): «1 diferencias: certificado.cert_id_evaluacion: nulos permitidos, esperado not null»
+    DETENIDO: La estructura … no coincide con el modelo institucional de 38 tablas. Sin VirtualHost ni pool creados.

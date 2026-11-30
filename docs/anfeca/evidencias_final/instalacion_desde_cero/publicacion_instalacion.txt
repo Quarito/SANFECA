@@ -1,0 +1,233 @@
+ANFECA_SISTEMA_FINAL.tar.gz: OK
+
+==> 1. Sistema operativo
+   ok       Ubuntu 26.04.1 LTS
+   AVISO    plataforma institucional: AlmaLinux 9 (detectado ubuntu)
+   ok       tar
+   ok       sha256sum
+   ok       curl
+   ok       python3
+   ok       sudo
+
+==> 2. Apache
+   ok       configuración actual de Apache válida
+   ok       puerto 8203 libre
+
+==> 3. PHP y extensiones
+   ok       PHP 8.5.4
+   ok       extensión pdo_pgsql
+   ok       extensión mbstring
+   ok       extensión openssl
+   ok       extensión tokenizer
+   ok       extensión xml
+   ok       extensión dom
+   ok       extensión ctype
+   ok       extensión fileinfo
+   ok       extensión curl
+   ok       extensión intl
+   ok       extensión session
+   ok       extensión json
+   ok       extensión gd
+   ok       extensión zip
+   ok       extensión iconv
+   ok       extensión simplexml
+   ok       extensión xmlreader
+   ok       extensión xmlwriter
+   ok       extensión zlib
+   ok       extensión filter
+
+==> 4. PHP-FPM
+   ok       PHP 8.5.4 (fpm-fcgi) (built: Nov 19 2026 00:22:49) (NTS)
+
+==> 5. PostgreSQL (conectividad con el rol operativo; sin escribir)
+   ok       base certificacion_anfeca · PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) · 38 tablas
+
+==> 6. Integridad del paquete
+   ok       SHA256SUMS (245 archivos)
+
+VERIFICACIÓN DE REQUISITOS COMPLETA. Para instalar: --instalar
+
+==> 1. Sistema operativo
+   ok       Ubuntu 26.04.1 LTS
+   AVISO    plataforma institucional: AlmaLinux 9 (detectado ubuntu)
+   ok       tar
+   ok       sha256sum
+   ok       curl
+   ok       python3
+   ok       sudo
+
+==> 2. Apache
+   ok       configuración actual de Apache válida
+   ok       puerto 8203 libre
+
+==> 3. PHP y extensiones
+   ok       PHP 8.5.4
+   ok       extensión pdo_pgsql
+   ok       extensión mbstring
+   ok       extensión openssl
+   ok       extensión tokenizer
+   ok       extensión xml
+   ok       extensión dom
+   ok       extensión ctype
+   ok       extensión fileinfo
+   ok       extensión curl
+   ok       extensión intl
+   ok       extensión session
+   ok       extensión json
+   ok       extensión gd
+   ok       extensión zip
+   ok       extensión iconv
+   ok       extensión simplexml
+   ok       extensión xmlreader
+   ok       extensión xmlwriter
+   ok       extensión zlib
+   ok       extensión filter
+
+==> 4. PHP-FPM
+   ok       PHP 8.5.4 (fpm-fcgi) (built: Nov 19 2026 00:22:49) (NTS)
+
+==> 5. PostgreSQL (conectividad con el rol operativo; sin escribir)
+   ok       base certificacion_anfeca · PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) · 38 tablas
+
+==> 6. Integridad del paquete
+   ok       SHA256SUMS (245 archivos)
+
+==> 7-8. Extracción del paquete y directorios de la aplicación
+   ok       aplicación extraída y verificada en /srv/anfeca
+
+==> 9. Permisos (código de solo lectura para la cuenta web; escritura solo en storage y bootstrap/cache; sin 777)
+   ok       root:www-data 0750/0640; storage y bootstrap/cache www-data 0770/0660
+
+==> 10. SELinux
+   AVISO    SELinux no está activo en este equipo: en AlmaLinux 9 institucional debe estar en modo enforcing (ver MANUAL_INSTALACION_DESDE_CERO)
+
+==> 11-13. .env de la nueva instalación (APP_KEY propia, certificacion_anfeca)
+   ok       .env creado (0640 root:www-data) con APP_KEY nueva; contraseñas leídas de archivos 0600, no del CONF
+
+==> 14-16. Estructura institucional, catálogos y privilegios efectivos (solo lectura)
+MODELO FÍSICO RESTAURADO (referencia técnica, NO constituye autorización) · anfeca_modelo_38_tablas_vigente.sql (sha256 e0275884164e1a3666f3af7a977b17cc7d1fd04b59ea53c4aab30f70006f5b81) contra la base certificacion_anfeca (127.0.0.1/32:5418, PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)).
+Tablas 38/38 · atributos 190/190 · FK 38/38 · índices 98 (60 explícitos + 38 de PK) · secuencias 38
+Sin diferencias: el esquema físico coincide exactamente con la referencia.
+== PHP
+   ok       PHP 8.5.4 (mínimo 8.4.1; soportados 8.4 y 8.5)
+   ok       extensión pdo_pgsql
+   ok       extensión mbstring
+   ok       extensión openssl
+   ok       extensión tokenizer
+   ok       extensión xml
+   ok       extensión dom
+   ok       extensión ctype
+   ok       extensión fileinfo
+   ok       extensión curl
+   ok       extensión intl
+   ok       extensión session
+   ok       extensión json
+   ok       extensión gd
+   ok       extensión zip
+   ok       extensión iconv
+   ok       extensión simplexml
+   ok       extensión xmlreader
+   ok       extensión xmlwriter
+   ok       extensión zlib
+   ok       extensión filter
+   AVISO    upload_max_filesize = 2M (este es el valor del PHP que ejecuta el verificador; el de PHP-FPM se comprueba por HTTP)
+== Aplicación
+   ok       artisan presente
+   ok       vendor/autoload.php presente
+   ok       composer.lock presente
+   ok       public/build/manifest.json presente
+   ok       .env presente
+   ok       storage/framework/sessions escribible por la cuenta que ejecuta
+   ok       storage/framework/views escribible por la cuenta que ejecuta
+   ok       storage/framework/cache escribible por la cuenta que ejecuta
+   ok       storage/logs escribible por la cuenta que ejecuta
+   ok       storage/app/private escribible por la cuenta que ejecuta
+   ok       bootstrap/cache escribible por la cuenta que ejecuta
+   ok       manifest.json portable con PDF.js
+   ok       public/.env no existe (DocumentRoot = public)
+   ok       public/composer.lock no existe (DocumentRoot = public)
+   ok       public/storage no existe (DocumentRoot = public)
+   ok       public/vendor no existe (DocumentRoot = public)
+   ok       public/database no existe (DocumentRoot = public)
+== Configuración (sin mostrar secretos)
+   ok       APP_ENV=production
+   ok       APP_DEBUG=false
+   ok       APP_KEY definida
+   info     app.timezone UTC (las fechas institucionales —convocatorias, acuse— se calculan explícitamente en America/Mexico_City)
+   AVISO    APP_URL SIN HTTPS (requisito para la apertura pública)
+   ok       SESSION_SECURE_COOKIE con HTTPS
+   ok       MAIL_MAILER=log (anfeca-smtp solo con HTTPS y TLS acreditados)
+   ok       DB_CONNECTION=pgsql
+== PostgreSQL
+   ok       base conectada «certificacion_anfeca» (esperada «certificacion_anfeca»)
+   ok       PostgreSQL 18.6
+   ok       rol operativo «anfeca_app» sin superusuario
+   ok       firma del modelo 38|190|38|38|38|98 (esperada 38|190|38|38|38|98; detalle: artisan anfeca:verificar-esquema --referencia=fisica)
+   ok       el rol operativo no es (ni hereda) propietario de tablas
+== Catálogos institucionales
+   ok       area_certificacion: las cinco áreas institucionales
+   ok       tipo_personal_academico: 1, 2 y 3 activos (3)
+   ok       organismo_accede_certificacion activos: ANFECA, CACECA, CACSLA
+   ok       institucion: 3 filas
+   ok       estudio_profesional: 129 filas
+   ok       entidad_federativa: 32 filas
+   ok       alcaldia_municipio: 3 filas
+   ok       colonia: 3 filas
+   ok       convocatoria: 3 filas
+   ok       tipo_convocatoria: 3 filas
+   ok       articulo_subindice: 5 filas
+   ok       documento: 10 filas
+   ok       estado_documento: 5 filas
+   ok       c_estado_solicitud: 9 filas
+   ok       nivel_profesional: 4 filas
+   ok       tipo_comunicacion: 3 filas
+   ok       rol: 9 filas
+   ok       entidad_federativa: 32 entidades
+   ok       documentos, estados documentales y estados de solicitud reconocidos
+   info     fecha institucional 2026-11-29 (America/Mexico_City)
+   info     convocatoria 1 «PTC-PMT-PV»: vigente (2026-11-29 a 2027-02-26)
+   info     convocatoria 2 «PTC-PMT-REF»: vigente (2026-11-29 a 2027-02-26)
+   info     convocatoria 3 «PAES-PV»: vigente (2026-11-29 a 2027-02-26)
+== Privilegios efectivos del rol operativo
+   ok       privilegios mínimos completos
+   ok       sin escritura general en catálogos/histórico ni CREATE en public (mínimo privilegio)
+RESULTADO: instalación verificada.
+
+==> 19 y 21. Cachés de configuración y vistas (sesiones en storage/framework/sessions)
+   ok       config:cache y view:cache
+
+==> 18. PHP-FPM: pool exclusivo anfeca
+[30-Nov-2026 02:13:15] NOTICE: configuration file /etc/php/8.5/fpm/php-fpm.conf test is successful
+   ok       pool /etc/php/8.5/fpm/pool.d/anfeca.conf activo (/run/php/anfeca.sock)
+
+==> 17. Apache: VirtualHost propio en 127.0.0.1:8203 (no público hasta --publicar)
+AH00558: apache2: Could not reliably determine the server's fully qualified domain name, using 127.0.0.1. Set the 'ServerName' directive globally to suppress this message
+Syntax OK
+AH00558: apache2: Could not reliably determine the server's fully qualified domain name, using 127.0.0.1. Set the 'ServerName' directive globally to suppress this message
+
+==> 20, 24-25. Validación por HTTP (local)
+   ok       /login → 200
+   ok       /registro/certificacion sin sesión → 302
+   ok       /.env → 403
+   ok       /.git/config → 403
+   ok       /vendor/autoload.php → 403
+   ok       /storage/logs/laravel.log → 403
+   ok       /composer.json → 403
+   ok       /artisan → 403
+   ok       /database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql → 403
+   ok       /index.php.bak → 403
+   ok       PHP-FPM acepta un envío de 20 MB (post_max_size/upload_max_filesize efectivos ≥ 20 MB)
+   ok       Apache rechaza 30 MB (LimitRequestBody)
+   ok       php-fpm -tt: límites del pool anfeca cargados
+   ok       recursos Vite, Vue y PDF.js por HTTP: 6 (200, MIME, SHA-256)
+   ok       /restablecer conserva Referrer-Policy no-referrer de la aplicación
+
+==> 26. Respaldo inicial (aplicación, .env y configuración; sin datos de la base)
+   ok       /root/anfeca_respaldos/respaldo_inicial_anfeca_20261130_021320.tar.gz (0600) · 24bafd5d5f812fe32e2f6d71af247e35b9357ebafcadcbc8906176fcee833f3c
+
+INSTALACIÓN VALIDADA en http://127.0.0.1:8203 (solo local). Registro: /root/anfeca_respaldos/instalacion_anfeca.manifiesto
+Pendiente antes de publicar: pruebas funcionales con cuenta ficticia, HTTPS/TLS y SMTP cifrado (SEGURIDAD_PENDIENTE_HTTPS_SMTP.md).
+Publicar:  sudo bash instalar_anfeca.sh --publicar /root/anfeca_lab.conf      ·      Retirar:  sudo bash /root/paquete/ANFECA_SISTEMA_FINAL/instalacion_nueva/desinstalar_anfeca.sh /root/anfeca_lab.conf
+/etc/apache2/sites-enabled/otro-sitio.conf: OK
+/etc/php/8.5/fpm/pool.d/www.conf: OK
+VirtualHost y pool ajenos intactos

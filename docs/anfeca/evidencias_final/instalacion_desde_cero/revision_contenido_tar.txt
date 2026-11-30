@@ -1,0 +1,12 @@
+TAR: 0e165683aa86ebc49a9ea7e3ca9abbf59718bfe86e9c4e6fa4368411c78ec02d
+commit: e35c5f3b77c60fe7b65d76b696895d78ed7f622e
+huellas internas: OK (245 archivos)
+archivos comprimidos internos (además de anfeca_aplicacion.tar.gz): 0
+prohibidos (.env, .git, node_modules, *.log, *.sqlite, *.key, *.pem, *.bak, __pycache__, copias): 0
+pruebas/seeders/sembrado en la aplicación: 0
+scripts en la aplicación: anfeca_8088/ModeloFisico.php anfeca_8088/ModeloOficial.php 
+secretos (APP_KEY, llaves privadas, contraseñas de laboratorio): 0
+datos privados (storage/app/private, sesiones): 0
+Convocatorias.php con fecha real del servidor: 1
+TextoCompromiso FECHA_LIMITE: FECHA_LIMITE = '26/02/2027'
+instalacion_nueva: desinstalar_anfeca.sh env.produccion.ejemplo instalacion_anfeca.conf.ejemplo instalar_anfeca.sh plantillas sql verificar_catalogo_y_rol.php verificar_instalacion.php verificar_recursos.py 
