@@ -1,0 +1,5 @@
+login 200
+recursos: 6 verificados
+Tablas 38/38 · atributos 190/190 · FK 38/38 · índices 98 (60 explícitos + 38 de PK) · secuencias 38
+Sin diferencias: el esquema físico coincide exactamente con la referencia.
+Catálogo de personal y privilegios de títulos verificados.

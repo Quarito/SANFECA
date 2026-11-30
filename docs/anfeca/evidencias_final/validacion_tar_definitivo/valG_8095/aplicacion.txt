@@ -1,0 +1,11 @@
+manifest previo 7c2c20ec9e028363
+RESULTADO: compatible. Continúe con verificar_catalogo_y_rol.php y la simulación.
+Simulación correcta: 20 archivos por sustituir. Sin escrituras.
+Actualización de archivos verificada. Respaldo: /tmp/claude-0/root_ANFECA_G/ANFECA_PRUEBAS-20261130T012059516323Z.tar.gz
+SHA-256 del respaldo para reversión: 0a0d7809badaf83d771048f631c83cff84361f482d0dacc54d2f05c800634106
+app/Services/Anfeca/Convocatorias.php: OK
+app/Notifications/EnlaceRecuperacion.php: OK
+app/Providers/AppServiceProvider.php: FAILED
+config/mail.php: OK
+recursos: 12
+Sin diferencias: el esquema físico coincide exactamente con la referencia.

@@ -1,0 +1,4 @@
+Reversión de archivos verificada. El respaldo se conserva.
+locales intactos
+manifest 7c2c20ec9e028363
+1

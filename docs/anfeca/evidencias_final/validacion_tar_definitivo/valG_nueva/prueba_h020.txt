@@ -1,0 +1,12 @@
+APROBADA [H020.1] Primera vez completa y enviada (EN)
+APROBADA [H020.2] Tras cerrar sesión e ingresar, Certificación conserva el diseño original con la selección de PostgreSQL
+APROBADA [H020.3] Controles bloqueados (fieldset deshabilitado), sin botón de envío; Siguiente solo navega; sin ficha resumen
+APROBADA [H020.4] Las seis etapas se consultan (HTTP 200) — {'/mis-datos': 200, '/registro/certificacion': 200, '/registro/formacion-academica': 200, '/registro/documentos-probatorios': 200, '/registro/compromiso': 200, '/registro/completado': 200}
+APROBADA [H020.5] Finalización conserva el folio y el acuse
+APROBADA [H020.6] Formación académica conserva estudios, institución y queda bloqueada
+APROBADA [H020.7] Petición directa: cambiar certificación o consultar otro certificado se rechaza (409) — {'certificacion': 409, 'consulta_certificado': 409, 'formacion': 302, 'documentos': 302, 'compromiso': 302, 'envio': 302}
+APROBADA [H020.8] Ningún intento modifica la solicitud, eventos, documentos ni estudios; sin folios nuevos — {'certificacion': 409, 'consulta_certificado': 409, 'formacion': 302, 'documentos': 302, 'compromiso': 302, 'envio': 302}
+APROBADA [H020.9] Refrendo enviado: diseño original bloqueado con el certificado histórico vinculado (consultable en lectura) — enviado=True consulta=200
+APROBADA [H020.10] Borrador: al volver a ingresar se recuperan certificación, personal y área, y se puede continuar
+APROBADA [H020.11] Borrador: continuar no crea otra solicitud
+Resultado: 11/11 verificaciones aprobadas.

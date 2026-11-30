@@ -1,0 +1,2 @@
+Actualización ANFECA revertida. Huellas anteriores restauradas. /login → 200.
+locales 8090 intactos

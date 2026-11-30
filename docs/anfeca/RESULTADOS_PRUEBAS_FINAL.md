@@ -80,3 +80,14 @@ Con **ese archivo exacto** se volvió a ejecutar:
 Evidencias: `evidencias_final/validacion_tar_final/`.
 
 **Nota.** El generador de CURP ficticias de las pruebas se ajustó para no repetir prefijos de RFC (colisión aleatoria en la base de laboratorio); no es un cambio del producto.
+
+## Validación del TAR definitivo con AUD-003 y AUD-010 (SHA-256 92709ea601b8e20f0ef08c59da661f0f71a0da8d2ff0bc5fe717ae1bcfb29c1c)
+
+| Modalidad | Resultado |
+|---|---|
+| Instalación nueva (PHP 8.5) | Verificadores: `/login` 200, recursos Vite, esquema 38/38 sin diferencias, catálogo y privilegios. AUD-003/010 9/9; H-023 a H-027 27/27; H-020 11/11; H-013 a H-019 54/54; navegador 44/44; recuperación 10/10 (**155/155**) |
+| Actualización de 8095 | Compatible; 20 sustituciones (incluye `VerificarEsquemaOficial.php` y el esquema de referencia); `anfeca:verificar-esquema` sin diferencias dentro de 8095; AUD 9/9, 27/27, 11/11 y 44/44; reversión limpia; SMTP local y excepción de convocatoria intactos |
+| Actualización de 8090 (PHP 8.4) | Esquema sin diferencias; AUD 9/9, 27/27 y 11/11; reversión limpia; archivos locales intactos |
+| Variante AUD-010 | Con `certificado.cert_id_evaluacion` NULL, el verificador no reporta diferencias; un cambio de tipo en esa columna sí se reporta |
+
+Evidencias: `evidencias_final/validacion_tar_definitivo/`.
