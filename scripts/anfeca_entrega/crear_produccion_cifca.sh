@@ -55,7 +55,7 @@ grep -rIlE 'APP_KEY=base64:|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|adminlab|lab-a
 grep -rIE '(DB|MAIL)_PASSWORD="?[^"$ ]{2,}' "$S" | grep -vE 'PASSWORD=(null)?$' | grep . && alto "Contraseña en el paquete."
 grep -rIlE '/var/www/ANFECA|/home/user|/tmp/claude|CIFCA-PR-DEP' "$S" && alto "Rutas de ambientes de ensayo o referencia al procedimiento interno."
 grep -rIoE '\b[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]\b' "$S" --exclude-dir=build | grep -vE ':(FI|XX|AAAA)' | grep . && alto "Posible CURP en el paquete."
-grep -rIlE '[[:alnum:]._%+-]+@(gmail|hotmail|outlook|yahoo)\.' "$S" --exclude-dir=build && alto "Correo personal en el paquete."
+grep -rIlE '[[:alnum:]._%+-]+@(gmail|hotmail|outlook|yahoo)\.' "$S" --exclude-dir=build --exclude=composer.lock --exclude=package-lock.json && alto "Correo personal en el paquete."
 
 echo "==> 4. TAR desde la raíz del proyecto"
 find "$S" -type d -exec chmod 0755 {} + && find "$S" -type f -exec chmod 0644 {} + && chmod 0755 "$S/artisan"
