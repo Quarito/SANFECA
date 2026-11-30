@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Pdm\Usuario;
 use App\Models\User;
 
 return [
@@ -42,6 +43,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        'pdm' => [
+            'driver' => 'session',
+            'provider' => 'usuarios_pdm',
+        ],
     ],
 
     /*
@@ -65,6 +71,11 @@ return [
         'users' => env('ANFECA_PDM36', false)
             ? ['driver' => 'pdm36', 'model' => \App\Auth\UsuarioPdm36::class]   // modelo aprobado de 36 tablas
             : ['driver' => 'eloquent', 'model' => env('AUTH_MODEL', User::class)],
+
+        'usuarios_pdm' => [
+            'driver' => 'anfeca-pdm',
+            'model' => Usuario::class,
+        ],
 
         // 'users' => [
         //     'driver' => 'database',
