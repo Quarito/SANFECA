@@ -40,7 +40,16 @@ foreach (['storage/framework/sessions', 'storage/framework/views', 'storage/fram
 }
 $manifest = (string) @file_get_contents("$raiz/public/build/manifest.json");
 $l($manifest !== '' && !str_contains($manifest, '../') && str_contains($manifest, 'pdf.worker') ? 'ok' : 'BLOQUEA', 'manifest.json portable con PDF.js');
-foreach (['.env', 'composer.lock', 'storage', 'vendor', 'database'] as $f) {
+// public/storage: el despliegue institucional (CIFCA) lo crea como enlace al disco PÚBLICO (storage/app/public). Se
+// admite solo así y sin expedientes: los documentos de participantes viven en el disco privado (storage/app/private).
+if (file_exists("$raiz/public/storage")) {
+    $destino = realpath("$raiz/public/storage") ?: '';
+    $publico = realpath("$raiz/storage/app/public") ?: '-';
+    $sinExpedientes = !is_dir("$publico/anfeca") && !glob("$publico/*.pdf");
+    $l(is_link("$raiz/public/storage") && $destino === $publico && $sinExpedientes ? 'ok' : 'BLOQUEA',
+        'public/storage es solo el enlace al disco público, sin expedientes (los documentos están en storage/app/private)');
+}
+foreach (['.env', 'composer.lock', 'vendor', 'database'] as $f) {
     $l(!file_exists("$raiz/public/$f") ? 'ok' : 'BLOQUEA', "public/$f no existe (DocumentRoot = public)");
 }
 

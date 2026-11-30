@@ -60,6 +60,12 @@ class AcuseRecepcionController extends Controller
                 ->format('d/m/Y H:i:s')
             : 'No registrada';
 
+        // Temporales de dompdf dentro del almacenamiento de la aplicación: con open_basedir (despliegue institucional) no
+        // puede usarse /tmp, y la caché de configuración generada por CLI fijaría sys_get_temp_dir() del CLI.
+        $temporales = storage_path('framework/cache/dompdf');
+        is_dir($temporales) || @mkdir($temporales, 0770, true);
+        config(['dompdf.options.temp_dir' => $temporales]);
+
         $pdf = Pdf::loadView('registro.acuse-recepcion', [
             'solicitud' => $solicitud,
             'datos' => $datos,
