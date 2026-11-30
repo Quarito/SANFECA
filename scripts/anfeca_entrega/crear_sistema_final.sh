@@ -42,6 +42,7 @@ mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
 echo "==> 2. vendor/ de producción y autoload optimizado"
 [ -f "$VENDOR_PROD/autoload.php" ] || alto "VENDOR_PROD sin autoload.php."
 cp -a "$VENDOR_PROD" "$T/fuente/vendor"
+find "$T/fuente/vendor" -mindepth 3 -type d \( -name test -o -name tests -o -name test_files -o -name fixtures \) -prune -exec rm -rf {} +   # pruebas y fixtures de dependencias
 (cd "$T/fuente" && "$PHP" "$COMPOSER" dump-autoload --no-dev --optimize --no-interaction -q && "$PHP" "$COMPOSER" check-platform-reqs --lock --no-dev -q) \
     || alto "Falló el autoload o la verificación de plataforma."
 PHP_MINIMO=$(grep -o "PHP_VERSION_ID >= [0-9]*" "$T/fuente/vendor/composer/platform_check.php" | head -1 | grep -o '[0-9]*$')
@@ -112,7 +113,7 @@ for x in "$T/revision" "$P"; do
     find "$x" \( -name '*.tar*' -o -name '*.tgz' -o -name '*.zip' \) ! -path "$P/aplicacion/anfeca_aplicacion.tar.gz" -printf '   archivo interno %P\n'
 done
 find "$T/revision" \( -name '.env' -o -name '.env.*' ! -name '.env.example' -o -name '.git' -o -name node_modules -o -name '*.log' -o -name '*.sqlite' \
-    -o -name '*.key' -o -name '*.pem' -o -name '*.p12' -o -name '*.bak*' -o -path '*/storage/app/private/*' -type f -o -path '*/storage/framework/sessions/*' -type f \) | grep . && alto "El TAR interno contiene archivos no permitidos."
+    -o -name '*.key' -o -name '*.pem' -o -name '*.p12' -o -name '*.bak*' -o -path '*/storage/app/private/*' -type f ! -name .gitignore -o -path '*/storage/framework/sessions/*' -type f ! -name .gitignore \) | grep . && alto "El TAR interno contiene archivos no permitidos."
 grep -rIlE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD="?[^"$ ]{4,}|APP_KEY=base64:|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|adminlab|lab-app-solo' "$T/revision" --exclude-dir=vendor && alto "Posible secreto en el TAR interno."
 grep -rIl 'lab-app-solo\|adminlab' "$T/revision/vendor" && alto "Posible secreto en vendor."
 [ -z "$(ls "$T/revision/tests" "$T/revision/database/seeders" 2> /dev/null)" ] || alto "El TAR interno contiene pruebas o seeders."
