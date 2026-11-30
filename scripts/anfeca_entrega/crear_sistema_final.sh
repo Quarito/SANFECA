@@ -34,7 +34,9 @@ echo "Rama $RAMA · commit $COMMIT"
 
 echo "==> 1. Árbol de la aplicación (sin .env, sin respaldos de interfaz ni archivos temporales)"
 mkdir "$T/fuente" && git -C "$REPO" archive "$COMMIT" | tar -x -C "$T/fuente"
-(cd "$T/fuente" && rm -rf docs respaldos_interfaz entregas .github CLAUDE.md AGENTS.md && find . \( -name '*.bak*' -o -name '*.respaldo*' -o -name '*.antes_*' -o -name '* - copia*' -o -name '*(1)*' \) -prune -exec rm -rf {} +)
+(cd "$T/fuente" && rm -rf docs respaldos_interfaz entregas .github CLAUDE.md AGENTS.md tests phpunit.xml database/seeders database/modelo_actual_8088 \
+    && mkdir -p ../conservar && cp scripts/anfeca_8088/ModeloOficial.php scripts/anfeca_8088/ModeloFisico.php ../conservar/ && rm -rf scripts \
+    && mkdir -p scripts/anfeca_8088 && mv ../conservar/*.php scripts/anfeca_8088/ && find . \( -name '*.bak*' -o -name '*.respaldo*' -o -name '*.antes_*' -o -name '* - copia*' -o -name '*(1)*' \) -prune -exec rm -rf {} +)
 [ ! -e "$T/fuente/.env" ] || alto "El árbol contiene .env."
 
 echo "==> 2. vendor/ de producción y autoload optimizado"
@@ -78,6 +80,10 @@ cp "$D/preparar_anfeca_pruebas.py" "$D/actualizar_anfeca_pruebas.py" "$D/verific
 (cd "$T/estacion8095" && python3 -B preparar_anfeca_pruebas.py . institucional "sha256:$MANIFEST_8095" "$T/transferencia8095") > "$P/actualizacion/8095/huellas_transferencia.txt"
 cp -a "$T/transferencia8095" "$P/actualizacion/8095/transferencia"
 cp "$D/verificar_compatibilidad_8095.php" "$D/verificar_recursos.py" "$P/actualizacion/8095/"
+{ echo "# Huellas ESPERADAS después de aplicar en 8095 (sha256sum -c desde /var/www/ANFECA_PRUEBAS)."
+  echo "# AppServiceProvider.php cambia a propósito (SMTP anfeca-smtp + scoped Convocatorias); los otros dos SMTP se conservan."
+  for f in app/Notifications/EnlaceRecuperacion.php app/Providers/AppServiceProvider.php config/mail.php; do
+      echo "$(git -C "$REPO" show "$COMMIT:$f" | sha256sum | cut -d' ' -f1)  $f"; done; } > "$P/actualizacion/8095/HUELLAS_LOCALES_POSTERIORES.txt"
 cp -a "$T/estacion8095" "$P/actualizacion/8095/estacion"
 { printf 'ruta\tsha256_en_8095\tsha256_nuevo\n'; cat "$K/archivos.tsv"; } > "$P/actualizacion/8095/MANIFIESTO-ARCHIVOS.tsv"
 
@@ -93,11 +99,25 @@ cp "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" "$REPO/datab
 M="$REPO/docs/anfeca/manual_final"
 cp "$M/MANUAL_USUARIO_ANFECA_FINAL.docx" "$M/MANUAL_USUARIO_ANFECA_FINAL.pdf" "$M/ANFECA_MATRIZ_PANTALLA_CAPTURA_SECCION.xlsx" "$P/docs/"
 for doc in LEEME_SISTEMA_FINAL.md MANUAL_TECNICO_ANFECA.md MATRIZ_OBSERVACIONES_ANFECA.md RESULTADOS_PRUEBAS_FINAL.md DICTAMEN_LIBERACION_ANFECA.md \
-           SEGURIDAD_PENDIENTE_HTTPS_SMTP.md ESTADO_H023_H027.md ACTUALIZAR_ANFECA_PRUEBAS.md AUD_003_010_ANALISIS.md; do
+           SEGURIDAD_PENDIENTE_HTTPS_SMTP.md ESTADO_H023_H027.md ACTUALIZAR_ANFECA_PRUEBAS.md AUD_003_010_ANALISIS.md \
+           MANUAL_INSTALACION_DESDE_CERO.md REQUISITOS_INFRAESTRUCTURA.md POSTGRESQL_PRIVILEGIOS.md RESPALDO_RECUPERACION.md \
+           MATRIZ_PANTALLA_TABLA_CAMPO.md ARCHIVOS_MODIFICADOS.md; do
     [ -f "$REPO/docs/anfeca/$doc" ] && cp "$REPO/docs/anfeca/$doc" "$P/docs/"
 done
 cp "$P/docs/LEEME_SISTEMA_FINAL.md" "$P/LEEME.md" 2> /dev/null || true
 [ -d "$REPO/docs/anfeca/evidencias_final" ] && cp -a "$REPO/docs/anfeca/evidencias_final" "$P/docs/evidencias"
+echo "==> 7b. Revisión recursiva: secretos, datos y nombres no permitidos (incluido el TAR interno de la aplicación)"
+mkdir "$T/revision" && tar -xzf "$P/aplicacion/anfeca_aplicacion.tar.gz" -C "$T/revision"
+for x in "$T/revision" "$P"; do
+    find "$x" \( -name '*.tar*' -o -name '*.tgz' -o -name '*.zip' \) ! -path "$P/aplicacion/anfeca_aplicacion.tar.gz" -printf '   archivo interno %P\n'
+done
+find "$T/revision" \( -name '.env' -o -name '.env.*' ! -name '.env.example' -o -name '.git' -o -name node_modules -o -name '*.log' -o -name '*.sqlite' \
+    -o -name '*.key' -o -name '*.pem' -o -name '*.p12' -o -name '*.bak*' -o -path '*/storage/app/private/*' -type f -o -path '*/storage/framework/sessions/*' -type f \) | grep . && alto "El TAR interno contiene archivos no permitidos."
+grep -rIlE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD="?[^"$ ]{4,}|APP_KEY=base64:|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|adminlab|lab-app-solo' "$T/revision" --exclude-dir=vendor && alto "Posible secreto en el TAR interno."
+grep -rIl 'lab-app-solo\|adminlab' "$T/revision/vendor" && alto "Posible secreto en vendor."
+[ -z "$(ls "$T/revision/tests" "$T/revision/database/seeders" 2> /dev/null)" ] || alto "El TAR interno contiene pruebas o seeders."
+(cd "$T/revision" && find . -type f | sed 's|^\./||' | awk -F/ '{print ($1=="vendor"?"vendor/ (dependencias de producción)":$1"/"$2)}' | sort | uniq -c) > "$T/inventario_app.txt"
+rm -rf "$T/revision"
 grep -rIlE 'DB_PASSWORD="?[^"$ ]{4,}|MAIL_PASSWORD=[^$ ]{4,}|APP_KEY=base64:|BEGIN (RSA|OPENSSH) PRIVATE' "$P" && alto "Se detectó un posible secreto en el paquete."
 find "$P" \( -name '.env' -o -name '* - copia*' -o -name '*(1)*' -o -name '__pycache__' -o -name '*.pyc' \) | grep -q . && alto "Nombres de archivo no permitidos en el paquete."
 
@@ -119,6 +139,8 @@ base_8090=$BASE_8090
 ejecuta_sql=no migraciones=no seeders=no brokers=no anuies_externo=no docker=no composer_en_servidor=no npm_en_servidor=no
 sin_datos_personales=si sin_credenciales=si sin_env=si
 EOF
+{ echo "# ANFECA_SISTEMA_FINAL · inventario de archivos (commit $COMMIT)"; echo; echo "## Paquete (bytes  ruta)"
+  (cd "$P" && find . -type f -printf '%s  %P\n' | LC_ALL=C sort -k2); echo; echo "## aplicacion/anfeca_aplicacion.tar.gz (archivos por directorio)"; cat "$T/inventario_app.txt"; } > "$P/docs/INVENTARIO_ARCHIVOS.txt"
 (cd "$P" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS)
 tar -C "$T" --owner=0 --group=0 --numeric-owner --sort=name -czf "$DESTINO/$N.tar.gz" "$N"
 (cd "$DESTINO" && sha256sum "$N.tar.gz" > SHA256SUMS_ANFECA_FINAL.txt)

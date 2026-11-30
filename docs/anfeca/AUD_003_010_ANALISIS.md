@@ -2,25 +2,22 @@
 
 Fuente: validación institucional en 8095 y `anfeca_modelo_38_tablas_vigente.sql`. No se modificó la estructura, el histórico ni los servidores.
 
-## AUD-003 · Fecha límite de entrega de documentación
+## AUD-003 · Fecha límite de entrega de documentación — RESUELTO por decisión institucional (texto fijo)
 
-**Situación del modelo.** `convocatoria` solo tiene `conv_fecha_inicio_registro`, `conv_fecha_fin_registro`, `conv_fecha_resultado` y `conv_fecha_entrega_certificados`. No hay un campo para la fecha límite de entrega de documentación.
+**Decisión.** El compromiso muestra un texto fijo con la fecha en negritas:
 
-**Comportamiento entregado.** El compromiso muestra la fecha límite desde la configuración del ambiente, `ANFECA_COMPROMISO_FECHA_LIMITE`, con valor predeterminado `2027-02-26`. Se presenta como 26/02/2027, según el texto aprobado en H-026.
-- **No** usa `conv_fecha_entrega_certificados`.
-- **No** iguala la fecha límite con `conv_fecha_fin_registro`.
+> Para completar su solicitud, deberá entregar las fotografías y el comprobante de pago conforme a lo estipulado en la convocatoria.
+> La fecha límite de entrega de esta documentación será el **26/02/2027**.
+
+**Implementación.** `App\Services\Anfeca\TextoCompromiso::FECHA_LIMITE = '26/02/2027'` (constante de código).
+- **No** hay columna nueva en `convocatoria`, ni variable de `.env` para la fecha.
+- **No** usa `conv_fecha_entrega_certificados`, `conv_fecha_fin_registro` ni otras fechas de la convocatoria.
 - **No** escribe en `convocatoria`.
+- El acuse de recepción usa el mismo texto.
 
-La prueba AUD003.1 cambia ambas fechas de la convocatoria y comprueba que la fecha del compromiso no cambia.
+La prueba AUD003.1 cambia las fechas de la convocatoria y comprueba que la fecha del compromiso no cambia. `ANFECA_COMPROMISO_VIGENTE_DESDE` (opcional) solo conserva el texto anterior para aceptaciones previas a esa fecha; no cambia la fecha límite.
 
-| Elemento | Detalle |
-|---|---|
-| Tabla | `public.convocatoria` |
-| Campo | (inexistente) fecha límite de entrega de documentación |
-| Restricción | No hay columna para ese dato; no deben reutilizarse `conv_fecha_entrega_certificados` ni `conv_fecha_fin_registro` |
-| Motivo | La fecha límite es distinta por convocatoria y debe administrarse en PostgreSQL |
-| Modificación mínima propuesta | `ALTER TABLE public.convocatoria ADD COLUMN conv_fecha_limite_documentacion date NULL;` y, ya autorizada, leerla en `TextoCompromiso` (si es NULL, conservar el valor configurado) |
-| Impacto | Una columna nullable, sin llaves ni datos existentes afectados. El cambio de código es pequeño (una consulta). Hasta autorizarla, la fecha es una por ambiente y no por convocatoria |
+**Consecuencia.** Cambiar la fecha en el futuro requiere modificar la constante y publicar una nueva versión (decisión institucional aceptada).
 
 ## AUD-010 · Persistencia del refrendo solicitado
 
@@ -35,15 +32,15 @@ La prueba AUD003.1 cambia ambas fechas de la convocatoria y comprueba que la fec
 |---|---|
 | Tabla | `public.refrendo_certificado` |
 | Campos | `rece_id_certificado` NOT NULL (FK a `certificado`); `rece_numero_refrendo`, `rece_anio_refrendo` y `rece_art13` NOT NULL; `rece_id_evaluacion` NULL |
-| Restricción 1 | `rece_id_certificado` exige un renglón en `certificado`, pero los certificados históricos están en `historico_certificado` y no en `certificado`. Registrarlos (con `cert_id_evaluacion` NULL, ya permitido en 8095) es una **decisión de datos institucional**: definir el folio (`cert_folio` = `hice_folio_certificado`), el año (`cert_anio`), el estado (`cert_estado`) y quién lo carga. `certificado` no tiene índice único por folio, así que habría que evitar duplicados por proceso |
+| Restricción 1 | `rece_id_certificado` exige un renglón en `certificado`, pero los certificados históricos están en `historico_certificado` y no en `certificado`. Además, `certificado.cert_id_evaluacion` es **NOT NULL** (FK a `evaluacion`) en el modelo vigente: registrar un certificado histórico exigiría una evaluación que no existe, y **no se inventan evaluaciones**. Cargarlos sería en todo caso una **decisión de datos institucional**: definir el folio (`cert_folio` = `hice_folio_certificado`), el año (`cert_anio`), el estado (`cert_estado`) y quién lo carga. `certificado` no tiene índice único por folio, así que habría que evitar duplicados por proceso |
 | Restricción 2 | `refrendo_certificado` **no tiene relación con `solicitud`**. Antes de la evaluación, el único vínculo sería indirecto (certificado + año + número), que no es inequívoco si hubiera más de una solicitud para el mismo certificado; hoy la aplicación lo impide dentro del periodo vigente |
 | Restricción 3 | No hay campo de estado que distinga «solicitado» de «otorgado». Usar `rece_id_evaluacion` NULL como «solicitado» sería una convención implícita |
 | Modificación mínima propuesta | `ALTER TABLE public.refrendo_certificado ADD COLUMN rece_id_solicitud integer NULL REFERENCES public.solicitud(soli_id_solicitud) ON UPDATE RESTRICT ON DELETE RESTRICT;` más `CREATE UNIQUE INDEX ON public.refrendo_certificado (rece_id_solicitud) WHERE rece_id_solicitud IS NOT NULL;`. Con eso, el refrendo **solicitado** = renglón con `rece_id_solicitud` y `rece_id_evaluacion` NULL; el **otorgado** = el mismo renglón al asignarse `rece_id_evaluacion` (o el procedimiento que defina el dictamen) |
-| Prerrequisito de datos | Que la administración autorice y cargue en `certificado` los certificados históricos reales que se refrendan (`cert_id_evaluacion` NULL), con un criterio único de folio |
+| Prerrequisito de datos | Que la administración autorice y cargue en `certificado` los certificados históricos reales que se refrendan , lo que exige primero resolver `cert_id_evaluacion` NOT NULL (autorizar NULL para certificados históricos o el origen de su evaluación), con un criterio único de folio |
 | Impacto | Una columna nullable y un índice, sin afectar datos existentes. En la aplicación: insertar el refrendo solicitado al **enviar** la solicitud, en la misma transacción. Requiere `INSERT` en `refrendo_certificado` para el rol operativo (GRANT que ejecuta el administrador) |
 
-**Decisión pendiente de la administración.** Se necesita autorizar (1) la columna `rece_id_solicitud` y (2) el criterio de carga de certificados históricos en `certificado`. Hasta entonces, la entrega conserva el comportamiento validado: el refrendo solicitado queda identificado y vinculado a la solicitud por el folio histórico, sin escribir en tablas de certificación ni crear registros ficticios.
+**ESTADO: LIMITACIÓN PENDIENTE (no resuelta).** **Decisión pendiente de la administración.** Se necesita autorizar (1) la columna `rece_id_solicitud` y (2) el criterio de carga de certificados históricos en `certificado`. Hasta entonces, la entrega conserva el comportamiento validado: el refrendo solicitado queda identificado y vinculado a la solicitud por el folio histórico, sin escribir en tablas de certificación ni crear registros ficticios.
 
 ## Verificador del modelo físico
 
-El `pg_dump` de referencia es anterior al ajuste AUD-010 en 8095 (`certificado.cert_id_evaluacion` aparece como NOT NULL). `anfeca:verificar-esquema --referencia=fisica` acepta las dos nulabilidades **solo** para esa columna (`anfeca_8088.nulabilidad_autorizada`). Cualquier otra diferencia, incluido el tipo de esa misma columna o su FK, se sigue reportando. Conviene que la administración entregue un `pg_dump` actualizado para la referencia definitiva.
+La comparación de nulabilidad es **estricta** (`anfeca_8088.nulabilidad_autorizada = []`): `certificado.cert_id_evaluacion` se espera NOT NULL, igual que en `anfeca_modelo_38_tablas_vigente.sql`. Una base con esa columna NULL se reporta como diferencia y detiene la instalación desde cero.

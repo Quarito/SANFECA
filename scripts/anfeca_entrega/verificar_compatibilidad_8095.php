@@ -40,8 +40,12 @@ foreach (['app/Http/Middleware', 'app/Services/Anfeca', 'app/Services/Catalogos'
     'app/Console/Commands', 'database/sql/oficial'] as $dir) {
     $linea(is_dir("$raiz/$dir") ? 'ok' : 'BLOQUEA', "directorio existente $dir (el parche no crea directorios)");
 }
-foreach (['app/Notifications/EnlaceRecuperacion.php', 'app/Providers/AppServiceProvider.php', 'config/mail.php'] as $f) {
-    $linea(is_file("$raiz/$f") ? 'info' : 'AVISO', "$f: se CONSERVA sin cambios (SHA-256 ".(is_file("$raiz/$f") ? substr(hash_file('sha256', "$raiz/$f"), 0, 16).'…' : 'ausente').')');
+// SMTP local de 8095: EnlaceRecuperacion.php y config/mail.php se CONSERVAN; AppServiceProvider.php se ACTUALIZA a propósito
+// (mismo SMTP anfeca-smtp + registro scoped de Convocatorias). Tras aplicar, compárese con HUELLAS_LOCALES_POSTERIORES.txt.
+$destino = ['app/Notifications/EnlaceRecuperacion.php' => 'se CONSERVA sin cambios', 'config/mail.php' => 'se CONSERVA sin cambios',
+    'app/Providers/AppServiceProvider.php' => 'se ACTUALIZA (SMTP 8095 integrado + scoped Convocatorias); su huella cambia: es lo esperado'];
+foreach ($destino as $f => $accion) {
+    $linea(is_file("$raiz/$f") ? 'info' : 'AVISO', "$f: $accion (SHA-256 actual ".(is_file("$raiz/$f") ? substr(hash_file('sha256', "$raiz/$f"), 0, 16).'…' : 'ausente').')');
 }
 $linea('info', 'manifest.json instalado SHA-256 '.(is_file("$raiz/public/build/manifest.json") ? hash_file('sha256', "$raiz/public/build/manifest.json") : '-'));
 

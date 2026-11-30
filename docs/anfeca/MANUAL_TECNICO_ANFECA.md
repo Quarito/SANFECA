@@ -18,7 +18,7 @@
 | H-023 | `Catalogo::organismos()` lee `organismo_accede_certificacion` (`orac_estado` BOOLEAN). Se guarda en `persona.pers_id_organismo_accede_certificacion`. No se relaciona con la convocatoria |
 | H-024 | `SeleccionCertificacion.vue`: los tres tipos de personal siempre visibles y los incompatibles inhabilitados. El servidor valida contra las reglas de convocatoria |
 | H-025 | `data-etiquetas-areas` muestra en Formación las descripciones de `area_certificacion` |
-| H-026 | `TextoCompromiso`: texto definitivo con fecha límite configurable (`ANFECA_COMPROMISO_FECHA_LIMITE`, 2027-02-26) y `ANFECA_COMPROMISO_VIGENTE_DESDE` para conservar el texto anterior en aceptaciones previas |
+| H-026 | `TextoCompromiso`: texto definitivo con fecha límite fija **26/02/2027** (AUD-003: constante `FECHA_LIMITE`, sin `.env` ni columna) y `ANFECA_COMPROMISO_VIGENTE_DESDE` para conservar el texto anterior en aceptaciones previas |
 | H-027 | `App\Services\Anfeca\PdfValido`: extensión, MIME por contenido, `%PDF-`, `%%EOF`, archivo no vacío y máximo 5 MB. `resources/js/utilidades/archivoPdf.js` valida antes en el navegador. Los JPG/PNG históricos siguen consultables |
 
 ## Limitación conocida: organismo por persona

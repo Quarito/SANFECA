@@ -1,0 +1,48 @@
+# =====================================================================================================================
+# ANFECA · parámetros de instalar_anfeca.sh (instalación desde cero). Valores por omisión para AlmaLinux 9 + Apache
+# (httpd) + PHP-FPM + PostgreSQL 18. Copie a /root/anfeca_instalacion.conf (modo 0600) y ajuste. Rutas, puertos y
+# dominio se cambian AQUÍ, sin modificar código. Este archivo NO lleva contraseñas: se leen de archivos 0600.
+# =====================================================================================================================
+NOMBRE_INSTANCIA=anfeca                      # nombre del VirtualHost (/etc/httpd/conf.d/anfeca.conf) y del pool FPM
+APP_DIR=/var/www/anfeca                      # directorio NUEVO (debe no existir o estar vacío)
+USUARIO_WEB=apache                           # cuenta que ejecuta PHP-FPM (nunca root ni postgres)
+GRUPO_WEB=apache
+PHP_BIN=/usr/bin/php                         # PHP CLI 8.4.1+ (8.4 u 8.5), el mismo de PHP-FPM
+PHP_FPM_BIN=/usr/sbin/php-fpm
+FPM_POOL_DIR=/etc/php-fpm.d
+FPM_SOCKET=/run/php-fpm/anfeca.sock
+FPM_SOCKET_PROPIETARIO=apache
+APACHE_CONF_DIR=/etc/httpd/conf.d
+APACHE_LOGS=/var/log/httpd
+SERVIDOR_NOMBRE=anfeca.example               # dominio (ServerName)
+PUERTO=8443                                  # puerto propio de ANFECA (no debe estar en uso)
+LISTEN_VALIDACION=127.0.0.1                  # escucha solo local hasta --publicar
+LISTEN_PUBLICO=0.0.0.0                       # dirección pública tras validar (o IP concreta del servidor)
+APP_URL=https://anfeca.example:8443          # URL pública final (https:// activa cookies seguras)
+# HTTPS (condición para liberación pública). Requiere mod_ssl. Vacíos = sin TLS (solo validación de laboratorio).
+TLS_CERTIFICADO=/etc/pki/tls/certs/anfeca.crt
+TLS_LLAVE=/etc/pki/tls/private/anfeca.key
+
+# PostgreSQL: base institucional ya restaurada y validada por el administrador. Rol operativo (no postgres).
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=certificacion_anfeca
+DB_USERNAME=anfeca_app
+DB_PASSWORD_ARCHIVO=/root/anfeca_bd.clave    # una línea con la contraseña del rol; modo 0600
+
+# Correo (opcional en la instalación; MAIL_MAILER=log hasta acreditar SMTP con TLS).
+MAIL_MAILER=log
+MAIL_HOST=
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD_ARCHIVO=                       # /root/anfeca_smtp.clave (0600) cuando se use anfeca-smtp
+MAIL_FROM_ADDRESS=no-responder@anfeca.example
+SESSION_LIFETIME=120
+
+RESPALDOS=/root/anfeca_respaldos             # registro de instalación y respaldo inicial (0700)
+SELINUX_PERMITIR_BD=0                        # 1 = el instalador activa httpd_can_network_connect_db si hace falta
+
+CMD_PROBAR_APACHE="apachectl configtest"
+CMD_RECARGAR_APACHE="systemctl reload httpd"
+CMD_PROBAR_FPM="php-fpm -t"
+CMD_RECARGAR_FPM="systemctl reload php-fpm"
