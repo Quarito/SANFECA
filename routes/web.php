@@ -225,9 +225,10 @@ Route::get('/sesion-finalizada', [\App\Http\Controllers\SesionController::class,
 Route::get('/catalogos/codigo-postal/{codigoPostal}', \App\Http\Controllers\Catalogos\CodigoPostalController::class)
     ->where('codigoPostal', '[0-9]{5}')->middleware('throttle:60,1')->name('catalogos.codigo-postal');
 
-Route::get('/guia', function () {
-    return 'Guía paso a paso pendiente.';
-})->name('guia');
+// Manual definitivo del participante (PDF público, sin sesión): public/documentos/Manual_ANFECA_2027_Final_Version.pdf.
+// El botón «Guía paso a paso» de la pantalla de acceso lo abre en una pestaña nueva; el visor del navegador permite
+// consultar todas las páginas, usar el índice interno y descargarlo.
+Route::redirect('/guia', '/documentos/Manual_ANFECA_2027_Final_Version.pdf')->name('guia');
 
 /*
 |--------------------------------------------------------------------------

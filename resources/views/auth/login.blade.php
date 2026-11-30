@@ -115,7 +115,7 @@
 
                 <div class="botones">
                     <a class="boton"
-                       href="{{ route('guia') }}">
+                       href="{{ route('guia') }}" target="_blank" rel="noopener">
                         Guía paso a paso
                     </a>
 

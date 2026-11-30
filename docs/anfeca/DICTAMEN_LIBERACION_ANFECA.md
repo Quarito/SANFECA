@@ -15,10 +15,10 @@ El éxito en laboratorio **no** equivale a la liberación institucional.
 2. **HTTPS y SMTP sin acreditar.** Las pruebas se hicieron sin evidencia de HTTPS ni de SMTP cifrado. La recuperación de contraseña debe operar con `MAIL_MAILER=log` hasta acreditarlos. El envío real **no** se declara acreditado.
 3. **AUD-010: limitación pendiente.**
    - Lo que ya funciona: el refrendo solicitado se identifica (último refrendo + 1) y se vincula a la solicitud por el folio histórico.
-   - Por qué no se persiste: `refrendo_certificado.rece_id_certificado` es NOT NULL y exige un `certificado`, cuyo `cert_id_evaluacion` es NOT NULL; además, no hay relación con `solicitud`.
+   - Por qué no se persiste: `refrendo_certificado.rece_id_certificado` es NOT NULL y exige un renglón en `certificado` (los históricos no están cargados ahí; `cert_id_evaluacion` admite NULL por H-INST-002); además, no hay relación con `solicitud`.
    - Lo que la aplicación no hace: no crea certificados, evaluaciones ni dictámenes ficticios, ni modifica `historico_certificado`.
    - Para resolverlo se requiere autorizar `rece_id_solicitud` y el criterio de carga de certificados históricos (`AUD_003_010_ANALISIS.md`).
-4. **Documentos de formación.** Se guardan en `persona_estudio_profesional.pees_url_titulo` y `pees_url_cedula` (criterio aprobado OBS-007/012), no en `solicitud_documento.sodo_url`, como plantea la instrucción de esta entrega. **Se requiere confirmar** cuál de los dos criterios rige; no se cambió el comportamiento aprobado.
+4. **Documentos de formación (H-INST-001, confirmado).** Los cuatro documentos académicos se guardan en `persona_estudio_profesional.pees_url_titulo` y `pees_url_cedula`; no están en `documento` ni en `solicitud_documento`. El catálogo `documento` solo contiene los documentos del trámite, y el verificador ya no exige los académicos.
 5. **Organismo.** Se guarda por persona; los trámites posteriores pueden cambiarlo (manual técnico). No se modificó el modelo.
 6. **Excepción temporal de 8095.** La excepción de convocatoria de 8095 no viaja en el paquete; su retiro es manual (`LEEME.md`, apartado 2).
 7. **Observaciones sin registro.** OBS-034 a OBS-040, H-001 a H-012 y H-022 no tienen registro en el repositorio; deben cotejarse con la bitácora institucional.

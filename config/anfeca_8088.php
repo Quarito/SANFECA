@@ -21,9 +21,9 @@ return [
     'sql_oficial' => database_path('sql/oficial/anfeca_modelo_36_tablas_vigente.sql'),
     // H-023: modelo físico institucional VIGENTE de 38 tablas (pg_dump de 8095, solo estructura; incluye
     // organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion). Firma 38|190|38|38|38|98.
-    // Variantes de nulabilidad autorizadas frente al esquema de referencia: ninguna (modelo institucional estricto;
-    // certificado.cert_id_evaluacion NOT NULL según la estructura institucional vigente).
-    'nulabilidad_autorizada' => [],
+    // H-INST-002: certificado.cert_id_evaluacion admite NULL por autorización expresa (certificados históricos sin
+    // evaluación). El pg_dump de referencia la muestra NOT NULL; se aceptan ambas nulabilidades SOLO en esa columna.
+    'nulabilidad_autorizada' => ['certificado.cert_id_evaluacion'],
     'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql')),
 
     // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado
@@ -86,10 +86,8 @@ return [
 
     // DOCUMENTO.DOCU_DESCRIPCION (VARCHAR 150): campo de la aplicación => descripción
     'documentos' => [
-        'titulo_origen_archivo' => 'Título de licenciatura (origen)',
-        'cedula_origen_archivo' => 'Cédula de licenciatura (origen)',
-        'titulo_ultimo_grado_archivo' => 'Título del último grado',
-        'cedula_ultimo_grado_archivo' => 'Cédula del último grado',
+        // H-INST-001: los cuatro documentos académicos (títulos y cédulas de origen y del último grado) NO pertenecen a
+        // DOCUMENTO ni a SOLICITUD_DOCUMENTO: se guardan en PERSONA_ESTUDIO_PROFESIONAL.PEES_URL_TITULO / PEES_URL_CEDULA.
         'constancia_antiguedad_archivo' => 'Constancia de antigüedad',
         'comprobante_pago_archivo' => 'Comprobante de pago',
         'solicitud_articulo_14_archivo' => 'Carta solicitud de refrendo por Art. 14',

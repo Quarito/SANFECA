@@ -45,7 +45,7 @@ Este **mismo archivo** (verificado con `sha256sum -c` antes de cada instalación
   - `--ejecutar` retira solo su VirtualHost y su pool y mueve `APP_DIR` a respaldos, sin tocar los ajenos ni la base;
   - después se reinstala sin problemas.
 - Base inexistente: **se detiene** sin crear nada.
-- Base con una nulabilidad distinta (`certificado.cert_id_evaluacion` NULL en una copia de laboratorio): **se detiene** en `verificar-esquema`, sin VirtualHost ni pool.
+- Base con una nulabilidad distinta (`certificado.cert_id_evaluacion` NULL en una copia de laboratorio): **se detuvo** en `verificar-esquema`, sin VirtualHost ni pool. **Superado por H-INST-002** (entrega de producción ANFECA-2027-1.0.0): esa nulabilidad está autorizada y el verificador la acepta.
 
 ## Revisión del contenido del TAR (incluido el TAR interno de la aplicación)
 

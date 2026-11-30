@@ -32,6 +32,4 @@ Las columnas **Guarda** se refieren a la escritura del rol operativo (ver `POSTG
 - `certificado`, `refrendo_certificado`, `evaluacion`, `dictamen`, `historico_certificado`;
 - los catálogos `area_certificacion`, `tipo_personal_academico`, `organismo_accede_certificacion`, `institucion`, `entidad_federativa`, `alcaldia_municipio`, `colonia`, `convocatoria`, `tipo_convocatoria`, `articulo_subindice`, `documento`, `estado_documento`, `c_estado_solicitud`, `nivel_profesional`, `tipo_comunicacion` y `rol`.
 
-**Discrepancia que debe confirmarse.** La solicitud de entrega indica conservar los cuatro documentos de formación «utilizando `solicitud_documento` y `documento`… `sodo_url`».
-- La implementación aprobada (OBS-007/012) los guarda en `persona_estudio_profesional.pees_url_titulo` y `pees_url_cedula`, no en `solicitud_documento`.
-- No se cambió el comportamiento aprobado. Se requiere confirmar cuál de los dos criterios rige.
+**H-INST-001 (confirmado).** Los cuatro documentos académicos (título y cédula de origen y del último grado) se asocian a `persona_estudio_profesional` mediante `pees_url_titulo` y `pees_url_cedula`. No se insertan en el catálogo `documento` ni se duplican en `solicitud_documento`; los documentos propios del trámite usan `solicitud_documento` y `documento`.

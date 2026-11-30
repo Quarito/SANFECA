@@ -13,7 +13,7 @@
 
 - Firma: **38 tablas, 190 atributos, 38 PK, 38 FK, 38 secuencias, 98 índices** (`38|190|38|38|38|98`).
 - Referencia: `referencia/anfeca_modelo_38_tablas_vigente.sql` (SHA-256 en `.sha256`).
-- Comprobación: `php artisan anfeca:verificar-esquema --referencia=fisica` compara tablas, columnas, tipos, nulabilidad (estricta), PK, FK e índices. No escribe.
+- Comprobación: `php artisan anfeca:verificar-esquema --referencia=fisica` compara tablas, columnas, tipos, nulabilidad (solo `certificado.cert_id_evaluacion` admite NULL o NOT NULL, H-INST-002), PK, FK e índices. No escribe.
 
 ## Privilegios mínimos
 
