@@ -93,7 +93,7 @@ cp "$REPO/database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" "$REPO/datab
 M="$REPO/docs/anfeca/manual_final"
 cp "$M/MANUAL_USUARIO_ANFECA_FINAL.docx" "$M/MANUAL_USUARIO_ANFECA_FINAL.pdf" "$M/ANFECA_MATRIZ_PANTALLA_CAPTURA_SECCION.xlsx" "$P/docs/"
 for doc in LEEME_SISTEMA_FINAL.md MANUAL_TECNICO_ANFECA.md MATRIZ_OBSERVACIONES_ANFECA.md RESULTADOS_PRUEBAS_FINAL.md DICTAMEN_LIBERACION_ANFECA.md \
-           SEGURIDAD_PENDIENTE_HTTPS_SMTP.md ESTADO_H023_H027.md ACTUALIZAR_ANFECA_PRUEBAS.md; do
+           SEGURIDAD_PENDIENTE_HTTPS_SMTP.md ESTADO_H023_H027.md ACTUALIZAR_ANFECA_PRUEBAS.md AUD_003_010_ANALISIS.md; do
     [ -f "$REPO/docs/anfeca/$doc" ] && cp "$REPO/docs/anfeca/$doc" "$P/docs/"
 done
 cp "$P/docs/LEEME_SISTEMA_FINAL.md" "$P/LEEME.md" 2> /dev/null || true

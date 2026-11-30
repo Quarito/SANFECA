@@ -29,3 +29,5 @@ Estado según la evidencia disponible en el repositorio (rama `claude/festive-mc
 | H-027 Solo PDF de 5 MB | Integrada | H027.1–9, N-H027.1–3 |
 | SMTP institucional | Integrado: código real de 8095, sin credenciales | Recuperación 10/10; construcción del transporte `anfeca-smtp` verificada |
 | Modelo de 38 tablas | Integrado | `anfeca:verificar-esquema --referencia=fisica`: 38/38, sin diferencias |
+| AUD-003 Fecha límite de documentación | Atendida sin cambio estructural (configuración por ambiente; no usa fechas de convocatoria). Campo por convocatoria **pendiente de autorización** | `prueba_aud_003_010.py` AUD003.1–2; `AUD_003_010_ANALISIS.md` |
+| AUD-010 Refrendo con históricos sin evaluación | Refrendo solicitado identificado y vinculado por folio histórico; sin registros ficticios. Persistencia en `refrendo_certificado` **pendiente de autorización** (`rece_id_solicitud`) | AUD010.1–7; verificador con la nulabilidad autorizada de `cert_id_evaluacion` |

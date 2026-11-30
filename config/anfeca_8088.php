@@ -21,6 +21,9 @@ return [
     'sql_oficial' => database_path('sql/oficial/anfeca_modelo_36_tablas_vigente.sql'),
     // H-023: modelo físico institucional VIGENTE de 38 tablas (pg_dump de 8095, solo estructura; incluye
     // organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion). Firma 38|190|38|38|38|98.
+    // AUD-010 (validación institucional en 8095): certificado.cert_id_evaluacion admite NULL y conserva su FK; el pg_dump
+    // de referencia es anterior a ese ajuste. Se acepta cualquiera de las dos nulabilidades; nada más varía.
+    'nulabilidad_autorizada' => ['certificado.cert_id_evaluacion'],
     'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql')),
 
     // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado

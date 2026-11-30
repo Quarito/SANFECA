@@ -172,7 +172,8 @@ class VerificarEsquemaOficial extends Command
                     $dif[] = "{$tabla}.{$c}: longitud {$f->character_maximum_length}, esperada {$d['longitud']}";
                 }
                 $nulo = $f->is_nullable === 'YES';
-                if ($nulo !== $d['nulo']) {
+                // AUD-010: variantes de nulabilidad autorizadas y documentadas (la FK se sigue verificando).
+                if ($nulo !== $d['nulo'] && !in_array("{$tabla}.{$c}", (array) config('anfeca_8088.nulabilidad_autorizada', []), true)) {
                     $dif[] = "{$tabla}.{$c}: nulos ".($nulo ? 'permitidos' : 'no permitidos').', esperado '.($d['nulo'] ? 'null' : 'not null');
                 }
                 if ($d['tipo'] === 'SERIAL' && !str_starts_with((string) $f->column_default, 'nextval(')) {
