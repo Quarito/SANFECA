@@ -1,0 +1,54 @@
+name: ANFECA CIFCA 1.0.1 PHP 8.3
+on:
+  push:
+    branches: ['correccion/cifca-php83-101']
+permissions:
+  contents: read
+jobs:
+  paquete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3.37'
+          extensions: mbstring, dom, xml, curl, gd, intl, zip, pdo_pgsql, fileinfo
+          tools: composer:v2
+          coverage: none
+      - name: Resolver y validar paquete original
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -r 'exit(PHP_VERSION === "8.3.37" ? 0 : 1);'
+          original="$GITHUB_WORKSPACE/entregas/produccion/ANFECA-2027-1.0.0.tar.gz"
+          echo "1f7272348ad119bff55fe69716e980cccc74e10fe99b64123281d186bb65beac  $original" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/anfeca-src" "$RUNNER_TEMP/anfeca-out"
+          cd "$RUNNER_TEMP/anfeca-src"
+          tar -xzf "$original"
+          composer config platform.php 8.3.37
+          composer update --with-all-dependencies --minimal-changes --no-install --no-scripts --no-interaction
+          composer validate --strict
+          composer check-platform-reqs --lock --no-dev
+          composer audit --locked --no-dev
+          # Build a candidate from the exact original package, changing only Composer files.
+          out="$RUNNER_TEMP/anfeca-out"
+          tar -czf "$out/ANFECA-2027-1.0.1.tar.gz" .
+          cd "$out"
+          sha256sum ANFECA-2027-1.0.1.tar.gz > ANFECA-2027-1.0.1.tar.gz.sha256
+          gzip -t ANFECA-2027-1.0.1.tar.gz
+          mkdir "$RUNNER_TEMP/anfeca-validation"
+          cd "$RUNNER_TEMP/anfeca-validation"
+          tar -xzf "$out/ANFECA-2027-1.0.1.tar.gz"
+          mkdir -p storage/framework/{cache/data,sessions,views} storage/logs storage/app/{public,private} bootstrap/cache
+          sha256sum composer.lock > "$RUNNER_TEMP/lock.sha256"
+          composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+          composer check-platform-reqs --no-dev
+          sha256sum -c "$RUNNER_TEMP/lock.sha256"
+          echo '827f73a5af7ab5b71ecfe998d5bd1da5e49740616fbb6015dfe10facc566593f  public/documentos/Manual_ANFECA_2027_Final_Version.pdf' | sha256sum -c -
+          php artisan --version
+          cp composer.json composer.lock "$out/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ANFECA-2027-1.0.1
+          path: ${{ runner.temp }}/anfeca-out/
+          if-no-files-found: error
