@@ -43,13 +43,16 @@ verificar_requisitos() {
     sh -c "$CMD_PROBAR_APACHE" > /dev/null 2>&1 && ok "configuración actual de Apache válida" || alto "Apache no supera su prueba de configuración ($CMD_PROBAR_APACHE)."
     [ -d "$APACHE_CONF_DIR" ] || alto "No existe $APACHE_CONF_DIR."
     [ ! -e "$VHOST" ] || [ "$MODO" = --publicar ] || alto "Ya existe $VHOST: no se sobrescriben VirtualHosts."
-    if command -v ss > /dev/null && ss -ltnH "( sport = :$PUERTO )" | grep -q .; then
-        [ "$MODO" = --publicar ] || alto "El puerto $PUERTO ya está en uso."
-    fi
+    en_uso=0
+    if command -v ss > /dev/null; then ss -ltnH "( sport = :$PUERTO )" | grep -q . && en_uso=1; fi
+    [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$PUERTO/" || true)" != 000 ] && en_uso=1
+    grep -rqsE "^[[:space:]]*Listen[[:space:]]+([^[:space:]]*:)?$PUERTO([[:space:]]|$)" "$(dirname "$APACHE_CONF_DIR")" && en_uso=1
+    [ "$en_uso" = 0 ] || alto "El puerto $PUERTO ya está en uso o declarado en la configuración de Apache."
+    ok "puerto $PUERTO libre"
     paso "3. PHP y extensiones"
     "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80401 ? 0 : 1);' || alto "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;') < 8.4.1."
     ok "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;')"
-    for e in pdo_pgsql mbstring openssl tokenizer xml dom ctype fileinfo curl intl bcmath session; do
+    for e in pdo_pgsql mbstring openssl tokenizer xml dom ctype fileinfo curl intl session json gd zip iconv simplexml xmlreader xmlwriter zlib filter; do
         "$PHP_BIN" -m | grep -qix "$e" && ok "extensión $e" || alto "falta la extensión PHP $e"
     done
     paso "4. PHP-FPM"

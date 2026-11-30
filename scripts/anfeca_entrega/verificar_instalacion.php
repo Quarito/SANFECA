@@ -25,7 +25,7 @@ $l = function (string $nivel, string $texto) use (&$bloqueos): void {
 
 echo "== PHP\n";
 $l(PHP_VERSION_ID >= 80401 ? 'ok' : 'BLOQUEA', 'PHP '.PHP_VERSION.' (mínimo 8.4.1; soportados 8.4 y 8.5)');
-foreach (['pdo_pgsql', 'pgsql', 'mbstring', 'openssl', 'tokenizer', 'xml', 'dom', 'ctype', 'fileinfo', 'curl', 'intl', 'bcmath', 'zip', 'session', 'json'] as $e) {
+foreach (['pdo_pgsql', 'mbstring', 'openssl', 'tokenizer', 'xml', 'dom', 'ctype', 'fileinfo', 'curl', 'intl', 'session', 'json', 'gd', 'zip', 'iconv', 'simplexml', 'xmlreader', 'xmlwriter', 'zlib', 'filter'] as $e) {
     $l(extension_loaded($e) ? 'ok' : ($e === 'pgsql' || $e === 'zip' ? 'AVISO' : 'BLOQUEA'), "extensión $e");
 }
 $bytes = function (string $v): int { $v = trim($v); $n = (int) $v; return match (strtolower(substr($v, -1))) { 'g' => $n << 30, 'm' => $n << 20, 'k' => $n << 10, default => $n }; };
@@ -56,7 +56,7 @@ echo "== Configuración (sin mostrar secretos)\n";
 $l(config('app.env') === 'production' ? 'ok' : 'AVISO', 'APP_ENV='.config('app.env'));
 $l(config('app.debug') === false ? 'ok' : 'BLOQUEA', 'APP_DEBUG='.var_export(config('app.debug'), true));
 $l(strlen((string) config('app.key')) >= 40 ? 'ok' : 'BLOQUEA', 'APP_KEY definida');
-$l(config('app.timezone') === 'America/Mexico_City' ? 'ok' : 'AVISO', 'zona horaria '.config('app.timezone'));
+$l(config('app.timezone') === 'America/Mexico_City' ? 'ok' : 'info', 'app.timezone '.config('app.timezone').' (las fechas institucionales —convocatorias, acuse— se calculan explícitamente en America/Mexico_City)');
 $https = str_starts_with((string) config('app.url'), 'https://');
 $l($https ? 'ok' : 'AVISO', 'APP_URL '.($https ? 'con HTTPS' : 'SIN HTTPS (requisito para la apertura pública)'));
 $l(!$https || config('session.secure') === true ? 'ok' : 'AVISO', 'SESSION_SECURE_COOKIE con HTTPS');
