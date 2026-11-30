@@ -1,0 +1,17 @@
+== Obteniendo el código
+== Enlaces compartidos
+lrwxrwxrwx 1 root root 28 Nov 30 04:24 /srv/apps/anfeca/releases/20261130-r1/.env -> /srv/apps/anfeca/shared/.env
+lrwxrwxrwx 1 root root 31 Nov 30 04:24 /srv/apps/anfeca/releases/20261130-r1/storage -> /srv/apps/anfeca/shared/storage
+== Dependencias (composer)
+Installing dependencies from lock file
+Package operations: 88 installs, 0 updates, 0 removals
+Generating optimized autoload files
+package:discover OK
+== Migraciones
+Migraciones omitidas (MIGRAR=0)
+  config 6.46ms DONE
+  events 0.74ms DONE
+  routes 8.64ms DONE
+  views 21.13ms DONE
+== Activando
+== anfeca desplegado: 20261130-r1

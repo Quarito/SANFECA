@@ -1,0 +1,115 @@
+== artisan about --only=environment
+  Environment ................................................................  
+  Application Name .................................................... ANFECA  
+  Laravel Version .................................................... 13.42.0  
+  PHP Version .......................................................... 8.5.4  
+  Environment ..................................................... production  
+  Debug Mode ............................................................. OFF  
+  Timezone ............................................................... UTC  
+  Locale .................................................................. es  
+== config:show (efectiva, con caché de optimize)
+  database .................................................. anfeca_cifca_lab  
+  username ........................................................ anfeca_app  
+  sslmode ............................................................. prefer  
+  sslrootcert ................................................................  
+  driver ............................................................... local  
+  root ................................................... storage/app/private  
+  driver ................................................................ file  
+  lifetime ............................................................... 120  
+  encrypt ............................................................... true  
+  files ........................................... storage/framework/sessions  
+  secure ............................................................... false  
+  anfeca_8088.nulabilidad_autorizada .........................................  
+  0 ........................................... certificado.cert_id_evaluacion  
+== artisan db:show
+
+  PostgreSQL ............................. 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)  
+  Connection ........................................................... pgsql  
+  Database .................................................. anfeca_cifca_lab  
+  Host ............................................................. 127.0.0.1  
+  Port .................................................................. 5418  
+  Username ........................................................ anfeca_app  
+  URL ........................................................................  
+== H-INST-002 · anfeca:verificar-esquema --referencia=fisica (cert_id_evaluacion NULL)
+Tablas 38/38 · atributos 190/190 · FK 38/38 · índices 98 (60 explícitos + 38 de PK) · secuencias 38
+Sin diferencias: el esquema físico coincide exactamente con la referencia.
+== verificar_instalacion.php
+== PHP
+   ok       PHP 8.5.4 (mínimo 8.4.1; soportados 8.4 y 8.5)
+   AVISO    upload_max_filesize = 2M (este es el valor del PHP que ejecuta el verificador; el de PHP-FPM se comprueba por HTTP)
+== Aplicación
+   ok       artisan presente
+   ok       vendor/autoload.php presente
+   ok       composer.lock presente
+   ok       public/build/manifest.json presente
+   ok       .env presente
+   ok       storage/framework/sessions escribible por la cuenta que ejecuta
+   ok       storage/framework/views escribible por la cuenta que ejecuta
+   ok       storage/framework/cache escribible por la cuenta que ejecuta
+   ok       storage/logs escribible por la cuenta que ejecuta
+   ok       storage/app/private escribible por la cuenta que ejecuta
+   ok       bootstrap/cache escribible por la cuenta que ejecuta
+   ok       manifest.json portable con PDF.js
+   ok       public/storage es solo el enlace al disco público, sin expedientes (los documentos están en storage/app/private)
+   ok       public/.env no existe (DocumentRoot = public)
+   ok       public/composer.lock no existe (DocumentRoot = public)
+   ok       public/vendor no existe (DocumentRoot = public)
+   ok       public/database no existe (DocumentRoot = public)
+== Configuración (sin mostrar secretos)
+   ok       APP_ENV=production
+   ok       APP_DEBUG=false
+   ok       APP_KEY definida
+   info     app.timezone UTC (las fechas institucionales —convocatorias, acuse— se calculan explícitamente en America/Mexico_City)
+   AVISO    APP_URL SIN HTTPS (requisito para la apertura pública)
+   ok       SESSION_SECURE_COOKIE con HTTPS
+   ok       MAIL_MAILER=log (anfeca-smtp solo con HTTPS y TLS acreditados)
+   ok       DB_CONNECTION=pgsql
+== PostgreSQL
+   ok       base conectada «anfeca_cifca_lab» (esperada «anfeca_cifca_lab»)
+   ok       PostgreSQL 18.6
+   ok       rol operativo «anfeca_app» sin superusuario
+   ok       firma del modelo 38|190|38|38|38|98 (esperada 38|190|38|38|38|98; detalle: artisan anfeca:verificar-esquema --referencia=fisica)
+   ok       el rol operativo no es (ni hereda) propietario de tablas
+== Catálogos institucionales
+   ok       area_certificacion: las cinco áreas institucionales
+   ok       tipo_personal_academico: 1, 2 y 3 activos (3)
+   ok       organismo_accede_certificacion activos: ANFECA, CACECA, CACSLA
+   ok       institucion: 3 filas
+   ok       estudio_profesional: 149 filas
+   ok       entidad_federativa: 32 filas
+   ok       alcaldia_municipio: 3 filas
+   ok       colonia: 3 filas
+   ok       convocatoria: 3 filas
+   ok       tipo_convocatoria: 3 filas
+   ok       articulo_subindice: 5 filas
+   ok       documento: 6 filas
+   ok       estado_documento: 5 filas
+   ok       c_estado_solicitud: 9 filas
+   ok       nivel_profesional: 4 filas
+   ok       tipo_comunicacion: 3 filas
+   ok       rol: 9 filas
+   ok       entidad_federativa: 32 entidades
+   ok       documentos, estados documentales y estados de solicitud reconocidos
+   info     fecha institucional 2026-11-29 (America/Mexico_City)
+   info     convocatoria 1 «PTC-PMT-PV»: vigente (2026-11-29 a 2027-02-26)
+   info     convocatoria 2 «PTC-PMT-REF»: vigente (2026-11-29 a 2027-02-26)
+   info     convocatoria 3 «PAES-PV»: vigente (2026-11-29 a 2027-02-26)
+== Privilegios efectivos del rol operativo
+   ok       privilegios mínimos completos
+   ok       sin escritura general en catálogos/histórico ni CREATE en public (mínimo privilegio)
+RESULTADO: instalación verificada.
+== permisos efectivos
+root:root 755 /srv/apps/anfeca/current/
+root:root 755 /srv/apps/anfeca/current/artisan
+root:root 644 /srv/apps/anfeca/current/public/documentos/Manual_ANFECA_2027_Final_Version.pdf
+root:www-data 640 /srv/apps/anfeca/shared/.env
+www-data:www-data 770 /srv/apps/anfeca/shared/storage
+www-data:www-data 770 /srv/apps/anfeca/shared/storage/app/private
+   www-data escribe en el código: 1 (1 = denegado)
+== restricciones del pool
+	php_admin_value[max_execution_time] = 120
+	php_admin_value[memory_limit] = 256M
+	php_admin_value[post_max_size] = 25M
+	php_admin_value[upload_max_filesize] = 20M
+	php_admin_value[open_basedir] = /srv/apps/anfeca
+	php_admin_value[disable_functions] = exec,shell_exec,system,passthru,popen,proc_open,pcntl_exec

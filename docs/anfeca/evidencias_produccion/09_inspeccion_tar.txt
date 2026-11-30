@@ -1,0 +1,26 @@
+TAR: ANFECA-2027-1.0.0.tar.gz · 2810525 bytes · SHA-256 1f7272348ad119bff55fe69716e980cccc74e10fe99b64123281d186bb65beac
+gzip -t: OK
+entradas: 342 (273 archivos) · todas bajo ./: 0 fuera · rutas con ..: 0 · absolutas: 0 · enlaces: 0 · propietario: 0/0 
+presente ./artisan: 1
+presente ./composer.json: 1
+presente ./composer.lock: 1
+presente ./.env.example: 1
+presente ./public/build/manifest.json: 1
+presente ./public/index.php: 1
+presente ./public/documentos/Manual_ANFECA_2027_Final_Version.pdf: 1
+directorios raíz: ./.editorconfig ./.env.example ./.gitattributes ./.gitignore ./.npmrc ./README.md ./app/ ./artisan ./bootstrap/ ./composer.json ./composer.lock ./config/ ./database/ ./lang/ ./package-lock.json ./package.json ./public/ ./resources/ ./routes/ ./scripts/ ./vite.config.js 
+manual: original 827f73a5af7ab5b7… empaquetado 827f73a5af7ab5b7… IDÉNTICO
+composer.lock idéntico al del repositorio en f056f1a: sí · composer.json: sí
+excluidos (vendor node_modules .git .env storage tests database.sqlite): 0 presentes
+prohibidos (*.log *.sqlite *.key *.pem *.p12 *.tar* *.zip *.bak* *.respaldo* *.antes_* __pycache__ *CIFCA*): 0
+credenciales (APP_KEY con valor, llaves privadas, contraseñas de laboratorio, PASSWORD con valor): 0 archivos; 0 asignaciones
+.env.example: APP_ENV=production APP_DEBUG=false APP_KEY='' SESSION_SECURE_COOKIE=true MAIL_HOST=postal.fca.unam.mx MAIL_PORT=587
+config/database.php: 1 sslmode · 1 sslrootcert
+datos personales: CURP con formato 0 · correos personales (gmail/hotmail/outlook/yahoo, sin locks) 0 · documentos de participantes (PDF fuera del manual): 0
+rutas de ensayo (/var/www/ANFECA, /home/user, /tmp/claude, :8090/:8095/:8096) en código: 0
+excepciones temporales de convocatoria: Convocatorias.php usa la fecha real: 1 · AUD-003 FECHA_LIMITE = '26/02/2027'
+scripts incluidos: scripts/anfeca_8088/ModeloFisico.php scripts/anfeca_8088/ModeloOficial.php scripts/anfeca_produccion/verificar_instalacion.php 
+database/: database/sql/oficial/CORRECCIONES_AUTORIZADAS.md database/sql/oficial/anfeca_modelo_36_tablas_vigente.sql.sha256 database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql.sha256 database/sql/oficial/anfeca_modelo_36_tablas_vigente.sql database/.gitignore 
+migraciones: 0 · seeders: 0 · sembrado de laboratorio: 0
+H-INST-001 en config: 0 claves académicas en el catálogo documento · H-INST-002: 'nulabilidad_autorizada' => ['certificado.cert_id_evaluacion']
+botón Guía: 1 · ruta: Route::redirect('/guia', '/documentos/Manual_ANFECA_2027_Final_Version.pdf')

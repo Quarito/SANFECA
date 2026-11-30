@@ -1,0 +1,10 @@
+== H-INST-001 · asociación de documentos académicos (después de las suites)
+documento: 6 filas; académicos en documento: 0
+solicitud_documento con documentos académicos: 0
+persona_estudio_profesional con título y cédula (pees_url_*): 194 de 194
+rutas pees_url_* dentro del almacenamiento privado (anfeca/expedientes/…/academicos/): 194 de 194
+== H-INST-002
+certificado.cert_id_evaluacion nullable: YES
+== Ningún documento en el disco público
+0
+== Documentos en el almacenamiento privado compartido: 34 PDF; propietario/modo:      34 www-data:www-data 666 

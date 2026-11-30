@@ -1,0 +1,31 @@
+== Fase antes (release 20261130-r1)
+APROBADA [REL.0] Antes del cambio de release: el propietario consulta sus 4 documentos (2 del trámite y 2 académicos) en PDF — {"constancia_antiguedad_archivo": [200, "application/pdf"], "comprobante_pago_archivo": [200, "application/pdf"], "titulo_origen_archivo": [200, "application/pdf"], "cedula_origen_archivo": [200, "application/pdf"]}
+Resultado: 1/1 verificaciones aprobadas.
+
+== Nueva release r2 (mismo paquete), shared/.env y shared/storage enlazados
+== Obteniendo el código
+== Enlaces compartidos
+== Dependencias (composer)
+Package operations: 88 installs, 0 updates, 0 removals
+== Migraciones
+Migraciones omitidas (MIGRAR=0)
+optimize OK
+== Activando
+== anfeca desplegado: 20261130-r2
+APROBADA [REL.r2.1] Misma sesión: documentos idénticos (SHA-256) tras el cambio de release
+APROBADA [REL.r2.2] Sesión nueva del propietario: documentos idénticos
+APROBADA [REL.r2.3] Sin sesión: el visor redirige al acceso (302), sin URL pública directa — {'constancia_antiguedad_archivo': 302, 'comprobante_pago_archivo': 302, 'titulo_origen_archivo': 302, 'cedula_origen_archivo': 302}
+APROBADA [REL.r2.4] Archivos académicos (pees_url_*) y del trámite (solicitud_documento) siguen en el almacenamiento privado compartido
+APROBADA [REL.r2.5] Otra cuenta no obtiene los documentos del propietario (solo los suyos o ninguno)
+Resultado: 5/5 verificaciones aprobadas.
+
+== Reversión a r1 (cambia current; no toca shared ni la base)
+== anfeca: ahora en 20261130-r1 (antes 20261130-r2)
+APROBADA [REL.revertida.1] Misma sesión: documentos idénticos (SHA-256) tras el cambio de release
+APROBADA [REL.revertida.2] Sesión nueva del propietario: documentos idénticos
+APROBADA [REL.revertida.3] Sin sesión: el visor redirige al acceso (302), sin URL pública directa — {'constancia_antiguedad_archivo': 302, 'comprobante_pago_archivo': 302, 'titulo_origen_archivo': 302, 'cedula_origen_archivo': 302}
+APROBADA [REL.revertida.4] Archivos académicos (pees_url_*) y del trámite (solicitud_documento) siguen en el almacenamiento privado compartido
+APROBADA [REL.revertida.5] Otra cuenta no obtiene los documentos del propietario (solo los suyos o ninguno)
+Resultado: 5/5 verificaciones aprobadas.
+
+releases: 20261130-r1 20261130-r2 · storage r1 → /srv/apps/anfeca/shared/storage · storage r2 → /srv/apps/anfeca/shared/storage

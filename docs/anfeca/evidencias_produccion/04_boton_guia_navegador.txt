@@ -1,0 +1,3 @@
+computadora: pestaña nueva=true url= pdf=[200 application/pdf /documentos/Manual_ANFECA_2027_Final_Version.pdf] descargable=visor formulario_conservado=true url_login=/login
+tableta: pestaña nueva=true url= pdf=[200 application/pdf /documentos/Manual_ANFECA_2027_Final_Version.pdf] descargable=visor formulario_conservado=true url_login=/login
+telefono: pestaña nueva=true url= pdf=[200 application/pdf /documentos/Manual_ANFECA_2027_Final_Version.pdf] descargable=visor formulario_conservado=true url_login=/login

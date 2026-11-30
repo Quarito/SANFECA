@@ -1,0 +1,8 @@
+== Integridad del TAR antes de desplegar
+ANFECA-2027-1.0.0.tar.gz: OK
+gzip -t: OK
+2810525 bytes
+== Base de laboratorio (estado autorizado)
+documento: 6 filas
+cert_id_evaluacion nullable: YES
+preparado

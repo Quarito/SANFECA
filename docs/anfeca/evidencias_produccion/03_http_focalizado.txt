@@ -1,0 +1,15 @@
+1. pantalla inicial: / → 302 http://127.0.0.1:8204/login · /login → 200
+2. botón existente (único): 1 ·  <a class="boton" href="http://127.0.0.1:8204/guia" target="_blank" rel="noopener"> 
+   /guia sin sesión → 302 → http://127.0.0.1:8204/documentos/Manual_ANFECA_2027_Final_Version.pdf
+3. PDF → 200 application/pdf 1263683 bytes · rango 206 · Accept-Ranges: 1
+4. SHA-256 original : 827f73a5af7ab5b71ecfe998d5bd1da5e49740616fbb6015dfe10facc566593f
+   SHA-256 en el TAR: 827f73a5af7ab5b71ecfe998d5bd1da5e49740616fbb6015dfe10facc566593f
+   SHA-256 servido  : 827f73a5af7ab5b71ecfe998d5bd1da5e49740616fbb6015dfe10facc566593f · páginas 14 · destinos internos 47
+5. recursos compilados: 6 verificados (JS, CSS, PDF.js y su worker; 200, MIME, SHA-256)
+   /build/manifest.json → 200 application/json
+   /css/anfeca-estructura.css → 200 text/css
+   /favicon.ico → 200 image/vnd.microsoft.icon
+   /images/ANFECA.jpg.jpeg → 200 image/jpeg
+   /images/certificacion_anfeca.png → 200 image/png
+   /images/evento_anfeca.jpg → 200 image/jpeg
+   protección: /.env 404 · /storage/logs/laravel.log 404 · expedientes (privado) 404 · /vendor/autoload.php 404 · /composer.lock 404
