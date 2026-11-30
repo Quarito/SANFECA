@@ -63,7 +63,7 @@ echo "==> 5. Actualización de 8095 (actualizar_anfeca_pruebas.py; preimágenes 
 K="$T/estacion8095/actualizacion_8090/institucional"; mkdir -p "$K/archivos"
 declare -A LOCAL; while IFS=$'\t' read -r r h; do LOCAL[$r]=$h; done < "$D/preimagenes_locales_8095.tsv"
 : > "$K/archivos.tsv"
-git -C "$REPO" diff --no-renames --name-status "$BASE_8095" "$COMMIT" -- app config resources/views routes public/css | while IFS=$'\t' read -r estado ruta; do
+git -C "$REPO" diff --no-renames --name-status "$BASE_8095" "$COMMIT" -- app config resources/views routes public/css database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql | while IFS=$'\t' read -r estado ruta; do
     case "$ruta" in *.bak*|*.respaldo*|*.antes_*|app/Services/Anfeca/Convocatorias.php) continue;; esac
     [ "$estado" != D ] || alto "La actualización de 8095 no elimina archivos ($ruta)."
     nueva=$(git -C "$REPO" show "$COMMIT:$ruta" | sha256sum | cut -d' ' -f1)

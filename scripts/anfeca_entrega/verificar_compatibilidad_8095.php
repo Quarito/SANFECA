@@ -36,7 +36,8 @@ foreach (['artisan', 'vendor/autoload.php', 'composer.lock', 'public/build/manif
 }
 $linea(is_file("$raiz/bootstrap/cache/config.php") ? 'BLOQUEA' : 'ok', 'configuración NO cacheada (el parche cambia config/anfeca_8088.php)');
 $linea(glob("$raiz/bootstrap/cache/routes*.php") ? 'BLOQUEA' : 'ok', 'rutas NO cacheadas (el parche cambia routes/web.php)');
-foreach (['app/Http/Middleware', 'app/Services/Anfeca', 'app/Services/Catalogos', 'resources/views/components', 'public/build/assets'] as $dir) {
+foreach (['app/Http/Middleware', 'app/Services/Anfeca', 'app/Services/Catalogos', 'resources/views/components', 'public/build/assets',
+    'app/Console/Commands', 'database/sql/oficial'] as $dir) {
     $linea(is_dir("$raiz/$dir") ? 'ok' : 'BLOQUEA', "directorio existente $dir (el parche no crea directorios)");
 }
 foreach (['app/Notifications/EnlaceRecuperacion.php', 'app/Providers/AppServiceProvider.php', 'config/mail.php'] as $f) {
