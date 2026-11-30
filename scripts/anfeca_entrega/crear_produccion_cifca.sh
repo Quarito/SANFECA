@@ -61,10 +61,11 @@ echo "==> 4. TAR desde la raíz del proyecto"
 find "$S" -type d -exec chmod 0755 {} + && find "$S" -type f -exec chmod 0644 {} + && chmod 0755 "$S/artisan"
 tar -C "$S" --owner=0 --group=0 --numeric-owner --sort=name --mtime="@$(git -C "$REPO" show -s --format=%ct "$COMMIT")" -czf "$DESTINO/$N.tar.gz" .
 gzip -t "$DESTINO/$N.tar.gz"
-tar -tzf "$DESTINO/$N.tar.gz" | grep -vE '^\./' && alto "Entradas fuera de ./"
-tar -tzf "$DESTINO/$N.tar.gz" | grep -E '(^|/)\.\.(/|$)' && alto "Rutas con .."
-tar -tzvf "$DESTINO/$N.tar.gz" | grep -E '^[lh]' && alto "Enlaces dentro del paquete."
-for f in ./artisan ./composer.lock ./public/build/manifest.json; do tar -tzf "$DESTINO/$N.tar.gz" | grep -qx "$f" || alto "Falta $f en el TAR."; done
+tar -tzf "$DESTINO/$N.tar.gz" > "$T/lista.txt"; tar -tzvf "$DESTINO/$N.tar.gz" > "$T/lista_v.txt"
+grep -vE '^\./' "$T/lista.txt" && alto "Entradas fuera de ./"
+grep -E '(^|/)\.\.(/|$)' "$T/lista.txt" && alto "Rutas con .."
+grep -E '^[lh]' "$T/lista_v.txt" && alto "Enlaces dentro del paquete."
+for f in ./artisan ./composer.json ./composer.lock ./public/build/manifest.json ./.env.example ./$MANUAL; do grep -qx "$f" "$T/lista.txt" || alto "Falta $f en el TAR."; done
 
 echo "==> 5. Manifiesto y huellas"
 TAM=$(stat -c %s "$DESTINO/$N.tar.gz"); H=$(sha256sum "$DESTINO/$N.tar.gz" | cut -d' ' -f1)
