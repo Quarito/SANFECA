@@ -45,10 +45,15 @@ if (!DB::table('solicitud_documento')->where('socu_id_solicitud', $Z5)->exists()
 }
 
 $resultados = []; $fallos = 0;
-$llamar = function (?Cuenta $usuario, string $uri) use ($http, $app) {
-    Auth::guard('web')->logout(); $app['auth']->shouldUse('web');
-    if ($usuario) { Auth::guard('web')->setUser($usuario); }
-    $r = $http->handle(Request::create($uri, 'GET'));
+// Una instancia NUEVA de la aplicación por petición: el estado del guard de una petición no afecta a la siguiente.
+$llamar = function (?Cuenta $usuario, string $uri) {
+    $a = require getcwd().'/bootstrap/app.php';
+    $a->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    $a['auth']->shouldUse('web');
+    if ($usuario) { $a['auth']->guard('web')->setUser($usuario); }
+    $req = Request::create($uri, 'GET');
+    if (str_contains($uri, '/api/')) { $req->headers->set('Accept', 'application/json'); }   // las API responden 422/401 JSON, no redirecciones
+    $r = $a->make(Illuminate\Contracts\Http\Kernel::class)->handle($req);
     return [$r->getStatusCode(), $r];
 };
 $prueba = function (string $nombre, ?Cuenta $usuario, string $uri, $esperado, ?callable $extra = null) use (&$resultados, &$fallos, $llamar) {
@@ -59,7 +64,7 @@ $prueba = function (string $nombre, ?Cuenta $usuario, string $uri, $esperado, ?c
     printf("%-4s | %-62s | esperado %-8s | obtenido %-4s %s\n", $ok ? 'OK' : 'FALLA', $nombre, implode('/', (array) $esperado), $estado, $nota);
 };
 $contiene = fn (array $si, array $no = []) => fn ($r) => (function () use ($r, $si, $no) {
-    $c = $r->getContent(); foreach ($si as $t) { if (!str_contains($c, $t)) { return [false, "falta «$t»"]; } } foreach ($no as $t) { if (str_contains($c, $t)) { return [false, "sobra «$t»"]; } } return [true, '']; })();
+    $c = $r->getContent(); foreach ($si as $t) { if (!str_contains($c, $t)) { return [false, "falta «{$t}»"]; } } foreach ($no as $t) { if (str_contains($c, $t)) { return [false, "sobra «{$t}»"]; } } return [true, '']; })();
 
 $nac = $u('nacional'); $coord = $u('coord'); $a = $u('solZ5'); $b = $u('solZ7'); $r5 = $u('regZ5'); $r7 = $u('regZ7');
 $socu = (int) DB::table('solicitud_documento')->where('socu_id_solicitud', $Z5)->value('socu_id_documentacion');
@@ -79,7 +84,7 @@ $prueba('expediente enviada (primera vez)', $nac, "/coordinacion/solicitudes/$Z5
     ['Acuse de recepción', 'Teléfono celular', '5500000000', 'Domicilio', 'Calle Ficticia 10 int. 2B', 'Entidad Ficticia', 'Comprobante de pago (digital)', 'Certificado histórico', 'No aplica'],
     ['fase 6.3', 'pendiente de definición']));
 $prueba('expediente sin campus: no se muestra la etiqueta Campus', $nac, "/coordinacion/solicitudes/$Z5", [200], $contiene([], ['<dt>Campus</dt>']));
-$prueba('expediente borrador: sin enlace de acuse', $nac, "/coordinacion/solicitudes/$B5", [200], $contiene([], ['data-acuse']));
+$prueba('expediente borrador: sin enlace de acuse', $nac, "/coordinacion/solicitudes/$B5", [200], $contiene([], ['data-acuse>']));
 $prueba('expediente inexistente', $nac, '/coordinacion/solicitudes/999999', [404]);
 
 echo "== Acuse (EXP-02)\n";

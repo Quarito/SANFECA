@@ -14,7 +14,6 @@
     <div class="coord-titulo-seccion coord-titulo-compacto">
         <div>
             <h1>Solicitud {{ $detalle->folio }}</h1>
-            <p>Consulta de la solicitud (solo lectura).</p>
         </div>
         <div>
             @if ($solicitudEnviada)
@@ -105,6 +104,14 @@
                     <span class="coord-insignia {{ $detalle->estado === 'enviado' ? 'enviado' : 'borrador' }}">
                         {{ $detalle->estado === 'enviado' ? 'Enviada' : 'Iniciada (borrador)' }}
                     </span></dd></div>
+                <div><dt>Carga documental</dt><dd>
+                    @if ($cargaDocumental['completa'])
+                        <span class="coord-insignia cargado" data-carga-documental="completa">Completa</span>
+                    @else
+                        <span class="coord-insignia no-localizado" data-carga-documental="incompleta">Incompleta
+                            ({{ collect([$cargaDocumental['pendientes'] ? $cargaDocumental['pendientes'].' pendiente(s)' : null, $cargaDocumental['no_disponibles'] ? $cargaDocumental['no_disponibles'].' no disponible(s)' : null])->filter()->implode(', ') }})</span>
+                    @endif</dd></div>
+                <div><dt>Acuse de recepción</dt><dd data-acuse-estado="{{ $solicitudEnviada ? 'disponible' : 'no-disponible' }}">{{ $solicitudEnviada ? 'Disponible' : 'Disponible al enviar la solicitud' }}</dd></div>
                 <div><dt>Tipo de trámite</dt><dd>{{ $detalle->tipo_tramite === 'refrendo' ? 'Refrendo' : 'Primera vez' }}</dd></div>
                 <div><dt>Organismo de certificación</dt><dd>{{ $detalle->certificacion ?? '—' }}</dd></div>
                 <div class="ancho-completo"><dt>Tipo de personal</dt><dd>{{ $detalle->tipo_personal ?? '—' }}</dd></div>
@@ -154,6 +161,10 @@
             @endunless
         @endif
 
+        @if ($solicitudEnviada && !$cargaDocumental['completa'])
+            <p class="coord-documentos-leyenda" data-carga-incompleta>La solicitud fue enviada, pero hay documentos obligatorios sin archivo disponible. Se muestra el estado registrado.</p>
+        @endif
+
         @foreach ($grupos as $grupo)
             <div class="coord-documentos-grupo">
                 @foreach ($grupo as $columna)
@@ -178,7 +189,7 @@
         @if ($noAplican !== [])
             <p class="coord-documentos-no-aplican">
                 <span class="coord-insignia no-aplica">No aplica</span>
-                {{ implode(' · ', $noAplican) }} (solo refrendos por artículo 13/14).
+                {{ implode(' · ', $noAplican) }}.
             </p>
         @endif
     </section>

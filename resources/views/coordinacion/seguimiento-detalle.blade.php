@@ -13,7 +13,7 @@
     <div class="coord-titulo-seccion coord-titulo-compacto">
         <div>
             <h1>{{ $r['solicitante'] }}</h1>
-            <p>Seguimiento del registro (solo lectura). La coordinación no puede modificar, autorizar ni enviar el trámite.</p>
+            <p>Seguimiento del registro.</p>
         </div>
         <a href="{{ route('coordinacion.seguimiento') }}" class="coord-boton secundario">← Volver a Seguimiento</a>
     </div>
@@ -39,9 +39,12 @@
                 <div><dt>Último avance registrado</dt><dd>{{ $fecha($r['ultimo_avance']) }}</dd></div>
                 <div class="ancho-completo"><dt>Etapa actual</dt><dd>{{ $r['etapa_actual_etiqueta'] }}</dd></div>
                 <div><dt>Avance de captura</dt><dd>{{ $r['avance'] }} %</dd></div>
-                <div><dt>Etapas completadas</dt><dd>{{ $r['completadas'] }} de {{ $r['total'] }}</dd></div>
+                <div><dt>Etapas de captura completadas</dt><dd>{{ $r['completadas'] }} de {{ $r['total'] }}</dd></div>
+                <div><dt>Envío definitivo</dt><dd>{{ $r['etapas']['envio'] === SR::COMPLETADA ? 'Realizado' : 'Pendiente' }}</dd></div>
             </dl>
-            <p class="coord-nota-dato">El avance de captura no incluye el envío: 100 % significa «listo para envío», no «enviada».</p>
+            @if ($r['clasificacion'] !== 'enviada')
+                <p class="coord-nota-dato">El avance de captura no incluye el envío definitivo.</p>
+            @endif
         </section>
     </div>
 
@@ -52,7 +55,7 @@
                 @php $e = $r['etapas'][$clave]; @endphp
                 <li class="seg-paso seg-{{ $e }} {{ $r['etapa_actual'] === $clave ? 'actual' : '' }}" data-etapa="{{ $clave }}" data-estado="{{ $e }}">
                     <span class="seg-marca" aria-hidden="true">{{ $e === SR::COMPLETADA ? '✓' : ($e === SR::NO_APLICA ? '–' : $loop->iteration) }}</span>
-                    <span class="seg-texto">{{ $etiqueta }}<small>{{ $estadoEtapa[$e] }}{{ $r['etapa_actual'] === $clave ? ' · etapa actual' : '' }}</small></span>
+                    <span class="seg-texto">{{ $etiqueta }}<small>{{ $estadoEtapa[$e] }}{{ $r['etapa_actual'] === $clave ? ' · etapa actual' : '' }}{{ $clave === 'envio' ? ' · no forma parte del avance de captura' : '' }}</small></span>
                 </li>
             @endforeach
         </ol>

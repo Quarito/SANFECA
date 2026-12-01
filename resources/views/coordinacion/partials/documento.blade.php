@@ -6,8 +6,8 @@
 @php
     $etiquetasEstado = [
         'cargado' => 'Cargado',
-        'no-cargado' => 'No cargado',
-        'no-localizado' => 'Registrado, archivo no localizado',
+        'no-cargado' => 'Pendiente de carga',
+        'no-localizado' => 'No disponible',
     ];
     $rev = $doc['revision'] ?? null;
     $etiquetasRevision = [
@@ -37,7 +37,7 @@
                aria-label="Ver {{ $doc['etiqueta'] }}">Ver</a>
         @else
             <span class="coord-boton secundario pequeno" aria-disabled="true"
-                  title="{{ ($solicitudEnviada ?? false) ? 'Sin archivo disponible' : 'Los documentos de solicitudes no enviadas no pueden consultarse' }}">Ver</span>
+                  title="{{ ($solicitudEnviada ?? false) ? ($doc['estado'] === 'no-localizado' ? 'El archivo registrado no puede recuperarse' : 'Sin archivo cargado') : 'Los documentos de solicitudes no enviadas no pueden consultarse' }}">Ver</span>
         @endif
         @if ($rev)
             @if ($rev['aplica'] && ($solicitudEnviada ?? false))

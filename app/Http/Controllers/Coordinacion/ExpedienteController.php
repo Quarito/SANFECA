@@ -20,7 +20,12 @@ class ExpedienteController extends Controller
     /** Documentos permitidos: campo => [origen, etiqueta]. Definición única en DocumentosAplicables. */
     public const DOCUMENTOS = DocumentosAplicables::DOCUMENTOS;
 
-    private const ETIQUETA_CARGA = ['cargado' => 'cargado', 'no_cargado' => 'no-cargado', 'no_localizado' => 'no-localizado'];
+    private const ETIQUETA_CARGA = [
+        DocumentosAplicables::CARGADO => 'cargado',
+        // Clases CSS existentes de coordinacion.css (sin tocar estilos): no-cargado = pendiente, no-localizado = no disponible.
+        DocumentosAplicables::PENDIENTE => 'no-cargado',
+        DocumentosAplicables::NO_DISPONIBLE => 'no-localizado',
+    ];
 
     public function __construct(
         private readonly ConsultaSolicitudes $consulta,
@@ -51,33 +56,35 @@ class ExpedienteController extends Controller
         $revision = null;
         $aplicaArticulo = $this->documentos->aplicaArticulo13o14($modelo);
 
-        // Documentos aplicables al trámite (orden de la cuadrícula) y los que no aplican.
+        // EXP-13/14: un solo estado documental por documento (DocumentosAplicables::estadoDocumental) con las mismas reglas
+        // de obligatoriedad del módulo de solicitantes. Los que no aplican se informan aparte, con el motivo.
         $documentos = [];
         $noAplican = [];
         foreach (self::DOCUMENTOS as $campo => [, $etiqueta]) {
-            $ruta = $this->documentos->ruta($modelo, $campo);
+            $estado = $this->documentos->estadoDocumental($modelo, $campo);
 
-            if (DocumentosAplicables::esArticulo($campo) && !$aplicaArticulo && $ruta === null) {
-                $noAplican[] = $etiqueta;
-                continue;
-            }
-            // Solo licenciatura: los documentos del último grado no aplican (la licenciatura ya está en origen).
-            if (!\App\Services\Formacion\RequisitosFormacion::documentoAplica($modelo->formacionAcademica, $campo)) {
-                $noAplican[] = $etiqueta.' (solo licenciatura)';
+            if ($estado === DocumentosAplicables::NO_APLICA) {
+                $noAplican[] = $etiqueta.(DocumentosAplicables::esArticulo($campo)
+                    ? ($aplicaArticulo ? ' (no se requiere en el inciso '.$modelo->datosRefrendo->inciso_articulo_14.')' : ' (solo refrendos por artículo 13/14)')
+                    : ' (solo licenciatura)');
                 continue;
             }
 
-            $doc = [
+            $documentos[] = [
                 'campo' => $campo,
                 // EXP-05: el comprobante cargado por el solicitante es el DIGITAL (el original físico es otro documento del catálogo).
                 'etiqueta' => $campo === 'comprobante_pago_archivo' ? 'Comprobante de pago (digital)' : $etiqueta,
-                'estado' => self::ETIQUETA_CARGA[$this->documentos->estadoCarga($ruta)],
+                'estado' => self::ETIQUETA_CARGA[$estado],
             ];
-            if ($revision !== null) {
-                $doc['revision'] = $revision['documentos'][$campo];
-            }
-            $documentos[] = $doc;
         }
+
+        // Resumen de la carga documental (independiente del envío, del acuse y de la revisión administrativa).
+        $conteo = collect($documentos)->countBy('estado');
+        $cargaDocumental = [
+            'completa' => ($conteo['no-cargado'] ?? 0) === 0 && ($conteo['no-localizado'] ?? 0) === 0,
+            'pendientes' => (int) ($conteo['no-cargado'] ?? 0),
+            'no_disponibles' => (int) ($conteo['no-localizado'] ?? 0),
+        ];
 
         // Principales (formación y probatorios comunes) y adicionales del artículo 13/14.
         [$adicionales, $principales] = collect($documentos)
@@ -103,6 +110,7 @@ class ExpedienteController extends Controller
             'adicionales' => $adicionales,
             'noAplican' => $noAplican,
             'revision' => $revision,
+            'cargaDocumental' => $cargaDocumental,
             'solicitudEnviada' => $modelo->estado === 'enviado',
         ]);
     }
