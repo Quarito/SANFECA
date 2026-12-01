@@ -1,0 +1,3 @@
+app/Http/Controllers/Coordinacion/SolicitudesController.php
+app/Services/Coordinacion/ConsultaSolicitudes.php
+resources/js/components/BandejaSolicitudes.vue

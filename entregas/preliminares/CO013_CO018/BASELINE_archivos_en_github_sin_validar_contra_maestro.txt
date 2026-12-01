@@ -1,0 +1,13 @@
+app/Console/Commands/SembrarLaboratorioAnfeca.php
+resources/documentos/ANFECA_Formato_Refrendo_Articulo_14.docx
+resources/js/app.js.antes_autorizacion
+resources/js/components/ActualizarDatos.vue.antes_autorizacion
+resources/js/components/FormacionAcademica.vue.bak2
+resources/js/components/FormacionAcademica.vue.respaldo
+resources/js/components/NuevaPassword.vue.antes_diseno
+resources/js/components/SeleccionCertificacion.vue.respaldo_10112026
+routes/web.php.antes_autorizacion
+routes/web.php.antes_preview
+routes/web.php.antes_preview_completo
+routes/web.php.antes_proteccion_certificacion
+routes/web.php.antes_proteccion_completa
