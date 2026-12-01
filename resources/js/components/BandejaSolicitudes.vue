@@ -7,7 +7,7 @@ const props = defineProps({
     opciones: { type: Object, required: true }
 });
 
-const filtros = reactive({ q: '', estado: '', tipo_tramite: '', certificacion: '', zona: '', institucion: '' });
+const filtros = reactive({ q: '', estado: '', tipo_tramite: '', certificacion: '', zona: '', institucion: '', area: '', tipo_personal: '' });
 const orden = reactive({ campo: 'fecha', direccion: 'desc' });
 const pagina = ref(1);
 const porPagina = ref(25);
@@ -19,14 +19,14 @@ const error = ref('');
 
 const columnas = [
     { clave: 'folio', etiqueta: 'Folio', orden: 'folio', clase: 'col-folio' },
-    { clave: 'zona', etiqueta: 'Zona', orden: 'zona', clase: 'col-zona' },
     { clave: 'nombre', etiqueta: 'Nombre', orden: 'nombre', clase: 'col-nombre' },
+    { clave: 'zona', etiqueta: 'Zona', orden: 'zona', clase: 'col-zona' },
     { clave: 'institucion', etiqueta: 'Institución', orden: 'institucion', clase: 'col-institucion' },
     { clave: 'facultad', etiqueta: 'Facultad', clase: 'col-facultad' },
     { clave: 'tramite', etiqueta: 'Modalidad', orden: 'tramite', clase: 'col-tramite' },
     { clave: 'certificacion', etiqueta: 'Organismo de certificación', orden: 'certificacion', clase: 'col-certificacion' },
-    { clave: 'tipo_personal', etiqueta: 'Tipo de personal', clase: 'col-personal' },
     { clave: 'area', etiqueta: 'Área de conocimiento', clase: 'col-area' },
+    { clave: 'tipo_personal', etiqueta: 'Tipo de personal', clase: 'col-personal' },
     { clave: 'certificado_historico', etiqueta: 'Certificado histórico', clase: 'col-certificado' },
     { clave: 'fecha_envio', etiqueta: 'Fecha de envío', orden: 'fecha', clase: 'col-fecha' },
     { clave: 'estado', etiqueta: 'Estado', orden: 'estado', clase: 'col-estado' }
@@ -144,6 +144,18 @@ onMounted(cargar);
                     <option v-for="o in opciones.instituciones" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option>
                 </select>
             </label>
+            <label>Área de conocimiento
+                <select v-model="filtros.area">
+                    <option value="">Todas</option>
+                    <option v-for="o in opciones.areas" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option>
+                </select>
+            </label>
+            <label>Tipo de personal académico
+                <select v-model="filtros.tipo_personal">
+                    <option value="">Todos</option>
+                    <option v-for="o in opciones.tipos_personal" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option>
+                </select>
+            </label>
             <label>Por página
                 <select v-model.number="porPagina">
                     <option :value="10">10</option>
@@ -161,7 +173,6 @@ onMounted(cargar);
             <span v-if="meta.total" class="coord-rango">Mostrando {{ meta.desde }}–{{ meta.hasta }} de {{ meta.total }}</span>
             <span class="coord-insignia enviado">Enviadas: {{ meta.por_estado.enviado }}</span>
             <span class="coord-insignia borrador">Iniciadas: {{ meta.por_estado.borrador }}</span>
-            <span class="coord-nota">Participación: pendiente de definición · Calificación: fase 6.4 · Convocatoria: pendiente de validación</span>
         </div>
 
         <div v-if="error" class="anfeca-aviso anfeca-aviso--error" role="alert" style="margin-bottom: 10px;">{{ error }}</div>
@@ -188,17 +199,17 @@ onMounted(cargar);
                     <tr v-for="f in filas" :key="f.folio">
                         <td class="col-num">{{ f.num }}</td>
                         <td class="numero col-folio">{{ f.folio }}</td>
+                        <td class="col-nombre">{{ f.nombre || '—' }}</td>
                         <td class="col-zona">
                             <span v-if="f.zona_clasificada">{{ f.zona }}</span>
                             <span v-else class="coord-insignia sin-zona" title="No hay información suficiente para identificar la zona">Sin clasificar</span>
                         </td>
-                        <td class="col-nombre">{{ f.nombre || '—' }}</td>
                         <td class="col-institucion">{{ f.institucion || '—' }}</td>
                         <td class="col-facultad">{{ f.facultad || '—' }}</td>
                         <td class="col-tramite">{{ f.tramite }}</td>
                         <td class="col-certificacion">{{ f.certificacion || '—' }}</td>
-                        <td class="col-personal">{{ f.tipo_personal || '—' }}</td>
                         <td class="col-area">{{ f.area || '—' }}</td>
+                        <td class="col-personal" :title="f.tipo_personal_descripcion || undefined">{{ f.tipo_personal || '—' }}</td>
                         <td class="col-certificado">{{ f.certificado_historico || '—' }}</td>
                         <td class="col-fecha">{{ f.fecha_envio || '—' }}</td>
                         <td class="col-estado">
@@ -223,20 +234,75 @@ onMounted(cargar);
 </template>
 
 <style scoped>
-.coord-resumen {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
+.coord-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.coord-rango { font-size: 12px; color: #555; }
+</style>
+
+<style>
+/* COORD-016/017: distribución de columnas y columnas fijas. Especificidad alta para prevalecer sobre coordinacion.css. */
+#vue-coordinacion-bandeja { min-width: 0; max-width: 100%; }
+.coord-bandeja { min-width: 0; max-width: 100%; }
+.coord-bandeja .coord-tabla-contenedor { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.coord-bandeja table.coord-tabla {
+    --w-num: 52px;
+    --w-folio: 70px;
+    --w-nombre: 220px;
+    --fondo-fijo: #fff;
+    --fondo-encabezado: var(--anfeca-rosa, #fcf3f3);
+    --linea: var(--anfeca-borde, #e6d8da);
+    font-size: 13px;
+    line-height: 1.3;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+    width: max-content;
+    min-width: 100%;
 }
-.coord-rango {
-    font-size: 12px;
-    color: #555;
+.coord-bandeja .coord-tabla th,
+.coord-bandeja .coord-tabla td {
+    box-sizing: border-box;
+    font-size: 13px;
+    padding: 6px 8px;
+    vertical-align: top;
+    text-align: left;
+    border-bottom: 1px solid var(--linea);
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
-.coord-nota {
-    font-size: 12px;
-    color: #777;
-    margin-left: auto;
+.coord-bandeja .coord-tabla thead th { background: var(--fondo-encabezado); color: var(--anfeca-texto, #26313c); font-weight: 600; }
+.coord-bandeja .coord-tabla tbody td { background: var(--fondo-fijo); }
+.coord-bandeja .coord-tabla tbody tr:hover td { background: var(--anfeca-rosa, #fcf3f3); }
+.coord-bandeja .coord-th-boton { font: inherit; text-align: left; padding: 0; white-space: normal; }
+
+.coord-bandeja .coord-tabla .col-num { width: var(--w-num); min-width: var(--w-num); max-width: var(--w-num); text-align: right; }
+.coord-bandeja .coord-tabla .col-folio { width: var(--w-folio); min-width: var(--w-folio); max-width: var(--w-folio); white-space: nowrap; }
+.coord-bandeja .coord-tabla .col-nombre { width: var(--w-nombre); min-width: var(--w-nombre); max-width: var(--w-nombre); }
+.coord-bandeja .coord-tabla .col-zona { width: 150px; }
+.coord-bandeja .coord-tabla .col-institucion { width: 240px; }
+.coord-bandeja .coord-tabla .col-facultad { width: 200px; }
+.coord-bandeja .coord-tabla .col-tramite { width: 92px; white-space: nowrap; }
+.coord-bandeja .coord-tabla .col-certificacion { width: 120px; }
+.coord-bandeja .coord-tabla .col-area { width: 200px; }
+.coord-bandeja .coord-tabla .col-personal { width: 84px; white-space: nowrap; }
+.coord-bandeja .coord-tabla .col-certificado { width: 120px; }
+.coord-bandeja .coord-tabla .col-fecha { width: 120px; }
+.coord-bandeja .coord-tabla .col-estado { width: 90px; white-space: nowrap; }
+.coord-bandeja .coord-tabla .col-acciones { width: 96px; white-space: nowrap; }
+
+/* COORD-017: Núm., Folio y Nombre permanecen visibles al desplazar */
+.coord-bandeja .coord-tabla .col-num,
+.coord-bandeja .coord-tabla .col-folio,
+.coord-bandeja .coord-tabla .col-nombre { position: sticky; z-index: 2; }
+.coord-bandeja .coord-tabla .col-num { left: 0; }
+.coord-bandeja .coord-tabla .col-folio { left: var(--w-num); }
+.coord-bandeja .coord-tabla .col-nombre { left: calc(var(--w-num) + var(--w-folio)); border-right: 2px solid var(--linea); }
+.coord-bandeja .coord-tabla thead th.col-num,
+.coord-bandeja .coord-tabla thead th.col-folio,
+.coord-bandeja .coord-tabla thead th.col-nombre { z-index: 3; }
+
+/* Pantallas pequeñas: solo Núm. y Folio quedan fijos (≈116 px); el nombre se desplaza con la tabla. */
+@media (max-width: 720px) {
+    .coord-bandeja table.coord-tabla { --w-nombre: 150px; }
+    .coord-bandeja .coord-tabla .col-nombre { position: static; border-right: 0; }
 }
 </style>

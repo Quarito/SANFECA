@@ -49,6 +49,36 @@ class SolicitudesController extends Controller
         return $zonas === null ? null : $this->zonasAnfeca->clavesDeZonas($zonas);
     }
 
+    /** Áreas de certificación (catálogo AREA_CERTIFICACION). */
+    private function catalogoAreas()
+    {
+        return DB::table('area_certificacion')->orderBy('area_id_area_certificacion')
+            ->get(['area_id_area_certificacion as id', 'area_descripcion as descripcion']);
+    }
+
+    /** Tipos de personal académico activos (catálogo TIPO_PERSONAL_ACADEMICO). */
+    private function catalogoTiposPersonal()
+    {
+        return DB::table('tipo_personal_academico')->where('tipa_estado', true)->orderBy('tipa_id_tipo_personal_academico')
+            ->get(['tipa_id_tipo_personal_academico as id', 'tipa_descripcion as descripcion']);
+    }
+
+    /** Siglas para la tabla, deducidas de la descripción del catálogo; si no se reconoce, se muestra la descripción. */
+    public static function abreviaturaPersonal(?string $descripcion): ?string
+    {
+        if ($descripcion === null) {
+            return null;
+        }
+        $d = mb_strtolower($descripcion);
+
+        return match (true) {
+            str_contains($d, '(paes)') || str_contains($d, 'asignatura') => 'PAES',
+            str_contains($d, 'medio tiempo') => 'PMT',
+            str_contains($d, 'tiempo completo') => 'PTC',
+            default => $descripcion,
+        };
+    }
+
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -69,6 +99,9 @@ class SolicitudesController extends Controller
                 ->distinct()
                 ->orderBy('orac_siglas')
                 ->pluck('orac_siglas')->map(fn ($c) => ['valor' => $c, 'etiqueta' => $c]),
+            // COORD-014/015: catálogos reales (ids y descripciones de la base); nada fijo en el frontend.
+            'areas' => $this->catalogoAreas()->map(fn ($r) => ['valor' => (string) $r->id, 'etiqueta' => $r->descripcion])->values(),
+            'tipos_personal' => $this->catalogoTiposPersonal()->map(fn ($r) => ['valor' => (string) $r->id, 'etiqueta' => $r->descripcion])->values(),
             'estados' => [['valor' => 'enviado', 'etiqueta' => 'Enviada'], ['valor' => 'borrador', 'etiqueta' => 'Iniciada']],
             'tramites' => [['valor' => 'inicial', 'etiqueta' => 'Primera vez'], ['valor' => 'refrendo', 'etiqueta' => 'Refrendo']],
         ];
@@ -92,6 +125,8 @@ class SolicitudesController extends Controller
                 ->pluck('orac_siglas')->all())],
             'zona' => ['nullable', 'regex:/^(z[1-7]|c\d{1,9}|\d{1,9}|sin_zona)$/'],
             'institucion' => ['nullable', 'integer', 'min:1'],
+            'area' => ['nullable', 'integer', Rule::in($this->catalogoAreas()->pluck('id')->all())],
+            'tipo_personal' => ['nullable', 'integer', Rule::in($this->catalogoTiposPersonal()->pluck('id')->all())],
             'orden' => ['nullable', Rule::in(array_keys(self::ORDEN))],
             'direccion' => ['nullable', Rule::in(['asc', 'desc'])],
             'pagina' => ['nullable', 'integer', 'min:1'],
@@ -132,6 +167,13 @@ class SolicitudesController extends Controller
             if (filled($f['institucion'] ?? null)) {
                 $q->where('i.id', (int) $f['institucion']);
             }
+            // Se aplican sobre la consulta ya restringida por zona: nunca amplían el alcance autorizado.
+            if (filled($f['area'] ?? null)) {
+                $q->where('s.area_id', (int) $f['area']);
+            }
+            if (filled($f['tipo_personal'] ?? null)) {
+                $q->where('s.tipo_personal_id', (int) $f['tipo_personal']);
+            }
             if (filled($f['zona'] ?? null)) {
                 // Clasificación resuelta por ZonasAnfeca (zona_id normalizada o dato institucional).
                 $ids = $this->zonasAnfeca->institucionesConClave($f['zona']);
@@ -171,7 +213,8 @@ class SolicitudesController extends Controller
                 'facultad' => $r->facultad,
                 'tramite' => $r->tipo_tramite === 'refrendo' ? 'Refrendo' : 'Primera vez',
                 'certificacion' => $r->certificacion,
-                'tipo_personal' => $r->tipo_personal,
+                'tipo_personal' => self::abreviaturaPersonal($r->tipo_personal),
+                'tipo_personal_descripcion' => $r->tipo_personal,
                 'area' => $r->area_certificacion,
                 'certificado_historico' => $r->tipo_tramite === 'refrendo' ? $r->certificado_historico : null,
                 'fecha_envio' => $r->fecha_envio ? Carbon::parse($r->fecha_envio)->timezone('America/Mexico_City')->format('d/m/Y H:i') : null,
