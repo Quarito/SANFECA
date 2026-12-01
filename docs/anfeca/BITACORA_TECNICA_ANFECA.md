@@ -10,6 +10,7 @@ Estados: Pendiente · En desarrollo · Implementado · Probado en laboratorio ·
 | COORD-016 | Optimización de columnas | 2026-12-01 | idem | idem | idem | `BandejaSolicitudes.vue` | 13 px, anchos por contenido, scroll en contenedor | 1366 y 390 px OK | Falta `coordinacion.css` para confirmar colores | idem | idem |
 | COORD-017 | Columnas fijas | 2026-12-01 | idem | idem | idem | idem | Núm., Folio, Nombre `sticky`; Nombre pasa a 3.ª columna | Offsets medidos | Visual completo pendiente en 8097 | idem | idem |
 | COORD-018 | Filtros y ordenamiento | 2026-12-01 | idem | idem | idem | `SolicitudesController.php` | Filtros nuevos en backend sobre consulta con alcance por zona, antes de paginar | No ejecutado contra BD ni con roles | Pendiente aislamiento regional | idem | idem |
+| EXP-01…10 | Diagnóstico de expediente y visor (solo lectura) | 2026-12-01 | idem | idem | commit «docs(diagnostico)» | `docs/anfeca/DIAGNOSTICO_EXPEDIENTE_VISOR.md` | Hallazgos propuestos, sin cambios de código | Lectura de código | Sin pruebas en vivo | — | Pendiente de auditoría independiente |
 | COORD-019…026 | Entrega física | — | — | — | — | — | Solo matriz de correspondencia (`entregas/preliminares/CO013_CO018/MATRIZ_COORD019_026.md`) | Análisis de lectura | Sin autorización para estados, privilegios, fechas ni escrituras | — | Pendiente |
 
 ## Línea base (commit «baseline»)
