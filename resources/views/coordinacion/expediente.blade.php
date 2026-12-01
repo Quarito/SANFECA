@@ -16,7 +16,12 @@
             <h1>Solicitud {{ $detalle->folio }}</h1>
             <p>Consulta de la solicitud (solo lectura).</p>
         </div>
-        <a href="{{ route('coordinacion.solicitudes') }}" class="coord-boton secundario">← Volver a Solicitudes</a>
+        <div>
+            @if ($solicitudEnviada)
+                <a href="{{ route('coordinacion.solicitudes.acuse', $detalle->folio) }}" class="coord-boton secundario" data-acuse>Acuse de recepción</a>
+            @endif
+            <a href="{{ route('coordinacion.solicitudes') }}" class="coord-boton secundario">← Volver a Solicitudes</a>
+        </div>
     </div>
 
     <div class="coord-fichas">
@@ -29,9 +34,23 @@
                 <div class="ancho-completo"><dt>Nombre completo</dt><dd>{{ $nombre !== '' ? $nombre : '—' }}</dd></div>
                 <div><dt>CURP</dt><dd>{{ $detalle->curp ?? '—' }}</dd></div>
                 <div><dt>Correo electrónico</dt><dd>{{ $detalle->correo_electronico ?? '—' }}</dd></div>
+                @if (filled($contacto?->telefono_particular))
+                    <div><dt>Teléfono de casa</dt><dd>{{ $contacto->telefono_particular }}</dd></div>
+                @endif
+                @if (filled($contacto?->telefono_celular))
+                    <div><dt>Teléfono celular</dt><dd>{{ $contacto->telefono_celular }}</dd></div>
+                @endif
+                @if (filled($contacto?->calle) || filled($contacto?->entidad_federativa))
+                    <div class="ancho-completo"><dt>Domicilio</dt><dd>{{ collect([
+                        filled($contacto->calle) ? $contacto->calle.(filled($contacto->numero_exterior) ? ' '.$contacto->numero_exterior : '').(filled($contacto->numero_interior) ? ' int. '.$contacto->numero_interior : '') : null,
+                        $contacto->entidad_federativa,
+                    ])->filter()->implode(', ') }}</dd></div>
+                @endif
                 <div class="ancho-completo"><dt>Institución</dt><dd>{{ $detalle->institucion ?? '—' }}</dd></div>
                 <div><dt>Escuela o Facultad</dt><dd>{{ $detalle->facultad ?? '—' }}</dd></div>
-                <div><dt>Campus</dt><dd>{{ $detalle->campus ?? '—' }}</dd></div>
+                @if (filled($detalle->campus))
+                    <div><dt>Campus</dt><dd>{{ $detalle->campus }}</dd></div>
+                @endif
                 <div><dt>Zona ANFECA</dt><dd data-zona-origen="{{ $zona->origen }}">
                     @if ($zona->clasificada())
                         {{ $zona->etiqueta }}
@@ -92,6 +111,10 @@
                 <div class="ancho-completo"><dt>Área de conocimiento</dt><dd>{{ $detalle->area_certificacion ?? '—' }}</dd></div>
                 <div><dt>Fecha de envío</dt><dd>{{ $fecha($detalle->fecha_envio) }}</dd></div>
                 <div><dt>Compromiso de entrega</dt><dd>{{ $detalle->compromiso_aceptado ? 'Aceptado '.$fecha($detalle->compromiso_aceptado_en) : 'Pendiente' }}</dd></div>
+                @if ($detalle->tipo_tramite !== 'refrendo')
+                    <div><dt>Certificado histórico</dt><dd>No aplica</dd></div>
+                    <div><dt>Artículo 13/14</dt><dd>No aplica</dd></div>
+                @endif
                 @if ($detalle->tipo_tramite === 'refrendo')
                     <div><dt>Certificado histórico</dt><dd>{{ $detalle->certificado_historico ?? '—' }}</dd></div>
                     <div><dt>Zona del certificado histórico</dt><dd>{{ $zonaHistorica ?? 'No registrada' }}</dd></div>
@@ -108,7 +131,7 @@
                 <p class="coord-documentos-leyenda">Estado de carga y resultado de revisión. La revisión no califica ni dictamina la solicitud.</p>
             @else
                 {{-- Una sola leyenda para toda la sección: el estado mostrado es de CARGA, no de revisión. --}}
-                <p class="coord-documentos-leyenda">Estado de carga. Revisión documental: pendiente (fase 6.3).</p>
+                <p class="coord-documentos-leyenda">Estado de carga de los documentos.</p>
             @endif
         </div>
 

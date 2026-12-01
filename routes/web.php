@@ -422,6 +422,10 @@ Route::middleware(['auth', 'coordinacion'])
         Route::get('/solicitudes/{solicitud}/documentos/{campo}', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'documento'])
             ->whereNumber('solicitud')->where('campo', '[a-z0-9_]+')->name('solicitudes.documento');
 
+        // Acuse de recepción de una solicitud ENVIADA (EXP-02): mismo Policy y alcance que los documentos; reutiliza el generador existente.
+        Route::get('/solicitudes/{solicitud}/acuse', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'acuse'])
+            ->whereNumber('solicitud')->name('solicitudes.acuse');
+
         // Revisión documental (fase 6.3.1): 404 salvo ANFECA_COORDINACION_REVISION=true.
         // Solo GET y POST (inserción): no existen rutas de actualización ni eliminación del historial.
         Route::get('/solicitudes/{solicitud}/revision', [\App\Http\Controllers\Coordinacion\RevisionDocumentalController::class, 'resumen'])

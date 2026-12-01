@@ -14,7 +14,7 @@
                 </a>
             @else
                 <span class="coord-menu-item pendiente" aria-disabled="true"
-                      title="Pendiente de implementación (fase {{ $opcion['fase'] }}){{ isset($opcion['nota']) ? '. '.$opcion['nota'] : '' }}">
+                      title="{{ $opcion['nota'] ?? 'Opción aún no disponible' }}">
                     <span class="coord-menu-icono" aria-hidden="true">{{ $opcion['icono'] }}</span>
                     <span>{{ $opcion['etiqueta'] }}</span>
                     <span class="coord-etiqueta-pendiente">Pendiente</span>

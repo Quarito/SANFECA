@@ -69,7 +69,8 @@ class ExpedienteController extends Controller
 
             $doc = [
                 'campo' => $campo,
-                'etiqueta' => $etiqueta,
+                // EXP-05: el comprobante cargado por el solicitante es el DIGITAL (el original físico es otro documento del catálogo).
+                'etiqueta' => $campo === 'comprobante_pago_archivo' ? 'Comprobante de pago (digital)' : $etiqueta,
                 'estado' => self::ETIQUETA_CARGA[$this->documentos->estadoCarga($ruta)],
             ];
             if ($revision !== null) {
@@ -84,10 +85,14 @@ class ExpedienteController extends Controller
             ->map(fn ($c) => $c->values()->all())
             ->all();
 
+        // Datos de contacto y domicilio: lectura con el servicio existente del expediente del solicitante (sin duplicar consultas).
+        $contacto = app(\App\Services\Anfeca\ExpedienteSolicitante::class)->datos((int) $detalle->user_id);
+
         $zona = app(\App\Services\Zonas\ZonasAnfeca::class)->deInstitucion($detalle->institucion_id !== null ? (int) $detalle->institucion_id : null);
 
         return view('coordinacion.expediente', [
             'detalle' => $detalle,
+            'contacto' => $contacto,
             'zona' => $zona,
             // Zona HISTÓRICA del certificado (refrendo): dato del certificado previo, distinto de la
             // zona de la institución del trámite actual.
@@ -100,6 +105,27 @@ class ExpedienteController extends Controller
             'revision' => $revision,
             'solicitudEnviada' => $modelo->estado === 'enviado',
         ]);
+    }
+
+    /**
+     * Acuse de recepción (EXP-02). Autoriza con el mismo Policy que la descarga de documentos y delega la generación
+     * en AcuseRecepcionController (sin duplicar su lógica ni modificarla): la solicitud debe estar ENVIADA y el PDF se
+     * genera sobre la cuenta del solicitante dueño de la solicitud.
+     */
+    public function acuse(Request $request, int $solicitud)
+    {
+        $modelo = $this->solicitudAutorizada($request, $solicitud, 'descargarDocumentoComoCoordinacion');
+        abort_unless($modelo->estado === 'enviado', 403, 'Solo las solicitudes enviadas tienen acuse.');
+
+        $detalle = $this->consulta->detalle($request->user(), $modelo->id);
+        abort_if($detalle === null, 404);
+        $cuenta = \App\Models\Cuenta::find((int) $detalle->user_id);
+        abort_if($cuenta === null, 404);
+
+        $delegada = Request::create($request->getRequestUri(), 'GET');
+        $delegada->setUserResolver(fn () => $cuenta);
+
+        return app(\App\Http\Controllers\AcuseRecepcionController::class)->descargar($delegada, $modelo->id);
     }
 
     public function documento(Request $request, int $solicitud, string $campo)
