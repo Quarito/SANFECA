@@ -24,7 +24,10 @@ DB::transaction(function () use ($ahora) {
     }
     DB::table('entidad_federativa')->insertOrIgnore(['enfe_id_entidad_federativa' => 1, 'enfe_nombre' => 'Entidad Ficticia']);
     $inst = fn ($n) => DB::table('institucion')->where('inst_numero_afiliacion', $n)->value('inst_id_institucion');
-    $clave = Hash::make('Lab-Ficticia-123!');
+    // Sin contraseñas en el repositorio: se usa LAB_CLAVE o una aleatoria que se imprime una sola vez (solo laboratorio).
+    $plana = getenv('LAB_CLAVE') ?: bin2hex(random_bytes(9));
+    echo "Contraseña ficticia de laboratorio para todas las cuentas *@lab.invalid: $plana\n";
+    $clave = Hash::make($plana);
     $roles = DB::table('rol')->pluck('rol_id_rol', 'rol_nombre');
     $personas = [
         // clave => [nombre, ap, curp, rfc, institucion, rol, organismo]
