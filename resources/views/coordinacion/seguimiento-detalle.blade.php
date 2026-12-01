@@ -28,7 +28,7 @@
                 <div><dt>Zona</dt><dd>@if ($r['zona_clasificada']) {{ $r['zona'] }} @else <span class="coord-insignia sin-zona">Sin clasificar</span> @endif</dd></div>
                 <div><dt>Folio</dt><dd>{{ $r['folio'] ?? 'Sin folio' }}</dd></div>
                 <div><dt>Modalidad</dt><dd>{{ $modalidad($r['tipo_tramite']) }}</dd></div>
-                <div><dt>Certificación</dt><dd>{{ $r['certificacion'] ?? '—' }}</dd></div>
+                <div><dt>Organismo de certificación</dt><dd>{{ $r['certificacion'] ?? '—' }}</dd></div>
             </dl>
         </section>
         <section class="coord-panel coord-ficha" aria-labelledby="ficha-avance">
@@ -66,7 +66,7 @@
             <div class="coord-tabla-contenedor">
                 <table class="coord-tabla">
                     <thead><tr><th scope="col" class="col-num" title="Consecutivo visual; no es el folio">Núm.</th><th scope="col">Folio</th><th scope="col">Modalidad</th>
-                        <th scope="col">Certificación</th><th scope="col">Certificado asociado</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+                        <th scope="col">Organismo de certificación</th><th scope="col">Certificado asociado</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
                     <tbody>
                         @foreach ($r['historial'] as $h)
                             <tr>

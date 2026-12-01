@@ -86,7 +86,7 @@ class IndicadoresController extends Controller
             'distribucion' => [
                 'zona' => $this->distribucionZona($base()),
                 'institucion' => $this->distribucion($base(), 'i.nombre', 'Sin institución registrada'),
-                'certificacion' => $this->distribucion($base(), 's.certificacion', 'Sin certificación'),
+                'certificacion' => $this->distribucion($base(), 's.certificacion', 'Sin organismo'),
                 'tipo_tramite' => $this->distribucion($base(), 's.tipo_tramite', 'Sin tipo',
                     fn ($v) => $v === 'refrendo' ? 'Refrendo' : ($v === 'inicial' ? 'Primera vez' : $v)),
             ],

@@ -86,7 +86,7 @@ onMounted(cargar);
             <label>Modalidad
                 <select v-model="filtros.tipo_tramite"><option value="">Todas</option><option v-for="o in opciones.tramites" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option></select>
             </label>
-            <label>Certificación
+            <label>Organismo de certificación
                 <select v-model="filtros.certificacion"><option value="">Todas</option><option v-for="o in opciones.certificaciones" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option></select>
             </label>
             <label>Registro desde <input v-model="filtros.registro_desde" type="date"></label>
@@ -120,7 +120,7 @@ onMounted(cargar);
                         <th scope="col">Institución</th>
                         <th scope="col">Zona</th>
                         <th scope="col">Tipo de trámite</th>
-                        <th scope="col">Certificación</th>
+                        <th scope="col">Organismo de certificación</th>
                         <th scope="col">Etapa actual</th>
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('avance')">Avance <span aria-hidden="true">{{ indicador('avance') }}</span></button></th>
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('registro')">Fecha de registro <span aria-hidden="true">{{ indicador('registro') }}</span></button></th>

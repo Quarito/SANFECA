@@ -62,7 +62,13 @@ class SolicitudesController extends Controller
                 ->whereNotNull('i.id')->distinct()->orderBy('i.nombre')
                 ->get(['i.id', 'i.nombre'])
                 ->map(fn ($i) => ['valor' => (string) $i->id, 'etiqueta' => $i->nombre])->values(),
-            'certificaciones' => collect(['ANFECA', 'CACSLA', 'CACECA'])->map(fn ($c) => ['valor' => $c, 'etiqueta' => $c]),
+            'certificaciones' => \Illuminate\Support\Facades\DB::table('organismo_accede_certificacion')
+                ->where('orac_estado', true)
+                ->whereNotNull('orac_siglas')
+                ->where('orac_siglas', '<>', '')
+                ->distinct()
+                ->orderBy('orac_siglas')
+                ->pluck('orac_siglas')->map(fn ($c) => ['valor' => $c, 'etiqueta' => $c]),
             'estados' => [['valor' => 'enviado', 'etiqueta' => 'Enviada'], ['valor' => 'borrador', 'etiqueta' => 'Iniciada']],
             'tramites' => [['valor' => 'inicial', 'etiqueta' => 'Primera vez'], ['valor' => 'refrendo', 'etiqueta' => 'Refrendo']],
         ];
@@ -77,7 +83,13 @@ class SolicitudesController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'estado' => ['nullable', Rule::in(['borrador', 'enviado'])],
             'tipo_tramite' => ['nullable', Rule::in(['inicial', 'refrendo'])],
-            'certificacion' => ['nullable', Rule::in(['ANFECA', 'CACSLA', 'CACECA'])],
+            'certificacion' => ['nullable', Rule::in(\Illuminate\Support\Facades\DB::table('organismo_accede_certificacion')
+                ->where('orac_estado', true)
+                ->whereNotNull('orac_siglas')
+                ->where('orac_siglas', '<>', '')
+                ->distinct()
+                ->orderBy('orac_siglas')
+                ->pluck('orac_siglas')->all())],
             'zona' => ['nullable', 'regex:/^(z[1-7]|c\d{1,9}|\d{1,9}|sin_zona)$/'],
             'institucion' => ['nullable', 'integer', 'min:1'],
             'orden' => ['nullable', Rule::in(array_keys(self::ORDEN))],

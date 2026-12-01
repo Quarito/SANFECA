@@ -39,7 +39,13 @@ class SeguimientoController extends Controller
             'zonas' => $this->zonas->opciones($zonasUsuario === null ? null : $this->zonas->clavesDeZonas($zonasUsuario), $nacional),
             'instituciones' => $filas->whereNotNull('institucion_id')->unique('institucion_id')->sortBy('institucion')
                 ->map(fn ($r) => ['valor' => (string) $r['institucion_id'], 'etiqueta' => $r['institucion']])->values(),
-            'certificaciones' => collect(['ANFECA', 'CACSLA', 'CACECA'])->map(fn ($c) => ['valor' => $c, 'etiqueta' => $c]),
+            'certificaciones' => \Illuminate\Support\Facades\DB::table('organismo_accede_certificacion')
+                ->where('orac_estado', true)
+                ->whereNotNull('orac_siglas')
+                ->where('orac_siglas', '<>', '')
+                ->distinct()
+                ->orderBy('orac_siglas')
+                ->pluck('orac_siglas')->map(fn ($c) => ['valor' => $c, 'etiqueta' => $c]),
             'tramites' => [['valor' => 'inicial', 'etiqueta' => 'Primera vez'], ['valor' => 'refrendo', 'etiqueta' => 'Refrendo']],
             'estados' => collect(SeguimientoRegistros::CLASIFICACIONES)->map(fn ($e, $k) => ['valor' => $k, 'etiqueta' => $e])->values(),
             'etapas' => collect(SeguimientoRegistros::ETAPAS)->except(['cuenta'])->map(fn ($e, $k) => ['valor' => $k, 'etiqueta' => $e])->values(),
@@ -54,7 +60,13 @@ class SeguimientoController extends Controller
             'zona' => ['nullable', 'regex:/^(z[1-7]|c\d{1,9}|sin_zona)$/'],
             'institucion' => ['nullable', 'integer', 'min:1'],
             'tipo_tramite' => ['nullable', Rule::in(['inicial', 'refrendo'])],
-            'certificacion' => ['nullable', Rule::in(['ANFECA', 'CACSLA', 'CACECA'])],
+            'certificacion' => ['nullable', Rule::in(\Illuminate\Support\Facades\DB::table('organismo_accede_certificacion')
+                ->where('orac_estado', true)
+                ->whereNotNull('orac_siglas')
+                ->where('orac_siglas', '<>', '')
+                ->distinct()
+                ->orderBy('orac_siglas')
+                ->pluck('orac_siglas')->all())],
             'estado' => ['nullable', Rule::in(array_keys(SeguimientoRegistros::CLASIFICACIONES))],
             'etapa' => ['nullable', Rule::in(array_keys(SeguimientoRegistros::ETAPAS))],
             'registro_desde' => ['nullable', 'date_format:Y-m-d'],

@@ -87,7 +87,7 @@
                         {{ $detalle->estado === 'enviado' ? 'Enviada' : 'Iniciada (borrador)' }}
                     </span></dd></div>
                 <div><dt>Tipo de trámite</dt><dd>{{ $detalle->tipo_tramite === 'refrendo' ? 'Refrendo' : 'Primera vez' }}</dd></div>
-                <div><dt>Certificación</dt><dd>{{ $detalle->certificacion ?? '—' }}</dd></div>
+                <div><dt>Organismo de certificación</dt><dd>{{ $detalle->certificacion ?? '—' }}</dd></div>
                 <div class="ancho-completo"><dt>Tipo de personal</dt><dd>{{ $detalle->tipo_personal ?? '—' }}</dd></div>
                 <div class="ancho-completo"><dt>Área de conocimiento</dt><dd>{{ $detalle->area_certificacion ?? '—' }}</dd></div>
                 <div><dt>Fecha de envío</dt><dd>{{ $fecha($detalle->fecha_envio) }}</dd></div>

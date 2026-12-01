@@ -20,7 +20,7 @@ class Cuenta extends Usuario implements AuthenticatableContract
     use Authenticatable, Notifiable;
 
     public const ROL_SOLICITANTE = 'solicitante';
-    public const ROL_COORDINADOR_NACIONAL = 'coordinador_nacional';
+    public const ROL_COORDINADOR_NACIONAL = 'superusuario';
     public const PREFIJO_COORDINADOR_ZONA = 'coordinador_zona_';
 
     protected $hidden = ['usua_contrasenia'];

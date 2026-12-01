@@ -43,6 +43,11 @@ class ZonasAnfeca
             return [null, false];
         }
 
+        // INST_ZONA almacena directamente los números del 1 al 7.
+        if (preg_match('/^[1-7]$/', $t)) {
+            return [(int) $t, false];
+        }
+
         $numero = null;
         if (preg_match('/^(?:zona|z)\s*([1-7])(?!\d)/', $t, $m)) {
             $numero = (int) $m[1];

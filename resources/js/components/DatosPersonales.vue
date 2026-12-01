@@ -39,7 +39,19 @@ const { colonias } = usarCodigoPostal(campos, () => document.getElementById('cod
 
 // OBS-028: nombre(s) y apellidos en formato de nombre propio al salir del campo (sin interferir al escribir).
 const NOMBRES = ['nombres', 'apellido_paterno', 'apellido_materno'];
+function normalizarIdentificador(nombre, evento) {
+    if (nombre === 'curp' || nombre === 'rfc') {
+        const valor = evento.target.value.toUpperCase();
+        campos[nombre] = valor;
+        evento.target.value = valor;
+    }
+}
+
 function alSalir(nombre) {
+    if (nombre === 'curp' || nombre === 'rfc') {
+        campos[nombre] = String(campos[nombre] ?? '').toUpperCase();
+    }
+
     if (NOMBRES.includes(nombre) && !props.autenticado) {
         campos[nombre] = normalizarNombrePropio(campos[nombre]);
     }
@@ -47,11 +59,11 @@ function alSalir(nombre) {
 
 const personales = [
     { name: 'curp', label: 'CURP', required: true, maxlength: 18 },
-    { name: 'nombres', label: 'Nombre(s)', required: true },
     { name: 'rfc', label: 'RFC (homoclave)', required: true, maxlength: 13 },
+    { name: 'nombres', label: 'Nombre(s)', required: true },
     { name: 'apellido_paterno', label: 'Apellido Paterno', required: true },
-    { name: 'genero', label: 'Género', required: true, type: 'select' },
-    { name: 'apellido_materno', label: 'Apellido Materno' }
+    { name: 'apellido_materno', label: 'Apellido Materno' },
+    { name: 'genero', label: 'Género', required: true, type: 'select' }
 ];
 
 
@@ -112,7 +124,8 @@ const comunicacion = [
                         :maxlength="campo.maxlength"
                         :required="campo.required || false"
                         autocomplete="off"
-                        @blur="alSalir(campo.name)"
+                        @input="normalizarIdentificador(campo.name, $event)"
+                        @blur="alSalir(campo.name)" 
                     >
 
                     </div>
@@ -201,3 +214,6 @@ const comunicacion = [
         </div>
     </div>
 </template>
+
+
+

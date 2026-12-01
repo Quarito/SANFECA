@@ -24,7 +24,7 @@ const columnas = [
     { clave: 'institucion', etiqueta: 'Institución', orden: 'institucion', clase: 'col-institucion' },
     { clave: 'facultad', etiqueta: 'Facultad', clase: 'col-facultad' },
     { clave: 'tramite', etiqueta: 'Modalidad', orden: 'tramite', clase: 'col-tramite' },
-    { clave: 'certificacion', etiqueta: 'Certificación', orden: 'certificacion', clase: 'col-certificacion' },
+    { clave: 'certificacion', etiqueta: 'Organismo de certificación', orden: 'certificacion', clase: 'col-certificacion' },
     { clave: 'tipo_personal', etiqueta: 'Tipo de personal', clase: 'col-personal' },
     { clave: 'area', etiqueta: 'Área de conocimiento', clase: 'col-area' },
     { clave: 'certificado_historico', etiqueta: 'Certificado histórico', clase: 'col-certificado' },
@@ -126,7 +126,7 @@ onMounted(cargar);
                     <option v-for="o in opciones.tramites" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option>
                 </select>
             </label>
-            <label>Certificación
+            <label>Organismo de certificación
                 <select v-model="filtros.certificacion">
                     <option value="">Todas</option>
                     <option v-for="o in opciones.certificaciones" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option>

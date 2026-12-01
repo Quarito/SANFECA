@@ -20,10 +20,11 @@ use Illuminate\Support\Str;
  */
 #[Signature('anfeca:coordinador-alta
     {correo : Correo de la cuenta}
-    {rol : coordinador_nacional | coordinador_zona}
+    {rol : superusuario | coordinador_zona}
     {--zona= : Número de zona 1 a 7 (solo coordinador_zona)}
     {--nombre= : Nombre(s)}
     {--apellido= : Apellido paterno}
+    {--apellido-materno= : Apellido materno}
     {--curp= : CURP de la persona coordinadora (PERSONA.PERS_CURP es obligatoria)}
     {--rfc= : RFC (PERSONA.PERS_RFC es obligatorio)}
     {--credenciales= : Archivo local fuera del proyecto donde se anexa la contraseña (0600)}
@@ -50,7 +51,7 @@ class AnfecaCoordinadorAlta extends Command
             }
             $rol = Cuenta::PREFIJO_COORDINADOR_ZONA.$zona;
         } else {
-            return $this->fallo('Rol no permitido. Use coordinador_nacional o coordinador_zona.');
+            return $this->fallo('Rol no permitido. Use superusuario o coordinador_zona.');
         }
 
         $existente = Cuenta::query()->whereRaw('lower(usua_nombre) = ?', [$correo])->first();
@@ -92,6 +93,7 @@ class AnfecaCoordinadorAlta extends Command
             $persona = DB::table('persona')->insertGetId([
                 'pers_nombre' => trim((string) $this->option('nombre')),
                 'pers_apellido_paterno' => $this->option('apellido') ?: null,
+                'pers_apellido_materno' => $this->option('apellido-materno') ?: null,
                 'pers_curp' => mb_strtoupper(trim((string) $this->option('curp'))),
                 'pers_rfc' => mb_strtoupper(trim((string) $this->option('rfc'))),
                 'pers_activo' => true,

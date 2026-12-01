@@ -93,7 +93,9 @@ class SeleccionCertificacionController extends Controller
             'numeroCertificadoGuardado' => $solicitud?->tipo_tramite === 'refrendo' ? (string) $solicitud->numero_certificado : '',
             'consulta' => $enviada !== null,
             // H-023: catálogo de organismos (PostgreSQL) y el registrado en la persona; sin valor predeterminado.
-            'organismos' => Catalogo::organismos(),
+            'organismos' => Catalogo::organismosParaSeleccion(
+                Catalogo::organismoDePersona((int) $cuenta->usua_id_persona)
+            ),
             'organismoPersona' => Catalogo::organismoDePersona((int) $cuenta->usua_id_persona),
             'siguienteConsulta' => $enviada ? ($enviada->tipo_tramite === 'refrendo' ? route('registro.refrendo') : route('registro.formacion')) : null,
         ]);

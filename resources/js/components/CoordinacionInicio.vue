@@ -38,7 +38,7 @@ const distribuciones = computed(() => {
     return [
         { clave: 'zona', titulo: 'Distribución por zona', filas: d.zona },
         { clave: 'institucion', titulo: 'Distribución por institución', filas: d.institucion },
-        { clave: 'certificacion', titulo: 'Distribución por certificación', filas: d.certificacion },
+        { clave: 'certificacion', titulo: 'Distribución por organismo', filas: d.certificacion },
         { clave: 'tipo_tramite', titulo: 'Distribución por tipo de trámite', filas: d.tipo_tramite }
     ];
 });
@@ -142,7 +142,7 @@ onMounted(cargar);
                                 <th scope="col">Zona</th>
                                 <th scope="col">Institución</th>
                                 <th scope="col">Trámite</th>
-                                <th scope="col">Certificación</th>
+                                <th scope="col">Organismo de certificación</th>
                                 <th scope="col">Fecha</th>
                                 <th scope="col">Estado</th>
                             </tr>

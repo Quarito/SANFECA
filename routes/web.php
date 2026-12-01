@@ -226,7 +226,7 @@ Route::get('/catalogos/codigo-postal/{codigoPostal}', \App\Http\Controllers\Cata
     ->where('codigoPostal', '[0-9]{5}')->middleware('throttle:60,1')->name('catalogos.codigo-postal');
 
 Route::get('/guia', function () {
-    return 'Guía paso a paso pendiente.';
+    return response()->file(public_path('manuales/Manual_ANFECA_2027_Final_Version.pdf'));
 })->name('guia');
 
 /*

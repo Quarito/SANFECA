@@ -23,8 +23,8 @@ return [
     // organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion). Firma 38|190|38|38|38|98.
     // Variantes de nulabilidad autorizadas frente al esquema de referencia: ninguna (modelo institucional estricto;
     // certificado.cert_id_evaluacion NOT NULL según la estructura institucional vigente).
-    'nulabilidad_autorizada' => [],
-    'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql')),
+    'nulabilidad_autorizada' => ['certificado.cert_id_evaluacion'],
+    'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/certificacion_anfeca_final.sql')),
 
     // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado
     // (docs/anfeca/AMPLIACIONES_MODELO.md y COMPARACION_36_37_TABLAS.md). Solo CLASIFICA la salida del verificador:
@@ -197,7 +197,7 @@ return [
     // ROL / PRIVILEGIO / ROL_PRIVILEGIO
     'roles' => [
         'solicitante' => ['solicitar_certificacion'],
-        'coordinador_nacional' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_nacional'],
+        'superusuario' => ['consultar_solicitudes', 'consultar_expedientes', 'alcance_nacional'],
         'coordinador_zona_1' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_1'],
         'coordinador_zona_2' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_2'],
         'coordinador_zona_3' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_3'],

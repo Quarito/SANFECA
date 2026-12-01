@@ -60,18 +60,58 @@ class AcuseRecepcionController extends Controller
                 ->format('d/m/Y H:i:s')
             : 'No registrada';
 
-        $pdf = Pdf::loadView('registro.acuse-recepcion', [
-            'solicitud' => $solicitud,
-            'datos' => $datos,
-                'formacion' => $formacion,
-            'institucion' => $institucion,
-            'documentosRecibidos' => $documentosRecibidos,
-            'documentosArticulo' => $documentosArticulo,
-            'fechaRecepcion' => $fechaRecepcion,
-        ])->setPaper('letter', 'portrait');
+        try {
+            $temporal = storage_path('framework/cache/dompdf');
 
-        return $pdf->download(
-            'acuse_anfeca_' . $solicitud->id . '.pdf'
-        );
+            if (!is_dir($temporal)
+                && !mkdir($temporal, 0770, true)
+                && !is_dir($temporal)) {
+                throw new \RuntimeException(
+                    'Directorio PDF no disponible.'
+                );
+            }
+
+            config([
+                'dompdf.options.temp_dir' => $temporal,
+                'dompdf.options.font_dir' => $temporal,
+                'dompdf.options.font_cache' => $temporal,
+            ]);
+
+            $pdf = Pdf::loadView('registro.acuse-recepcion', [
+                'solicitud' => $solicitud,
+                'datos' => $datos,
+                'formacion' => $formacion,
+                'institucion' => $institucion,
+                'documentosRecibidos' => $documentosRecibidos,
+                'documentosArticulo' => $documentosArticulo,
+                'fechaRecepcion' => $fechaRecepcion,
+            ])->setPaper('letter', 'portrait')
+              ->setOption('tempDir', $temporal)
+              ->setOption('fontDir', $temporal)
+              ->setOption('fontCache', $temporal)
+              ->setOption('isRemoteEnabled', false);
+
+            $contenido = $pdf->output();
+
+            if (!str_starts_with($contenido, '%PDF-')) {
+                throw new \RuntimeException('PDF invalido.');
+            }
+
+            return response($contenido, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' =>
+                    'attachment; filename="acuse_anfeca_'
+                    .$solicitud->id.'.pdf"',
+                'Cache-Control' => 'private, no-store, max-age=0',
+            ]);
+
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response(
+                'Su solicitud fue enviada. No fue posible generar el acuse.',
+                503
+            );
+        }
     }
 }

@@ -183,6 +183,30 @@ final class Catalogo
                 'organismo' => trim((string) $o->organismo), 'activo' => (bool) $o->activo])->all());
     }
 
+    public static function organismosParaSeleccion(?int $seleccionado = null): array
+    {
+        $unicos = [];
+
+        foreach (self::organismos() as $o) {
+            $clave = mb_strtoupper(trim($o->siglas), 'UTF-8');
+
+            if ($clave === '') {
+                $clave = 'ID:'.$o->id;
+            }
+
+            $actual = $unicos[$clave] ?? null;
+
+            if ($actual === null
+                || ($o->activo && !$actual->activo)
+                || ($o->activo === $actual->activo
+                    && $o->id === $seleccionado)) {
+                $unicos[$clave] = $o;
+            }
+        }
+
+        return array_values($unicos);
+    }
+
     public static function organismoActivo(int $id): bool
     {
         foreach (self::organismos() as $o) {

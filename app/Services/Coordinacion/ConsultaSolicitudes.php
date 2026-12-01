@@ -38,12 +38,14 @@ class ConsultaSolicitudes
 
         return DB::table('solicitud as so')
             ->join('usuario as us', 'us.usua_id_persona', '=', 'so.soli_id_persona')
+            ->join('persona as po', 'po.pers_id_persona', '=', 'so.soli_id_persona')
+            ->leftJoin('organismo_accede_certificacion as oc', 'oc.orac_id_organismo_accede_certificacion', '=', 'po.pers_id_organismo_accede_certificacion')
             ->leftJoin('convocatoria as c', 'c.conv_id_convocatoria', '=', 'so.soli_id_convocatoria')
             ->leftJoin('tipo_convocatoria as tc', 'tc.tico_id_tipo_convocatoria', '=', 'c.conv_id_tipo_convocatoria')
             ->join('area_certificacion as a', 'a.area_id_area_certificacion', '=', 'so.soli_id_area_certificacion')
             ->join('tipo_personal_academico as tp', 'tp.tipa_id_tipo_personal_academico', '=', 'so.soli_id_tipo_personal_academico')
             ->selectRaw("so.soli_id_solicitud as id, us.usua_id_usuario as user_id, so.soli_id_persona as persona_id,
-                tc.tico_siglas as certificacion,
+                oc.orac_siglas as certificacion,
                 case when so.soli_numero_certificado is null then 'inicial' else 'refrendo' end as tipo_tramite,
                 case when {$evento('EN')} is null then 'borrador' else 'enviado' end as estado,
                 {$evento('EN')} as fecha_envio,
