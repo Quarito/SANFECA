@@ -1,4 +1,4 @@
-# Informe de arquitectura (R04 · rc2): anterior y resultante
+# Informe de arquitectura (R05 · rc3): anterior y resultante
 
 ## Alcance honesto
 Se auditó el código y se refactorizó **lo que las 19 observaciones tocan**. No se hizo una reorganización masiva (el requerimiento y las reglas CAL-020/CAL-021 piden no cambiar reglas funcionales ni el módulo solicitante). Lo no abordado se lista como deuda técnica.
@@ -30,3 +30,9 @@ Se auditó el código y se refactorizó **lo que las 19 observaciones tocan**. N
 
 ## Acuses (sin cambios de código en rc2)
 Generador PDF nativo conservado (sin Dompdf); verificado: versión nueva solo con cambio real (institución con acentos, ñ, `&` y comillas), sin versiones por operaciones rechazadas o sin cambios, historial y PDF anteriores conservados, folio y fecha de recepción originales, vigente = expediente actual, accesos ajenos 403/404. **No ejecutado:** concurrencia de publicación y recuperación tras fallo.
+
+## Cambios de rc3 (acotados)
+- **PROD-SOL-001:** `InstitucionProcedencia.vue` vuelve a ser idéntico a la base; la coordinación usa `components/coordinacion/AdscripcionInstitucional.vue`. Respecto de la base 1.0.6, los archivos del módulo solicitante que difieren son solo visuales: `FormacionAcademica.vue` (posición del número de cédula en la fila y CSS, OBS-106-018; sin cambios en `<script>`), `formacion-academica.blade.php` (parámetro de versión de una hoja CSS) y `public/css/anfeca-compacto-v4.css` (tres columnas, selector `#vue-formacion-academica`). `resources/css/app.css` añade una regla de `<dialog>` (sin diálogos en el solicitante) y `app.js` carga módulos de coordinación que no actúan sin sus elementos.
+- **Mensajes:** `MensajesValidacion` (diccionario es de coordinación, registrado solo en rutas de coordinación), manejador de 500 recuperables, texto fijo para 5xx en `panelEdicion.js`, botón «Guardando…» con restablecimiento.
+- **Edición académica:** buscador recupera nivel y área; candados de «solo consulta» retirados de lo corregible.
+- **Limpieza:** 3 imports sin uso retirados (verificado por búsqueda de nombre en el archivo).

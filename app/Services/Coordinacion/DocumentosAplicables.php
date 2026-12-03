@@ -3,7 +3,6 @@
 namespace App\Services\Coordinacion;
 
 use App\Services\Anfeca\SolicitudVista as SolicitudCertificacion;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Documentos de una solicitud y su aplicabilidad según las reglas del trámite.

@@ -8,7 +8,6 @@ use App\Services\Coordinacion\ConsultaSolicitudes;
 use App\Services\Coordinacion\DocumentosAplicables;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Consulta del expediente desde la coordinación (solo lectura de la solicitud y sus documentos).

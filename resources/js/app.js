@@ -308,10 +308,10 @@ iniciarBuscadorEstudios();
 
 // Adscripción institucional del expediente (OBS-106-007/019): mismo componente que usa el solicitante, con consulta
 // por clave de afiliación; participa en la edición de la ficha de Formación académica.
-import InstitucionProcedencia from './components/InstitucionProcedencia.vue';
+import AdscripcionInstitucional from './components/coordinacion/AdscripcionInstitucional.vue';
 
 document.querySelectorAll('.vue-institucion-clave').forEach((contenedor) => {
-    createApp(InstitucionProcedencia, {
+    createApp(AdscripcionInstitucional, {
         institucionGuardada: JSON.parse(contenedor.dataset.institucion || 'null'),
         numeroInicial: contenedor.dataset.numero || '',
         numeroCapturado: contenedor.dataset.capturado || '',

@@ -32,7 +32,17 @@ function iniciar(formulario) {
         valores.forEach((v) => select.add(new Option(v, v)));
     }
 
+    // OBS-106-003: al elegir un estudio se recuperan automáticamente su nivel y su área (atributos del catálogo, no editables).
+    function fijarFiltros(registro) {
+        if (nivel.value !== registro.nivel) {
+            nivel.value = registro.nivel;
+            llenar(area, [...new Set(registros().filter((e) => e.nivel === registro.nivel).map((e) => e.area || 'Sin área asignada'))].sort(), 'Todas las áreas');
+        }
+        area.value = registro.area || 'Sin área asignada';
+    }
+
     function elegir(registro) {
+        fijarFiltros(registro);
         estudio.value = String(registro.id);
         entrada.value = registro.titulo;
         entrada.setCustomValidity('');

@@ -70,6 +70,25 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->with('coordinacion_conflicto', ['mensaje' => $mensaje, 'ruta' => (string) $request->route()?->getName()]);
         });
 
+        // Errores internos inesperados (500) en formularios administrativos del navegador: el servicio ya revirtió la
+        // transacción; se vuelve a la pantalla con un aviso en español (el error sigue reportándose en el registro).
+        // Con APP_DEBUG activo se conserva la página de diagnóstico.
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            if (config('app.debug') || $request->expectsJson() || $request->isMethod('GET') || $request->isMethod('HEAD')
+                || !$request->routeIs('coordinacion.*') || !$request->hasSession()
+                || $e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                || $e instanceof \Illuminate\Validation\ValidationException || $e instanceof \Illuminate\Auth\AuthenticationException
+                || $e instanceof \Illuminate\Auth\Access\AuthorizationException || $e instanceof \Illuminate\Session\TokenMismatchException) {
+                return null;
+            }
+            $solicitud = $request->route('solicitud');
+
+            return redirect()->to(($solicitud !== null && ctype_digit((string) $solicitud))
+                ? route('coordinacion.solicitudes.ver', (int) $solicitud) : url()->previous(route('coordinacion.inicio')))
+                ->with('coordinacion_conflicto', ['mensaje' => 'No fue posible completar la operación; los cambios no se aplicaron. Actualice el expediente e inténtelo de nuevo; si persiste, informe a la administración del sistema.',
+                    'ruta' => (string) $request->route()?->getName()]);
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

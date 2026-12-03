@@ -18,6 +18,7 @@ class AccesoCoordinacion
     {
         // Los mensajes de validación del módulo administrativo se muestran siempre en español.
         app()->setLocale('es');
+        \App\Services\Coordinacion\MensajesValidacion::registrar();
 
         $usuario = $request->user();
 

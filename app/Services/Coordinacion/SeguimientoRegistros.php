@@ -7,7 +7,6 @@ use App\Services\Zonas\ZonasAnfeca;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Seguimiento ADMINISTRATIVO y de SOLO LECTURA del avance de los solicitantes (bloque D).

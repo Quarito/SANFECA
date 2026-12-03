@@ -75,6 +75,7 @@ $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/formacion", $base
 $ver('014b', 'PDF inválido: rechazo (422) sin cambios', $p['estado'] === 422 && $estudios($pPv) == $filasAntes, "HTTP {$p['estado']}");
 $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/formacion", array_merge($base, ['token_estudio' => $cat['token_ultimo'], 'cedula' => 'R04 COR']), ['titulo_pdf' => $pdf('t1'), 'cedula_pdf' => $pdf('c1')], $json);
 $ver('014c', 'Cédula con formato no permitido: rechazo (422) con mensaje específico en español', $p['estado'] === 422 && str_contains(implode(' ', json_decode($p['cuerpo'], true)['errors']['cedula'] ?? []), 'solo admite letras y números'), implode(' ', json_decode($p['cuerpo'], true)['errors']['cedula'] ?? []));
+$nVer = count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']);
 $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/formacion", $base + ['token_estudio' => $cat['token_ultimo']], ['titulo_pdf' => $pdf('t1'), 'cedula_pdf' => $pdf('c1')], $json);
 $despues = $estudios($pPv);
 $fila = collect($despues)->firstWhere('pees_id_persona_estudio_profesi', $ultimoAntes['pees_id_persona_estudio_profesi']);
@@ -84,10 +85,12 @@ $ver('014f', 'Fecha original de autorización del solicitante conservada', $fa($
 $ver('014g', 'Los PDF anteriores se conservan en disco (sustitución con historial)', collect($archivosAntes)->every(fn ($a) => in_array($a, $archivos(), true)) && count($archivos()) === count($archivosAntes) + 2);
 $ver('014h', 'Otros expedientes de la misma persona no se modifican (solicitudes y estados)', DB::table('solicitud')->where('soli_id_persona', $pPv)->count() === 1);
 $rp = arnes_llamar($nac, 'GET', "/coordinacion/solicitudes/$pv/acuse", [], [], []);
+$ver('ACU-11', 'Corrección de estudios y cédulas: genera una versión nueva del acuse (y solo una)', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']) === $nVer + 1, "versiones $nVer → ".count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']));
 $ver('014i', 'El acuse sigue disponible tras la corrección', $rp['estado'] === 200 && str_starts_with($rp['cuerpo'], '%PDF-'), "HTTP {$rp['estado']}");
 
 echo "== OBS-106-001/002 · Modalidad y certificado anterior (solo superusuario; validaciones intactas)\n";
 $g = $get($nac, $rf); $tm = $token($g, 'admin104-form');
+$nRf = count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($rf)['versiones']);
 $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$rf/modalidad", ['modalidad' => 'inicial', 'liga' => 'https://ejemplo.invalid/e', 'token' => $tm, 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
 $ver('001a', 'Refrendo → primera vez con antecedentes: rechazo justificado (identidad y antecedentes), sin cambios', $p['estado'] === 422 && str_contains($p['cuerpo'], 'No procede primera vez') && DB::table('solicitud')->where('soli_id_solicitud', $rf)->value('soli_numero_certificado') !== null);
 // Antecedente ficticio de la persona (certificación previa con su CURP) para probar primera vez → refrendo.
@@ -96,10 +99,13 @@ DB::table('historico_certificado')->where('hice_folio_certificado', '4900002')->
 $hist = true;
 $g = $get($nac, $pv); $tm = $token($g, 'admin104-form');
 $ver('001b', 'La ficha ofrece la corrección dentro de «Datos de solicitud» (panel inline, sin <dialog> de modalidad)', str_contains($g['cuerpo'], 'id="admin104-panel"') && !str_contains($g['cuerpo'], 'admin104-dialogo') && !str_contains($g['cuerpo'], 'data-admin009-abrir'));
+$ver('ACU-10a', 'Cambio de modalidad rechazado: no crea versiones de acuse', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($rf)['versiones']) === $nRf);
+$nPv = count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']);
 if ($hist) {
     $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'refrendo', 'numero_certificado' => '4900002', 'inciso' => '', 'token' => $tm, 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
     $ver('001c', 'Primera vez → refrendo con certificado anterior válido: se procesa (folio, estado y envío intactos)', $p['estado'] === 200 && str_contains($p['cuerpo'], '"modalidad_nueva":"refrendo"') && $fa($pv) == $faAntes, "HTTP {$p['estado']}");
 }
+$ver('ACU-10b', 'Cambio de modalidad aceptado: una versión nueva del acuse', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']) === $nPv + 1);
 $g = $get($nac, $pv); preg_match('/id="admin010-antecedente-form".*?name="numero_anterior"/s', $g['cuerpo'], $mm);
 $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/certificado-anterior", ['numero_anterior' => '4900002', 'numero_certificado' => '9999999', 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
 $ver('002a', 'Certificado anterior inexistente/ajeno: rechazo justificado, sin cambios', in_array($p['estado'], [409, 422], true) && DB::table('solicitud')->where('soli_id_solicitud', $pv)->value('soli_numero_certificado') === '4900002', "HTTP {$p['estado']} ".substr(strip_tags($p['cuerpo']), 0, 90));
@@ -198,6 +204,19 @@ $ver('ACU-8', 'Accesos no autorizados: solicitante en coordinación (403) y acus
 echo "NO EJECUTADA | ACU-9    | Concurrencia de generación de acuses y recuperación tras fallo: no se simularon procesos simultáneos de publicación en esta corrida\n";
 $cambiarInstitucion('LAB0001');
 
+echo "== OBS-106-015 / OBS-106-003 · Mensajes específicos y edición académica sin candados indebidos\n";
+$g = $get($nac, $pv); $tm = $token($g, 'admin104-form');
+$p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'inicial', 'token' => $tm, 'confirmacion' => '1'], [], $json); $msgs = implode(' ', json_decode($p['cuerpo'], true)['errors']['motivo'] ?? []);
+$ver('015a', 'Modalidad sin motivo: mensaje en español que nombra el campo y la acción', $p['estado'] === 422 && str_contains($msgs, 'motivo de la corrección'), $msgs);
+$p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'inicial', 'motivo' => 'Corrección de prueba R05', 'confirmacion' => '1'], [], $json); $msgs = implode(' ', json_decode($p['cuerpo'], true)['errors']['token'] ?? []);
+$ver('015b', 'Modalidad sin referencia del expediente: mensaje específico (no «The token field…»)', $p['estado'] === 422 && str_contains($msgs, 'referencia del expediente') && !preg_match('/The [a-z_ ]+ field/', $msgs), $msgs);
+$p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/certificado-anterior", ['numero_anterior' => '4900002', 'numero_certificado' => 'AB', 'motivo' => 'Corrección de prueba R05', 'confirmacion' => '1'], [], $json);
+$ver('015c', 'Certificado anterior con formato inválido: rechazo (422) con mensaje en español', $p['estado'] === 422 && !preg_match('/The [a-z_ ]+ field/', $p['cuerpo']), substr(strip_tags((string) (json_decode($p['cuerpo'], true)['message'] ?? '')), 0, 100));
+$ver('015d', 'Alta de coordinador con CURP inválida: mensaje en español que nombra el campo', (function () use ($nac, $json) { $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', ['nombre' => 'A', 'paterno' => 'B', 'curp' => 'X', 'rfc' => 'Y', 'correo' => 'z', 'zona' => '5', 'numero_afiliacion' => 'LAB0001', 'confirmacion' => '1'], [], $json); return $p['estado'] === 422 && str_contains($p['cuerpo'], 'CURP') && !preg_match('/The [a-z_ ]+ field/', $p['cuerpo']); })());
+$ed = file_get_contents(base_path('resources/views/coordinacion/partials/editor-compacto.blade.php'));
+$ver('003a', 'Los candados de «solo consulta» ya no marcan título, nivel, área, tipo de trámite ni certificado anterior (corregibles por el superusuario)', str_contains($ed, "['Autorizada por el solicitante']") && !str_contains($ed, "'Título de origen',\n            'Área del título de origen'") && !str_contains($ed, "'Tipo de trámite',\n            'Núm. de certificado histórico'"));
+$ver('003b', 'El buscador recupera nivel y área del estudio elegido (catálogo) y no abre ventanas independientes', str_contains(file_get_contents(base_path('resources/js/coordinacion/buscadorEstudios.js')), 'fijarFiltros') && !str_contains($g['cuerpo'], 'Corrección integral'));
+
 echo "== OBS-106-013 · Ventanas centradas (CSS global reutilizable)\n";
 $css = collect(glob(base_path('public/build/assets/app-*.css')))->map(fn ($f) => file_get_contents($f))->implode("\n");
 $ver('013a', 'La regla global de <dialog> abierta (margin:auto, altura máxima, scroll interno) está en el CSS compilado', (bool) preg_match('/dialog\[open\]\{[^}]*margin:auto[^}]*max-height:calc\(100dvh - 24px\)[^}]*overflow:auto/', str_replace(["\n", ' {'], ['', '{'], $css)) || str_contains($css, 'dialog[open]'));
@@ -205,6 +224,13 @@ $ver('013b', 'No se duplicó CSS de centrado por ventana', substr_count(file_get
 
 echo "== OBS-106-004/005 · Revisión documental académica\n";
 echo "NO EJECUTADA | 004/005   | Revisión documental académica: impedimento del modelo (los documentos académicos son pees_url_* y no filas de solicitud_documento); ver MATRIZ_19_OBSERVACIONES.md\n";
+
+echo "== Control de sesión\n";
+$sin = arnes_llamar(null, 'GET', "/coordinacion/solicitudes/$pv"); $sinJson = arnes_llamar(null, 'GET', "/coordinacion/solicitudes/$pv", [], [], $json);
+$ver('SES-1', 'Sin sesión: la consulta del expediente exige iniciar sesión (redirección a login / 401 JSON)', $sin['estado'] === 302 && str_contains((string) $sin['ubicacion'], 'login') && $sinJson['estado'] === 401, "HTTP {$sin['estado']}/{$sinJson['estado']}");
+$sinPost = arnes_llamar(null, 'POST', "/coordinacion/solicitudes/$pv/formacion", ['numero_afiliacion' => 'LAB0001'], [], $json);
+$ver('SES-2', 'Sin sesión: las operaciones administrativas no se ejecutan (401)', $sinPost['estado'] === 401);
+echo "NO EJECUTADA | SES-3    | Vencimiento por inactividad y aviso previo (ControlInactividad): requiere el temporizador real de sesión; no se simuló\n";
 
 printf("\nRESUMEN R04: %d verificaciones, %d fallas\n", $total, $fallos);
 echo $fallos === 0 ? "TODAS LAS PRUEBAS PASARON\n" : "HAY FALLAS\n";

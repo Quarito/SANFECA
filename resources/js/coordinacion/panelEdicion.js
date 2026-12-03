@@ -13,6 +13,9 @@ const SELECTOR_PANEL = '[data-panel-edicion]';
 
 function mensajeDeErrores(datos, respuesta) {
     const detalle = Object.values(datos?.errors || {}).flat().join(' ');
+    if (respuesta.status >= 500) {
+        return 'No fue posible completar la operación; los cambios no se aplicaron. Actualice el expediente e inténtelo de nuevo; si persiste, informe a la administración del sistema.';
+    }
 
     return detalle || datos?.message
         || (respuesta.status === 409

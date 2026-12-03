@@ -1,51 +1,19 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     institucionGuardada: { type: Object, default: null },
     numeroInicial: { type: String, default: '' },
     url: { type: String, default: '' },
     bloqueada: { type: Boolean, default: false },
-    // Coordinación (OBS-106-007/019): la sección participa en la edición de la ficha. El valor «editorExterno» es la sección
-    // del editor administrativo a la que pertenece; mientras la edición no esté activa el componente es de solo consulta.
-    editorExterno: { type: String, default: '' },
-    formId: { type: String, default: '' },
-    // Valor devuelto por una validación fallida (old input): se conserva lo capturado.
-    numeroCapturado: { type: String, default: '' },
-    titulo: { type: String, default: 'Institución de Procedencia' },
-    // Prefijo de los identificadores cuando hay varias instancias en la misma página (p. ej. alta y edición de coordinadores).
-    idBase: { type: String, default: '' },
 });
 
-const id = (nombre) => (props.idBase ? `${props.idBase}-${nombre}` : nombre);
-const bloqueoEditor = ref(true);
-const bloqueo = computed(() => (props.editorExterno ? bloqueoEditor.value : props.bloqueada));
-function alCambiarEdicion(evento) {
-    if (evento.detail?.seccion !== props.editorExterno) return;
-    bloqueoEditor.value = !evento.detail.activo;
-    if (!evento.detail.activo) numero.value = props.numeroInicial;
-}
-function alEstablecer(evento) {
-    if ((evento.detail?.idBase ?? '') === props.idBase) numero.value = String(evento.detail?.numero ?? '');
-}
-onMounted(() => {
-    window.addEventListener('anfeca:institucion-establecer', alEstablecer);
-    if (!props.editorExterno) return;
-    window.addEventListener('anfeca:edicion', alCambiarEdicion);
-    // El formulario puede abrirse ya habilitado (p. ej. tras un rechazo de validación).
-    bloqueoEditor.value = document.getElementById(props.formId)?.hidden !== false;
-});
-onBeforeUnmount(() => {
-    window.removeEventListener('anfeca:edicion', alCambiarEdicion);
-    window.removeEventListener('anfeca:institucion-establecer', alEstablecer);
-});
-
-const numero = ref(props.numeroCapturado || props.numeroInicial);
+const numero = ref(props.numeroInicial);
 const institucion = ref(null);
 const estado = ref('');
 const aviso = ref('');
 
-watch(() => [numero.value.trim(), bloqueo.value], ([afiliacion], _, limpiar) => {
+watch(() => numero.value.trim(), (afiliacion, _, limpiar) => {
     institucion.value = null;
     aviso.value = '';
     estado.value = '';
@@ -55,7 +23,7 @@ watch(() => [numero.value.trim(), bloqueo.value], ([afiliacion], _, limpiar) => 
         return;
     }
 
-    if (bloqueo.value || !props.url || !afiliacion || afiliacion.length > 7) {
+    if (props.bloqueada || !props.url || !afiliacion || afiliacion.length > 7) {
         return;
     }
 
@@ -80,7 +48,6 @@ watch(() => [numero.value.trim(), bloqueo.value], ([afiliacion], _, limpiar) => 
                 institucion.value = datos;
                 estado.value = 'encontrada';
                 aviso.value = 'Institución encontrada.';
-                window.dispatchEvent(new CustomEvent('anfeca:institucion', { detail: { idBase: props.idBase, zona: datos.zona_anfeca ?? '' } }));
             } else if ([404, 409].includes(respuesta.status)) {
                 estado.value = 'invalida';
                 aviso.value = datos.message;
@@ -118,14 +85,14 @@ const camposConValor = computed(() => (institucion.value
 </script>
 
 <template>
-    <section class="procedencia" :aria-labelledby="id('titulo-procedencia')">
-        <h2 :id="id('titulo-procedencia')">{{ titulo }}</h2>
+    <section class="procedencia" aria-labelledby="titulo-procedencia">
+        <h2 id="titulo-procedencia">Institución de Procedencia</h2>
 
         <div class="procedencia-principal">
             <div class="procedencia-col procedencia-col-afiliacion">
-                <label :for="id('numero_afiliacion')">Número de afiliación</label>
+                <label for="numero_afiliacion">Número de afiliación</label>
                 <input
-                    :id="id('numero_afiliacion')"
+                    id="numero_afiliacion"
                     v-model="numero"
                     name="numero_afiliacion"
                     type="text"
@@ -133,18 +100,15 @@ const camposConValor = computed(() => (institucion.value
                     maxlength="7"
                     autocomplete="off"
                     spellcheck="false"
-                    :readonly="bloqueo || !url"
-                    :required="!bloqueo && Boolean(url)"
-                    :form="formId || undefined"
-                    :data-editor-externo="editorExterno || undefined"
-                    :data-original="editorExterno ? numeroInicial : undefined"
-                    :aria-invalid="['invalida', 'error'].includes(estado) ? 'true' : undefined"
-                    :aria-describedby="bloqueo ? undefined : `${id('ayuda-afiliacion')} ${id('aviso-afiliacion')}`"
+                    :readonly="bloqueada || !url"
+                    :required="!bloqueada && Boolean(url)"
+                    :aria-invalid="estado === 'invalida' ? 'true' : undefined"
+                    :aria-describedby="bloqueada ? undefined : 'ayuda-afiliacion aviso-afiliacion'"
                 >
-                <p v-if="!bloqueo && !nombreInstitucion" :id="id('ayuda-afiliacion')" class="procedencia-ayuda">
+                <p v-if="!bloqueada && !nombreInstitucion" id="ayuda-afiliacion" class="procedencia-ayuda">
                     Tal como aparece, con ceros iniciales.
                 </p>
-                <p :id="id('aviso-afiliacion')" class="procedencia-aviso"
+                <p id="aviso-afiliacion" class="procedencia-aviso"
                     :class="{ 'procedencia-error': ['invalida', 'error'].includes(estado), 'procedencia-ok': estado === 'encontrada' }"
                     role="status">
                     <span v-if="estado === 'encontrada'" aria-hidden="true">✓ </span>{{ aviso }}

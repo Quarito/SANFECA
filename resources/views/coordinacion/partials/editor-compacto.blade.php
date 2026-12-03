@@ -486,24 +486,11 @@
 
     const protegidos = [];
 
+    // OBS-106-003: solo se marcan como «solo consulta» los datos que NO puede corregir el superusuario desde la ficha
+    // (folio, estado, fecha de envío, compromiso y la fecha original de autorización del solicitante).
     const nombresProtegidos = seccion === 'certificacion'
-        ? [
-            'Folio',
-            'Estado',
-            'Tipo de trámite',
-            'Núm. de certificado histórico',
-            'Fecha de envío',
-            'Compromiso de entrega'
-        ]
-        : [
-            'Nivel de origen',
-            'Título de origen',
-            'Área del título de origen',
-            'Último grado',
-            'Título del último grado',
-            'Área del último grado',
-            'Autorizada por el solicitante'
-        ];
+        ? ['Folio', 'Estado', 'Fecha de envío', 'Compromiso de entrega']
+        : ['Autorizada por el solicitante'];
 
     const panelProtegido = seccion === 'certificacion'
         ? fichaSolicitud
@@ -653,9 +640,13 @@
     new MutationObserver(actualizar).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-invalid'] });
 
     form.addEventListener('submit', () => {
+        const etiqueta = guardar.textContent;
         guardar.disabled = true;
         guardar.textContent = 'Guardando...';
+        // Si la respuesta no llega (red caída), el botón se restablece para permitir reintentar; el servidor revierte cualquier fallo.
+        setTimeout(() => { guardar.textContent = etiqueta; actualizar(); }, 20000);
     });
+    window.addEventListener('pageshow', evento => { if (evento.persisted) { guardar.textContent = 'Guardar cambios'; actualizar(); } });
 
     mostrar(!form.hidden);
 
