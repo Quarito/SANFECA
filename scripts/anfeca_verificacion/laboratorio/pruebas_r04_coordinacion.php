@@ -133,8 +133,70 @@ $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', $alta2, [], $json
 $ver('017c', 'Zona que no corresponde a la institución: rechazo y sin cuenta creada', in_array($p['estado'], [409, 422], true) && DB::table('usuario')->where('usua_nombre', $alta2['correo'])->doesntExist(), "HTTP {$p['estado']}");
 $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', array_merge($alta, ['numero_afiliacion' => 'ZZZ9999', 'correo' => "coord.r04c.$suf@lab.invalid"]), [], $json);
 $ver('017d', 'Clave inexistente en el alta: 422 con mensaje de la clave', $p['estado'] === 422 && str_contains($p['cuerpo'], 'numero_afiliacion'));
+$uidCoord = (int) DB::table('usuario')->where('usua_nombre', $alta['correo'])->value('usua_id_usuario');
+$edit = ['operacion' => 'editar', 'nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'R04', 'zona' => '6', 'numero_afiliacion' => 'LAB0003', 'motivo' => 'Cambio de adscripción de prueba R04', 'confirmacion' => '1'];
+$p = arnes_llamar($nac, 'POST', "/coordinacion/coordinadores/$uidCoord/administrar", array_merge($edit, ['zona' => '5']), [], $json);
+$ver('017e', 'Edición de coordinador con zona que no corresponde a la clave: rechazo y adscripción sin cambios', in_array($p['estado'], [409, 422], true) && (int) DB::table('persona as p')->join('usuario as u', 'u.usua_id_persona', '=', 'p.pers_id_persona')->where('u.usua_id_usuario', $uidCoord)->value('pers_id_institucion') === (int) DB::table('institucion')->where('inst_numero_afiliacion', 'LAB0002')->value('inst_id_institucion'), "HTTP {$p['estado']}");
+$p = arnes_llamar($nac, 'POST', "/coordinacion/coordinadores/$uidCoord/administrar", $edit, [], $json);
+$ver('017f', 'Edición de coordinador por clave (zona coherente): 200 y adscripción actualizada', $p['estado'] === 200 && (int) DB::table('persona as p')->join('usuario as u', 'u.usua_id_persona', '=', 'p.pers_id_persona')->where('u.usua_id_usuario', $uidCoord)->value('pers_id_institucion') === (int) DB::table('institucion')->where('inst_numero_afiliacion', 'LAB0003')->value('inst_id_institucion'), "HTTP {$p['estado']}");
 $p = arnes_llamar($sol('cedA_flujo_pv'), 'POST', '/coordinacion/coordinadores', $alta, [], $json);
 $ver('016', 'Solicitante no puede registrar coordinadores (403)', $p['estado'] === 403);
+
+echo "== Separación de zonas y restricción al superusuario (SIMULACIÓN DE LABORATORIO: privilegios del rol «coordinador» insertados y retirados dentro de la prueba)\n";
+$rolId = (int) DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
+$privs = DB::table('privilegio')->whereIn('priv_nombre', ['consultar_solicitudes', 'consultar_expedientes'])->pluck('priv_id_privilegio')->all();
+$privAntes = DB::table('rol_privilegio')->where('ropr_id_rol', $rolId)->count();
+$insertados = [];
+try {
+    foreach ($privs as $i => $priv) {
+        if (!DB::table('rol_privilegio')->where(['ropr_id_rol' => $rolId, 'ropr_id_privilegio' => $priv])->exists()) {
+            $nuevoId = (int) DB::table('rol_privilegio')->max('ropr_id_rol_privilegio') + 1;
+            DB::table('rol_privilegio')->insert(['ropr_id_rol_privilegio' => $nuevoId, 'ropr_id_rol' => $rolId, 'ropr_id_privilegio' => $priv]);
+            $insertados[] = $nuevoId;
+        }
+    }
+    $regional = Cuenta::find($uidCoord);   // coordinador creado arriba: adscrito a la institución LAB0003 (zona 6)
+    $g6 = arnes_llamar($regional, 'GET', "/coordinacion/solicitudes/$pv");
+    $ver('ZON-1', 'Regional de la zona 6 no consulta un expediente de la zona 5 (404)', $g6['estado'] === 404, "HTTP {$g6['estado']}");
+    $lista = arnes_llamar($regional, 'GET', '/coordinacion/api/solicitudes', [], [], $json); $filas = json_decode($lista['cuerpo'], true)['datos'] ?? null;
+    $ver('ZON-2', 'La bandeja del regional de la zona 6 no incluye solicitudes de otras zonas', $lista['estado'] === 200 && is_array($filas) && collect($filas)->where('folio', $pv)->isEmpty(), 'filas='.count($filas ?? []));
+    $p = arnes_llamar($nac, 'POST', "/coordinacion/coordinadores/$uidCoord/administrar", array_merge($edit, ['zona' => '5', 'numero_afiliacion' => 'LAB0001']), [], $json);
+    $regional5 = Cuenta::find($uidCoord);
+    $g5 = arnes_llamar($regional5, 'GET', "/coordinacion/solicitudes/$pv");
+    $ver('ZON-3', 'Regional de la zona 5 consulta expedientes de su zona (200) y no ve controles administrativos', $p['estado'] === 200 && $g5['estado'] === 200 && !str_contains($g5['cuerpo'], 'admin006-directo') && !str_contains($g5['cuerpo'], 'admin104-panel'), "HTTP {$p['estado']}/{$g5['estado']}");
+    $tk = $token(arnes_llamar($nac, 'GET', "/coordinacion/solicitudes/$pv"), 'admin006-directo');
+    $e1 = arnes_llamar($regional5, 'POST', "/coordinacion/solicitudes/$pv/formacion", ['token' => $tk, 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'], [], $json);
+    $e2 = arnes_llamar($regional5, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'inicial', 'token' => $tk], [], $json);
+    $e3 = arnes_llamar($regional5, 'POST', '/coordinacion/coordinadores', $alta, [], $json);
+    $ver('ZON-4', 'Acciones administrativas del regional rechazadas (formación, modalidad, coordinadores): solo superusuario', in_array($e1['estado'], [403], true) && $e2['estado'] === 403 && $e3['estado'] === 403, "HTTP {$e1['estado']}/{$e2['estado']}/{$e3['estado']}");
+} finally {
+    foreach ($insertados as $idRetirado) { DB::table('rol_privilegio')->where('ropr_id_rol_privilegio', $idRetirado)->delete(); }
+}
+$ver('ZON-5', 'Los privilegios simulados se retiraron del laboratorio (catálogo de roles intacto)', DB::table('rol_privilegio')->where('ropr_id_rol', $rolId)->count() === $privAntes, "filas del rol: $privAntes");
+
+echo "== Acuses: generador nativo, versionado y protección (solicitud con folio y fecha originales)\n";
+$pa = app(App\Services\Anfeca\PublicacionAcuse::class);
+$hist0 = $pa->historial($pv)['versiones']; $n0 = count($hist0); $primera = $hist0[0] ?? null;
+$cambiarInstitucion = function (string $clave) use ($nac, $pv, $get, $token) { $g = $get($nac, $pv); return arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/formacion", ['token' => $token($g, 'admin006-directo'), 'numero_afiliacion' => $clave, 'confirmacion' => '1']); };
+$actualClave = DB::table('persona')->where('pers_id_persona', $pPv)->value('pers_num_afiliacion_institucion');
+$ver('ACU-1', 'El acuse vigente es un PDF nativo (sin Dompdf en el código de la aplicación)', str_starts_with($pa->vigente($pv)['contenido'], '%PDF-')
+    && collect(glob(base_path('app/Services/Anfeca/{GeneradorAcuse,PdfNativo,PublicacionAcuse,VersionesAcuse}.php'), GLOB_BRACE))->every(fn ($f) => !preg_match('/use\s+Barryvdh|Dompdf\\|Pdf::loadView/', file_get_contents($f)))
+    && !preg_match('/Barryvdh|Dompdf\\\\/', file_get_contents(base_path('app/Http/Controllers/AcuseRecepcionController.php'))));
+$p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/formacion", ['token' => $token($get($nac, $pv), 'admin006-directo'), 'numero_afiliacion' => 'ZZZ9999', 'confirmacion' => '1']);
+$ver('ACU-2', 'Corrección rechazada: no se crean versiones innecesarias', count($pa->historial($pv)['versiones']) === $n0);
+$cambiarInstitucion((string) $actualClave);
+$ver('ACU-3', 'Operación sin cambios (misma institución): no se duplican versiones', count($pa->historial($pv)['versiones']) === $n0);
+DB::table('institucion')->where('inst_numero_afiliacion', 'LAB0099')->doesntExist() && DB::table('institucion')->insert(['inst_numero_afiliacion' => 'LAB0099', 'inst_nombre' => 'Universidad Ñandú Ficticia de México & Cía «Test» "comillas"', 'inst_facultad' => 'Facultad de Ingeniería y Administración', 'inst_zona' => 'Zona 5 - Centro Sur']);
+$p = $cambiarInstitucion('LAB0099'); $hist1 = $pa->historial($pv)['versiones'];
+$ver('ACU-4', 'Cambio real (institución con acentos, ñ, &, comillas): se genera exactamente una versión nueva', $p['estado'] === 302 && count($hist1) === $n0 + 1 && end($hist1)['version_anterior'] === $hist0[$n0 - 1]['version'], "versiones $n0 → ".count($hist1));
+$ver('ACU-5', 'Huella del expediente distinta y PDF anterior conservado con la misma huella', end($hist1)['huella_expediente'] !== $hist0[$n0 - 1]['huella_expediente'] && collect($hist1)->take($n0)->pluck('huella_pdf')->all() === collect($hist0)->pluck('huella_pdf')->all());
+$ver('ACU-6', 'Folio y fecha original de recepción (versión 1) intactos; la versión vigente es la última', ($pa->historial($pv)['versiones'][0]['fecha_generacion'] ?? null) === ($primera['fecha_generacion'] ?? 'x') && (int) $pa->estado($pv)['version'] === count($hist1));
+$vig = $pa->vigente($pv);
+$ver('ACU-7', 'No se presenta un acuse desactualizado como vigente (la vigente corresponde al expediente actual)', ($vig['metadatos']['huella_expediente'] ?? null) === end($hist1)['huella_expediente'] && str_starts_with($vig['contenido'], '%PDF-'));
+$rp = arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/coordinacion/solicitudes/$pv/acuse"); $r2 = arnes_llamar($sol('cedA_flujo_rf'), 'GET', '/registro/acuse/'.$pv);
+$ver('ACU-8', 'Accesos no autorizados: solicitante en coordinación (403) y acuse ajeno (404)', $rp['estado'] === 403 && $r2['estado'] === 404, "HTTP {$rp['estado']}/{$r2['estado']}");
+echo "NO EJECUTADA | ACU-9    | Concurrencia de generación de acuses y recuperación tras fallo: no se simularon procesos simultáneos de publicación en esta corrida\n";
+$cambiarInstitucion('LAB0001');
 
 echo "== OBS-106-013 · Ventanas centradas (CSS global reutilizable)\n";
 $css = collect(glob(base_path('public/build/assets/app-*.css')))->map(fn ($f) => file_get_contents($f))->implode("\n");
