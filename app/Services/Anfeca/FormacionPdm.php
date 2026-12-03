@@ -70,6 +70,12 @@ final class FormacionPdm
         $datos['cedula_origen_archivo'] = $origen?->pees_url_cedula;
         $datos['titulo_ultimo_grado_archivo'] = $ultimo?->pees_url_titulo;
         $datos['cedula_ultimo_grado_archivo'] = $ultimo?->pees_url_cedula;
+        // Número de cédula profesional: PERSONA_ESTUDIO_PROFESIONAL.PEES_CEDULA (VARCHAR 20) de la fila de cada estudio.
+        // Se entrega como texto tal cual está en PostgreSQL (conserva ceros iniciales); null si no hay número.
+        $datos['cedula_origen_numero'] = filled($origen?->pees_cedula) ? (string) $origen->pees_cedula : null;
+        $datos['cedula_ultimo_grado_numero'] = filled($ultimo?->pees_cedula) ? (string) $ultimo->pees_cedula : null;
+        $datos['cedula_origen_protegida'] = $this->cedulaProtegida($persona, $solicitud, $origen);
+        $datos['cedula_ultimo_grado_protegida'] = $this->cedulaProtegida($persona, $solicitud, $ultimo);
         // Declaración de posgrado: con licenciatura registrada, hay posgrado vigente o no.
         $datos['cuenta_con_posgrado'] = $origen
             ? ($ultimo !== null && in_array($datos['nivel_ultimo_grado'], CatalogoPosgrados::NIVELES, true))
@@ -169,17 +175,26 @@ final class FormacionPdm
             $campoCedula = $papel === 'origen' ? 'cedula_origen_archivo' : 'cedula_ultimo_grado_archivo';
             $urlTitulo = isset($archivos[$campoTitulo]) ? $this->guardarAcademico($solicitud, $campoTitulo, $archivos[$campoTitulo]) : $fila?->pees_url_titulo;
             $urlCedula = isset($archivos[$campoCedula]) ? $this->guardarAcademico($solicitud, $campoCedula, $archivos[$campoCedula]) : $fila?->pees_url_cedula;
+            $campoNumero = $papel === 'origen' ? 'cedula_origen_numero' : 'cedula_ultimo_grado_numero';
+            // null = el formulario no envió el número: se conserva el que ya está en PostgreSQL.
+            $numero = array_key_exists($campoNumero, $datos) && $datos[$campoNumero] !== null ? (string) $datos[$campoNumero] : null;
             if ($fila && (int) $fila->pees_id_estuido_profesional === $espr) {
-                DB::table('persona_estudio_profesional')->where('pees_id_persona_estudio_profesi', $fila->pees_id_persona_estudio_profesi)
-                    ->update(['pees_url_titulo' => $urlTitulo, 'pees_url_cedula' => $urlCedula]);
+                $numeroFinal = $this->numeroAGuardar($campoNumero, $fila, $numero, $this->cedulaProtegida($persona, $solicitud, $fila));
+                // Se identifica la fila por su llave primaria completa (persona_estudio_profesional).
+                DB::table('persona_estudio_profesional')
+                    ->where('pees_id_persona_estudio_profesi', $fila->pees_id_persona_estudio_profesi)
+                    ->where('pees_id_estuido_profesional', $fila->pees_id_estuido_profesional)
+                    ->where('pees_id_persona', $fila->pees_id_persona)
+                    ->update(['pees_url_titulo' => $urlTitulo, 'pees_cedula' => $numeroFinal, 'pees_url_cedula' => $urlCedula]);
             } else {
                 if ($fila) {
                     // Cambio de estudio: la fila anterior se retira (los archivos anteriores permanecen almacenados).
                     $this->retirar($fila);
                 }
+                // Estudio nuevo: el número es el capturado para ESTE estudio; nunca se hereda el del estudio anterior.
                 DB::table('persona_estudio_profesional')->insert([
                     'pees_id_estuido_profesional' => $espr, 'pees_id_persona' => $persona,
-                    'pees_url_titulo' => $urlTitulo, 'pees_cedula' => null, 'pees_url_cedula' => $urlCedula,
+                    'pees_url_titulo' => $urlTitulo, 'pees_cedula' => $numero, 'pees_url_cedula' => $urlCedula,
                 ]);
             }
         }
@@ -189,6 +204,45 @@ final class FormacionPdm
         if (filled($datos['institucion_afiliada_id'] ?? null)) {
             app(ExpedienteSolicitante::class)->asignarInstitucion($persona, (int) $datos['institucion_afiliada_id']);
         }
+    }
+
+    /**
+     * Número a escribir en PEES_CEDULA de una fila existente del MISMO estudio. Un número ya registrado y compartido con
+     * otros trámites (refrendo o solicitudes enviadas de la persona) no se sobrescribe: solo se completa el vacío.
+     */
+    private function numeroAGuardar(string $campo, object $fila, ?string $numero, bool $protegida): ?string
+    {
+        $actual = filled($fila->pees_cedula) ? (string) $fila->pees_cedula : null;
+        if ($numero === null) {
+            return $actual;
+        }
+        if ($actual !== null && $protegida && $numero !== $actual) {
+            throw ValidationException::withMessages([$campo => 'El número de cédula profesional ya está registrado y no puede modificarse en este trámite. Si es incorrecto, comunícalo a Coordinación.']);
+        }
+
+        return $numero;
+    }
+
+    /**
+     * ¿El número registrado en esta fila es compartido con otros trámites y por tanto no se sobrescribe?
+     * PERSONA_ESTUDIO_PROFESIONAL pertenece a la persona (no a la solicitud): en un refrendo, o si la persona ya tiene
+     * otra solicitud ENVIADA, modificar un número existente cambiaría también esos expedientes. Un número vacío siempre
+     * puede completarse. No se escribe ninguna marca adicional: se deduce de eventos existentes (ESTADO_SOLICITUD «EN»).
+     */
+    public function cedulaProtegida(int $persona, ?int $solicitud, ?object $fila): bool
+    {
+        if ($fila === null || blank($fila->pees_cedula ?? null)) {
+            return false;
+        }
+        if ($solicitud !== null && filled(DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->value('soli_numero_certificado'))) {
+            return true;
+        }
+
+        return DB::table('solicitud as s')->where('s.soli_id_persona', $persona)
+            ->when($solicitud !== null, fn ($q) => $q->where('s.soli_id_solicitud', '<>', $solicitud))
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('estado_solicitud as e')
+                ->whereColumn('e.esso_id_solicitud', 's.soli_id_solicitud')->where('e.esso_siglas', 'EN'))
+            ->exists();
     }
 
     private function idActivo(string $clave, array $niveles, string $campo): int

@@ -18,6 +18,16 @@ class RequisitosFormacion
     public const CAMPOS_ULTIMO = ['nivel_ultimo_grado', 'titulo_ultimo_grado'];
     public const DOCUMENTOS_ORIGEN = ['titulo_origen_archivo', 'cedula_origen_archivo'];
     public const DOCUMENTOS_ULTIMO = ['titulo_ultimo_grado_archivo', 'cedula_ultimo_grado_archivo'];
+    /**
+     * Número de cédula profesional: PERSONA_ESTUDIO_PROFESIONAL.PEES_CEDULA (VARCHAR 20) de la fila de cada estudio.
+     * Es independiente de los archivos (PEES_URL_TITULO / PEES_URL_CEDULA) y NO forma parte de campos(): los datos
+     * ya autorizados o enviados sin número siguen siendo válidos; el número se exige al guardar y al autorizar.
+     */
+    public const CEDULA_ORIGEN = 'cedula_origen_numero';
+    public const CEDULA_ULTIMO = 'cedula_ultimo_grado_numero';
+    public const CEDULA_MAXIMO = 20;
+    /** Sin espacios internos ni caracteres especiales; letras y dígitos (no se impone una longitud exacta). */
+    public const PATRON_CEDULA = '/^[A-Za-z0-9]+$/';
     public const NIVELES_POSGRADO = ['Especialidad', 'Maestría', 'Doctorado'];
 
     private static ?bool $persistencia = null;
@@ -82,7 +92,7 @@ class RequisitosFormacion
         ]];
         if ($sinPosgrado) {
             // Escenario 1: no se recibe ningún dato ni archivo de posgrado (los guardados antes se conservan).
-            foreach ([...self::CAMPOS_ULTIMO, 'titulo_ultimo_grado_otro', 'modo_titulo_ultimo_grado', 'clave_posgrado_catalogo',
+            foreach ([...self::CAMPOS_ULTIMO, self::CEDULA_ULTIMO, 'titulo_ultimo_grado_otro', 'modo_titulo_ultimo_grado', 'clave_posgrado_catalogo',
                       'titulo_ultimo_grado_manual', ...self::DOCUMENTOS_ULTIMO] as $campo) {
                 $reglas[$campo] = ['prohibited'];
             }
@@ -105,7 +115,47 @@ class RequisitosFormacion
             'nivel_ultimo_grado.prohibited' => 'No se reciben datos de posgrado si indicó que solo cuenta con licenciatura.',
             'titulo_ultimo_grado_archivo.prohibited' => $sinDocumentos,
             'cedula_ultimo_grado_archivo.prohibited' => $sinDocumentos,
+            self::CEDULA_ULTIMO.'.prohibited' => 'No se recibe el número de cédula de posgrado si indicó que solo cuenta con licenciatura.',
         ];
+    }
+
+    /** Campos de número de cédula que aplican a la formación (en el escenario 1 solo el de origen). */
+    public static function camposCedula(mixed $formacion): array
+    {
+        return self::soloLicenciatura($formacion) ? [self::CEDULA_ORIGEN] : [self::CEDULA_ORIGEN, self::CEDULA_ULTIMO];
+    }
+
+    /** Reglas de captura de un número de cédula (Laravel; equivalentes a las de Vue). */
+    public static function reglasCedula(): array
+    {
+        return ['required', 'string', 'max:'.self::CEDULA_MAXIMO, 'regex:'.self::PATRON_CEDULA];
+    }
+
+    public static function mensajesCedula(): array
+    {
+        $formato = 'El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales.';
+        $largo = 'El número de cédula profesional no debe exceder los '.self::CEDULA_MAXIMO.' caracteres.';
+
+        return [
+            self::CEDULA_ORIGEN.'.required' => 'Debes proporcionar el número de cédula profesional de tus estudios de origen.',
+            self::CEDULA_ULTIMO.'.required' => 'Debes proporcionar el número de cédula profesional de tu último grado académico.',
+            self::CEDULA_ORIGEN.'.max' => $largo, self::CEDULA_ULTIMO.'.max' => $largo,
+            self::CEDULA_ORIGEN.'.regex' => $formato, self::CEDULA_ULTIMO.'.regex' => $formato,
+            self::CEDULA_ORIGEN.'.string' => $formato, self::CEDULA_ULTIMO.'.string' => $formato,
+        ];
+    }
+
+    /** Primer número de cédula obligatorio que falta en la formación guardada (PostgreSQL), o null si están completos. */
+    public static function cedulaFaltante(mixed $formacion): ?string
+    {
+        foreach (self::camposCedula($formacion) as $campo) {
+            $valor = is_array($formacion) ? ($formacion[$campo] ?? null) : ($formacion?->{$campo} ?? null);
+            if (blank($valor)) {
+                return $campo;
+            }
+        }
+
+        return null;
     }
 
     /** Valor normalizado de la declaración: true, false o null (no declarada / histórico). */

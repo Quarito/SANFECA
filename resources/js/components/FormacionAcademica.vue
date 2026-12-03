@@ -179,6 +179,45 @@ const declaracion = computed(() => props.declaracionPosgrado === true);
 const cuentaConPosgrado = ref(
     f.cuenta_con_posgrado === '1' ? true : (f.cuenta_con_posgrado === '0' ? false : Boolean(f.tiene_datos_posgrado))
 );
+/*
+ * Número de cédula profesional (PERSONA_ESTUDIO_PROFESIONAL.PEES_CEDULA, VARCHAR 20) de cada estudio. Texto: conserva los
+ * ceros iniciales. Mismas reglas que Laravel (RequisitosFormacion): obligatorio, máx. 20, letras y dígitos sin espacios.
+ * Si el solicitante cambia el estudio ya guardado, el número NO se traslada al nuevo: se vuelve a capturar.
+ */
+const MAXIMO_CEDULA = 20;
+const PATRON_CEDULA = /^[A-Za-z0-9]+$/;
+const cedulaOrigen = ref(f.cedula_origen_numero ?? '');
+const cedulaUltimo = ref(f.cedula_ultimo_grado_numero ?? '');
+const cedulaOrigenProtegida = computed(() => Boolean(f.cedula_origen_protegida));
+const cedulaUltimoProtegida = computed(() => Boolean(f.cedula_ultimo_grado_protegida));
+const origenCambiado = computed(() => Boolean(f.clave_licenciatura_catalogo)
+    && (manualOrigen.value || claveOrigen.value !== f.clave_licenciatura_catalogo));
+const ultimoCambiado = computed(() => Boolean(f.clave_posgrado_catalogo)
+    && (manualPosgrado.value || claveTitulo.value !== f.clave_posgrado_catalogo));
+watch(origenCambiado, (cambio) => { cedulaOrigen.value = cambio ? '' : (f.cedula_origen_numero_guardado ?? ''); });
+watch(ultimoCambiado, (cambio) => { cedulaUltimo.value = cambio ? '' : (f.cedula_ultimo_grado_numero_guardado ?? ''); });
+
+const MENSAJES_CEDULA = {
+    origen: 'Debes proporcionar el número de cédula profesional de tus estudios de origen.',
+    ultimo: 'Debes proporcionar el número de cédula profesional de tu último grado académico.',
+};
+// Mensajes en español del navegador (la validación definitiva siempre la realiza el servidor).
+function mensajeCedula(evento, papel) {
+    const campo = evento.target;
+    const valor = (campo.value ?? '').trim();
+    campo.setCustomValidity('');
+    if (valor === '') {
+        campo.setCustomValidity(MENSAJES_CEDULA[papel]);
+    } else if (valor.length > MAXIMO_CEDULA) {
+        campo.setCustomValidity(`El número de cédula profesional no debe exceder los ${MAXIMO_CEDULA} caracteres.`);
+    } else if (!PATRON_CEDULA.test(valor)) {
+        campo.setCustomValidity('El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales.');
+    }
+}
+function limpiarCedula(papel) {
+    if (papel === 'origen') { cedulaOrigen.value = cedulaOrigen.value.trim(); } else { cedulaUltimo.value = cedulaUltimo.value.trim(); }
+}
+
 const campoPosgrado = ref(null);
 const muestraPosgrado = computed(() => !declaracion.value || cuentaConPosgrado.value);
 
@@ -385,6 +424,18 @@ function cambiarCasillaPosgrado(evento) {
 		    </div>
 
 		</div>
+
+                <!-- NÚMERO DE CÉDULA PROFESIONAL (origen) -->
+                <div class="ug-fila-titulo cedula-profesional">
+                    <label for="cedula_origen_numero">Número de cédula profesional <span v-if="!formacionBloqueada" class="campo-obligatorio">*</span></label>
+                    <template v-if="!formacionBloqueada">
+                        <input id="cedula_origen_numero" name="cedula_origen_numero" v-model="cedulaOrigen" type="text" class="ug-manual"
+                               maxlength="20" required autocomplete="off" pattern="[A-Za-z0-9]+" :readonly="cedulaOrigenProtegida"
+                               @input="mensajeCedula($event, 'origen')" @invalid="mensajeCedula($event, 'origen')" @blur="limpiarCedula('origen')">
+                        <small v-if="cedulaOrigenProtegida" class="ug-aviso">Número ya registrado; no puede modificarse en este trámite.</small>
+                    </template>
+                    <p v-else :id="'cedula_origen_numero'" class="valor-academico">{{ f.cedula_origen_numero_guardado || 'No registrado' }}</p>
+                </div>
 	</section>
 
             <!-- ÚLTIMO GRADO DE ESTUDIOS -->
@@ -558,6 +609,18 @@ function cambiarCasillaPosgrado(evento) {
 <small v-if="erroresArchivo.cedula_ultimo_grado_archivo" class="error-documento" role="alert">{{ erroresArchivo.cedula_ultimo_grado_archivo }}</small>
 </div>
 		</div>
+
+                <!-- NÚMERO DE CÉDULA PROFESIONAL (último grado) -->
+                <div class="ug-fila-titulo cedula-profesional">
+                    <label for="cedula_ultimo_grado_numero">Número de cédula profesional <span v-if="!formacionBloqueada" class="campo-obligatorio">*</span></label>
+                    <template v-if="!formacionBloqueada">
+                        <input id="cedula_ultimo_grado_numero" name="cedula_ultimo_grado_numero" v-model="cedulaUltimo" type="text" class="ug-manual"
+                               maxlength="20" required autocomplete="off" pattern="[A-Za-z0-9]+" :readonly="cedulaUltimoProtegida"
+                               @input="mensajeCedula($event, 'ultimo')" @invalid="mensajeCedula($event, 'ultimo')" @blur="limpiarCedula('ultimo')">
+                        <small v-if="cedulaUltimoProtegida" class="ug-aviso">Número ya registrado; no puede modificarse en este trámite.</small>
+                    </template>
+                    <p v-else :id="'cedula_ultimo_grado_numero'" class="valor-academico">{{ f.cedula_ultimo_grado_numero_guardado || 'No registrado' }}</p>
+                </div>
                 </template>
             </section>
         </div>
@@ -750,6 +813,8 @@ function cambiarCasillaPosgrado(evento) {
     border: 1px solid #777; border-radius: 6px; background: #fff; color: #202020; }
 #vue-formacion-academica .ug-manual:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }
 #vue-formacion-academica .ug-manual:disabled { background: #f1f1f1; cursor: not-allowed; }
+#vue-formacion-academica .cedula-profesional { margin-top: 8px; }
+#vue-formacion-academica .cedula-profesional .ug-manual:read-only { background: #f1f1f1; }
 #vue-formacion-academica .ug-error { display: block; margin-top: 4px; color: #c62828; font-size: 12px; }
 #vue-formacion-academica .ug-aviso { display: block; margin-top: 4px; color: #7a4b00; font-size: 12px; }
 @media (max-width: 480px) {

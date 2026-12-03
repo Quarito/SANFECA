@@ -198,6 +198,15 @@ public function create(Request $request)
                 $reglas = array_merge($reglas, $tituloUltimoGrado->reglas());
             }
             $reglas = array_merge($reglas, $tituloOrigen->reglas($solicitud, $formacion));
+            // Número de cédula profesional (PEES_CEDULA): obligatorio para cada estudio aplicable. En el escenario 1
+            // solo el de origen; el del último grado queda prohibido (ver RequisitosFormacion::reglasDeclaracion).
+            foreach ($sinPosgrado ? [RequisitosFormacion::CEDULA_ORIGEN] : [RequisitosFormacion::CEDULA_ORIGEN, RequisitosFormacion::CEDULA_ULTIMO] as $campoCedula) {
+                $reglas[$campoCedula] = RequisitosFormacion::reglasCedula();
+                // Espacios accidentales al inicio y al final; el valor se conserva como TEXTO (ceros iniciales).
+                if (is_string($request->input($campoCedula))) {
+                    $request->merge([$campoCedula => trim($request->input($campoCedula))]);
+                }
+            }
             $manualOrigen = $request->input('modo_titulo_origen') === 'manual'
                 && $tituloOrigen->usaCatalogo($solicitud, $formacion);
             $manualPosgrado = $request->input('modo_titulo_ultimo_grado') === 'manual' && !$sinPosgrado;
@@ -233,6 +242,7 @@ public function create(Request $request)
                 $tituloUltimoGrado->mensajes(),
                 $tituloOrigen->mensajes(),
                 RequisitosFormacion::mensajesDeclaracion($solicitud->area_certificacion),
+                RequisitosFormacion::mensajesCedula(),
                 [
                     'titulo_origen_manual.regex' => 'El nombre del título admite letras (con acentos y Ñ), números, espacios y los signos . , ; : - / ( ) y comillas.',
                     'titulo_ultimo_grado_manual.regex' => 'El nombre del título admite letras (con acentos y Ñ), números, espacios y los signos . , ; : - / ( ) y comillas.',
@@ -407,6 +417,14 @@ public function create(Request $request)
                             'Completa todos los datos académicos antes de autorizar.'
                         );
                 }
+            }
+
+            // Número de cédula profesional: debe estar guardado en PostgreSQL (PEES_CEDULA) antes de autorizar.
+            // Solo rige para nuevas autorizaciones: las formaciones ya autorizadas se atienden arriba y no se revalidan.
+            if (($faltaCedula = RequisitosFormacion::cedulaFaltante($formacion)) !== null) {
+                return redirect()
+                    ->route('registro.formacion')
+                    ->with('error', RequisitosFormacion::mensajesCedula()[$faltaCedula.'.required'].' Captúralo, selecciona «Guardar» y vuelve a autorizar.');
             }
 
             if (RequisitosFormacion::faltaPosgradoObligatorio($formacion, $solicitud->area_certificacion)) {

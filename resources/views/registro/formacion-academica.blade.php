@@ -401,6 +401,13 @@
         'titulo_origen_manual' => old('modo_titulo_origen') === 'manual' ? old('titulo_origen_manual') : null,
         'area_titulo_origen_manual' => old('area_titulo_origen_manual'),
         'titulo_ultimo_grado_manual' => old('modo_titulo_ultimo_grado') === 'manual' ? old('titulo_ultimo_grado_manual') : null,
+        // Número de cédula profesional (PERSONA_ESTUDIO_PROFESIONAL.PEES_CEDULA), leído de PostgreSQL; old() tras un error de validación.
+        'cedula_origen_numero' => old('cedula_origen_numero', $formacion?->cedula_origen_numero),
+        'cedula_ultimo_grado_numero' => old('cedula_ultimo_grado_numero', $formacion?->cedula_ultimo_grado_numero),
+        'cedula_origen_numero_guardado' => $formacion?->cedula_origen_numero,
+        'cedula_ultimo_grado_numero_guardado' => $formacion?->cedula_ultimo_grado_numero,
+        'cedula_origen_protegida' => (bool) ($formacion?->cedula_origen_protegida),
+        'cedula_ultimo_grado_protegida' => (bool) ($formacion?->cedula_ultimo_grado_protegida),
 	    'titulo_origen_archivo' => !empty($formacion?->titulo_origen_archivo),
 	    'cedula_origen_archivo' => !empty($formacion?->cedula_origen_archivo),
 	    'titulo_ultimo_grado_archivo' => !empty($formacion?->titulo_ultimo_grado_archivo),
