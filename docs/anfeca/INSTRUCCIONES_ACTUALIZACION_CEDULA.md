@@ -23,10 +23,11 @@ Respaldar la base de datos con el procedimiento institucional habitual (no lo mo
 ## 4. Aplicar (solo los archivos listados; conserva permisos y propietario)
 ```bash
 cd PKG/certificacion_anfeca-1.0.4.1/aplicacion
-rsync -a --files-from=../MANIFIESTO_ARCHIVOS_MODIFICADOS.txt ./ APP/
-rsync -a --delete public/build/ APP/public/build/
+cp -p --parents $(cat ../MANIFIESTO_ARCHIVOS_MODIFICADOS.txt) APP/        # solo los 5 archivos, con sus rutas relativas
+mv APP/public/build APP/public/build.previo_$(date +%Y%m%d_%H%M%S)        # se conserva el build anterior (también respaldado en el paso 3)
+cp -a public/build APP/public/build
 ```
-(Si se usa `cp`, preservar con `-p`.) Después, sobre `APP`, ajustar propietario/contexto SELinux como en actualizaciones anteriores, **sin** tocar `.env`, `storage/` ni `vendor/`.
+No se requiere `rsync`. Después, sobre `APP`, ajustar propietario/contexto SELinux como en actualizaciones anteriores, **sin** tocar `.env`, `storage/` ni `vendor/`.
 ## 5. Cachés (solo las de vistas/configuración, sin borrar datos)
 ```bash
 cd APP && php artisan view:clear && php artisan config:clear
@@ -41,7 +42,7 @@ python3 -c "import json;m=json.load(open('public/build/manifest.json'));import o
 Con una cuenta de prueba (no real): abrir *Formación académica*, comprobar los campos «Número de cédula profesional *» en cada zona, guardar, recargar y verificar que el valor persiste; con una formación ya autorizada comprobar que se muestra en modo consulta o «No registrado».
 ## 7. Reversión
 ```bash
-cd APP && tar -xzf $RESP/codigo_previo.tar.gz     # restaura los 5 archivos y public/build previos
+cd APP && tar -xzf $RESP/codigo_previo.tar.gz     # restaura los 5 archivos y public/build previos (si hace falta, volver a mover `public/build.previo_*` a `public/build`)
 php artisan view:clear
 ```
 La reversión no afecta datos: los números ya guardados en `persona_estudio_profesional.pees_cedula` permanecen en PostgreSQL y el código anterior los ignora.
