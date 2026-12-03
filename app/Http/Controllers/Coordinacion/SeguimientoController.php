@@ -111,7 +111,7 @@ class SeguimientoController extends Controller
                 'institucion' => $r['institucion'],
                 'zona' => $r['zona'],
                 'zona_clasificada' => $r['zona_clasificada'],
-                'tipo_tramite' => $r['tipo_tramite'] === null ? null : ($r['tipo_tramite'] === 'refrendo' ? 'Refrendo' : 'Primera vez'),
+                'tipo_tramite' => $r['tipo_tramite_etiqueta'],
                 'certificacion' => $r['certificacion'],
                 'etapa' => $r['etapa_actual_etiqueta'],
                 'completadas' => $r['completadas'],

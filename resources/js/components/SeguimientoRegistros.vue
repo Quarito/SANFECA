@@ -83,7 +83,7 @@ onMounted(cargar);
             <label>Institución
                 <select v-model="filtros.institucion"><option value="">Todas</option><option v-for="o in opciones.instituciones" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option></select>
             </label>
-            <label>Modalidad
+            <label>Tipo de trámite
                 <select v-model="filtros.tipo_tramite"><option value="">Todas</option><option v-for="o in opciones.tramites" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option></select>
             </label>
             <label>Organismo de certificación

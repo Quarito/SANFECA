@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -15,6 +16,56 @@ class AccesoCoordinacion
 {
     public function handle(Request $request, Closure $next): Response
     {
+        $usuario = $request->user();
+
+        if ($usuario && $usuario->esCoordinador()) {
+
+            $estadoActivo = config(
+                'anfeca_8088.estatus_usuario.ACTIVO'
+            );
+
+            $estadoAutorizado = config(
+                'anfeca_8088.estatus_usuario.AUTORIZADO'
+            );
+
+            $estadosPermitidos = $usuario->esCoordinadorNacional()
+                ? array_filter([$estadoActivo, $estadoAutorizado])
+                : array_filter([$estadoActivo]);
+
+            $huella = hash_hmac(
+                'sha256',
+                (string) $usuario->getAuthPassword(),
+                (string) config('app.key')
+            );
+
+            $sesion = $request->session()->get(
+                'anfeca_coordinacion_credencial'
+            );
+
+            if (!in_array(
+                    $usuario->usua_estatus,
+                    $estadosPermitidos,
+                    true
+                )
+                || !is_string($sesion)
+                || !hash_equals($huella, $sesion)) {
+
+                Auth::logout();
+
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' =>
+                            'La sesión de coordinación ha finalizado.',
+                    ], 401);
+                }
+
+                return redirect()->route('login');
+            }
+        }
+
         abort_unless(
             $request->user() !== null && Gate::forUser($request->user())->allows('acceder-coordinacion'),
             403,

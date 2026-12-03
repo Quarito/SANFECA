@@ -5,7 +5,7 @@
 @section('contenido')
     <div class="coord-titulo-seccion">
         <h1>Solicitudes</h1>
-        <p>Bandeja de solicitudes de certificación dentro de su alcance (solo consulta).</p>
+        <p>Bandeja de solicitudes de certificación dentro de su alcance.</p>
     </div>
 
     <div id="vue-coordinacion-bandeja"

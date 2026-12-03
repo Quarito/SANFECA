@@ -1,211 +1,265 @@
 <script setup>
-/*
- * Panel de revisión documental (fase 6.3.1) para el lado derecho del visor (≈ 30 %).
- * Recibe el detalle consultado (versión, vigente, historial, clave de idempotencia) y REGISTRA una
- * revisión (solo inserción). Conserva los controles: idempotencia (misma clave en reintentos),
- * concurrencia y versión (409), validación (422) y permisos (404/403 del servidor).
+/**
+ * Revision documental sobre los estados institucionales.
+ *
+ * Conserva el visor existente. El resultado se registra
+ * mediante el identificador del documento, su version
+ * y el ultimo evento confirmado por Laravel.
  */
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     urlBase: { type: String, required: true },
     campo: { type: String, required: true },
     detalle: { type: Object, required: true }
 });
-const emit = defineEmits(['sucio', 'guardado', 'actualizar']);
 
-const RESULTADOS = [
-    { valor: 'validado', etiqueta: 'Validado' },
-    { valor: 'con_observaciones', etiqueta: 'Con observaciones' },
-    { valor: 'no_valido', etiqueta: 'No válido' }
-];
-const CARGA = { cargado: 'Cargado', no_cargado: 'No cargado', no_localizado: 'Registrado, archivo no localizado' };
+const emit = defineEmits([
+    'sucio', 'guardado', 'actualizar'
+]);
 
+const resultado = ref(null);
+const observacion = ref('');
 const enviando = ref(false);
 const error = ref('');
-const conflicto = ref(null);
-const errores = reactive({});
-const formulario = reactive({ resultado: '', observaciones: '', motivo_cambio: '' });
+const conflicto = ref(false);
 
-const vigente = computed(() => props.detalle.vigente ?? null);
-const sinArchivo = computed(() => props.detalle.version.estado !== 'cargado');
-const exigeObservaciones = computed(() => ['con_observaciones', 'no_valido'].includes(formulario.resultado));
-const cambiaResultado = computed(() => vigente.value && formulario.resultado && formulario.resultado !== vigente.value.resultado);
-const maximo = computed(() => props.detalle.texto_maximo ?? 1000);
-const sucio = computed(() => !!(formulario.resultado || formulario.observaciones.trim() || formulario.motivo_cambio.trim()));
+const actual = computed(() => props.detalle.actual);
 
-watch(sucio, v => emit('sucio', v), { immediate: true });
-watch(() => props.detalle, () => {
-    formulario.resultado = '';
-    formulario.observaciones = '';
-    formulario.motivo_cambio = '';
-    limpiarErrores();
+const opciones = [
+    { id: 3, etiqueta: 'Validado' },
+    { id: 2, etiqueta: 'Rechazado' }
+];
+
+const exigeObservacion = computed(() =>
+    resultado.value === 2 ||
+    (
+        actual.value.estado_id !== 1 &&
+        resultado.value !== null &&
+        resultado.value !== actual.value.estado_id
+    )
+);
+
+const sucio = computed(() =>
+    resultado.value !== null ||
+    observacion.value.trim() !== '' ||
+    enviando.value
+);
+
+watch(sucio, valor => emit('sucio', valor), {
+    immediate: true
 });
 
-function limpiarErrores() {
-    Object.keys(errores).forEach(k => delete errores[k]);
+watch(() => props.detalle, () => {
+    resultado.value = null;
+    observacion.value = '';
     error.value = '';
-    conflicto.value = null;
+    conflicto.value = false;
+});
+
+function claseEstado(id) {
+    return ({
+        1: 'por_revisar',
+        2: 'no_valido',
+        3: 'validado'
+    })[id] ?? 'por_revisar';
 }
 
-function validarLocal() {
-    limpiarErrores();
-    const min = props.detalle.texto_minimo ?? 10;
-    if (!formulario.resultado) errores.resultado = 'Seleccione un resultado.';
-    if (exigeObservaciones.value && formulario.observaciones.trim().length < min) {
-        errores.observaciones = `Las observaciones son obligatorias (mínimo ${min} caracteres).`;
-    }
-    if (cambiaResultado.value && formulario.motivo_cambio.trim().length < min) {
-        errores.motivo_cambio = `Indique el motivo del cambio (mínimo ${min} caracteres).`;
-    }
-    return Object.keys(errores).length === 0;
+function etiquetaEstado(id) {
+    return ({
+        1: 'Por revisar',
+        2: 'Rechazado',
+        3: 'Validado'
+    })[id] ?? 'No disponible';
 }
 
 async function registrar() {
-    if (!validarLocal()) return;
+    if (enviando.value || conflicto.value) return;
+
+    error.value = '';
+
+    if (![2, 3].includes(resultado.value)) {
+        error.value = 'Seleccione un resultado.';
+        return;
+    }
+
+    if (
+        exigeObservacion.value &&
+        !observacion.value.trim()
+    ) {
+        error.value = 'Indique el motivo u observación.';
+        return;
+    }
+
     enviando.value = true;
+
     try {
-        const r = await fetch(`${props.urlBase}/${props.campo}/revisiones`, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? ''
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({
-                resultado: formulario.resultado,
-                observaciones: formulario.observaciones || null,
-                motivo_cambio: cambiaResultado.value ? formulario.motivo_cambio : null,
-                revision_vigente_id: vigente.value?.id ?? null,
-                version: props.detalle.version.token,
-                // Misma clave en los reintentos: el servidor no duplica la revisión.
-                clave_idempotencia: props.detalle.clave_idempotencia
-            })
-        });
-        const json = await r.json().catch(() => ({}));
-        if (r.status === 201 || r.status === 200) {
+        const respuesta = await fetch(
+            `${props.urlBase}/${props.campo}/revisiones`,
+            {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector(
+                        'meta[name="csrf-token"]'
+                    )?.getAttribute('content') ?? ''
+                },
+                body: JSON.stringify({
+                    estado_id: resultado.value,
+                    observacion: observacion.value.trim(),
+                    token: actual.value.version.token,
+                    ultimo_evento: actual.value.ultimo_evento
+                })
+            }
+        );
+
+        const datos = await respuesta.json()
+            .catch(() => ({}));
+
+        if (
+            respuesta.ok &&
+            datos.actual &&
+            datos.actual.estado_id === resultado.value
+        ) {
+            resultado.value = null;
+            observacion.value = '';
+            enviando.value = false;
             emit('sucio', false);
-            emit('guardado', json);
+            emit('guardado', datos);
             return;
         }
-        if (r.status === 422) {
-            Object.entries(json.errors ?? {}).forEach(([k, v]) => { errores[k] = v[0]; });
-            error.value = json.message && !json.errors ? json.message : '';
-        } else if (r.status === 409) {
-            conflicto.value = json.message ?? 'La información cambió desde su consulta.';
-        } else if (r.status === 419) {
-            error.value = 'La sesión expiró. Actualice la página e inicie sesión de nuevo.';
+
+        if (respuesta.status === 409) {
+            conflicto.value = true;
+            error.value = datos.message ??
+                'La información cambió. Actualice los datos.';
+        } else if (respuesta.status === 419) {
+            error.value =
+                'La sesión expiró. Inicie sesión nuevamente.';
+        } else if (respuesta.status === 422) {
+            error.value = Object.values(datos.errors ?? {})
+                .flat().join(' ') ||
+                'Revise la información capturada.';
+        } else if ([401, 403, 404].includes(respuesta.status)) {
+            error.value =
+                'La operación no está disponible o no está autorizada.';
         } else {
-            error.value = json.message ?? `No fue posible registrar la revisión (error ${r.status}).`;
+            error.value =
+                'No fue posible confirmar el registro.';
         }
     } catch {
-        error.value = 'Sin conexión con el servidor. Puede reintentar: la revisión no se duplicará.';
+        conflicto.value = true;
+        error.value =
+            'No se pudo confirmar la respuesta del servidor. Actualice los datos antes de reintentar.';
     } finally {
         enviando.value = false;
     }
-}
-
-function bytes(n) {
-    if (n === null || n === undefined) return '—';
-    return n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
-}
-function rol(r) {
-    return r === 'coordinador_nacional' ? 'Coordinación nacional' : r === 'coordinador_zona' ? 'Coordinación de zona' : r;
 }
 </script>
 
 <template>
     <div class="rev-panel">
         <h3 class="rev-titulo">Revisión documental</h3>
+
         <dl class="rev-version">
-            <div><dt>Estado de carga</dt><dd>{{ CARGA[detalle.version.estado] }}</dd></div>
-            <div><dt>Versión revisada</dt><dd>
-                <template v-if="detalle.version.archivo">{{ detalle.version.archivo }} · SHA-256 {{ detalle.version.sha256_corto ?? '—' }}… · {{ bytes(detalle.version.bytes) }}</template>
-                <template v-else>Sin archivo</template>
-            </dd></div>
-            <div><dt>Resultado vigente</dt><dd>
-                <template v-if="vigente">
-                    <span class="coord-insignia rev" :class="`rev-${detalle.vigente_de_esta_version ? vigente.resultado : 'por_revisar'}`">
-                        {{ detalle.vigente_de_esta_version ? vigente.resultado_etiqueta : 'Por revisar' }}
+            <div>
+                <dt>Archivo</dt>
+                <dd>{{ actual.version.archivo }}</dd>
+            </div>
+            <div>
+            </div>
+            <div>
+                <dt>Resultado actual</dt>
+                <dd>
+                    <span class="coord-insignia rev"
+                          :class="`rev-${claseEstado(actual.estado_id)}`">
+                        {{ etiquetaEstado(actual.estado_id) }}
                     </span>
-                    <small v-if="!detalle.vigente_de_esta_version"> (la revisión anterior corresponde a otra versión: {{ vigente.resultado_etiqueta }})</small>
-                    <small v-else class="rev-quien">{{ vigente.coordinador }} · {{ vigente.revisado_en }}</small>
-                </template>
-                <span v-else class="coord-insignia rev rev-por_revisar">Por revisar</span>
-            </dd></div>
-            <div><dt>Registrará</dt><dd>{{ detalle.coordinador.nombre }} ({{ rol(detalle.coordinador.rol) }}) · fecha y hora del servidor al guardar</dd></div>
+                </dd>
+            </div>
         </dl>
 
-        <p v-if="sinArchivo" class="rev-sin-archivo" role="note">
-            No hay archivo disponible ({{ CARGA[detalle.version.estado] }}): solo pueden registrarse «Con observaciones» o «No válido».
-        </p>
-
-        <fieldset class="rev-opciones" :aria-invalid="!!errores.resultado">
+        <fieldset class="rev-opciones" :disabled="enviando || conflicto">
             <legend>Resultado de revisión</legend>
-            <label v-for="r in RESULTADOS" :key="r.valor" :class="{ inhabilitado: r.valor === 'validado' && sinArchivo }">
-                <input v-model="formulario.resultado" type="radio" :name="`resultado-${campo}`" :value="r.valor"
-                       :disabled="r.valor === 'validado' && sinArchivo">
-                {{ r.etiqueta }}
+
+            <label v-for="opcion in opciones" :key="opcion.id">
+                <input type="radio"
+                       v-model="resultado"
+                       :name="`resultado-${campo}`"
+                       :value="opcion.id">
+                {{ opcion.etiqueta }}
             </label>
         </fieldset>
-        <p v-if="errores.resultado" class="rev-error-campo">{{ errores.resultado }}</p>
 
         <label class="rev-campo">
-            <span>Observaciones <template v-if="exigeObservaciones">(obligatorias)</template><template v-else>(opcionales)</template></span>
-            <textarea v-model="formulario.observaciones" rows="4" :maxlength="maximo" :aria-invalid="!!errores.observaciones"></textarea>
-            <small class="rev-contador">{{ formulario.observaciones.length }} / {{ maximo }}</small>
-        </label>
-        <p v-if="errores.observaciones" class="rev-error-campo">{{ errores.observaciones }}</p>
+            <span>
+                Observaciones
+                {{ exigeObservacion ? '(obligatorias)' : '(opcionales)' }}
+            </span>
 
-        <label v-if="cambiaResultado" class="rev-campo">
-            <span>Motivo del cambio respecto de «{{ vigente.resultado_etiqueta }}» (obligatorio)</span>
-            <textarea v-model="formulario.motivo_cambio" rows="2" :maxlength="maximo" :aria-invalid="!!errores.motivo_cambio"></textarea>
-            <small class="rev-contador">{{ formulario.motivo_cambio.length }} / {{ maximo }}</small>
-        </label>
-        <p v-if="errores.motivo_cambio" class="rev-error-campo">{{ errores.motivo_cambio }}</p>
+            <textarea v-model="observacion"
+                      rows="3"
+                      maxlength="300"
+                      :disabled="enviando || conflicto"></textarea>
 
-        <p v-if="conflicto" class="anfeca-aviso anfeca-aviso--advertencia rev-aviso" role="alert">
-            {{ conflicto }}
-            <button type="button" class="coord-boton secundario pequeno" @click="emit('actualizar')">Actualizar datos</button>
+            <small class="rev-contador">
+                {{ observacion.length }} / 300
+            </small>
+        </label>
+
+        <p v-if="error"
+           class="anfeca-aviso anfeca-aviso--error rev-aviso"
+           role="alert">
+            {{ error }}
         </p>
-        <p v-if="error" class="anfeca-aviso anfeca-aviso--error rev-aviso" role="alert">{{ error }}</p>
 
         <div class="rev-acciones">
-            <button type="button" class="coord-boton" :disabled="enviando || !!conflicto" @click="registrar">
+            <button v-if="conflicto"
+                    type="button"
+                    class="coord-boton secundario pequeno"
+                    @click="emit('actualizar')">
+                Actualizar datos
+            </button>
+
+            <button type="button"
+                    class="coord-boton"
+                    :disabled="enviando || conflicto"
+                    @click="registrar">
                 {{ enviando ? 'Guardando…' : 'Guardar revisión' }}
             </button>
         </div>
 
         <details class="rev-historial">
-            <summary>Historial de revisiones ({{ detalle.historial.length }})</summary>
-            <p v-if="!detalle.historial.length" class="rev-sub">Sin revisiones registradas.</p>
-            <div v-else class="coord-tabla-contenedor">
+            <summary>
+                Historial documental ({{ detalle.historial.length }})
+            </summary>
+
+            <div class="coord-tabla-contenedor">
                 <table class="coord-tabla">
                     <thead>
                         <tr>
-                            <th scope="col" class="col-num" title="Consecutivo visual; no es un identificador">Núm.</th>
                             <th scope="col">Fecha y hora</th>
-                            <th scope="col">Resultado</th>
-                            <th scope="col">Coordinador</th>
-                            <th scope="col">Observaciones / motivo</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Observación</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="h in detalle.historial" :key="h.id">
-                            <td class="col-num">{{ h.num }}</td>
-                            <td>{{ h.revisado_en }}<br><small>{{ h.version.archivo ?? 'Sin archivo' }}<template v-if="h.version.sha256_corto"> · {{ h.version.sha256_corto }}…</template></small></td>
-                            <td><span class="coord-insignia rev" :class="`rev-${h.resultado}`">{{ h.resultado_etiqueta }}</span></td>
-                            <td>{{ h.coordinador }}<br><small>{{ rol(h.coordinador_rol) }}</small></td>
-                            <td>
-                                <span v-if="h.observaciones">{{ h.observaciones }}</span>
-                                <small v-if="h.motivo_cambio" class="rev-motivo">Motivo del cambio: {{ h.motivo_cambio }}</small>
-                            </td>
+                            <td>{{ h.fecha }} {{ h.hora }}</td>
+                            <td>{{ h.estado }}</td>
+                            <td>{{ h.observacion || '—' }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+
+            <p class="rev-sub">
+                El modelo institucional conserva los estados y sus fechas,
+                pero no identifica al revisor de cada evento.
+            </p>
         </details>
     </div>
 </template>

@@ -51,6 +51,7 @@ class ConsultaSolicitudes
                 {$evento('EN')} as fecha_envio,
                 coalesce({$evento('BO')}, so.soli_fecha_registro_solicitud::timestamp at time zone '".Tramites::ZONA."') as created_at,
                 tp.tipa_descripcion as tipo_personal, a.area_descripcion as area_certificacion,
+                so.soli_id_area_certificacion as area_id, so.soli_id_tipo_personal_academico as tipo_personal_id,
                 ({$evento('CA')} is not null) as compromiso_aceptado, {$evento('CA')} as compromiso_aceptado_en,
                 so.soli_numero_certificado as certificado_historico_id");
     }
@@ -94,6 +95,7 @@ class ConsultaSolicitudes
         return [
             's.id as folio',
             's.estado', 's.tipo_tramite', 's.certificacion', 's.tipo_personal', 's.area_certificacion',
+            's.area_id', 's.tipo_personal_id',
             's.fecha_envio', 's.created_at', 's.compromiso_aceptado',
             DB::raw('null::int as zona_id'), DB::raw('null::varchar as zona_siglas'), DB::raw('null::varchar as zona_descripcion'),
             'i.id as institucion_id', 'i.nombre as institucion', 'i.escuela_facultad as facultad',

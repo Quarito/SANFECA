@@ -104,6 +104,11 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             }
         }
 
+        // EXP-23: expediente completo para cotejo institucional.
+        if (!\App\Services\Anfeca\RequisitosArticulo::linkCompleto($solicitud)) {
+            $resultado['documentos_probatorios'] = false;
+        }
+
         return $resultado;
     }
 
@@ -246,6 +251,25 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             return redirect()
                 ->route('registro.completado')
                 ->with('success', 'La solicitud ya fue enviada.');
+        }
+
+        // ACUSE-009: publicacion posterior al envio confirmado.
+        try {
+
+            app(
+                \App\Services\Anfeca\PublicacionAcuse::class
+            )->vigente(
+                (int) $solicitud->id,
+                null,
+                'Confirmacion inicial de envio'
+            );
+
+        } catch (\Throwable $e) {
+
+            report($e);
+
+            // El envio permanece confirmado.
+            // La descarga existente permite recuperar el acuse.
         }
 
         return redirect()

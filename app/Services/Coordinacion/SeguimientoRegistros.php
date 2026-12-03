@@ -109,16 +109,50 @@ class SeguimientoRegistros
                 'zona_clave' => $zona->clave,
                 'zona_clasificada' => $zona->clasificada(),
                 'tipo_tramite' => $actual?->tipo_tramite,
+                'tipo_tramite_etiqueta' => self::etiquetaTipoTramite($actual),
                 'certificacion' => $actual?->certificacion,
                 'fecha_registro' => $primera,
                 'tramites' => $propias->count(),
                 'historial' => $propias->reject(fn ($s) => $actual && $s->id === $actual->id)->sortByDesc('id')->values()
-                    ->map(fn ($s) => ['folio' => (int) $s->id, 'tipo_tramite' => $s->tipo_tramite, 'certificacion' => $s->certificacion,
+                    ->map(fn ($s) => ['folio' => (int) $s->id, 'tipo_tramite' => $s->tipo_tramite,
+                        'tipo_tramite_etiqueta' => self::etiquetaTipoTramite($s), 'certificacion' => $s->certificacion,
                         'certificado' => $s->numero_certificado, 'fecha' => $s->fecha_envio ?? $s->created_at, 'estado' => $s->estado])->all(),
             ]);
         }
 
         return $filas;
+    }
+
+    /**
+     * SEG-03.1: etiqueta de presentacion.
+     * Conserva el tipo original para filtros e indicadores.
+     */
+    private static function etiquetaTipoTramite(?object $solicitud): ?string
+    {
+        $tipo = $solicitud?->tipo_tramite;
+
+        if ($tipo === null) {
+            return null;
+        }
+
+        if ($tipo === 'inicial') {
+            return 'Primera vez';
+        }
+
+        if ($tipo !== 'refrendo') {
+            return null;
+        }
+
+        $datos = $solicitud->datosRefrendo;
+
+        if (!(bool) ($datos?->aplica_articulo_14 ?? false)) {
+            return 'Refrendo';
+        }
+
+        $inciso = $datos->inciso_articulo_14 ?? null;
+
+        return 'Refrendo por artículo'
+            . (filled($inciso) ? ' (inciso '.$inciso.')' : '');
     }
 
     /** Evalúa etapas, avance, etapa actual, clasificación y último avance de una persona. */
@@ -147,7 +181,11 @@ class SeguimientoRegistros
             // Completa = datos y 4 documentos académicos (requisitos()) y además autorizada por el solicitante
             // (sin formacion_completada_at el sistema no permite avanzar a documentos probatorios).
             'formacion' => $estado($formacionCompleta && $formacion->formacion_completada_at !== null, $formacion !== null),
-            'probatorios' => $estado(collect(self::PROBATORIOS)->every(fn ($c) => $existe($documentos, $c)), $documentos !== null),
+            'probatorios' => $estado(
+                collect(self::PROBATORIOS)->every(fn ($c) => $existe($documentos, $c))
+                    && \App\Services\Anfeca\RequisitosArticulo::linkCompleto($solicitud),
+                $documentos !== null
+            ),
             'adicionales' => $articulo ? $estado(collect($documentosArticulo)->every(fn ($c) => $existe($documentos, $c)), $documentos !== null) : self::NO_APLICA,
             'compromiso' => $estado($solicitud !== null && (bool) $solicitud->compromiso_aceptado),
             'envio' => $estado($solicitud?->estado === 'enviado'),

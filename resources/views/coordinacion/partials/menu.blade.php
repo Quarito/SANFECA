@@ -4,6 +4,7 @@
 
     <nav aria-label="Módulo de coordinación">
         @foreach (config('anfeca_coordinacion.menu') as $opcion)
+            @continue(($opcion['solo_nacional'] ?? false) && !app(\App\Services\Coordinacion\AlcanceZona::class)->esNacional(auth()->user()))
             @if ($opcion['ruta'])
                 @php $activa = request()->routeIs($opcion['ruta'].'*'); @endphp
                 <a href="{{ route($opcion['ruta']) }}"
@@ -14,7 +15,7 @@
                 </a>
             @else
                 <span class="coord-menu-item pendiente" aria-disabled="true"
-                      title="Pendiente de implementación (fase {{ $opcion['fase'] }}){{ isset($opcion['nota']) ? '. '.$opcion['nota'] : '' }}">
+                      title="{{ $opcion['nota'] ?? 'Opción aún no disponible' }}">
                     <span class="coord-menu-icono" aria-hidden="true">{{ $opcion['icono'] }}</span>
                     <span>{{ $opcion['etiqueta'] }}</span>
                     <span class="coord-etiqueta-pendiente">Pendiente</span>

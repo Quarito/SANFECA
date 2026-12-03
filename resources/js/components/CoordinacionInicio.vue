@@ -66,7 +66,6 @@ onMounted(cargar);
         <template v-else-if="datos">
             <div class="anfeca-aviso anfeca-aviso--info" style="margin-bottom: 14px;" role="note">
                 Alcance: <strong>{{ datos.alcance.descripcion }}</strong> · Datos al {{ datos.generado_en }}.
-                Convocatoria: <em>{{ datos.convocatoria.nota }}</em>.
             </div>
 
             <div class="coord-tarjetas">
@@ -102,15 +101,6 @@ onMounted(cargar);
                         </li>
                     </ul>
                 </section>
-            </div>
-
-            <h2 class="coord-subtitulo">Evaluación</h2>
-            <div class="coord-tarjetas">
-                <div v-for="e in datos.evaluacion" :key="e.clave" class="coord-tarjeta pendiente">
-                    <div class="coord-tarjeta-etiqueta">{{ e.etiqueta }}</div>
-                    <div class="coord-tarjeta-valor">Pendiente de implementación</div>
-                    <div class="coord-tarjeta-nota">{{ e.nota }}</div>
-                </div>
             </div>
 
             <div class="coord-paneles">

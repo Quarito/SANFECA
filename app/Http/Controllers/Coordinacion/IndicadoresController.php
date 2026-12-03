@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class IndicadoresController extends Controller
 {
-    /** Estados de evaluación previstos para la fase 6.4 (aún sin estructura). */
+    /** Estados de evaluación aún sin estructura que los respalde (se informan como no disponibles). */
     private const EVALUACION_PENDIENTE = [
         'por_revisar' => 'Por revisar',
         'en_evaluacion' => 'En evaluación',
@@ -79,9 +79,9 @@ class IndicadoresController extends Controller
             ],
             'evaluacion' => collect(self::EVALUACION_PENDIENTE)->map(fn ($etiqueta, $clave) => [
                 'clave' => $clave, 'etiqueta' => $etiqueta, 'implementado' => false, 'valor' => null,
-                'nota' => 'Pendiente de implementación (fase 6.4)',
+                'nota' => 'No disponible',
             ])->values(),
-            'convocatoria' => ['implementado' => false, 'nota' => 'Asociación con convocatorias pendiente de validación'],
+            'convocatoria' => ['implementado' => false, 'nota' => 'No disponible'],
             'seguimiento' => $this->seguimiento($usuario),
             'distribucion' => [
                 'zona' => $this->distribucionZona($base()),

@@ -1,0 +1,396 @@
+/* EXP-11.1: formacion academica compacta. */
+
+.exp11-formacion {
+    padding: 12px 16px 10px !important;
+    margin: 10px 0;
+    border-radius: 8px;
+}
+
+.exp11-formacion > h2 {
+    background: transparent;
+    color: #a51c30;
+    font-size: 16px;
+    font-weight: 500;
+    margin: 0 0 8px;
+    padding: 0;
+}
+
+.exp11-estudios {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 0;
+}
+
+.exp11-estudio {
+    min-width: 0;
+    border: 1px solid #d6e3ef;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.exp11-estudio > h3 {
+    background: #eaf2fa;
+    color: #234c73;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 10px;
+    margin: 0;
+}
+
+.exp11-datos {
+    margin: 0;
+    padding: 4px 10px;
+}
+
+.exp11-datos > div {
+    display: block;
+    padding: 3px 0;
+    line-height: 1.4;
+    border: 0;
+}
+
+.exp11-datos dt {
+    display: inline;
+    font-size: 12px;
+    font-weight: 500;
+    color: #526477;
+    margin: 0;
+}
+
+.exp11-datos dt::after {
+    content: ": ";
+}
+
+.exp11-datos dd {
+    display: inline;
+    font-size: 13px;
+    font-weight: 600;
+    color: #263544;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.exp11-datos small {
+    color: #667788;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.exp11-autorizacion {
+    margin: 5px 0 0;
+    padding: 3px 0 0;
+    background: transparent;
+    border-top: 1px solid #edf1f5;
+}
+
+@media (max-width: 760px) {
+    .exp11-estudios {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+/* EXP-11.2: compactacion exclusiva de fichas superiores. */
+
+.exp112-fichas {
+    gap: 12px;
+    align-items: stretch;
+}
+
+.exp112-fichas .coord-ficha {
+    container-type: inline-size;
+    padding: 12px 14px 10px;
+}
+
+.exp112-fichas .coord-ficha h2 {
+    margin-bottom: 8px;
+}
+
+.exp112-fichas .coord-datos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px 10px;
+    margin: 0;
+    grid-auto-flow: row dense;
+    align-items: start;
+}
+
+.exp112-fichas .coord-datos > div {
+    min-width: 0;
+    margin: 0;
+}
+
+.exp112-fichas .coord-datos > .exp112-col-1 {
+    grid-column: span 1;
+}
+
+.exp112-fichas .coord-datos > .exp112-col-2 {
+    grid-column: span 2;
+}
+
+.exp112-fichas .coord-datos > .exp112-col-3 {
+    grid-column: 1 / -1;
+}
+
+.exp112-fichas .coord-datos dt {
+    font-size: 11.5px;
+    margin-bottom: 2px;
+    line-height: 1.25;
+}
+
+.exp112-fichas .coord-datos dd {
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+@container (max-width: 380px) {
+    .exp112-fichas .coord-datos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .exp112-fichas .coord-datos > .exp112-col-2,
+    .exp112-fichas .coord-datos > .exp112-col-3 {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (max-width: 260px) {
+    .exp112-fichas .coord-datos {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .exp112-fichas .coord-datos > div {
+        grid-column: 1 / -1;
+    }
+}
+
+
+/* EXP-11.3: distribucion definitiva de fichas. */
+
+.exp113-fichas .coord-datos {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-flow: row;
+    gap: 0 12px;
+    align-items: stretch;
+}
+
+.exp113-fichas .coord-datos > div {
+    padding: 7px 0;
+    border-bottom: 1px solid #e8e6e6;
+    min-width: 0;
+}
+
+.exp113-fichas .coord-datos > .exp113-col-1 {
+    grid-column: span 1;
+}
+
+.exp113-fichas .coord-datos > .exp113-col-2 {
+    grid-column: span 2;
+}
+
+.exp113-fichas .coord-datos > .exp113-col-3 {
+    grid-column: span 3;
+}
+
+.exp113-fichas .coord-datos > .exp113-col-4 {
+    grid-column: span 4;
+}
+
+.exp113-fichas .coord-datos > .exp113-col-6 {
+    grid-column: 1 / -1;
+}
+
+.exp113-fichas .coord-datos dt {
+    font-size: 11.5px;
+    line-height: 1.25;
+    margin-bottom: 3px;
+}
+
+.exp113-fichas .coord-datos dd {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.exp113-fichas .exp113-curp dd {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    font-size: clamp(11px, 3cqi, 13px);
+}
+
+@container (max-width: 380px) {
+
+    .exp113-fichas .coord-datos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .exp113-fichas .coord-datos > .exp113-col-1,
+    .exp113-fichas .coord-datos > .exp113-col-2,
+    .exp113-fichas .coord-datos > .exp113-col-3 {
+        grid-column: span 1;
+    }
+
+    .exp113-fichas .coord-datos > .exp113-col-4,
+    .exp113-fichas .coord-datos > .exp113-col-6,
+    .exp113-fichas .coord-datos > .exp113-curp {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (max-width: 260px) {
+
+    .exp113-fichas .coord-datos {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .exp113-fichas .coord-datos > div {
+        grid-column: 1 / -1 !important;
+    }
+}
+
+
+/* ADMIN-001: controles compactos de habilitacion de edicion.
+   Se conserva la estructura y distribucion de cada ficha. */
+
+.coord-panel .admin001-encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+.coord-panel .admin001-encabezado > span {
+    min-width: 0;
+}
+
+.coord-panel .admin001-edicion {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: #a51c30;
+    box-shadow: none;
+    line-height: 1;
+}
+
+.coord-panel .admin001-edicion svg {
+    display: block;
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+.coord-panel .admin001-edicion:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.coord-panel .admin001-edicion:not(:disabled):hover {
+    background: #f9edef;
+    border-color: #e8c4ca;
+    cursor: pointer;
+}
+
+.coord-panel .admin001-edicion:focus-visible {
+    outline: 2px solid #a51c30;
+    outline-offset: 2px;
+}
+
+/* ADMIN-002.6.4 - Sustitucion documental */
+
+.coord-panel-documentos .admin002-sustituir {
+    display: none !important;
+}
+
+.coord-panel-documentos.admin002-editando .admin002-sustituir {
+    display: inline-flex !important;
+}
+
+.coord-panel-documentos [data-admin002][aria-pressed="true"] {
+    background: #f9edef;
+    border-color: #a51c30;
+}
+
+.coord-panel-documentos .admin002-formulario {
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    border: 1px solid #e4d5d8;
+    border-radius: 6px;
+    background: #fff;
+    color: #263544;
+    font-size: 13px;
+}
+
+.coord-panel-documentos .admin002-formulario h3 {
+    margin: 0 0 8px;
+    color: #a51c30;
+    font-size: 14px;
+}
+
+.coord-panel-documentos .admin002-formulario fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 10px 16px;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.coord-panel-documentos .admin002-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.coord-panel-documentos .admin002-campo input,
+.coord-panel-documentos .admin002-campo textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    border: 1px solid #d6cfcf;
+    border-radius: 5px;
+    padding: 7px;
+    font: inherit;
+}
+
+.coord-panel-documentos .admin002-campo textarea {
+    resize: vertical;
+}
+
+.coord-panel-documentos .admin002-contador {
+    text-align: right;
+    color: #66717d;
+}
+
+.coord-panel-documentos .admin002-nota {
+    font-size: 12px;
+    margin: 5px 0;
+    overflow-wrap: anywhere;
+}
+
+.coord-panel-documentos .admin002-acciones {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 8px;
+}
+
+@media (max-width: 700px) {
+    .coord-panel-documentos .admin002-formulario fieldset {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

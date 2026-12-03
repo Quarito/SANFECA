@@ -1,0 +1,208 @@
+/* SEG-03: seguimiento horizontal compacto.
+   Estilos exclusivos de esta pantalla. */
+
+.seg03-horizontal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.seg03-horizontal .coord-ficha {
+    container-type: inline-size;
+    min-width: 0;
+    padding: 10px 14px;
+}
+
+.seg03-horizontal .coord-ficha h2 {
+    margin-bottom: 7px;
+}
+
+.seg03-horizontal .coord-datos {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-flow: row;
+    gap: 0 14px;
+    margin: 0;
+}
+
+.seg03-horizontal .coord-datos > div {
+    min-width: 0;
+    padding: 5px 0;
+    border-bottom: 1px solid #e8e6e6;
+}
+
+.seg03-horizontal .seg03-col-3 {
+    grid-column: span 3;
+}
+
+.seg03-horizontal .seg03-col-4 {
+    grid-column: span 4;
+}
+
+.seg03-horizontal .seg03-col-6 {
+    grid-column: span 6;
+}
+
+.seg03-horizontal .seg03-col-9 {
+    grid-column: span 9;
+}
+
+.seg03-horizontal .coord-datos dt {
+    font-size: 11.5px;
+    line-height: 1.25;
+    margin-bottom: 3px;
+}
+
+.seg03-horizontal .coord-datos dd {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.seg03-horizontal .seg03-avance-linea {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.seg03-avance-linea strong {
+    white-space: nowrap;
+    font-size: 14px;
+    color: #27834f;
+}
+
+.seg03-avance-linea progress {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 9px;
+    border: 0;
+    border-radius: 5px;
+    overflow: hidden;
+    appearance: none;
+    background: #e5eee7;
+    accent-color: #27834f;
+}
+
+.seg03-avance-linea progress::-webkit-progress-bar {
+    background: #e5eee7;
+}
+
+.seg03-avance-linea progress::-webkit-progress-value {
+    background: #27834f;
+}
+
+.seg03-avance-linea progress::-moz-progress-bar {
+    background: #27834f;
+}
+
+.seg03-horizontal .coord-nota-dato {
+    font-size: 11px;
+    line-height: 1.3;
+    margin: 5px 0 0;
+}
+
+.seg03-progreso {
+    padding: 0 !important;
+    margin-bottom: 10px;
+    overflow: hidden;
+    container-type: inline-size;
+}
+
+.seg03-progreso > h2 {
+    background: #eaf2fa;
+    color: #234c73;
+    font-size: 15px;
+    margin: 0;
+    padding: 8px 12px;
+}
+
+.seg03-progreso .seg-progreso {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+    margin: 0;
+    list-style: none;
+}
+
+.seg03-progreso .seg-paso {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 0;
+    gap: 7px;
+    padding: 6px 8px;
+    margin: 0;
+}
+
+.seg03-progreso .seg-paso::before,
+.seg03-progreso .seg-paso::after {
+    display: none;
+}
+
+.seg03-progreso .seg-marca {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    font-size: 12px;
+}
+
+.seg03-progreso .seg-texto {
+    font-size: 12px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.seg03-progreso .seg-texto small {
+    display: block;
+    font-size: 10.5px;
+    margin-top: 2px;
+}
+
+.seg03-historial {
+    padding: 10px 12px;
+}
+
+.seg03-historial .coord-tabla th,
+.seg03-historial .coord-tabla td {
+    font-size: 13px;
+    padding: 6px 8px;
+}
+
+@container (max-width: 650px) {
+    .seg03-horizontal .coord-datos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .seg03-horizontal .seg03-col-3,
+    .seg03-horizontal .seg03-col-4 {
+        grid-column: span 1;
+    }
+
+    .seg03-horizontal .seg03-col-6,
+    .seg03-horizontal .seg03-col-9 {
+        grid-column: 1 / -1;
+    }
+
+    .seg03-progreso .seg-progreso {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 320px) {
+    .seg03-horizontal .coord-datos {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .seg03-horizontal .coord-datos > div {
+        grid-column: 1 / -1;
+    }
+
+    .seg03-progreso .seg-progreso {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

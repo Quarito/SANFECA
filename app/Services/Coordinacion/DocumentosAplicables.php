@@ -25,6 +25,15 @@ class DocumentosAplicables
         'probatorio_articulo_14_archivo' => ['probatorios', 'Documento probatorio por Art. 14'],
     ];
 
+    /** Estados documentales de la consulta (EXP-14). */
+    public const CARGADO = 'cargado';
+    public const PENDIENTE = 'pendiente';
+    public const NO_APLICA = 'no_aplica';
+    public const NO_DISPONIBLE = 'no_disponible';
+
+    /** @var array<int, array<string, object>> referencias vigentes en SOLICITUD_DOCUMENTO por solicitud (una consulta por petición). */
+    private array $referencias = [];
+
     public static function existe(string $campo): bool
     {
         return array_key_exists($campo, self::DOCUMENTOS);
@@ -69,6 +78,43 @@ class DocumentosAplicables
             $this->rutaSegura($ruta) && app(\App\Services\Anfeca\DocumentosPdm::class)->disco()->exists($ruta) => VersionDocumento::CARGADO,
             default => VersionDocumento::NO_LOCALIZADO,
         };
+    }
+
+    /**
+     * ¿Hay una referencia documental registrada aunque el archivo no se pueda recuperar?
+     *  - Formación académica: PERSONA_ESTUDIO_PROFESIONAL.PEES_URL_TITULO / PEES_URL_CEDULA (la ruta ES la referencia; ya viene en ruta()).
+     *  - Probatorios y artículo 13/14: fila vigente de SOLICITUD_DOCUMENTO (el archivo vive en {carpeta}/{SOLI_ID}/{SOCU_ID}.ext,
+     *    por lo que ruta() es null cuando la fila existe y el archivo no).
+     */
+    public function referenciaRegistrada(SolicitudCertificacion $solicitud, string $campo): bool
+    {
+        if (self::DOCUMENTOS[$campo][0] === 'formacion') {
+            return $this->ruta($solicitud, $campo) !== null;
+        }
+
+        return isset(($this->referencias[$solicitud->id] ??= app(\App\Services\Anfeca\DocumentosPdm::class)->vigentes((int) $solicitud->id))[$campo]);
+    }
+
+    /**
+     * Estado documental ÚNICO para la consulta de coordinación (EXP-14). Usa las mismas reglas de obligatoriedad que el
+     * módulo de solicitantes, el seguimiento y el acuse (aplica(): RequisitosFormacion y RequisitosArticulo):
+     *  - cargado: hay referencia y el archivo existe en el disco de expedientes;
+     *  - no_disponible: hay referencia pero el archivo no puede recuperarse;
+     *  - pendiente: el documento es obligatorio para el trámite y no existe;
+     *  - no_aplica: no se requiere para este trámite (y no hay archivo).
+     * Un archivo existente se reporta como cargado aunque el trámite ya no lo requiera: no se oculta lo que existe.
+     */
+    public function estadoDocumental(SolicitudCertificacion $solicitud, string $campo): string
+    {
+        $ruta = $this->ruta($solicitud, $campo);
+        if ($ruta !== null) {
+            return $this->estadoCarga($ruta) === VersionDocumento::CARGADO ? self::CARGADO : self::NO_DISPONIBLE;
+        }
+        if ($this->referenciaRegistrada($solicitud, $campo)) {
+            return self::NO_DISPONIBLE;
+        }
+
+        return $this->aplica($solicitud, $campo) ? self::PENDIENTE : self::NO_APLICA;
     }
 
     /** Versión vigente calculada desde el ARCHIVO REAL (huella y tamaño leídos en el servidor). */

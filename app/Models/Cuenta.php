@@ -21,6 +21,8 @@ class Cuenta extends Usuario implements AuthenticatableContract
 
     public const ROL_SOLICITANTE = 'solicitante';
     public const ROL_COORDINADOR_NACIONAL = 'superusuario';
+
+    public const ROL_COORDINADOR_REGIONAL = 'coordinador';
     public const PREFIJO_COORDINADOR_ZONA = 'coordinador_zona_';
 
     protected $hidden = ['usua_contrasenia'];
@@ -81,7 +83,7 @@ class Cuenta extends Usuario implements AuthenticatableContract
 
     public function esCoordinadorZona(): bool
     {
-        return str_starts_with((string) $this->rol, self::PREFIJO_COORDINADOR_ZONA);
+        return $this->rol === self::ROL_COORDINADOR_REGIONAL;
     }
 
     /** Privilegios efectivos (ROL → ROL_PRIVILEGIO → PRIVILEGIO). */

@@ -20,7 +20,12 @@ class ExpedienteController extends Controller
     /** Documentos permitidos: campo => [origen, etiqueta]. Definición única en DocumentosAplicables. */
     public const DOCUMENTOS = DocumentosAplicables::DOCUMENTOS;
 
-    private const ETIQUETA_CARGA = ['cargado' => 'cargado', 'no_cargado' => 'no-cargado', 'no_localizado' => 'no-localizado'];
+    private const ETIQUETA_CARGA = [
+        DocumentosAplicables::CARGADO => 'cargado',
+        // Clases CSS existentes de coordinacion.css (sin tocar estilos): no-cargado = pendiente, no-localizado = no disponible.
+        DocumentosAplicables::PENDIENTE => 'no-cargado',
+        DocumentosAplicables::NO_DISPONIBLE => 'no-localizado',
+    ];
 
     public function __construct(
         private readonly ConsultaSolicitudes $consulta,
@@ -47,36 +52,154 @@ class ExpedienteController extends Controller
         $detalle = $this->consulta->detalle($request->user(), $modelo->id);
         abort_if($detalle === null, 404);
 
-        // Revisión documental desactivada (DEF-02): ver RevisionDocumentalController.
+        // REF-14.8.2: revision probatoria sobre el modelo institucional.
+        // La autorizacion de escritura se comprueba nuevamente en el servicio.
         $revision = null;
+
+        $puedeRevisar = $modelo->estado === 'enviado'
+            && app(\App\Services\Coordinacion\AlcanceZona::class)
+                ->esNacional($request->user())
+            && Gate::forUser($request->user())
+                ->allows('acceder-coordinacion')
+            && Gate::forUser($request->user())
+                ->allows('descargarDocumentoComoCoordinacion', $modelo);
+
+        if ($puedeRevisar) {
+            $revision = [
+                'disponible' => true,
+                'evaluada' => \Illuminate\Support\Facades\DB::table('evaluacion')
+                    ->where('eval_id_solicitud', $modelo->id)
+                    ->exists(),
+            ];
+        }
         $aplicaArticulo = $this->documentos->aplicaArticulo13o14($modelo);
 
-        // Documentos aplicables al trámite (orden de la cuadrícula) y los que no aplican.
+        // EXP-13/14: un solo estado documental por documento (DocumentosAplicables::estadoDocumental) con las mismas reglas
+        // de obligatoriedad del módulo de solicitantes. Los que no aplican se informan aparte, con el motivo.
+        $pideLiga = \App\Services\Anfeca\RequisitosArticulo::pideLink($modelo);
+        $ligaEvidencias = $pideLiga
+            ? $modelo->documentosProbatorios?->link
+            : null;
+
+        if (!is_string($ligaEvidencias)
+            || mb_strlen($ligaEvidencias) > 300
+            || filter_var($ligaEvidencias, FILTER_VALIDATE_URL) === false
+            || !in_array(
+                strtolower((string) parse_url($ligaEvidencias, PHP_URL_SCHEME)),
+                ['http', 'https'],
+                true
+            )) {
+            $ligaEvidencias = null;
+        }
+
         $documentos = [];
         $noAplican = [];
-        foreach (self::DOCUMENTOS as $campo => [, $etiqueta]) {
-            $ruta = $this->documentos->ruta($modelo, $campo);
 
-            if (DocumentosAplicables::esArticulo($campo) && !$aplicaArticulo && $ruta === null) {
-                $noAplican[] = $etiqueta;
-                continue;
-            }
-            // Solo licenciatura: los documentos del último grado no aplican (la licenciatura ya está en origen).
-            if (!\App\Services\Formacion\RequisitosFormacion::documentoAplica($modelo->formacionAcademica, $campo)) {
-                $noAplican[] = $etiqueta.' (solo licenciatura)';
-                continue;
-            }
-
-            $doc = [
-                'campo' => $campo,
-                'etiqueta' => $etiqueta,
-                'estado' => self::ETIQUETA_CARGA[$this->documentos->estadoCarga($ruta)],
-            ];
-            if ($revision !== null) {
-                $doc['revision'] = $revision['documentos'][$campo];
-            }
-            $documentos[] = $doc;
+        if ($modelo->tipo_tramite === 'refrendo') {
+            $noAplican[] = 'Liga de evidencias';
         }
+        $formacionCompartida = \Illuminate\Support\Facades\DB::table('solicitud')
+            ->where('soli_id_persona', $modelo->persona_id)
+            ->where('soli_id_solicitud', '<>', $modelo->id)
+            ->exists();
+
+        foreach (self::DOCUMENTOS as $campo => [, $etiqueta]) {
+            $estado = $this->documentos->estadoDocumental($modelo, $campo);
+
+            if ($estado === DocumentosAplicables::NO_APLICA) {
+                if ($aplicaArticulo && DocumentosAplicables::esArticulo($campo)) {
+                    continue;
+                }
+
+                $noAplican[] = $etiqueta.(DocumentosAplicables::esArticulo($campo)
+                    ? ($aplicaArticulo ? ' (no se requiere en el inciso '.$modelo->datosRefrendo->inciso_articulo_14.')' : ' (solo refrendos por artículo 13/14)')
+                    : ' (solo licenciatura)');
+                continue;
+            }
+
+            $resultadoRevision = null;
+
+            if (
+                $puedeRevisar
+                && $estado === DocumentosAplicables::CARGADO
+                && in_array(
+                    $campo,
+                    \App\Services\Anfeca\DocumentosPdm::PROBATORIOS,
+                    true
+                )
+                && $this->documentos->aplica($modelo, $campo)
+            ) {
+                try {
+                    $actual = app(
+                        \App\Services\Coordinacion\RevisionDocumental::class
+                    )->consultar(
+                        $request->user(),
+                        $modelo->id,
+                        $campo
+                    );
+
+                    $resultadoRevision = [
+                        'estado' => match ($actual['estado_id']) {
+                            1 => 'por_revisar',
+                            2 => 'no_valido',
+                            3 => 'validado',
+                        },
+                        'aplica' => true,
+                        'editable' => !$revision['evaluada'],
+                        'version' => $actual['version'],
+                    ];
+                } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+                    if (!in_array($e->getStatusCode(), [404, 409], true)) {
+                        throw $e;
+                    }
+                }
+            }
+
+            $tokenAcademico = null;
+
+            if (
+                $puedeRevisar
+                && !($revision['evaluada'] ?? true)
+                && !$formacionCompartida
+                && $estado === DocumentosAplicables::CARGADO
+                && \App\Services\Coordinacion\SustitucionAcademica::admite($campo)
+                && $this->documentos->aplica($modelo, $campo)
+            ) {
+                $tokenAcademico = $this->documentos
+                    ->version($modelo, $campo)->token();
+            }
+
+            $documentos[] = [
+                'token_academico' => $tokenAcademico,
+                'campo' => $campo,
+                'revision' => $resultadoRevision,
+                // EXP-05: el comprobante cargado por el solicitante es el DIGITAL (el original físico es otro documento del catálogo).
+                'etiqueta' => match ($campo) {
+                    'comprobante_pago_archivo' => 'Comprobante de pago (digital)',
+                    'constancia_articulo_14_archivo' => $aplicaArticulo
+                        ? 'Documento probatorio: constancia de refrendo por artículo'
+                        : $etiqueta,
+                    default => $etiqueta,
+                },
+                'estado' => self::ETIQUETA_CARGA[$estado],
+                'liga_aplica' => $campo === 'constancia_antiguedad_archivo' && $pideLiga,
+                'liga_evidencias' => $campo === 'constancia_antiguedad_archivo'
+                    ? $ligaEvidencias : null,
+
+            ];
+        }
+
+        // Resumen de la carga documental (independiente del envío, del acuse y de la revisión administrativa).
+        $conteo = collect($documentos)
+            ->filter(fn ($d) => $this->documentos->aplica($modelo, $d['campo']))
+            ->countBy('estado');
+        $cargaDocumental = [
+            'completa' => ($conteo['no-cargado'] ?? 0) === 0
+                && ($conteo['no-localizado'] ?? 0) === 0
+                && \App\Services\Anfeca\RequisitosArticulo::linkCompleto($modelo),
+            'pendientes' => (int) ($conteo['no-cargado'] ?? 0),
+            'no_disponibles' => (int) ($conteo['no-localizado'] ?? 0),
+        ];
 
         // Principales (formación y probatorios comunes) y adicionales del artículo 13/14.
         [$adicionales, $principales] = collect($documentos)
@@ -84,22 +207,231 @@ class ExpedienteController extends Controller
             ->map(fn ($c) => $c->values()->all())
             ->all();
 
+        // Datos de contacto y domicilio: lectura con el servicio existente del expediente del solicitante (sin duplicar consultas).
+        $contacto = app(\App\Services\Anfeca\ExpedienteSolicitante::class)->datos((int) $detalle->user_id);
+
         $zona = app(\App\Services\Zonas\ZonasAnfeca::class)->deInstitucion($detalle->institucion_id !== null ? (int) $detalle->institucion_id : null);
 
         return view('coordinacion.expediente', [
+            'edicionCertificacion' =>
+                $revision && !($revision['evaluada'] ?? true)
+                    ? app(\App\Http\Controllers\Coordinacion\EdicionCertificacionController::class)
+                        ->opciones($modelo)
+                    : null,
+            'edicionFormacion' =>
+                $revision && !($revision['evaluada'] ?? true)
+                    ? app(\App\Http\Controllers\Coordinacion\EdicionFormacionController::class)
+                        ->opciones($modelo)
+                    : null,
+            'solicitudId' => (int) $modelo->id,
             'detalle' => $detalle,
+            'formacionCedulas' => $modelo->formacionAcademica,
+            'contacto' => $contacto,
             'zona' => $zona,
             // Zona HISTÓRICA del certificado (refrendo): dato del certificado previo, distinto de la
             // zona de la institución del trámite actual.
-            'zonaHistorica' => $modelo->tipo_tramite === 'refrendo' ? ($modelo->certificadoHistorico?->zona ?: null) : null,
             'refrendo' => $modelo->datosRefrendo,
             'aplicaArticulo' => $aplicaArticulo,
             'principales' => $principales,
             'adicionales' => $adicionales,
             'noAplican' => $noAplican,
             'revision' => $revision,
+            'cargaDocumental' => $cargaDocumental,
             'solicitudEnviada' => $modelo->estado === 'enviado',
         ]);
+    }
+
+    /**
+     * Acuse de recepción (EXP-02). Autoriza con el mismo Policy que la descarga de documentos y delega la generación
+     * en AcuseRecepcionController (sin duplicar su lógica ni modificarla): la solicitud debe estar ENVIADA y el PDF se
+     * genera sobre la cuenta del solicitante dueño de la solicitud.
+     */
+
+    public function acuse(Request $request, int $solicitud)
+    {
+        $modelo = $this->solicitudAutorizada(
+            $request,
+            $solicitud,
+            'descargarDocumentoComoCoordinacion'
+        );
+
+        abort_unless(
+            $modelo->estado === 'enviado',
+            403
+        );
+
+        try {
+
+            $acuse = app(
+                \App\Services\Anfeca\PublicacionAcuse::class
+            )->vigente((int) $modelo->id);
+
+        } catch (\Throwable $e) {
+
+            report($e);
+
+            abort(503, 'Acuse temporalmente no disponible.');
+        }
+
+        return $this->respuestaAcuse(
+            $acuse['contenido'],
+            'acuse_anfeca_'.$modelo->id.'.pdf',
+            $request->boolean('descargar')
+        );
+    }
+
+    private function autorizarHistorialAcuse(
+        Request $request,
+        int $solicitud
+    ): void {
+
+        abort_unless(
+            app(
+                \App\Services\Coordinacion\AlcanceZona::class
+            )->esNacional($request->user()),
+            403
+        );
+
+        $modelo = $this->solicitudAutorizada(
+            $request,
+            $solicitud,
+            'descargarDocumentoComoCoordinacion'
+        );
+
+        abort_unless(
+            $modelo->estado === 'enviado',
+            403
+        );
+    }
+
+    public function historialAcuse(
+        Request $request,
+        int $solicitud
+    ) {
+
+        $this->autorizarHistorialAcuse(
+            $request,
+            $solicitud
+        );
+
+        try {
+
+            $historial = app(
+                \App\Services\Anfeca\PublicacionAcuse::class
+            )->historial($solicitud);
+
+        } catch (\Throwable $e) {
+
+            report($e);
+
+            abort(
+                503,
+                'Historial temporalmente no disponible.'
+            );
+        }
+
+        $versiones = [];
+
+        foreach (
+            array_reverse($historial['versiones'])
+            as $version
+        ) {
+
+            $versiones[] = [
+                'version' => $version['version'],
+                'fecha' => $version['fecha_generacion'],
+                'actor' => $version['actor'],
+                'motivo' => $version['motivo'],
+                'vigente' =>
+                    $historial['vigente']
+                    === $version['version'],
+                'url' => route(
+                    'coordinacion.solicitudes.acuse.version',
+                    [
+                        'solicitud' => $solicitud,
+                        'version' => $version['version'],
+                    ]
+                ),
+            ];
+        }
+
+        return response()->json([
+            'versiones' => $versiones,
+            'pendiente' => $historial['pendiente'],
+            'legado' => $historial['legado'] === null
+                ? null
+                : [
+                    'url' => route(
+                        'coordinacion.solicitudes.acuse.version',
+                        [
+                            'solicitud' => $solicitud,
+                            'version' => 'legado',
+                        ]
+                    ),
+                ],
+        ])->header(
+            'Cache-Control',
+            'private, no-store, max-age=0'
+        );
+    }
+
+    public function versionAcuse(
+        Request $request,
+        int $solicitud,
+        string $version
+    ) {
+
+        $this->autorizarHistorialAcuse(
+            $request,
+            $solicitud
+        );
+
+        try {
+
+            $acuse = app(
+                \App\Services\Anfeca\PublicacionAcuse::class
+            )->obtenerHistorico(
+                $solicitud,
+                $version
+            );
+
+        } catch (\Throwable $e) {
+
+            report($e);
+
+            abort(503, 'Versión temporalmente no disponible.');
+        }
+
+        abort_if($acuse === null, 404);
+
+        return $this->respuestaAcuse(
+            $acuse['contenido'],
+            'acuse_'.$solicitud.'_'.$version.'.pdf',
+            $request->boolean('descargar')
+        );
+    }
+
+    private function respuestaAcuse(
+        string $contenido,
+        string $nombre,
+        bool $descargar = false
+    ) {
+
+        return response(
+            $contenido,
+            200,
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' =>
+                    ($descargar ? 'attachment' : 'inline')
+                    .'; filename="'.$nombre.'"',
+                'Cache-Control' =>
+                    'private, no-store, max-age=0',
+                'Pragma' => 'no-cache',
+                'X-Content-Type-Options' => 'nosniff',
+                'Referrer-Policy' => 'no-referrer',
+            ]
+        );
     }
 
     public function documento(Request $request, int $solicitud, string $campo)

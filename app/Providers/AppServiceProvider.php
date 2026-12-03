@@ -74,7 +74,22 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         // Módulo de coordinación: perfiles con ROL de coordinación y privilegio de consulta (ROL_PRIVILEGIO).
-        Gate::define('acceder-coordinacion', fn (Cuenta $u) => $u->esCoordinador() && $u->tienePrivilegio('consultar_solicitudes'));
+        Gate::define('acceder-coordinacion', function (Cuenta $u) {
+            if (!$u->esCoordinador()
+                || !$u->tienePrivilegio('consultar_solicitudes')) {
+                return false;
+            }
+
+            if ($u->esCoordinadorNacional()) {
+                return true;
+            }
+
+            $zonas = app(
+                \App\Services\Coordinacion\AlcanceZona::class
+            )->zonasAutorizadas($u);
+
+            return is_array($zonas) && count($zonas) === 1;
+        });
 
         Gate::policy(\App\Services\Anfeca\SolicitudVista::class, \App\Policies\SolicitudCertificacionPolicy::class);
 

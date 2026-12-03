@@ -81,4 +81,28 @@ final class RequisitosArticulo
     {
         return $solicitud?->tipo_tramite === 'inicial';
     }
+
+    /**
+     * EXP-23 / OBS-024:
+     * La liga solo es obligatoria en certificacion inicial.
+     */
+    public static function linkCompleto(
+        ?SolicitudCertificacion $solicitud
+    ): bool {
+        if (!self::pideLink($solicitud)) {
+            return true;
+        }
+
+        $link = $solicitud->documentosProbatorios?->link;
+
+        return is_string($link)
+            && mb_strlen($link) <= 300
+            && filter_var($link, FILTER_VALIDATE_URL) !== false
+            && in_array(
+                strtolower((string) parse_url($link, PHP_URL_SCHEME)),
+                ['http', 'https'],
+                true
+            );
+    }
+
 }

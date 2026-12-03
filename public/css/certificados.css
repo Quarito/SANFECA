@@ -1,0 +1,121 @@
+/* Visor de certificados y refrendos.
+   Estilos exclusivos de esta pantalla. */
+
+.coord-certificados {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    font-size: 13px;
+}
+
+.coord-certificados .coord-panel,
+.coord-certificados .coord-titulo-seccion {
+    margin-bottom: 0;
+}
+
+.coord-certificados .cert-busqueda form {
+    display: flex;
+    align-items: end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.coord-certificados .cert-campo {
+    display: grid;
+    gap: 5px;
+    width: 230px;
+    max-width: 100%;
+}
+
+.coord-certificados .cert-campo label {
+    font-weight: 600;
+}
+
+.coord-certificados .cert-campo input {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid #c9cdd2;
+    border-radius: 5px;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.coord-certificados .cert-boton {
+    min-height: 34px;
+    padding: 6px 18px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--coord-rojo, #762b36);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.coord-certificados .cert-datos {
+    display: grid;
+    grid-template-columns: .5fr 1.5fr 1fr;
+    gap: 12px;
+}
+
+.coord-certificados .cert-datos > div,
+.coord-certificados .cert-indicadores > div {
+    display: grid;
+    gap: 5px;
+    align-content: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.coord-certificados .cert-indicadores {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.coord-certificados .cert-datos span,
+.coord-certificados .cert-indicadores span {
+    color: #666;
+    font-size: 12px;
+}
+
+.coord-certificados .cert-indicadores strong {
+    color: var(--coord-rojo-titulo, #762b36);
+    font-size: 23px;
+    line-height: 1.15;
+}
+
+.coord-certificados .coord-tabla-contenedor {
+    overflow-x: auto;
+}
+
+.coord-certificados .coord-tabla {
+    font-size: 13px;
+}
+
+.coord-certificados .cert-nota {
+    color: #666;
+    margin: 8px 0 0;
+}
+
+.coord-certificados .cert-error {
+    color: #a61b29;
+}
+
+.coord-certificados .cert-operativo + .cert-operativo {
+    margin-top: 12px;
+}
+
+@media (max-width: 1000px) {
+    .coord-certificados .cert-indicadores,
+    .coord-certificados .cert-datos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .coord-certificados .cert-datos {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

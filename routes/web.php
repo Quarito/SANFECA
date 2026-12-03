@@ -403,6 +403,31 @@ Route::middleware(['auth', 'coordinacion'])
             ->name('api.indicadores');
         Route::get('/solicitudes', [\App\Http\Controllers\Coordinacion\SolicitudesController::class, 'index'])
             ->name('solicitudes');
+
+        // REF-13.2: visor nacional de certificados.
+        Route::get('/coordinadores', [\App\Http\Controllers\Coordinacion\CoordinadoresController::class, 'index'])->name('coordinadores');
+    Route::post('/coordinadores', [\App\Http\Controllers\Coordinacion\CoordinadoresController::class, 'registrar'])->name('coordinadores.registrar');
+        Route::post(
+            '/solicitudes/{solicitud}/certificado-anterior',
+            [\App\Http\Controllers\Coordinacion\CorreccionModalidadController::class, 'antecedente']
+        )->whereNumber('solicitud')
+         ->name('solicitudes.antecedente.corregir');
+
+        Route::post(
+            '/solicitudes/{solicitud}/modalidad',
+            [\App\Http\Controllers\Coordinacion\CorreccionModalidadController::class, 'modalidad']
+        )->whereNumber('solicitud')
+         ->name('solicitudes.modalidad.corregir');
+
+
+        Route::post('/coordinadores/{coordinador}/administrar',
+            [\App\Http\Controllers\Coordinacion\CoordinadoresController::class, 'administrar'])
+            ->whereNumber('coordinador')
+            ->name('coordinadores.administrar');
+
+
+        Route::get('/certificados', [\App\Http\Controllers\Coordinacion\CertificadosController::class, 'index'])
+            ->name('certificados');
         Route::get('/api/solicitudes', [\App\Http\Controllers\Coordinacion\SolicitudesController::class, 'api'])
             ->name('api.solicitudes');
 
@@ -422,6 +447,25 @@ Route::middleware(['auth', 'coordinacion'])
         Route::get('/solicitudes/{solicitud}/documentos/{campo}', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'documento'])
             ->whereNumber('solicitud')->where('campo', '[a-z0-9_]+')->name('solicitudes.documento');
 
+        // Acuse de recepción de una solicitud ENVIADA (EXP-02): mismo Policy y alcance que los documentos; reutiliza el generador existente.
+        Route::get('/solicitudes/{solicitud}/acuse', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'acuse'])
+            ->whereNumber('solicitud')->name('solicitudes.acuse');
+
+        // ACUSE-007: historial reservado al superusuario.
+        Route::get(
+            '/solicitudes/{solicitud}/acuse/historial',
+            [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'historialAcuse']
+        )->whereNumber('solicitud')
+         ->name('solicitudes.acuse.historial');
+
+        Route::get(
+            '/solicitudes/{solicitud}/acuse/version/{version}',
+            [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'versionAcuse']
+        )->whereNumber('solicitud')
+         ->where('version', 'legado|[1-9][0-9]{0,5}')
+         ->name('solicitudes.acuse.version');
+
+
         // Revisión documental (fase 6.3.1): 404 salvo ANFECA_COORDINACION_REVISION=true.
         // Solo GET y POST (inserción): no existen rutas de actualización ni eliminación del historial.
         Route::get('/solicitudes/{solicitud}/revision', [\App\Http\Controllers\Coordinacion\RevisionDocumentalController::class, 'resumen'])
@@ -430,6 +474,34 @@ Route::middleware(['auth', 'coordinacion'])
             ->whereNumber('solicitud')->where('campo', '[a-z0-9_]+')->name('solicitudes.revisiones');
         Route::post('/solicitudes/{solicitud}/documentos/{campo}/revisiones', [\App\Http\Controllers\Coordinacion\RevisionDocumentalController::class, 'registrar'])
             ->whereNumber('solicitud')->where('campo', '[a-z0-9_]+')->middleware('throttle:30,1')->name('solicitudes.revisiones.registrar');
+
+        // ADMIN-006.2: correccion de formacion academica.
+        Route::post('/solicitudes/{solicitud}/formacion',
+            [\App\Http\Controllers\Coordinacion\EdicionFormacionController::class, 'actualizar'])
+            ->whereNumber('solicitud')
+            ->middleware('throttle:15,1')
+            ->name('solicitudes.formacion.actualizar');
+
+        // ADMIN-005.2: correccion de datos de solicitud.
+        Route::post('/solicitudes/{solicitud}/certificacion',
+            [\App\Http\Controllers\Coordinacion\EdicionCertificacionController::class, 'actualizar'])
+            ->whereNumber('solicitud')
+            ->middleware('throttle:15,1')
+            ->name('solicitudes.certificacion.actualizar');
+
+        // ADMIN-004.2: correccion de datos personales.
+        Route::post('/solicitudes/{solicitud}/datos-personales',
+            [\App\Http\Controllers\Coordinacion\EdicionPersonalController::class, 'actualizar'])
+            ->whereNumber('solicitud')
+            ->middleware('throttle:15,1')
+            ->name('solicitudes.personal.actualizar');
+
+        // ADMIN-002.4: sustitucion documental del superusuario.
+        Route::post('/solicitudes/{solicitud}/documentos/{campo}/sustituir', [\App\Http\Controllers\Coordinacion\EdicionDocumentoController::class, 'actualizar'])
+            ->whereNumber('solicitud')
+            ->where('campo', '[a-z0-9_]+')
+            ->middleware('throttle:15,1')
+            ->name('solicitudes.documentos.sustituir');
     });
 
 /*

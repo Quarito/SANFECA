@@ -3,6 +3,8 @@
 namespace App\Services\Coordinacion;
 
 use App\Models\Cuenta;
+use App\Services\Zonas\ZonasAnfeca;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Alcance de la coordinación según ROL → ROL_PRIVILEGIO → PRIVILEGIO del modelo oficial:
@@ -30,9 +32,38 @@ class AlcanceZona
             return [];
         }
 
-        return $this->zonas[$usuario->id] ??= collect($usuario->privilegios())
-            ->map(fn ($p) => preg_match('/^alcance_zona_([1-7])$/', $p, $m) ? (int) $m[1] : null)
-            ->filter()->unique()->sort()->values()->all();
+        if (!$usuario->tienePrivilegio('consultar_solicitudes')) {
+            return [];
+        }
+
+        $activo = config('anfeca_8088.estatus_usuario.ACTIVO');
+
+        if ($activo === null
+            || (string) $usuario->usua_estatus !== (string) $activo) {
+            return [];
+        }
+
+        $persona = DB::table('persona')
+            ->where('pers_id_persona', $usuario->usua_id_persona)
+            ->where('pers_activo', true)
+            ->first(['pers_id_institucion']);
+
+        if (!$persona || !$persona->pers_id_institucion) {
+            return [];
+        }
+
+        $zona = app(ZonasAnfeca::class)->deInstitucion(
+            (int) $persona->pers_id_institucion
+        );
+
+        if (!$zona->clasificada()
+            || $zona->numero === null
+            || !in_array((int) $zona->numero, range(1, 7), true)
+            || !empty($zona->advertencias)) {
+            return [];
+        }
+
+        return [(int) $zona->numero];
     }
 
     public function permiteZona(?Cuenta $usuario, ?int $zona): bool
