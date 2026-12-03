@@ -70,6 +70,7 @@ Con cuentas de prueba: expediente de una solicitud enviada (lápiz de cada ficha
 cd "$APP"
 # 7.1 retirar los archivos NUEVOS de rc3
 while read -r f; do rm -f -- "$f"; done < "$RESP/archivos_nuevos.txt"
+rmdir -- resources/js/components/coordinacion resources/js/coordinacion 2>/dev/null || true     # directorios nuevos que quedan vacíos
 # 7.2 restaurar archivos modificados/retirados y el build de ese momento
 tar -xzf "$RESP/codigo_previo.tar.gz" -C "$APP"
 # 7.3 build previo exacto
