@@ -1,19 +1,41 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
     institucionGuardada: { type: Object, default: null },
     numeroInicial: { type: String, default: '' },
     url: { type: String, default: '' },
     bloqueada: { type: Boolean, default: false },
+    // Coordinación (OBS-106-007/019): la sección participa en la edición de la ficha. El valor «editorExterno» es la sección
+    // del editor administrativo a la que pertenece; mientras la edición no esté activa el componente es de solo consulta.
+    editorExterno: { type: String, default: '' },
+    formId: { type: String, default: '' },
+    // Valor devuelto por una validación fallida (old input): se conserva lo capturado.
+    numeroCapturado: { type: String, default: '' },
+    titulo: { type: String, default: 'Institución de Procedencia' },
 });
 
-const numero = ref(props.numeroInicial);
+const bloqueoEditor = ref(true);
+const bloqueo = computed(() => (props.editorExterno ? bloqueoEditor.value : props.bloqueada));
+function alCambiarEdicion(evento) {
+    if (evento.detail?.seccion !== props.editorExterno) return;
+    bloqueoEditor.value = !evento.detail.activo;
+    if (!evento.detail.activo) numero.value = props.numeroInicial;
+}
+onMounted(() => {
+    if (!props.editorExterno) return;
+    window.addEventListener('anfeca:edicion', alCambiarEdicion);
+    // El formulario puede abrirse ya habilitado (p. ej. tras un rechazo de validación).
+    bloqueoEditor.value = document.getElementById(props.formId)?.hidden !== false;
+});
+onBeforeUnmount(() => window.removeEventListener('anfeca:edicion', alCambiarEdicion));
+
+const numero = ref(props.numeroCapturado || props.numeroInicial);
 const institucion = ref(null);
 const estado = ref('');
 const aviso = ref('');
 
-watch(() => numero.value.trim(), (afiliacion, _, limpiar) => {
+watch(() => [numero.value.trim(), bloqueo.value], ([afiliacion], _, limpiar) => {
     institucion.value = null;
     aviso.value = '';
     estado.value = '';
@@ -23,7 +45,7 @@ watch(() => numero.value.trim(), (afiliacion, _, limpiar) => {
         return;
     }
 
-    if (props.bloqueada || !props.url || !afiliacion || afiliacion.length > 7) {
+    if (bloqueo.value || !props.url || !afiliacion || afiliacion.length > 7) {
         return;
     }
 
@@ -86,7 +108,7 @@ const camposConValor = computed(() => (institucion.value
 
 <template>
     <section class="procedencia" aria-labelledby="titulo-procedencia">
-        <h2 id="titulo-procedencia">Institución de Procedencia</h2>
+        <h2 id="titulo-procedencia">{{ titulo }}</h2>
 
         <div class="procedencia-principal">
             <div class="procedencia-col procedencia-col-afiliacion">
@@ -100,12 +122,15 @@ const camposConValor = computed(() => (institucion.value
                     maxlength="7"
                     autocomplete="off"
                     spellcheck="false"
-                    :readonly="bloqueada || !url"
-                    :required="!bloqueada && Boolean(url)"
-                    :aria-invalid="estado === 'invalida' ? 'true' : undefined"
-                    :aria-describedby="bloqueada ? undefined : 'ayuda-afiliacion aviso-afiliacion'"
+                    :readonly="bloqueo || !url"
+                    :required="!bloqueo && Boolean(url)"
+                    :form="formId || undefined"
+                    :data-editor-externo="editorExterno || undefined"
+                    :data-original="editorExterno ? numeroInicial : undefined"
+                    :aria-invalid="['invalida', 'error'].includes(estado) ? 'true' : undefined"
+                    :aria-describedby="bloqueo ? undefined : 'ayuda-afiliacion aviso-afiliacion'"
                 >
-                <p v-if="!bloqueada && !nombreInstitucion" id="ayuda-afiliacion" class="procedencia-ayuda">
+                <p v-if="!bloqueo && !nombreInstitucion" id="ayuda-afiliacion" class="procedencia-ayuda">
                     Tal como aparece, con ceros iniciales.
                 </p>
                 <p id="aviso-afiliacion" class="procedencia-aviso"

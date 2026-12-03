@@ -48,6 +48,28 @@ return Application::configure(basePath: dirname(__DIR__))
             return $respuesta;
         });
 
+        // OBS-106-009 / 015: un conflicto administrativo recuperable (HTTP 409 lanzado con abort() por los servicios de
+        // coordinación) NO lleva al usuario a la página genérica de error: en formularios del navegador se regresa a la
+        // pantalla con un mensaje específico en español y los datos capturados. La operación ya fue revertida por la
+        // transacción de cada servicio. Las peticiones JSON conservan el 409 y su mensaje; los demás códigos no cambian.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
+            if ($e->getStatusCode() !== 409 || $request->expectsJson() || $request->isMethod('GET') || $request->isMethod('HEAD')
+                || !$request->routeIs('coordinacion.*') || !$request->hasSession()) {
+                return null;
+            }
+            $mensaje = trim((string) $e->getMessage());
+            if ($mensaje === '' || strcasecmp($mensaje, 'Conflict') === 0) {
+                $mensaje = 'El expediente cambió o no admite esta operación en su estado actual. Actualice la página, revise los datos e inténtelo de nuevo.';
+            }
+            $destino = $request->routeIs('coordinacion.coordinadores*')
+                ? route('coordinacion.coordinadores')
+                : (($solicitud = $request->route('solicitud')) !== null && ctype_digit((string) $solicitud)
+                    ? route('coordinacion.solicitudes.ver', (int) $solicitud) : url()->previous(route('coordinacion.inicio')));
+
+            return redirect()->to($destino)->withInput($request->except(['_token', 'token', 'password', 'archivo', 'confirmacion']))
+                ->with('coordinacion_conflicto', ['mensaje' => $mensaje, 'ruta' => (string) $request->route()?->getName()]);
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

@@ -1,6 +1,32 @@
 @import './panel-certificacion.css';
 @import 'tailwindcss';
 
+/*
+ * Ventanas <dialog> modales (OBS-106-013). Causa real del posicionamiento superior izquierdo: el preflight de Tailwind
+ * («*, ::before, ::after { margin: 0 }») anula el «margin: auto» del agente de usuario, que es lo que centra un
+ * <dialog> modal en la capa superior. Esta regla única y reutilizable lo restablece para TODAS las ventanas (historial de
+ * acuses, sustitución documental, correcciones administrativas, alta y administración de coordinadores) y define altura
+ * máxima adaptable con desplazamiento interno; el fondo no se desplaza mientras haya una ventana abierta.
+ * La capa «base» evita depender de !important; los estilos en línea de cada ventana (ancho) siguen aplicando.
+ */
+@layer base {
+    dialog[open] {
+        margin: auto;
+        max-width: calc(100vw - 24px);
+        max-height: calc(100dvh - 24px);
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+        background: rgb(20 20 20 / 0.45);
+    }
+
+    body:has(dialog[open]) {
+        overflow: hidden;
+    }
+}
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 

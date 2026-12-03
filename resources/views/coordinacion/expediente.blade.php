@@ -65,41 +65,28 @@
 
             
             <dl class="coord-datos">
+                {{-- OBS-106-019: datos personales realmente almacenados; solo se muestran los que existen. --}}
                 <div data-admin007-lectura class="exp113-col-6"><dt>Nombre completo</dt><dd>{{ $nombre !== '' ? $nombre : '—' }}</dd></div>
-                <div data-admin007-lectura class="exp113-col-3 exp113-curp"><dt>CURP</dt><dd>{{ $detalle->curp ?? '—' }}</dd></div>
-                <div data-admin007-lectura class="exp113-col-3"><dt>Correo electrónico</dt><dd>{{ $detalle->correo_electronico ?? '—' }}</dd></div>
+                <div data-admin007-lectura class="exp113-col-3 exp113-curp"><dt>CURP</dt><dd>{{ $contacto?->curp ?? $detalle->curp ?? '—' }}</dd></div>
+                @if (filled($contacto?->rfc))
+                    <div data-admin007-lectura class="exp113-col-3"><dt>RFC</dt><dd>{{ $contacto->rfc }}</dd></div>
+                @endif
+                @if (filled($contacto?->genero))
+                    <div data-admin007-lectura class="exp113-col-3"><dt>Género</dt><dd>{{ $contacto->genero }}</dd></div>
+                @endif
+                <div data-admin007-lectura class="exp113-col-6"><dt>Correo electrónico</dt><dd>{{ $detalle->correo_electronico ?? '—' }}</dd></div>
                 @if (filled($contacto?->telefono_particular))
-                    <div data-admin007-lectura class="exp113-col-3"><dt>Teléfono de casa</dt><dd>{{ $contacto->telefono_particular }}</dd></div>
+                    <div data-admin007-lectura class="exp113-col-3"><dt>Teléfono particular</dt><dd>{{ $contacto->telefono_particular }}</dd></div>
                 @endif
                 @if (filled($contacto?->telefono_celular))
                     <div data-admin007-lectura class="exp113-col-3"><dt>Teléfono celular</dt><dd>{{ $contacto->telefono_celular }}</dd></div>
                 @endif
-                @if (filled($contacto?->calle) || filled($contacto?->entidad_federativa))
-                    <div data-admin007-lectura class="exp113-col-3"><dt>Domicilio</dt><dd>{{ collect([
-                        filled($contacto->calle) ? $contacto->calle.(filled($contacto->numero_exterior) ? ' '.$contacto->numero_exterior : '').(filled($contacto->numero_interior) ? ' int. '.$contacto->numero_interior : '') : null,
-                        $contacto->entidad_federativa,
-                    ])->filter()->implode(', ') }}</dd></div>
+                @if (filled($contacto?->calle))
+                    <div data-admin007-lectura class="exp113-col-6"><dt>Domicilio</dt><dd>{{ $contacto->calle.(filled($contacto->numero_exterior) ? ' '.$contacto->numero_exterior : '').(filled($contacto->numero_interior) ? ' int. '.$contacto->numero_interior : '') }}</dd></div>
                 @endif
-                <div class="exp113-col-6"><dt>Institución</dt><dd>{{ $detalle->institucion ?? '—' }}</dd></div>
-                <div class="exp113-col-3"><dt>Escuela o Facultad</dt><dd>{{ $detalle->facultad ?? '—' }}</dd></div>
-                @if (filled($detalle->campus))
-                    <div class="exp113-col-3"><dt>Campus</dt><dd>{{ $detalle->campus }}</dd></div>
+                @if (filled($contacto?->entidad_federativa))
+                    <div data-admin007-lectura class="exp113-col-3"><dt>Entidad federativa</dt><dd>{{ $contacto->entidad_federativa }}</dd></div>
                 @endif
-                <div class="exp113-col-3"><dt>Zona ANFECA</dt><dd data-zona-origen="{{ $zona->origen }}">
-                    @if ($zona->clasificada())
-                        {{ $zona->etiqueta }}
-                        @if ($zona->origen === \App\Services\Zonas\ResolucionZona::DATO_INSTITUCIONAL)
-                            <small class="coord-nota-dato" title="Zona tomada del dato institucional cargado (zona_anfeca); falta la relación normalizada zona_id">· dato institucional</small>
-                        @endif
-                    @else
-                        <span class="coord-insignia sin-zona">Sin clasificar</span>
-                    @endif
-                    @foreach ($zona->advertencias as $advertencia)
-                        @unless ($advertencia === 'sin institución identificada')
-                            <small class="coord-advertencia-zona" role="note">⚠ {{ $advertencia }}</small>
-                        @endunless
-                    @endforeach
-                </dd></div>
             </dl>
 
 
@@ -154,7 +141,6 @@
                     @else
                         Primera vez
                     @endif
-                    @include('coordinacion.partials.cambio-modalidad')
                 </dd></div>
                 <div class="exp113-col-6"><dt>Organismo de certificación</dt><dd>{{ $detalle->certificacion ?? '—' }}</dd></div>
                 <div class="exp113-col-3"><dt>Área de conocimiento</dt><dd>{{ $detalle->area_certificacion ?? '—' }}</dd></div>
@@ -163,7 +149,6 @@
                     <dd>
                         @if ($detalle->tipo_tramite === 'refrendo')
                             {{ $detalle->certificado_historico ?? '—' }}
-                            @include('coordinacion.partials.correccion-antecedente')
 
                         @else
                             No aplica
@@ -178,6 +163,8 @@
             </dl>
             @if ($edicionCertificacion)
                 @include('coordinacion.partials.edicion-certificacion')
+                @include('coordinacion.partials.cambio-modalidad')
+                @include('coordinacion.partials.correccion-antecedente')
             @endif
         </section>
     </div>
@@ -259,6 +246,14 @@
         <dl class="exp11-datos exp11-autorizacion">
             <div><dt>Autorizada por el solicitante</dt><dd>{{ $detalle->formacion_completada_at ? $fecha($detalle->formacion_completada_at) : 'No' }}</dd></div>
         </dl>
+        {{-- OBS-106-019: adscripción institucional (tercera sección) con consulta por clave, sin tabla nueva. --}}
+        <div id="vue-institucion-expediente"
+             data-institucion='@json($institucionExpediente)'
+             data-numero="{{ $institucionExpediente->numero_afiliacion ?? '' }}"
+             data-capturado="{{ is_string(old('numero_afiliacion')) ? old('numero_afiliacion') : '' }}"
+             data-url="{{ route('coordinacion.api.institucion') }}"
+             data-titulo="Adscripción institucional"
+             @if ($edicionFormacion) data-editor="formacion_academica" data-form-id="admin006-directo" @else data-bloqueada="1" @endif></div>
         @if ($edicionFormacion)
             @include('coordinacion.partials.edicion-formacion')
         @endif
@@ -295,7 +290,7 @@
                 @endif
             </h2>
             @if ($revision)
-                <p class="coord-documentos-leyenda">Revisión de documentos probatorios. Los documentos académicos permanecen en consulta.</p>
+                <p class="coord-documentos-leyenda">Revisión de documentos académicos y probatorios del expediente.</p>
             @else
                 {{-- Una sola leyenda para toda la sección: el estado mostrado es de CARGA, no de revisión. --}}
                 

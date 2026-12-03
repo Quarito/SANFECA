@@ -399,6 +399,9 @@ Route::middleware(['auth', 'coordinacion'])
     ->group(function () {
         Route::get('/', [\App\Http\Controllers\Coordinacion\InicioController::class, 'index'])
             ->name('inicio');
+        // Consulta de institución por clave de afiliación (misma lógica del solicitante; solo lectura).
+        Route::get('/api/instituciones/afiliacion', \App\Http\Controllers\Coordinacion\InstitucionAfiliacionController::class)
+            ->middleware('throttle:60,1')->name('api.institucion');
         Route::get('/api/indicadores', [\App\Http\Controllers\Coordinacion\IndicadoresController::class, 'index'])
             ->name('api.indicadores');
         Route::get('/solicitudes', [\App\Http\Controllers\Coordinacion\SolicitudesController::class, 'index'])

@@ -523,8 +523,10 @@ final class EdicionFormacionController extends Controller
                             === $archivos['pees_url_titulo']
                         && $formacionDespues->{"cedula_{$sufijo}_archivo"}
                             === $archivos['pees_url_cedula']
-                        && $formacionDespues->formacion_completada_at
-                            === $formacionAntes->formacion_completada_at
+                        && $this->mismoValor(
+                            $formacionDespues->formacion_completada_at,
+                            $formacionAntes->formacion_completada_at
+                        )
                         && $formacionDespues->cuenta_con_posgrado
                             === $formacionAntes->cuenta_con_posgrado
                         && $formacionDespues->institucion_afiliada_id
@@ -675,21 +677,27 @@ final class EdicionFormacionController extends Controller
 
             'institucion_actual' => $institucion,
 
-            'instituciones' => DB::table('institucion')
-                ->orderBy('inst_nombre')
-                ->orderBy('inst_facultad')
-                ->get([
-                    'inst_id_institucion as id',
-                    'inst_numero_afiliacion as afiliacion',
-                    'inst_nombre as nombre',
-                    'inst_facultad as facultad',
-                    'inst_campus as campus',
-                ]),
-
             'titulos' => $titulos,
             'cedulas' => $this->opcionesCedulas($modelo),
             'correccion_estudio' => $this->opcionesCorreccionEstudio($modelo),
         ];
+    }
+
+    /**
+     * Igualdad de valores de la formación antes y después de una corrección. «formacion_completada_at» se reconstruye
+     * en cada lectura como un objeto de fecha NUEVO: comparar con === (identidad) fallaba siempre en formaciones
+     * autorizadas y producía el HTTP 409 «fuera del alcance permitido» / «formación resultante no es consistente»
+     * (OBS-106-008 y OBS-106-014). Las fechas se comparan por instante; el resto de los valores, estrictamente.
+     */
+    private function mismoValor(mixed $antes, mixed $despues): bool
+    {
+        if ($antes instanceof \DateTimeInterface || $despues instanceof \DateTimeInterface) {
+            return $antes instanceof \DateTimeInterface
+                && $despues instanceof \DateTimeInterface
+                && $antes->format('Y-m-d H:i:s.u') === $despues->format('Y-m-d H:i:s.u');
+        }
+
+        return $antes === $despues;
     }
 
     private function verificarFormacion(
@@ -761,6 +769,8 @@ final class EdicionFormacionController extends Controller
 
         try {
 
+            $this->resolverAfiliacion($request);
+
             $entrada = $request->validate([
                 'token' => [
                     'required',
@@ -776,6 +786,7 @@ final class EdicionFormacionController extends Controller
                 ],
                 'datos.origen' => ['sometimes','nullable','integer','min:1'],
                 'datos.ultimo' => ['sometimes','nullable','integer','min:1'],
+                'numero_afiliacion' => ['sometimes','nullable','string','max:7'],
                 'datos.institucion' => ['sometimes','nullable','integer','min:1'],
                 'datos.cedula_origen_numero' => ['sometimes','nullable','string','max:20'],
                 'datos.cedula_ultimo_grado_numero' => ['sometimes','nullable','string','max:20'],
@@ -923,6 +934,35 @@ final class EdicionFormacionController extends Controller
                     : 'Datos actualizados correctamente.',
                 'campos' => $actualizados,
             ]);
+    }
+
+    /**
+     * OBS-106-007: la institución se corrige capturando la CLAVE (número de afiliación) con el mismo mecanismo del módulo
+     * de solicitantes (Instituciones::porAfiliacion, exactamente una coincidencia). La clave se conserva como texto
+     * (ceros iniciales) y se traduce al identificador de INSTITUCION para reutilizar la lógica de corrección existente.
+     */
+    private function resolverAfiliacion(Request $request): void
+    {
+        $clave = $request->input('numero_afiliacion');
+        if ($clave === null || $clave === '') {
+            return;
+        }
+        if (!is_string($clave) || mb_strlen(trim($clave)) > 7) {
+            throw ValidationException::withMessages([
+                'numero_afiliacion' => 'El número de afiliación debe tener como máximo 7 caracteres. Capture la clave tal como aparece, con ceros iniciales.',
+            ])->errorBag('admin006');
+        }
+        $ids = app(\App\Services\Anfeca\Instituciones::class)->porAfiliacion(trim($clave));
+        if ($ids->count() !== 1) {
+            throw ValidationException::withMessages([
+                'numero_afiliacion' => $ids->isEmpty()
+                    ? 'No se encontró una institución con ese número de afiliación. Verifique la clave capturada.'
+                    : 'El número de afiliación coincide con más de una institución. No se aplicó el cambio; consulte la clave con la administración del catálogo.',
+            ])->errorBag('admin006');
+        }
+        $datos = (array) $request->input('datos', []);
+        $datos['institucion'] = (int) $ids->first();
+        $request->merge(['datos' => $datos]);
     }
 
     private function actualizarCampo(
@@ -1115,7 +1155,10 @@ final class EdicionFormacionController extends Controller
                     ] as $atributo) {
 
                         abort_unless(
-                            $antes->{$atributo} === $despues->{$atributo},
+                            $this->mismoValor(
+                                $antes->{$atributo},
+                                $despues->{$atributo}
+                            ),
                             409,
                             'Se detecto un cambio academico fuera del alcance permitido.'
                         );

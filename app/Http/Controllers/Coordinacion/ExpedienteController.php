@@ -228,6 +228,8 @@ class ExpedienteController extends Controller
             'formacionCedulas' => $modelo->formacionAcademica,
             'contacto' => $contacto,
             'zona' => $zona,
+            'institucionExpediente' => app(\App\Services\Anfeca\Instituciones::class)
+                ->detalleFormacion($detalle->institucion_id !== null ? (int) $detalle->institucion_id : null),
             // Zona HISTÓRICA del certificado (refrendo): dato del certificado previo, distinto de la
             // zona de la institución del trámite actual.
             'refrendo' => $modelo->datosRefrendo,

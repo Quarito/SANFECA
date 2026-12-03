@@ -680,3 +680,28 @@ html.visor-abierto, html.visor-abierto body { overflow: hidden; }   /* la posici
         grid-row: auto;
     }
 }
+
+
+/* Paneles de corrección administrativa dentro de las fichas (OBS-106-001/002/010/011): sin ventanas emergentes. */
+.coord-panel-edicion { margin: 8px 0 0; padding: 8px 10px; border: 1px solid #d9c3c7; border-left: 4px solid #a51c30; border-radius: 4px; background: #fdf8f8; font-size: 13px; }
+.coord-panel-edicion[hidden] { display: none; }
+.coord-panel-edicion h3 { margin: 0 0 4px; font-size: 13px; color: #a51c30; }
+.coord-panel-edicion .coord-panel-ayuda { margin: 0 0 6px; color: #555; font-size: 12px; }
+.coord-panel-edicion .rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+.coord-panel-edicion .ancho-completo { grid-column: 1 / -1; }
+.coord-panel-edicion label { display: block; font-size: 12px; line-height: 1.25; }
+.coord-panel-edicion input:not([type="checkbox"]):not([type="file"]), .coord-panel-edicion select, .coord-panel-edicion textarea {
+    display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 3px 6px; font-size: 13px; border: 1px solid #a5a5a5; border-radius: 4px; background: #fff; }
+.coord-panel-edicion input[type="file"] { display: block; width: 100%; margin-top: 2px; font-size: 12px; }
+.coord-panel-edicion .confirmacion { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; }
+.coord-panel-edicion .coord-panel-acciones { display: flex; justify-content: flex-end; margin-top: 6px; }
+.coord-panel-mensaje { margin: 6px 0 0; font-size: 12px; }
+.coord-panel-mensaje[data-estado="error"] { color: #a51c30; }
+.coord-panel-mensaje[data-estado="info"] { color: #315b7d; }
+.coord-panel-mensaje[data-estado="exito"] { color: #256029; }
+.coord-panel-edicion .buscador { position: relative; }
+.buscador-resultados { position: absolute; z-index: 20; left: 0; right: 0; max-height: 220px; overflow: auto; margin: 2px 0 0; padding: 0; list-style: none; background: #fff; border: 1px solid #a5a5a5; border-radius: 4px; box-shadow: 0 4px 14px #0002; }
+.buscador-resultados li { padding: 4px 8px; cursor: pointer; font-size: 13px; }
+.buscador-resultados li[aria-selected="true"], .buscador-resultados li:hover { background: #f4e6e8; }
+.buscador-resultados li.sin-resultados { cursor: default; color: #666; }
+@media (max-width: 720px) { .coord-panel-edicion .rejilla { grid-template-columns: 1fr; } }

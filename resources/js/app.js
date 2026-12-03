@@ -299,6 +299,32 @@ if (contenedorSeguimiento) {
     }).mount(contenedorSeguimiento);
 }
 
+// Paneles de corrección administrativa en las fichas del expediente (sin ventanas emergentes).
+import { iniciarPanelesEdicion } from './coordinacion/panelEdicion';
+import { iniciarBuscadorEstudios } from './coordinacion/buscadorEstudios';
+
+iniciarPanelesEdicion();
+iniciarBuscadorEstudios();
+
+// Adscripción institucional del expediente (OBS-106-007/019): mismo componente que usa el solicitante, con consulta
+// por clave de afiliación; participa en la edición de la ficha de Formación académica.
+import InstitucionProcedencia from './components/InstitucionProcedencia.vue';
+
+const contenedorInstitucionExpediente = document.getElementById('vue-institucion-expediente');
+
+if (contenedorInstitucionExpediente) {
+    createApp(InstitucionProcedencia, {
+        institucionGuardada: JSON.parse(contenedorInstitucionExpediente.dataset.institucion || 'null'),
+        numeroInicial: contenedorInstitucionExpediente.dataset.numero || '',
+        numeroCapturado: contenedorInstitucionExpediente.dataset.capturado || '',
+        url: contenedorInstitucionExpediente.dataset.url || '',
+        bloqueada: contenedorInstitucionExpediente.dataset.bloqueada === '1',
+        editorExterno: contenedorInstitucionExpediente.dataset.editor || '',
+        formId: contenedorInstitucionExpediente.dataset.formId || '',
+        titulo: contenedorInstitucionExpediente.dataset.titulo || 'Adscripción institucional'
+    }).mount(contenedorInstitucionExpediente);
+}
+
 if (contenedorFormacion || document.getElementById('vue-documentos-probatorios')) {
     montarVisorSolicitante();
 }

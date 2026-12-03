@@ -380,11 +380,6 @@
         cedula_ultimo_grado_numero: [
             fichaFormacion,
             'Cédula profesional del último grado'
-        ],
-
-        institucion: [
-            fichaPersona,
-            'Institución'
         ]
     };
 
@@ -549,6 +544,13 @@
     function actualizar() {
 
         let cantidad = 0;
+        let invalido = false;
+
+        // Controles externos al formulario (p. ej. la clave de afiliación del componente de institución).
+        document.querySelectorAll('[data-editor-externo="' + seccion + '"]').forEach(externo => {
+            if (externo.value.trim() !== (externo.dataset.original ?? '').trim()) cantidad++;
+            if (externo.getAttribute('aria-invalid') === 'true') invalido = true;
+        });
 
         enlaces.forEach(enlace => {
 
@@ -574,7 +576,12 @@
                 ? '1 campo modificado'
                 : cantidad + ' campos modificados';
 
-        guardar.disabled = cantidad === 0;
+        // Un solo flujo a la vez: con un panel de corrección con cambios, el formulario directo no se guarda.
+        const panelActivo = document.querySelector('[data-panel-edicion="' + seccion + '"][data-sucio="1"]') !== null;
+        guardar.disabled = cantidad === 0 || invalido || panelActivo;
+        if (panelActivo && cantidad > 0) {
+            contador.textContent += ' · termine o cancele la corrección de estudio/modalidad';
+        }
     }
 
     function mostrar(activo) {
@@ -606,6 +613,9 @@
             String(activo)
         );
 
+        // Avisa a los componentes Vue de la sección (p. ej. la clave de institución) para habilitar/bloquear su captura.
+        window.dispatchEvent(new CustomEvent('anfeca:edicion', { detail: { seccion, activo } }));
+
         actualizar();
     }
 
@@ -635,6 +645,12 @@
     cancelar.addEventListener('click', restaurar);
 
     form.addEventListener('change', actualizar);
+    window.addEventListener('anfeca:panel', actualizar);
+    // La clave de afiliación vive fuera del <form> (componente Vue) y su validez cambia después de consultar.
+    document.addEventListener('input', evento => {
+        if (evento.target.matches?.('[data-editor-externo="' + seccion + '"]')) setTimeout(actualizar, 450);
+    });
+    new MutationObserver(actualizar).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-invalid'] });
 
     form.addEventListener('submit', () => {
         guardar.disabled = true;

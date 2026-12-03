@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
 
     {{-- Estilos propios del módulo administrativo. --}}
-    <link rel="stylesheet" href="{{ asset('css/coordinacion.css') }}?v=14">
+    <link rel="stylesheet" href="{{ asset('css/coordinacion.css') }}?v=15">
     @stack('estilos')
 </head>
 <body class="coord-body">
@@ -33,6 +33,12 @@
         @include('coordinacion.partials.menu')
 
         <main class="coord-contenido">
+            @if (session('coordinacion_conflicto'))
+                <div class="anfeca-aviso anfeca-aviso--error" role="alert" data-conflicto-administrativo>
+                    <strong>No se aplicó el cambio.</strong>
+                    <span>{{ session('coordinacion_conflicto.mensaje') }}</span>
+                </div>
+            @endif
             @yield('contenido')
         </main>
     </div>

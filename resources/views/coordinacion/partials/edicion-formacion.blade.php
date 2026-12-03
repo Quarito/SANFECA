@@ -11,23 +11,7 @@
 
     $editorCampos = [];
 
-    foreach ($edicionFormacion['titulos'] as $campo => $grupo) {
-
-        $editorCampos[$campo] = [
-            'etiqueta' => $campo === 'origen'
-                ? 'Título de origen'
-                : 'Título del último grado',
-
-            'actual' => $grupo['actual'],
-
-            'opciones' => collect($grupo['opciones'])
-                ->map(fn ($o) => (object) [
-                    'id' => $o->id,
-                    'etiqueta' => $o->nombre.' ('.$o->id.')',
-                    'activo' => true,
-                ]),
-        ];
-    }
+    // Los títulos se corrigen con el buscador de estudios del panel de corrección (sin selectores masivos duplicados).
 
     foreach ($edicionFormacion['cedulas'] ?? [] as $campo => $numero) {
         $editorCampos[$campo] = [
@@ -39,24 +23,7 @@
         ];
     }
 
-    $editorCampos['institucion'] = [
-        'etiqueta' => 'Institución de afiliación',
-
-        'actual' => $edicionFormacion['institucion_actual'],
-
-        'opciones' => collect(
-            $edicionFormacion['instituciones']
-        )->map(fn ($o) => (object) [
-            'id' => $o->id,
-            'etiqueta' => collect([
-                $o->afiliacion,
-                $o->nombre,
-                $o->facultad,
-                $o->campus,
-            ])->filter()->implode(' · '),
-            'activo' => true,
-        ]),
-    ];
+    // La institución se corrige con la clave de afiliación (componente InstitucionProcedencia), sin selector masivo.
 @endphp
 
 @include('coordinacion.partials.editor-compacto')
