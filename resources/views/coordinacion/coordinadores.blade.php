@@ -170,6 +170,7 @@
                                 data-correo="{{ $c->correo }}"
                                 data-zona="{{ $region->numero }}"
                                 data-institucion="{{ $c->institucion }}"
+                                data-afiliacion="{{ $c->afiliacion }}"
                                 data-estado="{{ $c->estado }}">
                             Administrar
                         </button>
@@ -262,15 +263,10 @@
                     </select>
                 </label>
 
-                <label style="grid-column:1/-1">
-                    Institución de adscripción
-
-                    <select name="institucion" required>
-                        <option value="">
-                            Seleccione primero la zona
-                        </option>
-                    </select>
-                </label>
+                {{-- OBS-106-017: consulta por clave (mismo componente que solicitantes); recupera institución, escuela y zona. --}}
+                <div class="vue-institucion-clave" style="grid-column:1/-1"
+                     data-id-base="coord028-alta" data-titulo="Institución de adscripción"
+                     data-url="{{ route('coordinacion.api.institucion') }}" data-form-id="coord028-formulario"></div>
 
                 <label>
                     Rol
@@ -381,27 +377,14 @@
         const cerrar = document.getElementById('coord028-cerrar');
         const mensaje = document.getElementById('coord028-mensaje');
         const credenciales = document.getElementById('coord028-credenciales');
-        const instituciones = @json($instituciones);
-
         let procesando = false;
         let registrado = false;
 
-        form.elements.zona.addEventListener('change', () => {
-            const destino = form.elements.institucion;
-
-            destino.replaceChildren(
-                new Option('Seleccionar institución', '')
-            );
-
-            instituciones
-                .filter(i =>
-                    Number(i.zona) === Number(form.elements.zona.value)
-                )
-                .forEach(i => {
-                    destino.add(
-                        new Option(i.nombre, String(i.id))
-                    );
-                });
+        // La zona asignada se propone con la zona de la institución consultada por clave (el servidor valida la coincidencia).
+        window.addEventListener('anfeca:institucion', evento => {
+            if (evento.detail?.idBase !== 'coord028-alta') return;
+            const numero = String(evento.detail.zona || '').match(/\d+/)?.[0];
+            if (numero && form.elements.zona.value === '') form.elements.zona.value = numero;
         });
 
         document.getElementById('coord028-abrir')
@@ -558,10 +541,9 @@
                     </select>
                 </label>
 
-                <label style="grid-column:1/-1">
-                    Institución
-                    <select name="institucion"></select>
-                </label>
+                <div class="vue-institucion-clave" style="grid-column:1/-1"
+                     data-id-base="coord028-admin" data-titulo="Institución de adscripción"
+                     data-url="{{ route('coordinacion.api.institucion') }}" data-form-id="coord028-admin-form"></div>
 
             </div>
         </fieldset>
@@ -654,7 +636,6 @@
         'coord028-admin-credenciales'
     );
 
-    const instituciones = @json($instituciones);
     const activo = @json($estadoActivo);
     const inactivo = @json(config('anfeca_8088.estatus_usuario.INACTIVO'));
 
@@ -662,31 +643,13 @@
     let ocupado = false;
     let terminado = false;
 
-    function cargarInstituciones(seleccionada = '') {
-        const lista = form.elements.institucion;
-
-        lista.replaceChildren(
-            new Option('Seleccionar institución', '')
-        );
-
-        instituciones
-            .filter(i =>
-                Number(i.zona) === Number(form.elements.zona.value)
-            )
-            .forEach(i =>
-                lista.add(new Option(i.nombre, String(i.id)))
-            );
-
-        lista.value = String(seleccionada);
-    }
-
     function actualizarOperacion() {
         const editar = form.elements.operacion.value === 'editar';
 
         campos.hidden = !editar;
         campos.disabled = !editar;
 
-        ['nombre','paterno','zona','institucion']
+        ['nombre','paterno','zona']
             .forEach(n => form.elements[n].required = editar);
     }
 
@@ -703,7 +666,7 @@
             form.elements.materno.value = b.dataset.materno;
             form.elements.zona.value = b.dataset.zona;
 
-            cargarInstituciones(b.dataset.institucion);
+            window.dispatchEvent(new CustomEvent('anfeca:institucion-establecer', { detail: { idBase: 'coord028-admin', numero: b.dataset.afiliacion || '' } }));
 
             Array.from(form.elements.operacion.options)
                 .forEach(o => {
@@ -726,9 +689,11 @@
             dialogo.showModal();
         }));
 
-    form.elements.zona.addEventListener(
-        'change', () => cargarInstituciones()
-    );
+    window.addEventListener('anfeca:institucion', evento => {
+        if (evento.detail?.idBase !== 'coord028-admin') return;
+        const numero = String(evento.detail.zona || '').match(/\d+/)?.[0];
+        if (numero) form.elements.zona.value = numero;
+    });
 
     form.elements.operacion.addEventListener(
         'change', actualizarOperacion

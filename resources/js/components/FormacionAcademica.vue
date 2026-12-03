@@ -423,10 +423,8 @@ function cambiarCasillaPosgrado(evento) {
 <small v-if="erroresArchivo.cedula_origen_archivo" class="error-documento" role="alert">{{ erroresArchivo.cedula_origen_archivo }}</small>
 		    </div>
 
-		</div>
-
                 <!-- NÚMERO DE CÉDULA PROFESIONAL (origen) -->
-                <div class="ug-fila-titulo cedula-profesional">
+                <div class="campo campo-documento cedula-profesional">
                     <label for="cedula_origen_numero">Número de cédula profesional <span v-if="!formacionBloqueada" class="campo-obligatorio">*</span></label>
                     <template v-if="!formacionBloqueada">
                         <input id="cedula_origen_numero" name="cedula_origen_numero" v-model="cedulaOrigen" type="text" class="ug-manual"
@@ -436,6 +434,7 @@ function cambiarCasillaPosgrado(evento) {
                     </template>
                     <p v-else :id="'cedula_origen_numero'" class="valor-academico">{{ f.cedula_origen_numero_guardado || 'No registrado' }}</p>
                 </div>
+		</div>
 	</section>
 
             <!-- ÚLTIMO GRADO DE ESTUDIOS -->
@@ -608,10 +607,8 @@ function cambiarCasillaPosgrado(evento) {
     <small v-if="!formacionBloqueada" class="ayuda-documento">PDF. Máximo 5 MB.</small>
 <small v-if="erroresArchivo.cedula_ultimo_grado_archivo" class="error-documento" role="alert">{{ erroresArchivo.cedula_ultimo_grado_archivo }}</small>
 </div>
-		</div>
-
                 <!-- NÚMERO DE CÉDULA PROFESIONAL (último grado) -->
-                <div class="ug-fila-titulo cedula-profesional">
+                <div class="campo campo-documento cedula-profesional">
                     <label for="cedula_ultimo_grado_numero">Número de cédula profesional <span v-if="!formacionBloqueada" class="campo-obligatorio">*</span></label>
                     <template v-if="!formacionBloqueada">
                         <input id="cedula_ultimo_grado_numero" name="cedula_ultimo_grado_numero" v-model="cedulaUltimo" type="text" class="ug-manual"
@@ -621,6 +618,7 @@ function cambiarCasillaPosgrado(evento) {
                     </template>
                     <p v-else :id="'cedula_ultimo_grado_numero'" class="valor-academico">{{ f.cedula_ultimo_grado_numero_guardado || 'No registrado' }}</p>
                 </div>
+		</div>
                 </template>
             </section>
         </div>
@@ -813,8 +811,12 @@ function cambiarCasillaPosgrado(evento) {
     border: 1px solid #777; border-radius: 6px; background: #fff; color: #202020; }
 #vue-formacion-academica .ug-manual:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }
 #vue-formacion-academica .ug-manual:disabled { background: #f1f1f1; cursor: not-allowed; }
-#vue-formacion-academica .cedula-profesional { margin-top: 8px; }
+/* OBS-106-018: título · cédula · número de cédula en una sola fila; etiqueta y valor centrados. */
+#vue-formacion-academica .cedula-profesional { text-align: center; min-width: 0; }
+#vue-formacion-academica .cedula-profesional label { display: block; margin: 0 0 4px; text-align: center; line-height: 1.25; }
+#vue-formacion-academica .cedula-profesional .ug-manual { text-align: center; height: 34px; }
 #vue-formacion-academica .cedula-profesional .ug-manual:read-only { background: #f1f1f1; }
+#vue-formacion-academica .cedula-profesional .valor-academico { text-align: center; }
 #vue-formacion-academica .ug-error { display: block; margin-top: 4px; color: #c62828; font-size: 12px; }
 #vue-formacion-academica .ug-aviso { display: block; margin-top: 4px; color: #7a4b00; font-size: 12px; }
 @media (max-width: 480px) {
@@ -917,7 +919,7 @@ function cambiarCasillaPosgrado(evento) {
     #vue-formacion-academica .documentos-anfeca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     #vue-formacion-academica .columnas-posgrado .ficha-academica {
         display: grid;
-        grid-row: span 6;
+        grid-row: span 5;
         grid-template-rows: subgrid;
         row-gap: 8px;
     }
@@ -926,6 +928,5 @@ function cambiarCasillaPosgrado(evento) {
     #vue-formacion-academica .columnas-posgrado .ug-catalogo { grid-row: 3; }
     #vue-formacion-academica .columnas-posgrado .ficha-titulo { grid-row: 4; }
     #vue-formacion-academica .columnas-posgrado .documentos-anfeca { grid-row: 5; align-content: start; }
-    #vue-formacion-academica .columnas-posgrado .cedula-profesional { grid-row: 6; }
 }
 </style>

@@ -26,6 +26,8 @@ function arnes_arrancar()
 function arnes_llamar(?Cuenta $usuario, string $metodo, string $uri, array $datos = [], array $archivos = [], array $cabeceras = []): array
 {
     $a = arnes_arrancar();
+    // Solo laboratorio: los limitadores de intentos (throttle) usan la caché; se vacía para que una prueba no afecte a la siguiente.
+    $a['cache']->store()->flush();
     $a['auth']->shouldUse('web');
     $cookies = [];
     if ($usuario) {

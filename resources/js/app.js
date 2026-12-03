@@ -310,20 +310,19 @@ iniciarBuscadorEstudios();
 // por clave de afiliación; participa en la edición de la ficha de Formación académica.
 import InstitucionProcedencia from './components/InstitucionProcedencia.vue';
 
-const contenedorInstitucionExpediente = document.getElementById('vue-institucion-expediente');
-
-if (contenedorInstitucionExpediente) {
+document.querySelectorAll('.vue-institucion-clave').forEach((contenedor) => {
     createApp(InstitucionProcedencia, {
-        institucionGuardada: JSON.parse(contenedorInstitucionExpediente.dataset.institucion || 'null'),
-        numeroInicial: contenedorInstitucionExpediente.dataset.numero || '',
-        numeroCapturado: contenedorInstitucionExpediente.dataset.capturado || '',
-        url: contenedorInstitucionExpediente.dataset.url || '',
-        bloqueada: contenedorInstitucionExpediente.dataset.bloqueada === '1',
-        editorExterno: contenedorInstitucionExpediente.dataset.editor || '',
-        formId: contenedorInstitucionExpediente.dataset.formId || '',
-        titulo: contenedorInstitucionExpediente.dataset.titulo || 'Adscripción institucional'
-    }).mount(contenedorInstitucionExpediente);
-}
+        institucionGuardada: JSON.parse(contenedor.dataset.institucion || 'null'),
+        numeroInicial: contenedor.dataset.numero || '',
+        numeroCapturado: contenedor.dataset.capturado || '',
+        url: contenedor.dataset.url || '',
+        bloqueada: contenedor.dataset.bloqueada === '1',
+        editorExterno: contenedor.dataset.editor || '',
+        formId: contenedor.dataset.formId || '',
+        idBase: contenedor.dataset.idBase || '',
+        titulo: contenedor.dataset.titulo || 'Adscripción institucional'
+    }).mount(contenedor);
+});
 
 if (contenedorFormacion || document.getElementById('vue-documentos-probatorios')) {
     montarVisorSolicitante();

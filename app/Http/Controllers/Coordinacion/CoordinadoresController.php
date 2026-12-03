@@ -62,45 +62,17 @@ final class CoordinadoresController extends Controller
                 'p.pers_apellido_paterno as paterno',
                 'p.pers_apellido_materno as materno',
                 'p.pers_id_institucion as institucion',
+                DB::raw('(select i.inst_numero_afiliacion from institucion i where i.inst_id_institucion = p.pers_id_institucion) as afiliacion'),
             ])
             ->orderBy('p.pers_apellido_paterno')
             ->orderBy('p.pers_nombre')
             ->paginate(25)
             ->withQueryString();
 
-        $instituciones = DB::table('institucion')
-            ->get()
-            ->map(function ($i) use ($zonas) {
-                $zona = $zonas->deInstitucion(
-                    (int) $i->inst_id_institucion
-                );
-
-                return [
-                    'id' => (int) $i->inst_id_institucion,
-                    'zona' => $zona->numero,
-                    'valida' => $zona->clasificada()
-                        && empty($zona->advertencias),
-                    'nombre' => collect((array) $i)
-                        ->only([
-                            'inst_nombre',
-                            'inst_facultad',
-                            'inst_campus',
-                            'inst_sede',
-                        ])
-                        ->filter()
-                        ->implode(' - '),
-                ];
-            })
-            ->filter(fn ($i) =>
-                $i['valida'] && filled($i['nombre'])
-            )
-            ->sortBy('nombre')->values();
-
         return response()
             ->view('coordinacion.coordinadores', [
                 'coordinadores' => $coordinadores,
                 'resolucionZonas' => $zonas,
-                'instituciones' => $instituciones,
                 'total' => $total,
                 'zonasOficiales' => $zonas->oficiales(),
                 'busqueda' => $busqueda,
@@ -117,6 +89,8 @@ final class CoordinadoresController extends Controller
         \App\Services\Coordinacion\RegistroCoordinador $registro
     ) {
         $edicion->autorizarUsuario($request->user());
+
+        app(\App\Services\Coordinacion\ClaveInstitucion::class)->fusionar($request);
 
         $datos = $request->validate([
             'nombre' => ['required','string','max:150'],
@@ -152,6 +126,10 @@ final class CoordinadoresController extends Controller
         \App\Services\Coordinacion\AdministracionCoordinador $servicio
     ) {
         $edicion->autorizarUsuario($request->user());
+
+        if ($request->input('operacion') === 'editar') {
+            app(\App\Services\Coordinacion\ClaveInstitucion::class)->fusionar($request);
+        }
 
         $datos = $request->validate([
             'operacion' => [

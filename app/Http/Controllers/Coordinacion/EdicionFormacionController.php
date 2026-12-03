@@ -264,6 +264,37 @@ final class EdicionFormacionController extends Controller
         ], JSON_THROW_ON_ERROR));
     }
 
+    /**
+     * OBS-106-015: mensajes específicos en español (campo afectado, regla incumplida y acción necesaria) para la corrección
+     * de estudio. Se expanden a las reglas usadas porque Laravel no admite comodines por campo en los mensajes.
+     */
+    private function mensajesCorreccionEstudio(): array
+    {
+        $porCampo = [
+            'papel' => 'Seleccione el estudio que se corrige (estudios de origen o último grado).',
+            'estudio' => 'Seleccione un título profesional de la lista del catálogo institucional.',
+            'titulo_pdf' => 'Adjunte el PDF del título (formato PDF válido, máximo 5 MB).',
+            'cedula_pdf' => 'Adjunte el PDF de la cédula (formato PDF válido, máximo 5 MB).',
+            'motivo' => 'Capture el motivo de la corrección (máximo 240 caracteres).',
+            'confirmacion' => 'Marque la confirmación de que el título, la cédula y los documentos corresponden a la misma persona y estudio.',
+            'token_estudio' => 'La pantalla perdió la referencia del estudio. Actualice el expediente e inténtelo de nuevo.',
+        ];
+        $mensajes = [];
+        foreach ($porCampo as $campo => $texto) {
+            foreach (['required', 'string', 'integer', 'min', 'max', 'in', 'accepted', 'regex', 'file', 'mimes', 'mimetypes', 'uploaded'] as $regla) {
+                $mensajes["$campo.$regla"] = $texto;
+            }
+        }
+        $formato = 'El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales. Corrija el valor capturado.';
+
+        return $mensajes + [
+            'cedula.required' => 'Capture el número de cédula profesional del estudio que se corrige.',
+            'cedula.max' => 'El número de cédula profesional no debe exceder los '.RequisitosFormacion::CEDULA_MAXIMO.' caracteres.',
+            'cedula.regex' => $formato,
+            'cedula.string' => $formato,
+        ];
+    }
+
     private function corregirEstudio(
         \Illuminate\Http\Request $request,
         int $solicitud
@@ -283,7 +314,7 @@ final class EdicionFormacionController extends Controller
             'token_estudio' => [
                 'required', 'string', 'regex:/^[a-f0-9]{64}$/',
             ],
-        ]);
+        ], $this->mensajesCorreccionEstudio());
 
         $disco = app(\App\Services\Anfeca\DocumentosPdm::class)
             ->disco();
@@ -938,8 +969,8 @@ final class EdicionFormacionController extends Controller
 
     /**
      * OBS-106-007: la institución se corrige capturando la CLAVE (número de afiliación) con el mismo mecanismo del módulo
-     * de solicitantes (Instituciones::porAfiliacion, exactamente una coincidencia). La clave se conserva como texto
-     * (ceros iniciales) y se traduce al identificador de INSTITUCION para reutilizar la lógica de corrección existente.
+     * de solicitantes (ClaveInstitucion → Instituciones::porAfiliacion, exactamente una coincidencia). La clave se conserva
+     * como texto (ceros iniciales) y se traduce al identificador de INSTITUCION para reutilizar la lógica existente.
      */
     private function resolverAfiliacion(Request $request): void
     {
@@ -947,21 +978,9 @@ final class EdicionFormacionController extends Controller
         if ($clave === null || $clave === '') {
             return;
         }
-        if (!is_string($clave) || mb_strlen(trim($clave)) > 7) {
-            throw ValidationException::withMessages([
-                'numero_afiliacion' => 'El número de afiliación debe tener como máximo 7 caracteres. Capture la clave tal como aparece, con ceros iniciales.',
-            ])->errorBag('admin006');
-        }
-        $ids = app(\App\Services\Anfeca\Instituciones::class)->porAfiliacion(trim($clave));
-        if ($ids->count() !== 1) {
-            throw ValidationException::withMessages([
-                'numero_afiliacion' => $ids->isEmpty()
-                    ? 'No se encontró una institución con ese número de afiliación. Verifique la clave capturada.'
-                    : 'El número de afiliación coincide con más de una institución. No se aplicó el cambio; consulte la clave con la administración del catálogo.',
-            ])->errorBag('admin006');
-        }
+        $id = app(\App\Services\Coordinacion\ClaveInstitucion::class)->idPorClave($clave);
         $datos = (array) $request->input('datos', []);
-        $datos['institucion'] = (int) $ids->first();
+        $datos['institucion'] = $id;
         $request->merge(['datos' => $datos]);
     }
 

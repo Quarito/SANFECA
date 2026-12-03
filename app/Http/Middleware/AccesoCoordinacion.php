@@ -16,6 +16,9 @@ class AccesoCoordinacion
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Los mensajes de validación del módulo administrativo se muestran siempre en español.
+        app()->setLocale('es');
+
         $usuario = $request->user();
 
         if ($usuario && $usuario->esCoordinador()) {

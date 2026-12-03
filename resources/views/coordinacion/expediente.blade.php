@@ -247,7 +247,7 @@
             <div><dt>Autorizada por el solicitante</dt><dd>{{ $detalle->formacion_completada_at ? $fecha($detalle->formacion_completada_at) : 'No' }}</dd></div>
         </dl>
         {{-- OBS-106-019: adscripción institucional (tercera sección) con consulta por clave, sin tabla nueva. --}}
-        <div id="vue-institucion-expediente"
+        <div id="vue-institucion-expediente" class="vue-institucion-clave"
              data-institucion='@json($institucionExpediente)'
              data-numero="{{ $institucionExpediente->numero_afiliacion ?? '' }}"
              data-capturado="{{ is_string(old('numero_afiliacion')) ? old('numero_afiliacion') : '' }}"

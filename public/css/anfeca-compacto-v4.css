@@ -324,10 +324,11 @@
         padding-bottom: 2px !important;
     }
 
-    /* Título y cédula lado a lado dentro de cada tarjeta (cada uno conserva su ayuda y su acción). */
+    /* Título, cédula y número de cédula en una sola fila dentro de cada tarjeta (OBS-106-018); cada documento conserva su ayuda y su acción. */
     #vue-formacion-academica .documentos-vue.documentos-anfeca {
         display: grid !important;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: start;
         column-gap: 12px;
         margin-top: 4px !important;
     }

@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="{{ asset('css/anfeca-layout-compacto.css') }}?v=2">
     <link rel="stylesheet" href="{{ asset('css/anfeca-layout-compacto-v3.css') }}?v=3">
     <link rel="stylesheet" href="{{ asset('css/anfeca-avisos.css') }}?v=1">
-    <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=obs026">
+    <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=r04">
 
     {{-- Estilos propios del módulo administrativo. --}}
     <link rel="stylesheet" href="{{ asset('css/coordinacion.css') }}?v=15">
