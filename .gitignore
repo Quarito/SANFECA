@@ -83,3 +83,8 @@ CPdescarga*.txt
 CPdescargaxls.zip
 *_insert_colonia.sql
 *_insert_alcaldia_municipio.sql
+*.antes_*
+*.respaldo
+*.respaldo_*
+*.bak2
+/_respaldo_composer/
