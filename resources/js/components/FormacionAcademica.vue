@@ -917,7 +917,7 @@ function cambiarCasillaPosgrado(evento) {
     #vue-formacion-academica .documentos-anfeca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     #vue-formacion-academica .columnas-posgrado .ficha-academica {
         display: grid;
-        grid-row: span 5;
+        grid-row: span 6;
         grid-template-rows: subgrid;
         row-gap: 8px;
     }
@@ -926,5 +926,6 @@ function cambiarCasillaPosgrado(evento) {
     #vue-formacion-academica .columnas-posgrado .ug-catalogo { grid-row: 3; }
     #vue-formacion-academica .columnas-posgrado .ficha-titulo { grid-row: 4; }
     #vue-formacion-academica .columnas-posgrado .documentos-anfeca { grid-row: 5; align-content: start; }
+    #vue-formacion-academica .columnas-posgrado .cedula-profesional { grid-row: 6; }
 }
 </style>
