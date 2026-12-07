@@ -119,7 +119,66 @@ class SeleccionCertificacionController extends Controller
         $mensajeNoDisponible = 'No fue posible verificar un certificado con los datos proporcionados.';
         $certificado = null;
         foreach ((array) config('anfeca_8088.certificaciones_soportadas') as $certificacion) {
-            $certificado = $this->refrendo->validarCertificadoAnterior($cuenta->id, $certificacion, $datos['numero_certificado']);
+            if (
+                config(
+                    'anfeca_8088.consulta_operativa_refrendo',
+                    false
+                )
+            ) {
+                $resolucion = $this->refrendo
+                    ->resolverParaTramite(
+                        $cuenta->id,
+                        $certificacion,
+                        $datos['numero_certificado']
+                    );
+
+                $certificado =
+                    $resolucion['estado'] === 'verificado'
+                    ? $resolucion['certificado']
+                    : null;
+            } else {
+
+                // CONSULTA_ANTECEDENTES_V2
+                // Consulta de lectura: mostrar correcciones
+                // acreditadas sin modificar el guardado.
+
+                $resolucion = $this->refrendo
+                    ->resolverParaTramite(
+                        $cuenta->id,
+                        $certificacion,
+                        $datos['numero_certificado']
+                    );
+
+                if ($resolucion['estado'] === 'verificado') {
+
+                    $certificado = $resolucion['certificado'];
+
+                } elseif (
+                    $resolucion['estado'] === 'pendiente_transferencia'
+                ) {
+
+                    $certificado = $this->refrendo
+                        ->validarCertificadoAnterior(
+                            $cuenta->id,
+                            $certificacion,
+                            $datos['numero_certificado']
+                        );
+
+                } elseif (
+                    $resolucion['estado'] === 'requiere_conciliacion'
+                ) {
+
+                    return response()->json([
+                        'encontrado' => false,
+                        'mensaje' => 'Los antecedentes requieren revisión por Coordinación.'
+                    ]);
+
+                } else {
+
+                    $certificado = null;
+
+                }
+            }
             if ($certificado) {
                 break;
             }
@@ -140,6 +199,17 @@ class SeleccionCertificacionController extends Controller
                 'area' => $area->descripcion,
                 'certificacion' => $certificado->certificacion,
                 'primera_vez' => $certificado->primera_vez,
+                'origen_antecedentes' => $certificado->origen === 'operativo'
+                    ? 'operativo'
+                    : 'historico',
+                'confirmacion_habilitada' =>
+                    config('anfeca_8088.confirmacion_antecedentes', false)
+                    && !$this->enviadaSinBorrador($request),
+
+                'huella_antecedentes' => $this->huellaAntecedentes(
+                    (int) $cuenta->id,
+                    $certificado
+                ),
                 'refrendos' => $this->refrendo->refrendos($certificado),
             ],
         ]);
@@ -207,7 +277,27 @@ class SeleccionCertificacionController extends Controller
         // Refrendo: el certificado debe ser propio, de la certificación elegida y estar en periodo de refrendo.
         $certificado = null;
         if ($numero !== '') {
-            $certificado = $this->refrendo->validarCertificadoAnterior($cuenta->id, $datos['certificacion'], $numero);
+
+            // GUARDADO_HOMOLOGADO_V3
+
+            $certificado = $this->antecedenteParaGuardar(
+                (int) $cuenta->id,
+                $datos['certificacion'],
+                $numero
+            );
+
+            if (
+                $certificado
+                && $borrador
+                && (string) $borrador->numero_certificado
+                    !== (string) $certificado->numero_certificado
+            ) {
+                throw ValidationException::withMessages([
+                    'numero_certificado_anterior' =>
+                        'El folio del certificado fue actualizado. Solicite a Coordinación la revisión de su trámite.'
+                ]);
+            }
+
             if (!$certificado) {
                 return back()->withErrors([
                     'numero_certificado_anterior' => $borrador
@@ -242,7 +332,13 @@ class SeleccionCertificacionController extends Controller
         }
 
         try {
-            $tipo = DB::transaction(function () use ($persona, $datos, $certificado, $borrador) {
+            $tipo = DB::transaction(function () use ($persona, $datos, $certificado, $borrador, $cuenta, $request) {
+
+                if ($certificado) {
+                    DB::selectOne(
+                        'SELECT pg_advisory_xact_lock(1062027, -13)'
+                    );
+                }
                 // Serializa las selecciones simultáneas de la misma persona.
                 $filaPersona = DB::table('persona')->where('pers_id_persona', $persona)->lockForUpdate()->first();
                 // H-023: el organismo se guarda en la persona, en la misma transacción que la selección.
@@ -254,6 +350,54 @@ class SeleccionCertificacionController extends Controller
                 if (($actual?->id) !== ($borrador?->id)) {
                     throw new \RuntimeException('borrador_incompatible');
                 }
+                if ($certificado) {
+
+                    $vigente = $this->antecedenteParaGuardar(
+                        (int) $cuenta->id,
+                        $datos['certificacion'],
+                        (string) $certificado->numero_certificado
+                    );
+
+                    $area = $vigente
+                        ? Catalogo::areaHistorica(
+                            $vigente->area_certificacion
+                        )
+                        : null;
+
+                    if (
+                        !$vigente
+                        || !$area
+                        || Catalogo::area(
+                            $datos['area_certificacion']
+                        ) !== $area->id
+                        || (string) $vigente->numero_certificado
+                            !== (string) $certificado->numero_certificado
+                        || $this->refrendo->refrendos($vigente)
+                            !== $this->refrendo->refrendos($certificado)
+                        || (string) $vigente->primera_vez
+                            !== (string) $certificado->primera_vez
+                    ) {
+                        throw ValidationException::withMessages([
+                            'numero_certificado_anterior' =>
+                                'Los antecedentes cambiaron. Consulte nuevamente su certificado.'
+                        ]);
+                    }
+
+                    if (config(
+                        'anfeca_8088.confirmacion_antecedentes',
+                        false
+                    )) {
+
+                        $this->validarConfirmacionAntecedentes(
+                            $request,
+                            (int) $cuenta->id,
+                            $vigente
+                        );
+                    }
+
+                    $certificado = $vigente;
+                }
+
                 if ($certificado && $this->refrendo->refrendoDuplicado($certificado, $actual?->id)) {
                     throw ValidationException::withMessages([
                         'numero_certificado_anterior' => 'Ya existe una solicitud de refrendo de este certificado en el periodo vigente.',
@@ -285,4 +429,159 @@ class SeleccionCertificacionController extends Controller
 
         return redirect()->route('registro.formacion');
     }
+
+    /**
+     * Unifica la fuente de antecedentes para el guardado.
+     * No modifica certificados ni registros históricos.
+     */
+    private function antecedenteParaGuardar(
+        int $usuario,
+        string $certificacion,
+        string $folio
+    ): ?\Illuminate\Support\Fluent {
+
+        $resultado = $this->refrendo->resolverParaTramite(
+            $usuario,
+            $certificacion,
+            $folio
+        );
+
+        $certificado = null;
+
+        if ($resultado['estado'] === 'verificado') {
+
+            $certificado = $resultado['certificado'];
+
+        } elseif (
+            $resultado['estado'] === 'pendiente_transferencia'
+            && !config(
+                'anfeca_8088.consulta_operativa_refrendo',
+                false
+            )
+        ) {
+
+            $certificado = $this->refrendo
+                ->validarCertificadoAnterior(
+                    $usuario,
+                    $certificacion,
+                    $folio
+                );
+
+        } elseif (
+            $resultado['estado'] === 'requiere_conciliacion'
+            || $resultado['estado'] === 'pendiente_transferencia'
+        ) {
+
+            throw ValidationException::withMessages([
+                'numero_certificado_anterior' =>
+                    'Los antecedentes requieren revisión por Coordinación.'
+            ]);
+        }
+
+        if (!$certificado) {
+            return null;
+        }
+
+        $vigencia = $this->refrendo
+            ->verificarVigenciaRefrendo($certificado);
+
+        if (!($vigencia['elegible'] ?? false)) {
+
+            $anio = $vigencia['proximo_anio'] ?? null;
+
+            $mensaje = $anio
+                ? 'El certificado continúa vigente. El siguiente refrendo corresponde al año '.$anio.'.'
+                : 'No fue posible determinar la vigencia del certificado. Solicite su revisión.';
+
+            throw ValidationException::withMessages([
+                'numero_certificado_anterior' => $mensaje
+            ]);
+        }
+
+        return $certificado;
+    }
+
+
+    /**
+     * CONFIRMACION_ANTECEDENTES_V2
+     *
+     * Vincula la confirmacion con la identidad y
+     * los antecedentes efectivamente consultados.
+     */
+    private function huellaAntecedentes(
+        int $usuario,
+        \Illuminate\Support\Fluent $certificado
+    ): string {
+
+        $datos = [
+            'usuario' => $usuario,
+            'certificacion' => $certificado->certificacion,
+            'folio' => (string) $certificado->numero_certificado,
+            'area' => $certificado->area_certificacion,
+            'primera_vez' => (string) $certificado->primera_vez,
+            'refrendos' => $this->refrendo->refrendos($certificado)
+        ];
+
+        return hash_hmac(
+            'sha256',
+            json_encode(
+                $datos,
+                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+            ),
+            (string) config('app.key')
+        );
+    }
+
+    private function validarConfirmacionAntecedentes(
+        Request $request,
+        int $usuario,
+        \Illuminate\Support\Fluent $certificado
+    ): void {
+
+        $datos = $request->validate([
+            'confirmacion_antecedentes' => [
+                'required',
+                'in:si,no'
+            ],
+            'huella_antecedentes' => [
+                'required',
+                'string',
+                'regex:/^[a-f0-9]{64}$/D'
+            ],
+            'observacion_antecedentes' => [
+                'nullable',
+                'required_if:confirmacion_antecedentes,no',
+                'string',
+                'max:300'
+            ]
+        ], [
+            'confirmacion_antecedentes.required' =>
+                'Confirme si la información de certificación es correcta.',
+            'observacion_antecedentes.required_if' =>
+                'Indique qué información requiere corrección.'
+        ]);
+
+        if (!hash_equals(
+            $this->huellaAntecedentes(
+                $usuario,
+                $certificado
+            ),
+            $datos['huella_antecedentes']
+        )) {
+
+            throw ValidationException::withMessages([
+                'confirmacion_antecedentes' =>
+                    'Los antecedentes cambiaron. Consulte nuevamente su certificado.'
+            ]);
+        }
+
+        if ($datos['confirmacion_antecedentes'] !== 'si') {
+
+            throw ValidationException::withMessages([
+                'confirmacion_antecedentes' =>
+                    'Los antecedentes requieren revisión antes de continuar.'
+            ]);
+        }
+    }
+
 }

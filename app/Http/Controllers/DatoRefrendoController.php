@@ -30,14 +30,185 @@ class DatoRefrendoController extends Controller
         return $solicitud && $solicitud->tipo_tramite === 'refrendo' ? $solicitud : null;
     }
 
+    /**
+     * Recupera antecedentes vigentes sin modificar
+     * el certificado ni su registro historico.
+     */
+    private function certificadoOperativo(
+        int $usuario,
+        $solicitud
+    ): \Illuminate\Support\Fluent {
+
+        $resultado = $this->refrendo->resolverParaTramite(
+            $usuario,
+            (string) $solicitud->certificacion,
+            (string) $solicitud->numero_certificado
+        );
+
+        $certificado = $resultado['certificado'];
+
+        if (
+            $resultado['estado'] !== 'verificado'
+            || !$certificado
+        ) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'numero_certificado' =>
+                    'Los antecedentes del certificado requieren revisión.'
+            ]);
+        }
+
+        $vigencia = $this->refrendo
+            ->verificarVigenciaRefrendo($certificado);
+
+        if (
+            !($vigencia['valido'] ?? false)
+            || !($vigencia['elegible'] ?? false)
+        ) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'numero_certificado' =>
+                    'El certificado no corresponde al periodo vigente de refrendo.'
+            ]);
+        }
+
+        if (
+            (string) $certificado->numero_certificado
+            !== (string) $solicitud->numero_certificado
+        ) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'numero_certificado' =>
+                    'El folio del certificado fue actualizado. Solicite la revisión de su trámite.'
+            ]);
+        }
+
+        return $certificado;
+    }
+
+    /**
+     * Consulta de solo lectura de una solicitud de refrendo ya enviada. No altera solicitudes, no exige evaluación y
+     * distingue el número solicitado (calculado al enviar) del número otorgado (solo si existe registro en
+     * refrendo_certificado vinculado a la evaluación de esa solicitud).
+     */
+    private function consulta($enviada)
+    {
+        $numeros = DB::table('refrendo_certificado as r')
+            ->join('evaluacion as e', 'e.eval_id_evaluacion', '=', 'r.rece_id_evaluacion')
+            ->where('e.eval_id_solicitud', $enviada->id)
+            ->pluck('r.rece_numero_refrendo');
+
+        $numeroAsignado = $numeros->count() === 1 ? (int) $numeros->first() : null;
+        $numero = $numeroAsignado;
+        $origenNumero = $numeroAsignado !== null ? 'asignado' : 'requiere_revision';
+
+        // NUMERO_REFRENDO_SOLICITADO_V1: sin registro otorgado, se muestra el número solicitado solo si
+        // el histórico y los antecedentes operativos coinciden.
+        if ($numeros->isEmpty()) {
+
+            $usuario = (int) $enviada->user_id;
+
+            $certificacion =
+                (string) $enviada->certificacion;
+
+            $folio =
+                (string) $enviada->numero_certificado;
+
+            $historico = $this->refrendo
+                ->validarCertificadoAnterior(
+                    $usuario,
+                    $certificacion,
+                    $folio
+                );
+
+            $resolucion = $this->refrendo
+                ->resolverParaTramite(
+                    $usuario,
+                    $certificacion,
+                    $folio
+                );
+
+            if (
+                $historico
+                && $resolucion['estado'] === 'verificado'
+                && $resolucion['certificado']
+            ) {
+
+                $datosHistoricos = $this->refrendo
+                    ->obtenerDatosRefrendo($historico);
+
+                $datosOperativos = $this->refrendo
+                    ->obtenerDatosRefrendo(
+                        $resolucion['certificado']
+                    );
+
+                $numeroHistorico = (int)
+                    $datosHistoricos['refrendo_actual'];
+
+                $numeroOperativo = (int)
+                    $datosOperativos['refrendo_actual'];
+
+                if (
+                    $numeroHistorico > 0
+                    && $numeroHistorico === $numeroOperativo
+                ) {
+                    $numero = $numeroOperativo;
+
+                    $origenNumero =
+                        'solicitado_calculado';
+                }
+            }
+        }
+
+        $incisos = \App\Services\Anfeca\Catalogo::incisosDisponibles();
+        // Conservar la opción autorizada aunque el catálogo haya cambiado después.
+        if ($enviada->inciso && !in_array($enviada->inciso, $incisos, true)) {
+            $incisos[] = $enviada->inciso;
+        }
+
+        $datos = $enviada->refrendoRegistrado
+            ? ['aplica_articulo_14' => $enviada->articulo14, 'inciso_articulo_14' => $enviada->articulo14 ? $enviada->inciso : null]
+            : [];
+
+        return view('registro.refrendo', [
+            'incisos' => $incisos,
+            'solicitud' => $enviada,
+            'datosRefrendo' => $datos,
+            'datosAutomaticos' => [
+                'refrendo_actual' => $numero ?? 'Requiere revisión',
+                'numero_refrendo_asignado' => $numeroAsignado,
+                'origen_numero_refrendo' => $origenNumero,
+            ],
+            'consulta' => true,
+        ]);
+    }
+
     public function create(Request $request)
     {
         $solicitud = $this->solicitudRefrendo($request);
         if (!$solicitud) {
+            // REFRENDO_SOLO_CONSULTA_V1: el envío bloquea la edición, no la consulta.
+            $enviada = $this->tramites->ultimaEnviada((int) $request->user()->usua_id_persona);
+            if ($enviada && $enviada->tipo_tramite === 'refrendo') {
+                return $this->consulta($enviada);
+            }
+
             return redirect()->route('registro.certificacion')
                 ->with('error', 'No existe un refrendo activo. Primero debe guardar su selección de certificación.');
         }
+        // DATOS_REFRENDO_OPERATIVOS_V1
+        if (config(
+            'anfeca_8088.consulta_operativa_refrendo',
+            false
+        )) {
+
+            $certificado = $this->certificadoOperativo(
+                (int) $request->user()->id,
+                $solicitud
+            );
+
+        } else {
+
         $certificado = $this->historico->certificado((string) $solicitud->numero_certificado, $solicitud->certificacion);
+
+        }
 
         return view('registro.refrendo', [
             'incisos' => \App\Services\Anfeca\Catalogo::incisosDisponibles(),
@@ -51,6 +222,12 @@ class DatoRefrendoController extends Controller
     {
         $solicitud = $this->solicitudRefrendo($request);
         if (!$solicitud) {
+            $enviada = $this->tramites->ultimaEnviada((int) $request->user()->usua_id_persona);
+            if ($enviada && $enviada->tipo_tramite === 'refrendo') {
+                // Solicitud enviada: solo lectura; no se modifica nada y se continúa la navegación.
+                return redirect()->route('registro.formacion');
+            }
+
             return redirect()->route('registro.certificacion')->with('error', 'No existe una solicitud de refrendo activa.');
         }
 
@@ -64,9 +241,55 @@ class DatoRefrendoController extends Controller
         ]);
         $aplica = (int) $datos['aplica_articulo_14'] === 1;
 
-        DB::transaction(function () use ($solicitud, $aplica, $datos) {
+        $operativo = config(
+            'anfeca_8088.consulta_operativa_refrendo',
+            false
+        );
+
+        $usuario = (int) $request->user()->id;
+        $persona = (int) $request->user()->usua_id_persona;
+
+        DB::transaction(function () use (
+            $solicitud,
+            $aplica,
+            $datos,
+            $operativo,
+            $usuario,
+            $persona
+        ) {
+
+            if ($operativo) {
+
+                // Mismo bloqueo utilizado por las
+                // correcciones administrativas.
+                DB::selectOne(
+                    'SELECT pg_advisory_xact_lock(1062027, -13)'
+                );
+
+                $titular = DB::table('persona')
+                    ->where('pers_id_persona', $persona)
+                    ->where('pers_activo', true)
+                    ->lockForUpdate()
+                    ->first();
+
+                abort_unless($titular, 403);
+            }
+
             $actual = $this->tramites->bloquear($solicitud->id);
             abort_unless($actual && $actual->estado === 'borrador', 409, 'La solicitud ya no admite modificaciones.');
+            if ($operativo) {
+
+                abort_unless(
+                    $actual->tipo_tramite === 'refrendo',
+                    409
+                );
+
+                $this->certificadoOperativo(
+                    $usuario,
+                    $actual
+                );
+            }
+
             $this->tramites->guardarRefrendo($solicitud->id, $aplica, $aplica ? $datos['inciso_articulo_14'] : null);
         });
 

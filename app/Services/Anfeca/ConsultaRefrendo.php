@@ -46,6 +46,178 @@ final class ConsultaRefrendo
         return trim((string) $certificado->primera_vez) === '' ? null : $certificado;
     }
 
+    /**
+     * Certificado operativo acreditado.
+     *
+     * Los años y folios vigentes proceden de PostgreSQL.
+     * El histórico se conserva como fuente de identidad
+     * y antecedentes originales.
+     *
+     * No genera registros ni modifica solicitudes.
+     */
+    public function validarCertificadoVigente(
+        int $usuario,
+        string $certificacion,
+        string $numero
+    ): ?Fluent {
+        $datos = app(
+            ConsultaAntecedentesVigentes::class
+        )->consultar(
+            $usuario,
+            $certificacion,
+            $numero
+        );
+
+        if (!$datos) {
+            return null;
+        }
+
+        return new Fluent([
+            'id' => $datos['certificado_id'],
+            'certificado_operativo_id' =>
+                $datos['certificado_id'],
+            'numero_certificado' =>
+                $datos['folio_vigente'],
+            'folio_historico' =>
+                $datos['folio_original'],
+            'certificacion' =>
+                $datos['certificacion'],
+            'area_certificacion' =>
+                $datos['area_certificacion'],
+            'primera_vez' =>
+                $datos['primera_vez'],
+            'refrendos_operativos' =>
+                $datos['refrendos'],
+            'vigencia_operativa' =>
+                $datos['vigencia'],
+            'origen' => 'operativo'
+        ]);
+    }
+
+    /**
+     * Resuelve antecedentes para un tramite de refrendo.
+     *
+     * Prioridad: informacion operativa acreditada.
+     * El historico no sustituye correcciones existentes.
+     * No realiza escrituras ni crea solicitudes.
+     */
+    public function resolverParaTramite(
+        int $usuario,
+        string $certificacion,
+        string $folio
+    ): array {
+
+        $folio = trim($folio);
+
+        $resultado = [
+            'estado' => 'no_verificado',
+            'certificado' => null,
+            'origen' => null
+        ];
+
+        if (
+            !preg_match('/^[0-9]{1,7}$/D', $folio)
+            || ltrim($folio, '0') === ''
+        ) {
+            return $resultado;
+        }
+
+        $cuenta = Cuenta::find($usuario);
+
+        if (
+            !$cuenta
+            || $cuenta->rol !== Cuenta::ROL_SOLICITANTE
+            || !$cuenta->datosAutorizados()
+        ) {
+            return $resultado;
+        }
+
+        $vigente = $this->validarCertificadoVigente(
+            $usuario,
+            $certificacion,
+            $folio
+        );
+
+        if ($vigente) {
+
+            return [
+                'estado' => 'verificado',
+                'certificado' => $vigente,
+                'origen' => 'operativo'
+            ];
+        }
+
+        $historico = $this->validarCertificadoAnterior(
+            $usuario,
+            $certificacion,
+            $folio
+        );
+
+        if (!$historico) {
+            return $resultado;
+        }
+
+        $procedencia = app(
+            ProcedenciaCertificados::class
+        );
+
+        $relacion = $procedencia->resolverFolio($folio);
+
+        $claves = array_unique([
+            ltrim($folio, '0'),
+            ltrim($relacion['operativo'], '0')
+        ]);
+
+        $existeOperativo = DB::table('certificado')
+            ->whereIn(
+                DB::raw("ltrim(cert_folio, '0')"),
+                $claves
+            )->exists();
+
+        // No regresar al historico si existe un
+        // certificado operativo que requiere conciliacion.
+
+        if (
+            $existeOperativo
+            || $relacion['operativo'] !== $folio
+        ) {
+            return [
+                'estado' => 'requiere_conciliacion',
+                'certificado' => null,
+                'origen' => null
+            ];
+        }
+
+        // Si existen antecedentes operativos sin
+        // procedencia acreditada, no asumir que el
+        // folio historico nunca fue transferido.
+
+        $sinEvaluacion = DB::table('certificado')
+            ->whereNull('cert_id_evaluacion')
+            ->pluck('cert_id_certificado');
+
+        foreach ($sinEvaluacion as $id) {
+
+            if (!$procedencia->consultar((int) $id)) {
+
+                return [
+                    'estado' => 'requiere_conciliacion',
+                    'certificado' => null,
+                    'origen' => null
+                ];
+            }
+        }
+
+        // Antecedente valido pendiente de transferencia.
+        // No constituye autorizacion de un nuevo refrendo.
+
+        return [
+            'estado' => 'pendiente_transferencia',
+            'certificado' => $historico,
+            'origen' => 'historico'
+        ];
+    }
+
     /** Antecedentes de la persona en la certificación (pantalla de selección). */
     public function consultar(int $usuario, ?string $certificacion): array
     {
@@ -73,6 +245,10 @@ final class ConsultaRefrendo
     /** @return list<array{numero:int, anio:string}> */
     public function refrendos(Fluent $certificado): array
     {
+        if ($certificado->origen === 'operativo') {
+            return $certificado->refrendos_operativos ?? [];
+        }
+
         $lista = [];
         for ($i = 1; $i <= (int) config('anfeca_8088.refrendos_maximos', 7); $i++) {
             $anio = trim((string) $certificado->{'refrendo_'.$i});
@@ -107,6 +283,10 @@ final class ConsultaRefrendo
     /** Vigencia por año (el histórico solo guarda años). */
     public function verificarVigenciaRefrendo(Fluent $certificado): array
     {
+        if ($certificado->origen === 'operativo') {
+            return $certificado->vigencia_operativa;
+        }
+
         $ultimoAnio = preg_match('/^[0-9]{4}$/', trim((string) $certificado->primera_vez)) ? (int) $certificado->primera_vez : null;
         $ultimoRefrendo = 0;
         foreach ($this->refrendos($certificado) as ['numero' => $n, 'anio' => $anio]) {

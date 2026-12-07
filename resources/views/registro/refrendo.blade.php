@@ -61,7 +61,9 @@
             <div
                 data-vue-encabezado
                 data-titulo="Datos de Refrendo"
-                data-descripcion="Complete la información correspondiente a su solicitud de refrendo de certificación."
+                data-descripcion="{{ ($consulta ?? false)
+                    ? 'Consulte la información de refrendo de su solicitud enviada.'
+                    : 'Complete la información correspondiente a su solicitud de refrendo de certificación.' }}" 
             ></div>
 
             @if(session('success'))
@@ -90,17 +92,23 @@
             <form method="POST"
                   action="{{ route('registro.refrendo.guardar') }}"
                   class="formulario formulario-refrendo"
-                  @if(request()->is('preview/*'))
+                  @if(request()->is('preview/*') || ($consulta ?? false))
                       onsubmit="return false;"
                   @endif>
 
                 @csrf
 
+                <fieldset
+                    @disabled($consulta ?? false)
+                    style="border:0;margin:0;padding:0;min-width:0;width:100%"
+                >
                 <div id="vue-datos-refrendo"
                      data-datos='@json($datosRefrendo ?? new stdClass())'
                      data-automaticos='@json($datosAutomaticos)'
                      data-incisos='@json($incisos ?? [])'>
                 </div>
+
+                </fieldset>
 
                 <div class="botones">
                     <a href="{{ request()->is('preview/*')
@@ -117,6 +125,11 @@
                                 title="Disponible únicamente en el registro real">
                             Siguiente
                         </button>
+                    @elseif($consulta ?? false)
+                        <a href="{{ route('registro.formacion') }}"
+                           class="boton">
+                            Siguiente
+                        </a>
                     @else
                         <button type="submit" class="boton">
                             Siguiente

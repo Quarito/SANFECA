@@ -23,7 +23,11 @@ final class SolicitudActiva
             return null;
         }
         if ($solicitud->tipo_tramite === 'refrendo'
-            && !$this->refrendo->validarCertificadoAnterior($cuenta->id, (string) $solicitud->certificacion, (string) $solicitud->numero_certificado)) {
+            && !$this->antecedenteReconocido(
+                (int) $cuenta->id,
+                (string) $solicitud->certificacion,
+                (string) $solicitud->numero_certificado
+            )) {
             return null;
         }
 
@@ -62,4 +66,58 @@ final class SolicitudActiva
     {
         return $this->borrador($cuenta) ?? $this->tramites->ultimaEnviada((int) $cuenta->usua_id_persona);
     }
+
+    /**
+     * SOLICITUD_ACTIVA_OPERATIVA_V1
+     *
+     * Reconoce la identidad del titular sin confundir
+     * titularidad con elegibilidad para un nuevo refrendo.
+     *
+     * Una correccion administrativa no elimina ni
+     * modifica una solicitud existente.
+     */
+    private function antecedenteReconocido(
+        int $usuario,
+        string $certificacion,
+        string $folio
+    ): bool {
+
+        if (!config(
+            'anfeca_8088.consulta_operativa_refrendo',
+            false
+        )) {
+            return $this->refrendo
+                ->validarCertificadoAnterior(
+                    $usuario,
+                    $certificacion,
+                    $folio
+                ) !== null;
+        }
+
+        $resultado = $this->refrendo
+            ->resolverParaTramite(
+                $usuario,
+                $certificacion,
+                $folio
+            );
+
+        if (
+            $resultado['estado'] === 'verificado'
+            && $resultado['certificado'] !== null
+        ) {
+            return true;
+        }
+
+        // Reconocer la solicitud previamente registrada.
+        // Esto no autoriza su envio ni habilita un refrendo.
+        // La elegibilidad se valida en sus controladores.
+
+        return $this->refrendo
+            ->validarCertificadoAnterior(
+                $usuario,
+                $certificacion,
+                $folio
+            ) !== null;
+    }
+
 }

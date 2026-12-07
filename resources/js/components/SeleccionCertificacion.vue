@@ -52,6 +52,28 @@ const mensajeConsulta = ref('');
 const tipoMensajeConsulta = ref('error');
 const historialConsultado = ref(null);
 
+// ANFECA_CONFIRMACION_CENTRADA_V1
+const confirmacionAntecedentes = ref('');
+const observacionAntecedentes = ref('');
+
+const mostrarConfirmacionAntecedentes = computed(() => {
+    return historialConsultado.value !== null
+        && historialConsultado.value.certificacion === formulario.certificacion
+        && historialConsultado.value.confirmacion_habilitada === true;
+});
+
+watch(historialConsultado, () => {
+    confirmacionAntecedentes.value = '';
+    observacionAntecedentes.value = '';
+}, { flush: 'sync' });
+
+watch(confirmacionAntecedentes, (valor) => {
+    if (valor !== 'no') {
+        observacionAntecedentes.value = '';
+    }
+});
+
+
 let versionConsulta = 0;
 let actualizandoCertificacionHistorica = false;
 
@@ -434,10 +456,157 @@ const versionActual = ++versionConsulta;
     </article>
 </div>
         </section>
+
+        <!-- Confirmacion centrada exclusivamente para refrendo -->
+        <section
+            v-if="mostrarConfirmacionAntecedentes"
+            class="anfeca-confirmacion-antecedentes"
+            aria-labelledby="pregunta-confirmacion-antecedentes"
+        >
+            <p id="pregunta-confirmacion-antecedentes">
+                ¿La información de certificación que se presenta es correcta?
+            </p>
+
+            <div
+                class="anfeca-confirmacion-opciones"
+                role="radiogroup"
+                aria-labelledby="pregunta-confirmacion-antecedentes"
+            >
+                <label>
+                    <input
+                        v-model="confirmacionAntecedentes"
+                        type="radio"
+                        name="confirmacion_antecedentes"
+                        value="si"
+                        required
+                    >
+                    Sí
+                </label>
+
+                <label>
+                    <input
+                        v-model="confirmacionAntecedentes"
+                        type="radio"
+                        name="confirmacion_antecedentes"
+                        value="no"
+                        required
+                    >
+                    No
+                </label>
+            </div>
+
+            <div
+                v-if="confirmacionAntecedentes === 'no'"
+                class="anfeca-confirmacion-observacion"
+            >
+                <label for="observacion_antecedentes">
+                    Indique la información que requiere corrección.
+                </label>
+
+                <textarea
+                    id="observacion_antecedentes"
+                    name="observacion_antecedentes"
+                    v-model="observacionAntecedentes"
+                    maxlength="300"
+                    rows="3"
+                    required
+                    placeholder="Escriba su observación..."
+                ></textarea>
+
+                <small class="anfeca-confirmacion-contador">
+                    {{ observacionAntecedentes.length }}/300
+                </small>
+            </div>
+
+            <p
+                v-if="confirmacionAntecedentes === 'si'"
+                class="anfeca-confirmacion-correcta"
+                role="status"
+            >
+                Información confirmada.
+            </p>
+        </section>
+
     </div>
 </template>
 
 <style scoped>
+
+.anfeca-confirmacion-antecedentes {
+    grid-column: 1 / -1;
+    box-sizing: border-box;
+    width: min(100%, 620px);
+    margin: 18px auto 12px;
+    padding: 12px 18px;
+    border: 1px solid #d9d9d9;
+    border-radius: 6px;
+    background: #f8f8f8;
+    text-align: center;
+    font-size: 13px;
+    justify-self: center;
+}
+
+.anfeca-confirmacion-antecedentes > p {
+    margin: 0 0 8px;
+    font-weight: 600;
+}
+
+.anfeca-confirmacion-opciones {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 32px;
+}
+
+.anfeca-confirmacion-opciones label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.anfeca-confirmacion-opciones input {
+    width: auto;
+    margin: 0;
+    accent-color: #a90000;
+}
+
+.anfeca-confirmacion-observacion {
+    width: 100%;
+    margin: 12px auto 0;
+}
+
+.anfeca-confirmacion-observacion label {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.anfeca-confirmacion-observacion textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 65px;
+    padding: 8px;
+    border: 1px solid #bbb;
+    border-radius: 5px;
+    font: inherit;
+    resize: vertical;
+}
+
+.anfeca-confirmacion-contador {
+    display: block;
+    text-align: right;
+    color: #666;
+    font-size: 11px;
+}
+
+.anfeca-confirmacion-antecedentes
+.anfeca-confirmacion-correcta {
+    margin: 8px 0 0;
+    color: #166534;
+    font-size: 12px;
+}
+
+
 .opciones-organismo { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 22px; }
 .opciones-organismo .inhabilitada { opacity: .5; cursor: not-allowed; }
 

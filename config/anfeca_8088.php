@@ -225,4 +225,10 @@ return [
     // Periodicidad del refrendo (años) y número máximo de refrendos del histórico.
     'periodicidad_refrendo' => 3,
     'refrendos_maximos' => 7,
+    // Interruptores de funciones por validar (apagados por omisión; no alteran la estructura de PostgreSQL).
+    //  · consulta_operativa_refrendo: antecedentes operativos (certificado/refrendo_certificado) con prioridad sobre el histórico.
+    //  · confirmacion_antecedentes: confirmación Sí/No del solicitante sobre sus antecedentes (requiere incidencias y avisos internos).
+    'consulta_operativa_refrendo' => (bool) env('ANFECA_CONSULTA_OPERATIVA_REFRENDO', false),
+    'confirmacion_antecedentes' => (bool) env('ANFECA_CONFIRMACION_ANTECEDENTES', false),
+
 ];
