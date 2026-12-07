@@ -3,7 +3,9 @@ OK    | AUD06-1  | La CONSULTA no transfiere ni escribe: con la consulta operati
 OK    | AUD06-2  | Estructura estricta (NOT NULL): tras la autorización se OMITE sin excepción, sin escribir y con traza «omitida_estructura» | impedimento_estructural
 OK    | AUD06-3  | La traza no contiene datos personales (solo ids, folio, estado e intentos)                               | 
 OK    | AUD06-4  | Reintento en simulación: cuenta pendientes y no escribe                                                 | {"reintentadas":1,"resueltas":0,"siguen_pendientes":0}
+OK    | AUD06-5t | Tiempo de la transferencia individual < 2000 ms                                                          | 30.6 ms
 OK    | AUD06-5  | Reintento seguro: transfiere solo el folio pendiente del titular y deja la traza «resuelta»            | {"reintentadas":1,"resueltas":1,"siguen_pendientes":0}
+OK    | AUD06-6b | Tiempo de respuesta de la transferencia ya resuelta (idempotente) < 1000 ms                              | 26.6 ms
 OK    | AUD06-6  | Idempotente: repetir no duplica certificados ni refrendos y no sobrescribe (existente_no_modificado)     | 
 OK    | AUD06-7  | Sin solicitudes ni evaluaciones nuevas; histórico idéntico (huella y conteo); estructura intacta       | 
 OK    | AUD06-8  | Tras transferir, la consulta transparente ya usa el operativo (misma pantalla, mismo resultado)          | 
@@ -64,4 +66,4 @@ OK    | AUD10-6  | Tercero (otra persona) no accede a la bandeja ni a los archiv
 == Integridad
 OK    | INT-1    | Sin evaluaciones nuevas, sin solicitudes ficticias y histórico idéntico (huella y conteo)              | 
 
-TOTAL 56 · FALLAS 0
+TOTAL 58 · FALLAS 0

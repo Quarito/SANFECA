@@ -49,9 +49,12 @@ $ver('AUD06-3', 'La traza no contiene datos personales (solo ids, folio, estado 
 DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL');   // SOLO copia de laboratorio
 $rp = $tt->reintentarPendientes(false);
 $ver('AUD06-4', 'Reintento en simulación: cuenta pendientes y no escribe', $rp['reintentadas'] === 1 && $cert('5200001') === 0, je($rp));
-$rp = $tt->reintentarPendientes(true);
+$t1 = hrtime(true); $rp = $tt->reintentarPendientes(true); $msTr = (hrtime(true) - $t1) / 1e6;
+$ver('AUD06-5t', 'Tiempo de la transferencia individual < 2000 ms', $msTr < 2000, round($msTr, 1).' ms');
 $ver('AUD06-5', 'Reintento seguro: transfiere solo el folio pendiente del titular y deja la traza «resuelta»', $rp['resueltas'] === 1 && $cert('5200001') === 1 && $cert('5200002') === 0 && ($traza($uidS, '5200001')['estado'] ?? '') === 'resuelta', je($rp));
 $n = DB::table('certificado')->count(); $e1 = $tt->despuesDeAutorizacion($uidS, '5200001'); $e2 = $tt->despuesDeAutorizacion($uidS, '5200001');
+$t0 = hrtime(true); $tt->despuesDeAutorizacion($uidS, '5200001'); $msRep = (hrtime(true) - $t0) / 1e6;
+$ver('AUD06-6b', 'Tiempo de respuesta de la transferencia ya resuelta (idempotente) < 1000 ms', $msRep < 1000, round($msRep, 1).' ms');
 $ver('AUD06-6', 'Idempotente: repetir no duplica certificados ni refrendos y no sobrescribe (existente_no_modificado)', $e1 === 'existente_no_modificado' && $e2 === 'existente_no_modificado' && DB::table('certificado')->count() === $n && DB::table('refrendo_certificado')->count() === 1);
 $ver('AUD06-7', 'Sin solicitudes ni evaluaciones nuevas; histórico idéntico (huella y conteo); estructura intacta', $evals() === $ev0 && $hist() === $h0 && $nHist() === $n0 && DB::table('solicitud')->where('soli_numero_certificado', '5200001')->count() === 0);
 $ver('AUD06-8', 'Tras transferir, la consulta transparente ya usa el operativo (misma pantalla, mismo resultado)', ($cons('cedA_sololic', '5200001')['historial']['origen_antecedentes'] ?? '') === 'operativo');
