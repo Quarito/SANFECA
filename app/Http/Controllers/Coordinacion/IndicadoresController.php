@@ -56,6 +56,11 @@ class IndicadoresController extends Controller
             ? DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', User::ROL_SOLICITANTE)->count()
             : (int) $totales->solicitantes_con_solicitud;
 
+        // Personas en proceso SIN folio (cuenta o datos personales, sin selección de certificación): del seguimiento,
+        // dentro del mismo alcance. Las personas con borrador ya están en «con folio» y no se cuentan de nuevo.
+        $personas = app(\App\Services\Coordinacion\SeguimientoRegistros::class)->indicadores($usuario)['personas'];
+        $sinFolio = (int) $personas['sin_iniciar'] + (int) $personas['en_proceso_sin_solicitud'];
+
         return response()->json([
             'alcance' => [
                 'nacional' => $nacional,
@@ -66,10 +71,11 @@ class IndicadoresController extends Controller
                 ['clave' => 'usuarios', 'etiqueta' => $nacional ? 'Usuarios registrados' : 'Solicitantes en sus zonas',
                     'valor' => $usuarios,
                     'nota' => $nacional ? 'Cuentas de solicitantes; excluye coordinación' : 'Personas con al menos una solicitud en sus zonas'],
-                ['clave' => 'total', 'etiqueta' => 'Solicitudes', 'valor' => (int) $totales->total,
-                    'nota' => 'Iniciadas y enviadas'],
-                ['clave' => 'iniciadas', 'etiqueta' => 'Solicitudes iniciadas', 'valor' => (int) $totales->iniciadas,
-                    'nota' => 'En captura; no enviadas'],
+                ['clave' => 'total', 'etiqueta' => 'Solicitudes con folio', 'valor' => (int) $totales->total,
+                    'nota' => 'Borradores y enviadas; primera vez + refrendos = este total'],
+                // Registros en proceso, NO enviados: cada uno se cuenta una sola vez (borrador con folio, o persona sin solicitud).
+                ['clave' => 'en_proceso', 'etiqueta' => 'Registros en proceso', 'valor' => (int) $totales->iniciadas + $sinFolio,
+                    'nota' => (int) $totales->iniciadas.' con folio · '.$sinFolio.' sin folio (no enviados)'],
                 ['clave' => 'enviadas', 'etiqueta' => 'Solicitudes enviadas', 'valor' => (int) $totales->enviadas,
                     'nota' => 'Envío confirmado por el solicitante'],
                 ['clave' => 'primera_vez', 'etiqueta' => 'Primera vez', 'valor' => (int) $totales->primera_vez,

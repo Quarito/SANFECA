@@ -23,10 +23,14 @@ return [
     'revision_texto_maximo' => 1000,
     'revision_texto_minimo' => 10,
 
+    // Orden de la barra lateral: Inicio / Seguimiento de registros / Solicitudes / Evaluaciones / Certificados y refrendos /
+    // Coordinadores de zona. «Evaluaciones» conserva su pantalla pendiente (reglas por definir); el resto de opciones sin
+    // ruta se mantiene al final.
     'menu' => [
         ['clave' => 'inicio', 'etiqueta' => 'Inicio', 'ruta' => 'coordinacion.inicio', 'icono' => '⌂'],
-        ['clave' => 'solicitudes', 'etiqueta' => 'Solicitudes', 'ruta' => 'coordinacion.solicitudes', 'icono' => '☰'],
         ['clave' => 'seguimiento', 'etiqueta' => 'Seguimiento de registros', 'ruta' => 'coordinacion.seguimiento', 'icono' => '◔'],
+        ['clave' => 'solicitudes', 'etiqueta' => 'Solicitudes', 'ruta' => 'coordinacion.solicitudes', 'icono' => '☰'],
+        ['clave' => 'evaluaciones', 'etiqueta' => 'Evaluaciones', 'ruta' => null, 'icono' => '✎', 'fase' => '6.4'],
         [
             'etiqueta' => 'Certificados y refrendos',
             'ruta' => 'coordinacion.certificados',
@@ -42,7 +46,6 @@ return [
         ],
         ['clave' => 'expedientes', 'etiqueta' => 'Expedientes', 'ruta' => null, 'icono' => '▤', 'fase' => '6.3',
             'nota' => 'Consulta básica disponible desde Solicitudes'],
-        ['clave' => 'evaluaciones', 'etiqueta' => 'Evaluaciones', 'ruta' => null, 'icono' => '✎', 'fase' => '6.4'],
         ['clave' => 'nuevo-registro', 'etiqueta' => 'Nuevo registro', 'ruta' => null, 'icono' => '+', 'fase' => '6.5'],
         ['clave' => 'actas', 'etiqueta' => 'Actas', 'ruta' => null, 'icono' => '§', 'fase' => '6.7'],
         ['clave' => 'certificados', 'etiqueta' => 'Certificados', 'ruta' => null, 'icono' => '✓', 'fase' => '6.7'],
