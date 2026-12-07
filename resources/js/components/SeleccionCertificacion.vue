@@ -65,6 +65,8 @@ const mostrarConfirmacionAntecedentes = computed(() => {
 watch(historialConsultado, () => {
     confirmacionAntecedentes.value = '';
     observacionAntecedentes.value = '';
+    estadoIncidencia.value = '';
+    mensajeIncidencia.value = '';
 }, { flush: 'sync' });
 
 watch(confirmacionAntecedentes, (valor) => {
@@ -72,6 +74,75 @@ watch(confirmacionAntecedentes, (valor) => {
         observacionAntecedentes.value = '';
     }
 });
+
+// Notificación a Coordinación (solo avisos internos; el servidor revalida identidad y huella).
+const estadoIncidencia = ref('');
+const mensajeIncidencia = ref('');
+const radioNo = ref(null);
+const radioSi = ref(null);
+const huellaAntecedentes = computed(() => historialConsultado.value?.huella_antecedentes ?? '');
+const incidenciaPendiente = computed(
+    () => estadoIncidencia.value === 'registrada' || historialConsultado.value?.incidencia_abierta === true
+);
+
+// «No» o incidencia abierta bloquean el avance del formulario (validación nativa; el servidor también bloquea).
+watch([confirmacionAntecedentes, incidenciaPendiente, radioNo, radioSi], () => {
+    const bloqueo = (confirmacionAntecedentes.value === 'no' || incidenciaPendiente.value)
+        ? 'No es posible continuar mientras la información no sea confirmada y atendida por Coordinación.'
+        : '';
+    radioNo.value?.setCustomValidity(bloqueo);
+    radioSi.value?.setCustomValidity(incidenciaPendiente.value ? bloqueo : '');
+}, { flush: 'post' });
+
+const puedeNotificar = computed(
+    () => confirmacionAntecedentes.value === 'no'
+        && observacionAntecedentes.value.trim().length > 0
+        && observacionAntecedentes.value.length <= 300
+        && estadoIncidencia.value !== 'enviando'
+        && estadoIncidencia.value !== 'registrada'
+);
+
+async function notificarCoordinacion() {
+    if (!puedeNotificar.value) {
+        return;
+    }
+
+    estadoIncidencia.value = 'enviando';
+    mensajeIncidencia.value = '';
+
+    try {
+        const token = document.querySelector('input[name="_token"]')?.value;
+        const respuesta = await fetch('/registro/certificacion/antecedentes/incidencia', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': token ?? ''
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                numero_certificado: numeroCertificadoAnterior.value.trim(),
+                observacion_antecedentes: observacionAntecedentes.value.trim(),
+                huella_antecedentes: huellaAntecedentes.value,
+                organismo: organismo.value === '' ? null : Number(organismo.value)
+            })
+        });
+        const resultado = await respuesta.json().catch(() => ({}));
+
+        if (respuesta.ok && resultado.registrada === true) {
+            estadoIncidencia.value = 'registrada';
+            mensajeIncidencia.value = resultado.mensaje;
+        } else {
+            estadoIncidencia.value = 'error';
+            mensajeIncidencia.value = resultado.mensaje
+                ?? Object.values(resultado.errors ?? {}).flat()[0]
+                ?? 'No fue posible registrar la notificación. Intente nuevamente.';
+        }
+    } catch (error) {
+        estadoIncidencia.value = 'error';
+        mensajeIncidencia.value = 'No fue posible registrar la notificación. Verifique su conexión e intente nuevamente.';
+    }
+}
 
 
 let versionConsulta = 0;
@@ -474,6 +545,7 @@ const versionActual = ++versionConsulta;
             >
                 <label>
                     <input
+                        ref="radioSi"
                         v-model="confirmacionAntecedentes"
                         type="radio"
                         name="confirmacion_antecedentes"
@@ -485,6 +557,7 @@ const versionActual = ++versionConsulta;
 
                 <label>
                     <input
+                        ref="radioNo"
                         v-model="confirmacionAntecedentes"
                         type="radio"
                         name="confirmacion_antecedentes"
@@ -518,8 +591,37 @@ const versionActual = ++versionConsulta;
                 </small>
             </div>
 
+            <input type="hidden" name="huella_antecedentes" :value="huellaAntecedentes">
+
+            <div v-if="confirmacionAntecedentes === 'no'" class="anfeca-confirmacion-notificar">
+                <button
+                    type="button"
+                    class="boton"
+                    :disabled="!puedeNotificar"
+                    @click="notificarCoordinacion"
+                >
+                    {{ estadoIncidencia === 'enviando' ? 'Enviando…' : 'Notificar a Coordinación' }}
+                </button>
+            </div>
+
             <p
-                v-if="confirmacionAntecedentes === 'si'"
+                v-if="mensajeIncidencia"
+                :class="estadoIncidencia === 'registrada' ? 'anfeca-confirmacion-correcta' : 'anfeca-confirmacion-error'"
+                role="status"
+            >
+                {{ mensajeIncidencia }}
+            </p>
+
+            <p
+                v-else-if="incidenciaPendiente"
+                class="anfeca-confirmacion-error"
+                role="status"
+            >
+                Su notificación a Coordinación está pendiente de atención. No podrá continuar hasta que se resuelva.
+            </p>
+
+            <p
+                v-if="confirmacionAntecedentes === 'si' && !incidenciaPendiente"
                 class="anfeca-confirmacion-correcta"
                 role="status"
             >
@@ -597,6 +699,17 @@ const versionActual = ++versionConsulta;
     text-align: right;
     color: #666;
     font-size: 11px;
+}
+
+.anfeca-confirmacion-notificar {
+    margin-top: 10px;
+    text-align: center;
+}
+
+.anfeca-confirmacion-antecedentes .anfeca-confirmacion-error {
+    margin: 8px 0 0;
+    color: #a90000;
+    font-size: 12px;
 }
 
 .anfeca-confirmacion-antecedentes

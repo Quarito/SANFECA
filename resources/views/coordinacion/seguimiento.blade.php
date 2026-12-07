@@ -7,6 +7,9 @@
         <h1>Seguimiento de registros</h1>
         <p>Avance de los solicitantes desde la creación de su cuenta hasta el envío (solo consulta administrativa).
            Los expedientes enviados se gestionan en <a href="{{ route('coordinacion.solicitudes') }}">Solicitudes</a>.</p>
+        @if (config('anfeca_8088.confirmacion_antecedentes', false) && app(\App\Services\Coordinacion\AlcanceZona::class)->esNacional(auth()->user()))
+            <p><a href="{{ route('coordinacion.antecedentes') }}" data-enlace-antecedentes>Antecedentes pendientes</a></p>
+        @endif
     </div>
 
     <div id="vue-coordinacion-seguimiento"

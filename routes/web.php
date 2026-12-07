@@ -272,6 +272,12 @@ Route::post('/registro/certificacion/consultar', [
 ->middleware('datos.autorizados')
 ->name('registro.certificacion.consultar');
 
+Route::post('/registro/certificacion/antecedentes/incidencia', [
+    SeleccionCertificacionController::class,
+    'reportarIncidencia'
+])->middleware('throttle:6,1')
+->name('registro.certificacion.incidencia');
+
     /*
     |--------------------------------------------------------------------------
     | PANTALLA 4 - DATOS DE REFRENDO
@@ -441,6 +447,13 @@ Route::middleware(['auth', 'coordinacion'])
         // Seguimiento de registros y borradores (bloque D): SOLO LECTURA; sin rutas de escritura.
         Route::get('/seguimiento', [\App\Http\Controllers\Coordinacion\SeguimientoController::class, 'index'])->name('seguimiento');
         Route::get('/api/seguimiento', [\App\Http\Controllers\Coordinacion\SeguimientoController::class, 'api'])->name('api.seguimiento');
+        // Bandeja interna de antecedentes pendientes (solo superusuario; sin correo).
+        Route::get('/seguimiento/antecedentes-pendientes', [\App\Http\Controllers\Coordinacion\AntecedentesPendientesController::class, 'index'])
+            ->name('antecedentes');
+        Route::post('/seguimiento/antecedentes-pendientes/{incidencia}/atender', [\App\Http\Controllers\Coordinacion\AntecedentesPendientesController::class, 'atender'])
+            ->where('incidencia', '[a-f0-9]{32}')->middleware('throttle:30,1')->name('antecedentes.atender');
+        Route::post('/seguimiento/antecedentes-pendientes/{incidencia}/resolver', [\App\Http\Controllers\Coordinacion\AntecedentesPendientesController::class, 'resolver'])
+            ->where('incidencia', '[a-f0-9]{32}')->middleware('throttle:30,1')->name('antecedentes.resolver');
         Route::get('/seguimiento/{usuario}', [\App\Http\Controllers\Coordinacion\SeguimientoController::class, 'show'])
             ->whereNumber('usuario')->name('seguimiento.ver');
 

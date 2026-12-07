@@ -205,6 +205,9 @@ class SeleccionCertificacionController extends Controller
                 'confirmacion_habilitada' =>
                     config('anfeca_8088.confirmacion_antecedentes', false)
                     && !$this->enviadaSinBorrador($request),
+                'incidencia_abierta' =>
+                    config('anfeca_8088.confirmacion_antecedentes', false)
+                    && app(\App\Services\Anfeca\IncidenciasAntecedentes::class)->abiertaDe((int) $cuenta->id),
 
                 'huella_antecedentes' => $this->huellaAntecedentes(
                     (int) $cuenta->id,
@@ -512,24 +515,7 @@ class SeleccionCertificacionController extends Controller
         int $usuario,
         \Illuminate\Support\Fluent $certificado
     ): string {
-
-        $datos = [
-            'usuario' => $usuario,
-            'certificacion' => $certificado->certificacion,
-            'folio' => (string) $certificado->numero_certificado,
-            'area' => $certificado->area_certificacion,
-            'primera_vez' => (string) $certificado->primera_vez,
-            'refrendos' => $this->refrendo->refrendos($certificado)
-        ];
-
-        return hash_hmac(
-            'sha256',
-            json_encode(
-                $datos,
-                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
-            ),
-            (string) config('app.key')
-        );
+        return $this->refrendo->huellaAntecedentes($usuario, $certificado);
     }
 
     private function validarConfirmacionAntecedentes(
@@ -575,6 +561,15 @@ class SeleccionCertificacionController extends Controller
             ]);
         }
 
+        $incidencias = app(\App\Services\Anfeca\IncidenciasAntecedentes::class);
+
+        if ($incidencias->abiertaDe($usuario)) {
+            throw ValidationException::withMessages([
+                'confirmacion_antecedentes' =>
+                    'Su notificación a Coordinación sigue pendiente de atención. No es posible continuar hasta que se resuelva.'
+            ]);
+        }
+
         if ($datos['confirmacion_antecedentes'] !== 'si') {
 
             throw ValidationException::withMessages([
@@ -582,6 +577,82 @@ class SeleccionCertificacionController extends Controller
                     'Los antecedentes requieren revisión antes de continuar.'
             ]);
         }
+
+        $incidencias->confirmar($usuario, $datos['huella_antecedentes']);
+    }
+
+    /**
+     * Notifica a Coordinación que el solicitante NO confirma sus antecedentes. Solo avisos internos (sin correo).
+     * Se permite reportar aunque el certificado no sea elegible o no se localice; no crea ni modifica solicitudes.
+     */
+    public function reportarIncidencia(Request $request)
+    {
+        abort_unless(config('anfeca_8088.confirmacion_antecedentes', false), 404);
+
+        $cuenta = $request->user();
+
+        if (!$cuenta->datosAutorizados()) {
+            return response()->json(['registrada' => false, 'mensaje' => 'Complete y autorice sus datos personales antes de notificar.'], 422);
+        }
+
+        $datos = $request->validate([
+            'numero_certificado' => ['required', 'string', 'regex:/^[0-9]{1,7}$/'],
+            'observacion_antecedentes' => ['required', 'string', 'max:'.\App\Services\Anfeca\IncidenciasAntecedentes::MAX_OBSERVACION],
+            'huella_antecedentes' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
+            'organismo' => ['nullable', 'integer'],
+        ], [
+            'observacion_antecedentes.required' => 'Indique qué información requiere corrección.',
+            'observacion_antecedentes.max' => 'La observación no puede exceder 300 caracteres.',
+        ]);
+
+        // La huella debe corresponder a lo que el servidor consulta HOY para esta persona (no se confía en el cliente).
+        $folio = $datos['numero_certificado'];
+        $certificado = null;
+        $certificacion = (string) (config('anfeca_8088.certificaciones_soportadas')[0] ?? 'ANFECA');
+
+        foreach ((array) config('anfeca_8088.certificaciones_soportadas') as $c) {
+            $resolucion = $this->refrendo->resolverParaTramite((int) $cuenta->id, $c, $folio);
+
+            if ($resolucion['estado'] === 'verificado' && $resolucion['certificado']) {
+                $certificado = $resolucion['certificado'];
+                $certificacion = $c;
+                break;
+            }
+        }
+
+        $esperada = $certificado
+            ? $this->huellaAntecedentes((int) $cuenta->id, $certificado)
+            : hash_hmac('sha256', json_encode(['usuario' => (int) $cuenta->id, 'folio' => $folio, 'resultado' => 'sin_antecedente'], JSON_THROW_ON_ERROR), (string) config('app.key'));
+
+        if (!hash_equals($esperada, $datos['huella_antecedentes'])) {
+            return response()->json(['registrada' => false, 'mensaje' => 'Los antecedentes cambiaron. Consulte nuevamente su certificado.'], 409);
+        }
+
+        try {
+            $r = app(\App\Services\Anfeca\IncidenciasAntecedentes::class)->registrar(
+                (int) $cuenta->id,
+                $certificacion,
+                isset($datos['organismo']) ? (int) $datos['organismo'] : null,
+                $folio,
+                $datos['observacion_antecedentes'],
+                $datos['huella_antecedentes']
+            );
+        } catch (\Throwable $e) {
+            report($e);
+
+            if ($e->getMessage() === 'LIMITE DE INCIDENCIAS ABIERTAS') {
+                return response()->json(['registrada' => false, 'mensaje' => 'Ya tiene notificaciones pendientes de atención.'], 429);
+            }
+
+            // Nunca se informa «registrada» si la persistencia falló.
+            return response()->json(['registrada' => false, 'mensaje' => 'No fue posible registrar la notificación. Intente nuevamente más tarde.'], 500);
+        }
+
+        return response()->json([
+            'registrada' => true,
+            'nueva' => $r['nueva'],
+            'mensaje' => 'Su notificación fue enviada a Coordinación. No podrá continuar hasta que se atienda.',
+        ]);
     }
 
 }

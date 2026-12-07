@@ -20,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // OBS-027: una sola lectura de convocatorias por petición.
         $this->app->scoped(\App\Services\Anfeca\Convocatorias::class);
+        // Persistencia PROVISIONAL de incidencias de antecedentes (sustituible por otra implementación de la interfaz).
+        $this->app->bind(\App\Services\Anfeca\RepositorioIncidencias::class, \App\Services\Anfeca\RepositorioIncidenciasArchivo::class);
     }
 
     /**

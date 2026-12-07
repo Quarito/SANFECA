@@ -110,10 +110,8 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         }
 
         if (
-            config(
-                'anfeca_8088.consulta_operativa_refrendo',
-                false
-            )
+            (config('anfeca_8088.consulta_operativa_refrendo', false)
+                || config('anfeca_8088.confirmacion_antecedentes', false))
             && $solicitud->estado === 'borrador'
             && $solicitud->tipo_tramite === 'refrendo'
         ) {
@@ -196,8 +194,20 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         $vigencia = $consulta
             ->verificarVigenciaRefrendo($certificado);
 
-        return ($vigencia['valido'] ?? false)
-            && ($vigencia['elegible'] ?? false);
+        if (!(($vigencia['valido'] ?? false) && ($vigencia['elegible'] ?? false))) {
+            return false;
+        }
+
+        // Confirmación de antecedentes: sin incidencia abierta y con la confirmación «Sí» vigente para
+        // los antecedentes de este momento (una huella obsoleta exige confirmar de nuevo).
+        if (config('anfeca_8088.confirmacion_antecedentes', false)) {
+            $incidencias = app(\App\Services\Anfeca\IncidenciasAntecedentes::class);
+
+            return !$incidencias->abiertaDe($usuario)
+                && $incidencias->confirmacionVigente($usuario, $consulta->huellaAntecedentes($usuario, $certificado));
+        }
+
+        return true;
     }
 
     private function dentroDePlazo(int $solicitud): bool
@@ -294,10 +304,9 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
                 );
         }
 
-        $operativo = config(
-            'anfeca_8088.consulta_operativa_refrendo',
-            false
-        ) && $solicitud->tipo_tramite === 'refrendo';
+        $operativo = (config('anfeca_8088.consulta_operativa_refrendo', false)
+            || config('anfeca_8088.confirmacion_antecedentes', false))
+            && $solicitud->tipo_tramite === 'refrendo';
 
         $usuario = (int) $request->user()->id;
         $persona = (int) $request->user()->usua_id_persona;

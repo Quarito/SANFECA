@@ -343,4 +343,22 @@ final class ConsultaRefrendo
 
         return true;
     }
+
+    /**
+     * Huella de los antecedentes consultados: vincula la confirmación del solicitante con la identidad y con los
+     * datos efectivamente mostrados (folio, área, primera vez y refrendos). Cambia si el antecedente cambia.
+     */
+    public function huellaAntecedentes(int $usuario, Fluent $certificado): string
+    {
+        $datos = [
+            'usuario' => $usuario,
+            'certificacion' => $certificado->certificacion,
+            'folio' => (string) $certificado->numero_certificado,
+            'area' => $certificado->area_certificacion,
+            'primera_vez' => (string) $certificado->primera_vez,
+            'refrendos' => $this->refrendos($certificado),
+        ];
+
+        return hash_hmac('sha256', json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), (string) config('app.key'));
+    }
 }
