@@ -18,6 +18,7 @@ const props = defineProps({
     idBase: { type: String, default: '' },
 });
 
+const emit = defineEmits(['encontrada', 'numero', 'estado']);
 const id = (nombre) => (props.idBase ? `${props.idBase}-${nombre}` : nombre);
 const bloqueoEditor = ref(true);
 const bloqueo = computed(() => (props.editorExterno ? bloqueoEditor.value : props.bloqueada));
@@ -42,8 +43,10 @@ onBeforeUnmount(() => {
 });
 
 const numero = ref(props.numeroCapturado || props.numeroInicial);
+watch(numero, (valor) => emit('numero', valor.trim()));
 const institucion = ref(null);
 const estado = ref('');
+watch(estado, (valor) => emit('estado', valor));
 const aviso = ref('');
 
 watch(() => [numero.value.trim(), bloqueo.value], ([afiliacion], _, limpiar) => {
@@ -82,6 +85,7 @@ watch(() => [numero.value.trim(), bloqueo.value], ([afiliacion], _, limpiar) => 
                 estado.value = 'encontrada';
                 aviso.value = 'Institución encontrada.';
                 window.dispatchEvent(new CustomEvent('anfeca:institucion', { detail: { idBase: props.idBase, zona: datos.zona_anfeca ?? '' } }));
+                emit('encontrada', { zona: datos.zona_anfeca ?? '' });
             } else if ([404, 409].includes(respuesta.status)) {
                 estado.value = 'invalida';
                 aviso.value = datos.message;

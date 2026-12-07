@@ -9,6 +9,97 @@
     // Cuadrícula principal: grupos de 6 → 3 columnas con 2 documentos cada una (columna por columna).
     $grupos = collect($principales)->chunk(6)->map(fn ($g) => $g->values()->chunk(2));
 @endphp
+@php
+    $tramiteTexto = $detalle->tipo_tramite === 'refrendo'
+        ? ($refrendo?->aplica_articulo_14
+            ? 'Refrendo por artículo'.(filled($refrendo->inciso_articulo_14) ? ' (inciso '.$refrendo->inciso_articulo_14.')' : '')
+            : 'Refrendo')
+        : 'Primera vez';
+    $opciones = fn ($lista, $etiqueta, $activo = null) => collect($lista)->map(fn ($o) => [
+        'id' => $o->id, 'etiqueta' => $o->{$etiqueta}, 'activo' => $activo ? (bool) $o->{$activo} : true,
+    ])->values()->all();
+    $propsSolicitud = [
+        'solicitud' => [
+            'folio' => $detalle->folio,
+            'enviada' => $detalle->estado === 'enviado',
+            'tipo_tramite' => $detalle->tipo_tramite,
+            'tramite_texto' => $tramiteTexto,
+            'organismo_texto' => $detalle->certificacion ?? '—',
+            'area' => $detalle->area_certificacion ?? '—',
+            'certificado_historico' => $detalle->certificado_historico,
+            'tipo_personal' => $detalle->tipo_personal ?? '—',
+            'fecha_envio' => $fecha($detalle->fecha_envio),
+            'compromiso' => $detalle->compromiso_aceptado ? 'Aceptado '.$fecha($detalle->compromiso_aceptado_en) : 'Pendiente',
+        ],
+        'edicion' => $edicionCertificacion ? [
+            'directo' => [
+                'url' => route('coordinacion.solicitudes.certificacion.actualizar', $solicitudId),
+                'token' => $edicionCertificacion['token'],
+                'organismo' => ['actual' => $edicionCertificacion['organismo_actual'], 'opciones' => $opciones($edicionCertificacion['organismos'], 'siglas', 'activo')],
+                'area' => ['actual' => $edicionCertificacion['area_actual'], 'opciones' => $opciones($edicionCertificacion['areas'], 'descripcion')],
+                'tipo_personal' => ['actual' => $edicionCertificacion['tipo_actual'], 'opciones' => $opciones($edicionCertificacion['tipos'], 'descripcion')],
+            ],
+            'modalidad' => [
+                'url' => route('coordinacion.solicitudes.modalidad.corregir', $solicitudId),
+                'token' => app(\App\Services\Coordinacion\CorreccionModalidad::class)->tokenModalidad($solicitudId),
+                'destino' => $detalle->tipo_tramite === 'refrendo' ? 'inicial' : 'refrendo',
+                'incisos' => array_keys((array) config('anfeca_8088.documentos_articulo')),
+            ],
+            'antecedente' => $detalle->tipo_tramite === 'refrendo' ? [
+                'url' => route('coordinacion.solicitudes.antecedente.corregir', $solicitudId),
+                'numero_anterior' => (string) $detalle->certificado_historico,
+            ] : null,
+        ] : null,
+        'resultado' => session('admin005_resultado'),
+    ];
+
+    $soloLic = \App\Services\Formacion\RequisitosFormacion::soloLicenciatura($detalle);
+    $cedulasEditables = $edicionFormacion['cedulas'] ?? [];
+    $filasOrigen = [['etiqueta' => 'Nivel de origen', 'valor' => $detalle->nivel_origen ?? '—']];
+    if (filled($detalle->titulo_origen_especifico ?? null)) {
+        $filasOrigen[] = ['etiqueta' => 'Título de origen', 'valor' => \App\Services\Catalogos\TituloOrigen::presentar($detalle),
+            'nota' => ($detalle->origen_titulo_origen ?? null) === 'catalogo' ? 'catálogo de licenciaturas' : 'captura manual'];
+        $filasOrigen[] = ['etiqueta' => 'Área del título de origen', 'valor' => $detalle->titulo_origen ?? '—'];
+    } else {
+        $filasOrigen[] = ['etiqueta' => 'Título de origen', 'valor' => $titulo($detalle->titulo_origen, $detalle->titulo_origen_otro)];
+    }
+    $filasOrigen[] = ['etiqueta' => 'Cédula profesional de origen', 'valor' => $formacionCedulas?->cedula_origen_numero ?? 'Sin registrar',
+        'campo' => array_key_exists('cedula_origen_numero', $cedulasEditables) ? 'cedula_origen_numero' : null];
+    $filasUltimo = [];
+    if ($soloLic) {
+        $filasUltimo[] = ['etiqueta' => 'Último grado', 'valor' => 'Licenciatura', 'nota' => 'formación de origen; sin estudios de posgrado declarados'];
+    } else {
+        $filasUltimo[] = ['etiqueta' => 'Último grado', 'valor' => $detalle->nivel_ultimo_grado ?? '—'];
+        if (filled($detalle->titulo_ultimo_grado_especifico ?? null)) {
+            $filasUltimo[] = ['etiqueta' => 'Título del último grado', 'valor' => \App\Services\Catalogos\TituloUltimoGrado::presentar($detalle),
+                'nota' => ($detalle->origen_titulo_ultimo_grado ?? null) === 'catalogo' ? 'catálogo de posgrados' : 'captura manual'];
+            $filasUltimo[] = ['etiqueta' => 'Área del último grado', 'valor' => $detalle->titulo_ultimo_grado ?? '—'];
+        } else {
+            $filasUltimo[] = ['etiqueta' => 'Título del último grado', 'valor' => $titulo($detalle->titulo_ultimo_grado, $detalle->titulo_ultimo_grado_otro)];
+        }
+        $filasUltimo[] = ['etiqueta' => 'Cédula profesional del último grado', 'valor' => $formacionCedulas?->cedula_ultimo_grado_numero ?? 'Sin registrar',
+            'campo' => array_key_exists('cedula_ultimo_grado_numero', $cedulasEditables) ? 'cedula_ultimo_grado_numero' : null];
+    }
+    $propsFormacion = [
+        'solicitudId' => (int) $solicitudId,
+        'estudios' => [
+            ['clave' => 'origen', 'titulo' => 'Estudios de origen', 'filas' => $filasOrigen],
+            ['clave' => 'ultimo', 'titulo' => 'Último grado', 'filas' => $filasUltimo],
+        ],
+        'autorizada' => $detalle->formacion_completada_at ? $fecha($detalle->formacion_completada_at) : 'No',
+        'institucion' => $institucionExpediente,
+        'afiliacion' => (string) ($institucionExpediente->numero_afiliacion ?? ''),
+        'urlInstitucion' => route('coordinacion.api.institucion'),
+        'edicion' => $edicionFormacion ? [
+            'url' => route('coordinacion.solicitudes.formacion.actualizar', $solicitudId),
+            'token' => $edicionFormacion['token'],
+            'cedulas' => $cedulasEditables,
+            'estudios' => ($edicionFormacion['correccion_estudio'] ?? null) && (!empty($edicionFormacion['correccion_estudio']['origen_actual']) || !empty($edicionFormacion['correccion_estudio']['ultimo_actual'])) ? $edicionFormacion['correccion_estudio'] : null,
+        ] : null,
+        'resultado' => session('admin006_resultado'),
+    ];
+@endphp
+
 
 
 @push('estilos')
@@ -95,169 +186,13 @@
             @endif
         </section>
 
-        {{-- Ficha derecha (50 %): datos de la solicitud --}}
-        <section class="coord-panel coord-ficha coord-ficha-solicitud" aria-labelledby="ficha-solicitud">
-            <h2 id="ficha-solicitud" class="admin001-encabezado">
-                <span>Datos de solicitud</span>
-                @if ($revision && !($revision['evaluada'] ?? true))
-                    
-                    <button type="button"
-                            class="admin001-edicion"
-                            data-seccion="certificacion"
-                            title="Editar datos de solicitud"
-                            aria-label="Habilitar edición: Datos de solicitud"
-                            disabled>
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                         width="15" height="15"
-                         viewBox="0 0 24 24"
-                         fill="none"
-                         stroke="currentColor"
-                         stroke-width="1.7"
-                         stroke-linecap="round"
-                         stroke-linejoin="round"
-                         aria-hidden="true">
-                        <path d="M12 20h9"/>
-                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                        <path d="m14 6 4 4"/>
-                    </svg>
-                    </button>
-                @endif
-            </h2>
-            <dl class="coord-datos">
-                <div class="exp113-col-1"><dt>Folio</dt><dd>{{ $detalle->folio }}</dd></div>
-                <div class="exp113-col-2"><dt>Estado</dt><dd>
-                    <span class="coord-insignia {{ $detalle->estado === 'enviado' ? 'enviado' : 'borrador' }}">
-                        {{ $detalle->estado === 'enviado' ? 'Enviada' : 'Iniciada (borrador)' }}
-                    </span></dd></div>
-                <div class="exp113-col-3"><dt>Tipo de trámite</dt><dd>@if ($detalle->tipo_tramite === 'refrendo')
-                        @if ($refrendo?->aplica_articulo_14)
-                            Refrendo por artículo
-                            @if (filled($refrendo->inciso_articulo_14))
-                                (inciso {{ $refrendo->inciso_articulo_14 }})
-                            @endif
-                        @else
-                            Refrendo
-                        @endif
-                    @else
-                        Primera vez
-                    @endif
-                </dd></div>
-                <div class="exp113-col-6"><dt>Organismo de certificación</dt><dd>{{ $detalle->certificacion ?? '—' }}</dd></div>
-                <div class="exp113-col-3"><dt>Área de conocimiento</dt><dd>{{ $detalle->area_certificacion ?? '—' }}</dd></div>
-                <div class="exp113-col-3">
-                    <dt>Núm. de certificado histórico</dt>
-                    <dd>
-                        @if ($detalle->tipo_tramite === 'refrendo')
-                            {{ $detalle->certificado_historico ?? '—' }}
-
-                        @else
-                            No aplica
-                        @endif
-                    </dd>
-                </div>
-                <div class="exp113-col-6"><dt>Tipo de personal</dt><dd>{{ $detalle->tipo_personal ?? '—' }}</dd></div>
-                
-                <div class="exp113-col-2"><dt>Fecha de envío</dt><dd>{{ $fecha($detalle->fecha_envio) }}</dd></div>
-                <div class="exp113-col-4"><dt>Compromiso de entrega</dt><dd>{{ $detalle->compromiso_aceptado ? 'Aceptado '.$fecha($detalle->compromiso_aceptado_en) : 'Pendiente' }}</dd></div>
-                
-            </dl>
-            @if ($edicionCertificacion)
-                @include('coordinacion.partials.edicion-certificacion')
-                @include('coordinacion.partials.cambio-modalidad')
-                @include('coordinacion.partials.correccion-antecedente')
-            @endif
-        </section>
+        {{-- Ficha derecha (50 %): datos de la solicitud — componente Vue con edición directa en los campos. --}}
+        <div data-vue="ExpedienteFichaSolicitud" data-props="{{ json_encode($propsSolicitud, JSON_UNESCAPED_UNICODE) }}"></div>
     </div>
 
 
-    <section class="coord-panel exp11-formacion"
-             aria-labelledby="exp11-titulo">
-        <h2 id="exp11-titulo" class="admin001-encabezado">
-                <span>Formación académica</span>
-                @if ($revision && !($revision['evaluada'] ?? true))
-                    
-                    <button type="button"
-                            class="admin001-edicion"
-                            data-seccion="formacion_academica"
-                            title="Editar formación académica"
-                            aria-label="Habilitar edición: Formación académica"
-                            disabled>
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                         width="15" height="15"
-                         viewBox="0 0 24 24"
-                         fill="none"
-                         stroke="currentColor"
-                         stroke-width="1.7"
-                         stroke-linecap="round"
-                         stroke-linejoin="round"
-                         aria-hidden="true">
-                        <path d="M12 20h9"/>
-                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                        <path d="m14 6 4 4"/>
-                    </svg>
-                    </button>
-                @endif
-            </h2>
-
-        <div class="exp11-estudios">
-            <section class="exp11-estudio">
-                <h3>Estudios de origen</h3>
-                <dl class="exp11-datos">
-                    <div><dt>Nivel de origen</dt><dd>{{ $detalle->nivel_origen ?? '—' }}</dd></div>
-                @if(filled($detalle->titulo_origen_especifico ?? null))
-                    <div><dt>Título de origen</dt><dd>{{ \App\Services\Catalogos\TituloOrigen::presentar($detalle) }}
-                        <small>({{ ($detalle->origen_titulo_origen ?? null) === 'catalogo' ? 'catálogo de licenciaturas' : 'captura manual' }})</small></dd></div>
-                    <div><dt>Área del título de origen</dt><dd>{{ $detalle->titulo_origen ?? '—' }}</dd></div>
-                @else
-                    <div><dt>Título de origen</dt><dd>{{ $titulo($detalle->titulo_origen, $detalle->titulo_origen_otro) }}</dd></div>
-                @endif
-                    <div>
-                        <dt>Cédula profesional de origen</dt>
-                        <dd>{{ $formacionCedulas?->cedula_origen_numero ?? 'Sin registrar' }}</dd>
-                    </div>
-                </dl>
-            </section>
-
-            <section class="exp11-estudio">
-                <h3>Último grado</h3>
-                <dl class="exp11-datos">
-                    @if(\App\Services\Formacion\RequisitosFormacion::soloLicenciatura($detalle))
-                    <div><dt>Último grado</dt><dd>Licenciatura <small>(formación de origen; sin estudios de posgrado declarados)</small></dd></div>
-                @else
-                <div><dt>Último grado</dt><dd>{{ $detalle->nivel_ultimo_grado ?? '—' }}</dd></div>
-                @if(filled($detalle->titulo_ultimo_grado_especifico ?? null))
-                    <div><dt>Título del último grado</dt><dd>{{ \App\Services\Catalogos\TituloUltimoGrado::presentar($detalle) }}
-                        <small>({{ ($detalle->origen_titulo_ultimo_grado ?? null) === 'catalogo' ? 'catálogo de posgrados' : 'captura manual' }})</small></dd></div>
-                    <div><dt>Área del último grado</dt><dd>{{ $detalle->titulo_ultimo_grado ?? '—' }}</dd></div>
-                @else
-                    <div><dt>Título del último grado</dt><dd>{{ $titulo($detalle->titulo_ultimo_grado, $detalle->titulo_ultimo_grado_otro) }}</dd></div>
-                @endif
-                @endif
-                    @unless(\App\Services\Formacion\RequisitosFormacion::soloLicenciatura($detalle))
-                    <div>
-                        <dt>Cédula profesional del último grado</dt>
-                        <dd>{{ $formacionCedulas?->cedula_ultimo_grado_numero ?? 'Sin registrar' }}</dd>
-                    </div>
-                    @endunless
-                </dl>
-            </section>
-        </div>
-
-        <dl class="exp11-datos exp11-autorizacion">
-            <div><dt>Autorizada por el solicitante</dt><dd>{{ $detalle->formacion_completada_at ? $fecha($detalle->formacion_completada_at) : 'No' }}</dd></div>
-        </dl>
-        {{-- OBS-106-019: adscripción institucional (tercera sección) con consulta por clave, sin tabla nueva. --}}
-        <div id="vue-institucion-expediente" class="vue-institucion-clave"
-             data-institucion='@json($institucionExpediente)'
-             data-numero="{{ $institucionExpediente->numero_afiliacion ?? '' }}"
-             data-capturado="{{ is_string(old('numero_afiliacion')) ? old('numero_afiliacion') : '' }}"
-             data-url="{{ route('coordinacion.api.institucion') }}"
-             data-titulo="Adscripción institucional"
-             @if ($edicionFormacion) data-editor="formacion_academica" data-form-id="admin006-directo" @else data-bloqueada="1" @endif></div>
-        @if ($edicionFormacion)
-            @include('coordinacion.partials.edicion-formacion')
-        @endif
-    </section>
+    {{-- Formación académica — componente Vue con edición directa de cédulas, adscripción y corrección de estudio. --}}
+    <div data-vue="ExpedienteFichaFormacion" data-props="{{ json_encode($propsFormacion, JSON_UNESCAPED_UNICODE) }}"></div>
 
     <section class="coord-panel coord-panel-documentos" aria-labelledby="titulo-documentos">
         <div class="coord-documentos-encabezado">

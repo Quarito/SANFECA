@@ -299,31 +299,22 @@ if (contenedorSeguimiento) {
     }).mount(contenedorSeguimiento);
 }
 
-// Paneles de corrección administrativa en las fichas del expediente (sin ventanas emergentes).
-import { iniciarPanelesEdicion } from './coordinacion/panelEdicion';
-import { iniciarBuscadorEstudios } from './coordinacion/buscadorEstudios';
-
-iniciarPanelesEdicion();
-iniciarBuscadorEstudios();
-
-// Adscripción institucional del expediente (OBS-106-007/019): mismo componente que usa el solicitante, con consulta
-// por clave de afiliación; participa en la edición de la ficha de Formación académica.
-import AdscripcionInstitucional from './components/coordinacion/AdscripcionInstitucional.vue';
-
-document.querySelectorAll('.vue-institucion-clave').forEach((contenedor) => {
-    createApp(AdscripcionInstitucional, {
-        institucionGuardada: JSON.parse(contenedor.dataset.institucion || 'null'),
-        numeroInicial: contenedor.dataset.numero || '',
-        numeroCapturado: contenedor.dataset.capturado || '',
-        url: contenedor.dataset.url || '',
-        bloqueada: contenedor.dataset.bloqueada === '1',
-        editorExterno: contenedor.dataset.editor || '',
-        formId: contenedor.dataset.formId || '',
-        idBase: contenedor.dataset.idBase || '',
-        titulo: contenedor.dataset.titulo || 'Adscripción institucional'
-    }).mount(contenedor);
-});
-
 if (contenedorFormacion || document.getElementById('vue-documentos-probatorios')) {
     montarVisorSolicitante();
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Coordinación: montaje declarativo de componentes Vue por dominio (Blade solo entrega puntos de montaje y datos).
+// ---------------------------------------------------------------------------------------------------------------
+import './components/coordinacion/estilos.css';
+import { montarComponentes } from './coordinacion/montaje';
+import RecepcionFisica from './components/coordinacion/RecepcionFisica.vue';
+import CertificadosCorreccion from './components/coordinacion/CertificadosCorreccion.vue';
+import BandejaAntecedentes from './components/coordinacion/BandejaAntecedentes.vue';
+import CampanaAntecedentes from './components/coordinacion/CampanaAntecedentes.vue';
+import CoordinadoresAdmin from './components/coordinacion/CoordinadoresAdmin.vue';
+import ExpedienteFichaSolicitud from './components/coordinacion/ExpedienteFichaSolicitud.vue';
+import ExpedienteFichaFormacion from './components/coordinacion/ExpedienteFichaFormacion.vue';
+
+montarComponentes({ RecepcionFisica, CertificadosCorreccion, BandejaAntecedentes, CampanaAntecedentes, CoordinadoresAdmin,
+    ExpedienteFichaSolicitud, ExpedienteFichaFormacion });

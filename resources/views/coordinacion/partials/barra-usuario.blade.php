@@ -24,11 +24,7 @@
             try { $pendientesAntecedentes = app(\App\Services\Anfeca\IncidenciasAntecedentes::class)->contarAbiertas(); }
             catch (\Throwable $e) { $pendientesAntecedentes = null; }
         @endphp
-        <a href="{{ route('coordinacion.antecedentes') }}" class="coord-campana"
-           title="Antecedentes pendientes de atención" aria-label="Antecedentes pendientes: {{ $pendientesAntecedentes ?? 'no disponible' }}">
-            <span aria-hidden="true">🔔</span>
-            <span class="coord-campana-contador" data-contador-antecedentes>{{ $pendientesAntecedentes ?? '!' }}</span>
-        </a>
+        <div data-vue="CampanaAntecedentes" data-props="{{ json_encode(['url' => route('coordinacion.antecedentes'), 'contador' => $pendientesAntecedentes], JSON_UNESCAPED_UNICODE) }}"></div>
     @endif
 
     <form method="POST" action="{{ route('logout') }}" class="form-cerrar-sesion">

@@ -705,15 +705,3 @@ html.visor-abierto, html.visor-abierto body { overflow: hidden; }   /* la posici
 .buscador-resultados li[aria-selected="true"], .buscador-resultados li:hover { background: #f4e6e8; }
 .buscador-resultados li.sin-resultados { cursor: default; color: #666; }
 @media (max-width: 720px) { .coord-panel-edicion .rejilla { grid-template-columns: 1fr; } }
-
-/* Campana de avisos internos de antecedentes pendientes (superusuario). */
-.coord-campana{display:inline-flex;align-items:center;gap:4px;margin-left:auto;margin-right:12px;color:inherit;text-decoration:none}
-.coord-campana-contador{min-width:18px;padding:0 5px;border-radius:9px;background:#a90000;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
-
-/* Recepción documental física: dos tarjetas compactas. */
-.recepcion-tarjetas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}
-.recepcion-tarjeta{border:1px solid #d9d9d9;border-radius:6px;padding:8px 12px;background:#fafafa}
-.recepcion-tarjeta h3{margin:0 0 4px;font-size:13px}
-.recepcion-tarjeta p{margin:0;font-size:12px}
-.recepcion-formulario{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-top:8px}
-@media (max-width:640px){.recepcion-tarjetas{grid-template-columns:1fr}}

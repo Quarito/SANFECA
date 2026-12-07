@@ -20,10 +20,9 @@ final class AntecedentesPendientesController extends Controller
         abort_unless($alcance->esNacional($request->user()), 403);
     }
 
-    public function index(Request $request, AlcanceZona $alcance, IncidenciasAntecedentes $incidencias)
+    /** @return list<array<string,mixed>> incidencias abiertas con el nombre del solicitante (sin CURP/RFC) */
+    private function listado(IncidenciasAntecedentes $incidencias): array
     {
-        $this->autorizar($request, $alcance);
-
         $abiertas = $incidencias->abiertas();
         $ids = array_values(array_unique(array_map(fn ($i) => (int) $i['usuario_id'], $abiertas)));
 
@@ -36,12 +35,29 @@ final class AntecedentesPendientesController extends Controller
 
         $organismos = DB::table('organismo_accede_certificacion')->pluck('orac_siglas', 'orac_id_organismo_accede_certificacion');
 
-        return view('coordinacion.antecedentes-pendientes', [
-            'incidencias' => array_map(fn ($i) => $i + [
-                'solicitante' => $nombres[(int) $i['usuario_id']] ?? 'Solicitante no localizado',
-                'organismo_siglas' => $i['organismo'] ? ($organismos[(int) $i['organismo']] ?? null) : null,
-            ], $abiertas),
-        ]);
+        return array_map(fn ($i) => [
+            'id' => $i['id'],
+            'usuario_id' => (int) $i['usuario_id'],
+            'solicitante' => $nombres[(int) $i['usuario_id']] ?? 'Solicitante no localizado',
+            'certificacion' => $i['certificacion'],
+            'organismo' => $i['organismo'] ? ($organismos[(int) $i['organismo']] ?? null) : null,
+            'folio' => $i['folio'],
+            'folio_verificado' => (bool) ($i['folio_verificado'] ?? false),
+            'observacion' => $i['observacion'],
+            'creada_en' => \Illuminate\Support\Carbon::parse($i['creada_en'])->timezone('America/Mexico_City')->format('d/m/Y H:i'),
+            'estado' => $i['estado'],
+            'url_registro' => route('coordinacion.seguimiento.ver', (int) $i['usuario_id']),
+            'url_certificado' => ($i['folio'] ?? null) ? route('coordinacion.certificados', ['folio' => $i['folio']]) : null,
+            'url_atender' => route('coordinacion.antecedentes.atender', $i['id']),
+            'url_resolver' => route('coordinacion.antecedentes.resolver', $i['id']),
+        ], $incidencias->abiertas());
+    }
+
+    public function index(Request $request, AlcanceZona $alcance, IncidenciasAntecedentes $incidencias)
+    {
+        $this->autorizar($request, $alcance);
+
+        return view('coordinacion.antecedentes-pendientes', ['incidencias' => $this->listado($incidencias)]);
     }
 
     public function atender(Request $request, AlcanceZona $alcance, IncidenciasAntecedentes $incidencias, string $incidencia)
@@ -55,6 +71,10 @@ final class AntecedentesPendientesController extends Controller
         }
 
         abort_if($resultado === null, 404);
+
+        if ($request->expectsJson()) {
+            return response()->json(['mensaje' => 'La incidencia quedó en atención.', 'incidencias' => $this->listado($incidencias)]);
+        }
 
         return redirect()->route('coordinacion.antecedentes')->with('estado_incidencia', 'La incidencia quedó en atención.');
     }
@@ -78,7 +98,12 @@ final class AntecedentesPendientesController extends Controller
 
         abort_if($resultado === null, 404);
 
-        return redirect()->route('coordinacion.antecedentes')
-            ->with('estado_incidencia', 'Incidencia resuelta. El solicitante deberá confirmar nuevamente sus antecedentes.');
+        $mensaje = 'Incidencia resuelta. El solicitante deberá confirmar nuevamente sus antecedentes.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['mensaje' => $mensaje, 'incidencias' => $this->listado($incidencias)]);
+        }
+
+        return redirect()->route('coordinacion.antecedentes')->with('estado_incidencia', $mensaje);
     }
 }

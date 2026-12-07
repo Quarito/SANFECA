@@ -12,9 +12,33 @@
 
 <div class="coord-certificados">
 
+    @if(session('correccion_exitosa'))
+        <div class="coord-panel" role="status"
+             style="border-left:4px solid #27804c;color:#245c38">
+            {{ session('correccion_exitosa') }}
+        </div>
+    @endif
+
+    @if(session('solicitudes_revision'))
+        <div class="coord-panel" role="alert">
+            <strong>Solicitudes relacionadas para revisión:</strong>
+            {{ implode(', ', session('solicitudes_revision')) }}
+            <p>No se cancelaron ni modificaron automáticamente.</p>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="coord-panel cert-error" role="alert">
+            @foreach($errors->all() as $error)
+                <p>{{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
+
+
     <div class="coord-titulo-seccion">
         <h1>Certificados y refrendos</h1>
-        <p>Consulta institucional de antecedentes.</p>
+        <p>Consulta de certificaciones y refrendos.</p>
     </div>
 
     <section class="coord-panel cert-busqueda">
@@ -62,7 +86,7 @@
             </section>
         @endif
 
-        @if ($eventos->isNotEmpty())
+        @if ($eventos->isNotEmpty() && $certificados->isNotEmpty())
             @php
                 $titular = $eventos->first(
                     fn ($e) => filled($e->hice_nombre)
@@ -70,16 +94,17 @@
             @endphp
 
             <section class="coord-panel">
-                <h2>Datos del certificado histórico</h2>
+                <h2>Datos del certificado</h2>
 
                 <div class="cert-datos">
                     <div>
                         <span>Folio</span>
-                        <strong>{{ $folio }}</strong>
+
+                        <strong>{{ $folioOperativo }}</strong>
                     </div>
 
                     <div>
-                        <span>Nombre registrado</span>
+                        <span>Nombre del titular</span>
                         <strong>{{ trim(implode(' ', [
                             $titular?->hice_nombre,
                             $titular?->hice_apaterno,
@@ -94,6 +119,7 @@
                 </div>
             </section>
 
+            @if(config('anfeca_8088.mostrar_historico_certificados', false))
             <div class="cert-indicadores">
                 <div class="coord-panel">
                     <span>Certificación inicial</span>
@@ -111,7 +137,7 @@
                 </div>
 
                 <div class="coord-panel">
-                    <span>Próximo año histórico</span>
+                    <span>Año correspondiente histórico</span>
                     <strong>{{ $vigencia['proximo_anio'] ?? '—' }}</strong>
                 </div>
             </div>
@@ -146,24 +172,103 @@
                     Los antecedentes históricos son de solo lectura.
                 </p>
             </section>
-        @endif
-
-        @if (session('correccion_aplicada'))
-            <div class="anfeca-aviso anfeca-aviso--exito" role="status" data-correccion-aplicada>
-                Corrección aplicada ({{ session('correccion_aplicada.cambios') }} cambio(s)).
-                @if (!empty(session('correccion_aplicada.solicitudes')))
-                    Solicitudes señaladas para revisión: {{ implode(', ', session('correccion_aplicada.solicitudes')) }}. No fueron canceladas ni modificadas.
-                @endif
-            </div>
-        @endif
-        @if ($errors->has('correccion') || $errors->has('motivo') || $errors->has('confirmacion') || $errors->has('folio'))
-            <div class="anfeca-aviso anfeca-aviso--error" role="alert" data-correccion-error>{{ $errors->first() }}</div>
+            @endif
         @endif
 
         <section class="coord-panel">
-            <h2>Registros operativos asociados por folio</h2>
+            <h2>Certificación y refrendos</h2>
+
+            @if(
+                $certificados->count() > 1
+                || ($certificados->count() === 1
+                    && empty($certificados->first()['procedencia']))
+            )
+                <p class="cert-nota">
+                    El certificado requiere revisión administrativa.
+                </p>
+            @endif
+
+            @if($vigenciaOperativa !== null)
+
+                @if($vigenciaOperativa['valido'])
+
+                    <div class="cert-indicadores">
+
+                        @foreach([
+                            'Certificación inicial' =>
+                                'anio_original',
+                            'Último refrendo' =>
+                                'ultimo_anio',
+                            'Siguiente refrendo' =>
+                                'refrendo_correspondiente',
+                            'Año correspondiente' =>
+                                'proximo_anio',
+                        ] as $etiqueta => $campo)
+
+                            <div class="coord-panel">
+                                <span>{{ $etiqueta }}</span>
+                                <strong>
+                                    {{ $vigenciaOperativa[$campo] }}
+                                </strong>
+                            </div>
+
+                        @endforeach
+
+                    </div>
+
+                    <p class="cert-nota">
+                        Periodicidad:
+                        {{ $vigenciaOperativa['elegible']
+                            ? 'Cumplida por año calendario'
+                            : 'Aún no cumplida' }}.
+                        Este cálculo no autoriza por sí solo
+                        un nuevo trámite.
+                    </p>
+
+                @else
+
+                    <p class="cert-error">
+                        Los datos del certificado requieren revisión
+                        antes de determinar su vigencia.
+                    </p>
+
+                @endif
+
+            @endif
+
 
             @forelse ($certificados as $registro)
+                @if(
+                    $certificados->count() === 1
+                    && $registro['procedencia']
+                    && $registro['calculo']['valido']
+                    && $registro['refrendos']->count() ===
+                        count($registro['procedencia']['refrendos'])
+                    && $registro['refrendos']->isNotEmpty()
+                )
+                    @php
+                        $origenCert = $registro['procedencia'];
+                        $propsCorreccion = [
+                            'url' => route('coordinacion.certificados.corregir', ['certificado' => $origenCert['certificado_id']]),
+                            'version' => $registro['version'],
+                            'folio' => (string) $origenCert['folio'],
+                            'anio' => (string) $origenCert['anio_operativo'],
+                            'refrendos' => collect($registro['refrendos'])->map(fn ($r) => [
+                                'id' => (int) $r->rece_id_refrendo_certificacion,
+                                'numero' => (int) $origenCert['refrendos'][$r->rece_id_refrendo_certificacion]['numero'],
+                                'anio' => (string) $origenCert['refrendos'][$r->rece_id_refrendo_certificacion]['anio_operativo'],
+                            ])->values()->all(),
+                            'calculo' => [
+                                'refrendo_correspondiente' => $registro['calculo']['refrendo_correspondiente'],
+                                'proximo_anio' => $registro['calculo']['proximo_anio'],
+                            ],
+                            'ejercicio' => now('America/Mexico_City')->year,
+                            'periodicidad' => (int) config('anfeca_8088.periodicidad_refrendo', 3),
+                        ];
+                    @endphp
+                    {{-- Corrección interactiva en Vue (CertificadosCorreccion): Blade solo entrega el punto de montaje y los datos iniciales. --}}
+                    <div data-vue="CertificadosCorreccion" data-props="{{ json_encode($propsCorreccion, JSON_UNESCAPED_UNICODE) }}"></div>
+                @else
                 <div class="cert-operativo">
                     <p>
                         <strong>Folio:</strong>
@@ -192,55 +297,22 @@
                                 @empty
                                     <tr>
                                         <td colspan="3">
-                                            Sin refrendos operativos.
+                                            Sin refrendos registrados.
                                         </td>
                                     </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
-
-                    @if ($registro['origen'] && !empty($registro['version']))
-                        <form method="POST" action="{{ route('coordinacion.certificados.corregir', (int) $registro['certificado']->cert_id_certificado) }}"
-                              class="cert-correccion" data-correccion-certificado>
-                            @csrf
-                            <h3>Corrección administrativa</h3>
-                            <p class="cert-nota">Certificación original en «certificado»; refrendos acumulados en «refrendo_certificado». El histórico no se modifica.
-                               Folio histórico original: <strong>{{ $registro['origen']['folio_historico'] }}</strong>.</p>
-                            <input type="hidden" name="version" value="{{ $registro['version'] }}">
-                            <input type="hidden" name="folio_consulta" value="{{ $folio }}">
-                            <label>Folio <input type="text" name="folio" value="{{ old('folio', $registro['certificado']->cert_folio) }}" inputmode="numeric" maxlength="7" required></label>
-                            <label>Año de la certificación <input type="number" name="anio" value="{{ old('anio', $registro['certificado']->cert_anio) }}" min="1990" max="2100" required></label>
-                            @foreach ($registro['refrendos'] as $r)
-                                <label>Año del refrendo {{ $r->rece_numero_refrendo }}
-                                    <input type="number" name="refrendos[{{ $r->rece_id_refrendo_certificacion }}]" value="{{ old('refrendos.'.$r->rece_id_refrendo_certificacion, $r->rece_anio_refrendo) }}" min="1990" max="2100" required></label>
-                            @endforeach
-                            <label>Motivo de la corrección (5 a 300 caracteres)
-                                <textarea name="motivo" rows="2" minlength="5" maxlength="300" required>{{ old('motivo') }}</textarea></label>
-                            <label class="cert-confirmacion"><input type="checkbox" name="confirmacion" value="1" required>
-                                Confirmo que revisé la evidencia y que deseo aplicar esta corrección.</label>
-                            @if (!empty($registro['solicitudes']))
-                                <p class="cert-nota">Solicitudes vinculadas a este antecedente (se señalarán para revisión; no se cancelan):
-                                    {{ implode(', ', $registro['solicitudes']) }}.</p>
-                            @endif
-                            <button type="submit" class="boton">Aplicar corrección</button>
-                        </form>
-                    @else
-                        <p class="cert-nota">Procedencia no acreditada: este registro no puede corregirse desde aquí y requiere conciliación.</p>
-                    @endif
                 </div>
+                @endif
             @empty
                 <p class="cert-nota">
-                    Sin registros operativos asociados.
+                    Sin certificaciones registradas.
                 </p>
             @endforelse
 
-            @if ($certificados->isNotEmpty())
-                <p class="cert-nota">
-                    Registros pendientes de acreditar.
-                    No modifican todavía la vigencia histórica.
-                </p>
-            @endif
+
         </section>
 
     @endif

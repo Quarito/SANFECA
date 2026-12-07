@@ -547,13 +547,21 @@ class ExpedienteController extends Controller
                 'Debe confirmar la recepción documental.',
         ]);
 
-        $recepcion->confirmar(
+        $resultado = $recepcion->confirmar(
             $request->user(),
             $solicitud,
             true,
             true,
             $datos['observacion'] ?? ''
         );
+
+        // Interfaz Vue: respuesta JSON con el estado actualizado (la redirección con mensaje flash se conserva sin JS).
+        if ($request->expectsJson()) {
+            return response()->json([
+                'mensaje' => 'Recepción confirmada. El expediente está completo.',
+                'estado' => $resultado,
+            ]);
+        }
 
         return redirect()
             ->route('coordinacion.solicitudes.ver', $solicitud)

@@ -1,0 +1,22 @@
+/* Estilos compartidos de los componentes Vue de Coordinación (sustituyen estilos incrustados en Blade). */
+.anfeca-alerta { margin: 6px 0; padding: 7px 10px; border-radius: 5px; font-size: 13px; border-left: 4px solid #666; background: #f6f6f6; }
+.anfeca-alerta--exito { border-left-color: #27804c; color: #245c38; background: #eef8f1; }
+.anfeca-alerta--error { border-left-color: #a51c30; color: #8a1426; background: #fdf0f2; }
+.anfeca-alerta--aviso { border-left-color: #b7791f; color: #6b4a10; background: #fff8e6; }
+.cv-campo { display: block; min-width: 0; font-size: 12px; font-weight: 500; }
+.cv-campo input, .cv-campo select, .cv-campo textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 3px 6px; border: 1px solid #a5a5a5; border-radius: 4px; background: #fff; color: #202020; font: inherit; font-size: 13px; min-height: 28px; }
+.cv-campo textarea { min-height: 52px; resize: vertical; }
+.cv-campo input:focus, .cv-campo select:focus, .cv-campo textarea:focus { outline: 2px solid #a51c30; outline-offset: 1px; }
+.cv-campo.cv-invalido input, .cv-campo.cv-invalido select, .cv-campo.cv-invalido textarea { border: 2px solid #a51c30; }
+.cv-error { display: block; margin-top: 2px; color: #a51c30; font-size: 11px; }
+.cv-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+.cv-completo { grid-column: 1 / -1; }
+.cv-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.cv-confirmacion { display: flex; align-items: flex-start; gap: 7px; margin-top: 8px; font-size: 12px; }
+.cv-confirmacion input { width: auto; margin-top: 2px; }
+.cv-tabla-contenedor { overflow-x: auto; }
+.cv-contador-campana { min-width: 18px; padding: 0 5px; border-radius: 9px; background: #a51c30; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.cv-dialogo { margin: auto; padding: 0; border: 1px solid #888; border-radius: 8px; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+.cv-dialogo::backdrop { background: rgba(0, 0, 0, .45); }
+.cv-dialogo-cuerpo { padding: 14px 18px; }
+@media (max-width: 650px) { .cv-rejilla { grid-template-columns: 1fr; } }

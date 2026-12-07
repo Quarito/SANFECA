@@ -245,6 +245,18 @@ final class CertificadosController extends Controller
             $datos['version']
         );
 
+        if ($request->expectsJson()) {
+            // Versión nueva del registro corregido, para encadenar otra corrección sin recargar la página.
+            $origen = app(ProcedenciaCertificados::class)->consultar($certificado);
+
+            return response()->json([
+                'mensaje' => 'Los datos fueron actualizados correctamente.',
+                'folio' => $resultado['folio'],
+                'solicitudes_revision' => $resultado['solicitudes_para_revision'],
+                'version' => $origen ? $correcciones->version($origen) : null,
+            ]);
+        }
+
         return redirect()
             ->route('coordinacion.certificados', [
                 'folio' => $resultado['folio']
