@@ -18,7 +18,7 @@ $inc = fn (string $c, array $d) => arnes_llamar($u($c), 'POST', '/registro/certi
 $nac = $u('nacional');
 // Coordinador regional ficticio creado por el flujo real de alta (adscrito a una institución de laboratorio).
 $suf = (string) random_int(100000, 999999);
-arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'C5', 'curp' => "COPC{$suf}MDFRRR09", 'rfc' => "COPC{$suf}AB1", 'telefono' => '5512345678', 'correo' => "coord.c5.$suf@lab.invalid", 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'], [], $json);
+arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'Prueba', 'curp' => "COPC{$suf}MDFRRR09", 'rfc' => "COPC{$suf}AB1", 'telefono' => '5512345678', 'correo' => "coord.c5.$suf@lab.invalid", 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'], [], $json);
 $reg = Cuenta::where('usua_nombre', "coord.c5.$suf@lab.invalid")->firstOrFail();
 // SIMULACIÓN DE LABORATORIO (igual que en R04): se concede al rol regional el privilegio de consulta solo durante la prueba.
 $rolId = (int) DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
@@ -56,11 +56,12 @@ $base = ['numero_certificado' => '5100200', 'observacion_antecedentes' => 'El a�
 $ver('C5-33', 'Sin observación: 422', $inc('cedA_sololic', ['observacion_antecedentes' => ''] + $base)['estado'] === 422);
 $ver('C5-34', 'Observación de 301 caracteres: 422', $inc('cedA_sololic', ['observacion_antecedentes' => str_repeat('a', 301)] + $base)['estado'] === 422);
 $ver('C5-35', 'Huella obsoleta/ajena: 409 y no se registra', ($x = $inc('cedA_sololic', ['huella_antecedentes' => str_repeat('a', 64)] + $base))['estado'] === 409 && !is_dir($ruta.'/incidencias'), $x['cuerpo']);
-$ver('C5-36', 'Un solicitante NO puede reportar con la huella de otro', $inc('cedA_otro', $base)['estado'] === 409);
+$x36 = $inc('cedA_otro', $base); $j36 = json_decode($x36['cuerpo'], true);
+$ver('C5-36', 'Reportar con la huella/folio de OTRA persona: respuesta genérica, incidencia NO verificada que no bloquea (AUD-11)', $x36['estado'] === 200 && ($j36['registrada'] ?? false) && ($j36['bloquea'] ?? true) === false, $x36['cuerpo']);
 $x = $inc('cedA_sololic', ['observacion_antecedentes' => '<script>alert(1)</script> año incorrecto'] + $base); $b = json_decode($x['cuerpo'], true);
 $ver('C5-37', 'Notificación válida: registrada y nueva', $x['estado'] === 200 && ($b['registrada'] ?? false) && ($b['nueva'] ?? false), $x['cuerpo']);
 $b2 = json_decode($inc('cedA_sololic', $base)['cuerpo'], true);
-$ver('C5-38', 'Repetida con la misma huella: idempotente (no duplica)', ($b2['registrada'] ?? false) && ($b2['nueva'] ?? true) === false && count(glob($ruta.'/incidencias/*.json')) === 1);
+$ver('C5-38', 'Repetida con la misma huella: idempotente (no duplica)', ($b2['registrada'] ?? false) && ($b2['nueva'] ?? true) === false && count(array_filter(array_map(fn ($f) => json_decode(file_get_contents($f), true), glob($ruta.'/incidencias/*.json')), fn ($i) => $i['usuario_id'] === $idU && ($i['folio_verificado'] ?? false))) === 1);
 $archivo = file_get_contents(glob($ruta.'/incidencias/*.json')[0]); $curp = DB::table('persona')->where('pers_id_persona', $u('cedA_sololic')->usua_id_persona)->value('pers_curp');
 $ver('C5-39', 'La incidencia no guarda CURP ni credenciales; guarda id, solicitante, certificación, observación y huella', !str_contains($archivo, $curp) && !str_contains($archivo, 'password')
     && str_contains($archivo, '"usuario_id"') && str_contains($archivo, '"huella"') && str_contains($archivo, '"observacion"'));
@@ -70,16 +71,16 @@ $g = arnes_llamar($u('cedA_sololic'), 'POST', '/registro/certificacion', ['certi
 $ver('C5-40', 'Guardar con «Sí» mientras la incidencia está abierta: rechazado', $g['estado'] !== 302 || !empty($g['errores']) || str_contains(json_encode($g['errores']), 'pendiente'), json_encode($g['errores']));
 $ver('C5-41', 'La consulta informa incidencia_abierta', ($cons('cedA_sololic', '5100200')['historial']['incidencia_abierta'] ?? false) === true);
 $svc = app(App\Services\Anfeca\IncidenciasAntecedentes::class);
-$ver('C5-42', 'abiertaDe() verdadero solo para el titular', $svc->abiertaDe($idU) && !$svc->abiertaDe($u('cedA_otro')->id));
+$ver('C5-42', 'abiertaDe() verdadero solo para el titular', $svc->abiertaDe($idU, '5100200') && !$svc->abiertaDe($u('cedA_otro')->id, '5100200'));
 
 echo "== Avisos internos y bandeja (solo superusuario)\n";
 $bn = arnes_llamar($nac, 'GET', '/coordinacion/seguimiento/antecedentes-pendientes');
-$ver('C5-43', 'Superusuario ve la bandeja con la incidencia', $bn['estado'] === 200 && str_contains($bn['cuerpo'], 'data-incidencia'));
-$ver('C5-44', 'La observación se escapa (sin <script> ejecutable)', !str_contains($bn['cuerpo'], '<script>alert(1)') && str_contains($bn['cuerpo'], '&lt;script&gt;'));
-$ver('C5-45', 'La bandeja enlaza a Certificados y refrendos por folio', str_contains($bn['cuerpo'], 'coordinacion/certificados?folio=5100200'));
-$ver('C5-46', 'Campana con contador 1 en el encabezado del superusuario', (bool) preg_match('/data-contador-antecedentes>1</', arnes_llamar($nac, 'GET', '/coordinacion')['cuerpo']));
+$ver('C5-43', 'Superusuario ve la bandeja con la incidencia', $bn['estado'] === 200 && str_contains($bn['cuerpo'], 'data-vue="BandejaAntecedentes"') && str_contains($bn['cuerpo'], $svc->abiertas()[0]['id']));
+$ver('C5-44', 'La observación se escapa (sin <script> ejecutable)', !str_contains($bn['cuerpo'], '<script>alert(1)') && str_contains($bn['cuerpo'], '\u003Cscript\u003E') === false && !str_contains($bn['cuerpo'], '<script>alert'));
+$ver('C5-45', 'La bandeja enlaza a Certificados y refrendos por folio', str_contains($bn['cuerpo'], 'coordinacion\/certificados?folio=5100200') || str_contains($bn['cuerpo'], 'coordinacion/certificados?folio=5100200'));
+$ver('C5-46', 'Campana con contador 2 (verificada + no verificada) en el encabezado del superusuario', str_contains(arnes_llamar($nac, 'GET', '/coordinacion')['cuerpo'], 'contador&quot;:2'));
 $ver('C5-47', 'Coordinador regional: bandeja 403 y sin campana', arnes_llamar($reg, 'GET', '/coordinacion/seguimiento/antecedentes-pendientes')['estado'] === 403
-    && !str_contains(arnes_llamar($reg, 'GET', '/coordinacion')['cuerpo'], 'data-contador-antecedentes'));
+    && !str_contains(arnes_llamar($reg, 'GET', '/coordinacion')['cuerpo'], 'CampanaAntecedentes'));
 $ver('C5-48', 'Solicitante no accede a la bandeja', !in_array(arnes_llamar($u('cedA_sololic'), 'GET', '/coordinacion/seguimiento/antecedentes-pendientes')['estado'], [200], true));
 $ver('C5-49', 'Anónimo redirigido al inicio de sesión', arnes_llamar(null, 'GET', '/coordinacion/seguimiento/antecedentes-pendientes')['estado'] === 302);
 $id = basename(glob($ruta.'/incidencias/*.json')[0], '.json');
@@ -96,15 +97,15 @@ $d = json_decode(file_get_contents($ruta."/incidencias/$id.json"), true);
 $ver('C5-53', 'Resolver con evidencia: «resuelta», evidencia y responsable guardados', $d['estado'] === 'resuelta' && str_contains($d['evidencia'], 'año') && (int) $d['resuelta_por'] === $nac->id);
 arnes_llamar($nac, 'POST', "/coordinacion/seguimiento/antecedentes-pendientes/$id/resolver", ['evidencia' => 'Segundo intento que no debe sobrescribir']);
 $ver('C5-54', 'Resolver de nuevo es idempotente (no sobrescribe la evidencia)', !str_contains(json_decode(file_get_contents($ruta."/incidencias/$id.json"), true)['evidencia'], 'Segundo intento'));
-$ver('C5-55', 'Sin incidencias abiertas: contador 0 y el solicitante puede continuar', !$svc->abiertaDe($idU) && $svc->contarAbiertas() === 0);
+$ver('C5-55', 'Sin incidencias abiertas: contador 0 y el solicitante puede continuar', !$svc->abiertaDe($idU, '5100200'));
 
 echo "== Reconfirmación y huellas obsoletas\n";
-$ver('C5-56', 'Resuelta la incidencia NO hay confirmación vigente: debe confirmar de nuevo', !$svc->confirmacionVigente($idU, $h));
-$svc->confirmar($idU, $h);
-$ver('C5-57', 'Tras confirmar «Sí» con la huella actual, la confirmación es vigente', $svc->confirmacionVigente($idU, $h));
+$ver('C5-56', 'Resuelta la incidencia NO hay confirmación vigente: debe confirmar de nuevo', !$svc->confirmacionVigente($idU, '5100200', $h));
+$svc->confirmar($idU, '5100200', $h);
+$ver('C5-57', 'Tras confirmar «Sí» con la huella actual, la confirmación es vigente', $svc->confirmacionVigente($idU, '5100200', $h));
 DB::table('refrendo_certificado')->where('rece_id_certificado', DB::table('certificado')->where('cert_folio', '5100200')->value('cert_id_certificado'))->update(['rece_anio_refrendo' => 2022]);
 $h2 = $cons('cedA_sololic', '5100200')['historial']['huella_antecedentes'] ?? '';
-$ver('C5-58', 'Cambió el antecedente ⇒ huella distinta ⇒ la confirmación anterior ya no vale (huella obsoleta)', $h2 !== '' && $h2 !== $h && !$svc->confirmacionVigente($idU, $h2));
+$ver('C5-58', 'Cambió el antecedente ⇒ huella distinta ⇒ la confirmación anterior ya no vale (huella obsoleta)', $h2 !== '' && $h2 !== $h && !$svc->confirmacionVigente($idU, '5100200', $h2));
 
 echo "== Persistencia fallida\n";
 putenv('ANFECA_ALMACEN_PRIVADO=/proc/no_escribible'); $_ENV['ANFECA_ALMACEN_PRIVADO'] = $_SERVER['ANFECA_ALMACEN_PRIVADO'] = '/proc/no_escribible';

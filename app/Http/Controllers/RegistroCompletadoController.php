@@ -195,7 +195,7 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         $vigencia = $consulta
             ->verificarVigenciaRefrendo($certificado);
 
-        if (!(($vigencia['valido'] ?? false) && ($vigencia['elegible'] ?? false))) {
+        if (!(($vigencia['valido'] ?? true) && ($vigencia['elegible'] ?? false))) {
             return false;
         }
 

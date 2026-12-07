@@ -394,7 +394,7 @@ public function create(Request $request)
                 'Debes aceptar la confirmación de tu formación académica.',
         ]);
 
-        return DB::transaction(function () use ($solicitud) {
+        $respuesta = DB::transaction(function () use ($solicitud) {
             $this->tramites->bloquear($solicitud->id);
 
             $formacion = $this->formaciones->cargar($solicitud->persona_id, $solicitud->id);
@@ -461,6 +461,15 @@ public function create(Request $request)
             return redirect()
                 ->route('registro.documentos');
         });
+
+        // Transferencia automática, individual y transparente de los antecedentes (refrendo). Ocurre DESPUÉS de confirmada la
+        // autorización, en su propia transacción: nunca la invalida ni muestra avisos al solicitante.
+        if ($solicitud->tipo_tramite === 'refrendo' && $this->tramites->tieneEvento($solicitud->id, 'FA')) {
+            app(\App\Services\Anfeca\TransferenciaTransparente::class)
+                ->despuesDeAutorizacion((int) $request->user()->id, (string) $solicitud->numero_certificado);
+        }
+
+        return $respuesta;
     }
 
 }

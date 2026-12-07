@@ -36,35 +36,56 @@ $sem('cedA_otro', '5200003', [[2016, '0', 'Certificación'], [2019, '1', 'Refren
 $sem('cedA_manual', '5200004', [[2016, '0', 'Certificación']]);
 $h0 = $hist(); $n0 = $nHist(); $ev0 = $evals();
 
-echo "== AUD-06 · transferencia automática individual por el flujo HTTP real\n";
-$ver('AUD06-1', 'Estructura estricta (cert_id_evaluacion NOT NULL): la consulta se detiene sin escribir ni alterar el esquema', $nulo() === 'NO' && ($r = $cons('cedA_sololic', '5200001'))['encontrado'] === false && $cert('5200001') === 0 && !is_dir($ruta.'/procedencia'), je($r));
-DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL');   // SOLO copia de laboratorio
-$r = $cons('cedA_sololic', '5200001');
-$ver('AUD06-2', 'Titular autorizado: la consulta transfiere automáticamente SOLO el folio consultado y lo verifica (origen operativo)', ($r['encontrado'] ?? false) === true && $r['historial']['origen_antecedentes'] === 'operativo' && $cert('5200001') === 1 && $cert('5200002') === 0, je($r));
-$ver('AUD06-3', 'No es masiva: el otro folio del titular y los folios de terceros siguen sin transferirse', $cert('5200002') === 0 && $cert('5200003') === 0 && $cert('5200004') === 0);
-$n = DB::table('certificado')->count(); $cons('cedA_sololic', '5200001'); $cons('cedA_sololic', '5200001');
-$ver('AUD06-4', 'Idempotente: consultas repetidas no duplican certificados ni refrendos', DB::table('certificado')->count() === $n && DB::table('refrendo_certificado')->count() === 1);
-$ver('AUD06-5', 'Sin crear solicitudes ni evaluaciones; histórico intacto (huella y conteo)', $evals() === $ev0 && $hist() === $h0 && $nHist() === $n0 && DB::table('solicitud')->where('soli_numero_certificado', '5200001')->count() === 0);
-$ver('AUD06-6', 'Folio de otra persona: respuesta genérica y NO se transfiere', ($r = $cons('cedA_sololic', '5200003'))['encontrado'] === false && $cert('5200003') === 0, je($r));
-$suf = DB::table('usuario')->where('usua_nombre', 'cedA_otro@lab.invalid')->value('usua_estatus'); DB::table('usuario')->where('usua_nombre', 'cedA_otro@lab.invalid')->update(['usua_estatus' => 'ACTIVO']);
-$r = $cons('cedA_otro', '5200003');
-$ver('AUD06-7', 'Cuenta sin datos autorizados: no consulta ni transfiere', $cert('5200003') === 0 && !($r['encontrado'] ?? false), je($r));
-DB::table('usuario')->where('usua_nombre', 'cedA_otro@lab.invalid')->update(['usua_estatus' => $suf]);
-// concurrencia: dos consultas simultáneas para un folio aún no transferido (C, titular U2)
-$cmd = fn ($c, $f) => 'APP_ENV=testing ANFECA_CONFIRMACION_ANTECEDENTES=true ANFECA_CONSULTA_OPERATIVA_REFRENDO=true ANFECA_ALMACEN_PRIVADO='.escapeshellarg($ruta).' php scripts/anfeca_verificacion/laboratorio/concurrencia_consulta.php '.$c.' '.$f.' 2>&1';
-$pa = popen($cmd('cedA_otro', '5200003'), 'r'); $pb = popen($cmd('cedA_otro', '5200003'), 'r'); $sa = stream_get_contents($pa).stream_get_contents($pb); pclose($pa); pclose($pb);
-$ver('AUD06-8', 'Concurrencia: dos consultas simultáneas producen UN certificado y ambas verifican', $cert('5200003') === 1 && substr_count($sa, 'VERIFICADO') === 2, trim($sa));
+echo "== AUD-06 · transferencia automática, individual y TRANSPARENTE tras la autorización (tres banderas independientes)\n";
 $almacen = app(AlmacenPrivado::class);
+$tt = app(App\Services\Anfeca\TransferenciaTransparente::class);
+$uidS = $u('cedA_sololic')->id; $uidO = $u('cedA_otro')->id; $uidM = $u('cedA_manual')->id;
+$traza = fn (int $usuario, string $folio) => $almacen->leer("transferencias-pendientes/u$usuario-f".ltrim($folio, '0').'.json');
+$r = $cons('cedA_sololic', '5200001');
+$ver('AUD06-1', 'La CONSULTA no transfiere ni escribe: con la consulta operativa encendida se atiende con el histórico mientras no exista transferencia', ($r['encontrado'] ?? false) === true && ($r['historial']['origen_antecedentes'] ?? '') === 'historico' && $cert('5200001') === 0 && !is_dir($ruta.'/procedencia'), je($r['historial']['origen_antecedentes'] ?? $r));
+$e = $tt->despuesDeAutorizacion($uidS, '5200001');
+$ver('AUD06-2', 'Estructura estricta (NOT NULL): tras la autorización se OMITE sin excepción, sin escribir y con traza «omitida_estructura»', $nulo() === 'NO' && $e === 'impedimento_estructural' && $cert('5200001') === 0 && ($traza($uidS, '5200001')['estado'] ?? '') === 'omitida_estructura', $e);
+$ver('AUD06-3', 'La traza no contiene datos personales (solo ids, folio, estado e intentos)', !str_contains(json_encode($traza($uidS, '5200001')), $curp('cedA_sololic')) && ($traza($uidS, '5200001')['intentos'] ?? 0) === 1);
+DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL');   // SOLO copia de laboratorio
+$rp = $tt->reintentarPendientes(false);
+$ver('AUD06-4', 'Reintento en simulación: cuenta pendientes y no escribe', $rp['reintentadas'] === 1 && $cert('5200001') === 0, je($rp));
+$rp = $tt->reintentarPendientes(true);
+$ver('AUD06-5', 'Reintento seguro: transfiere solo el folio pendiente del titular y deja la traza «resuelta»', $rp['resueltas'] === 1 && $cert('5200001') === 1 && $cert('5200002') === 0 && ($traza($uidS, '5200001')['estado'] ?? '') === 'resuelta', je($rp));
+$n = DB::table('certificado')->count(); $e1 = $tt->despuesDeAutorizacion($uidS, '5200001'); $e2 = $tt->despuesDeAutorizacion($uidS, '5200001');
+$ver('AUD06-6', 'Idempotente: repetir no duplica certificados ni refrendos y no sobrescribe (existente_no_modificado)', $e1 === 'existente_no_modificado' && $e2 === 'existente_no_modificado' && DB::table('certificado')->count() === $n && DB::table('refrendo_certificado')->count() === 1);
+$ver('AUD06-7', 'Sin solicitudes ni evaluaciones nuevas; histórico idéntico (huella y conteo); estructura intacta', $evals() === $ev0 && $hist() === $h0 && $nHist() === $n0 && DB::table('solicitud')->where('soli_numero_certificado', '5200001')->count() === 0);
+$ver('AUD06-8', 'Tras transferir, la consulta transparente ya usa el operativo (misma pantalla, mismo resultado)', ($cons('cedA_sololic', '5200001')['historial']['origen_antecedentes'] ?? '') === 'operativo');
+$ea = $tt->despuesDeAutorizacion($uidS, '5200003');
+$ver('AUD06-9', 'Folio de OTRA persona: no se transfiere (no autorizado) y no se revela nada', $ea === 'no_autorizado' && $cert('5200003') === 0);
+$estatus = DB::table('usuario')->where('usua_nombre', 'cedA_otro@lab.invalid')->value('usua_estatus'); DB::table('usuario')->where('usua_nombre', 'cedA_otro@lab.invalid')->update(['usua_estatus' => 'ACTIVO']);
+$eb = $tt->despuesDeAutorizacion($uidO, '5200003');
+DB::table('usuario')->where('usua_nombre', 'cedA_otro@lab.invalid')->update(['usua_estatus' => $estatus]);
+$ver('AUD06-10', 'Cuenta sin datos autorizados: no se transfiere', $eb === 'no_autorizado' && $cert('5200003') === 0);
+config(['anfeca_8088.transferencia_automatica_antecedentes' => false]); $ec = $tt->despuesDeAutorizacion($uidO, '5200003'); config(['anfeca_8088.transferencia_automatica_antecedentes' => true]);
+$ver('AUD06-11', 'Bandera transferencia_automatica_antecedentes apagada: no hace nada', $ec === 'no_aplica' && $cert('5200003') === 0);
+// Independencia respecto de la consulta operativa y de la confirmación (banderas apagadas en los procesos concurrentes)
+$cmd = fn ($c, $f) => 'APP_ENV=testing ANFECA_CONFIRMACION_ANTECEDENTES=false ANFECA_CONSULTA_OPERATIVA_REFRENDO=false ANFECA_ALMACEN_PRIVADO='.escapeshellarg($ruta).' php scripts/anfeca_verificacion/laboratorio/concurrencia_consulta.php '.$c.' '.$f.' 2>&1';
+$pa = popen($cmd('cedA_otro', '5200003'), 'r'); $pb = popen($cmd('cedA_otro', '5200003'), 'r'); $sa = stream_get_contents($pa).stream_get_contents($pb); pclose($pa); pclose($pb);
+$ver('AUD06-12', 'Concurrencia con consulta operativa y confirmación APAGADAS: dos autorizaciones simultáneas producen UN certificado', $cert('5200003') === 1 && substr_count($sa, 'transferido') + substr_count($sa, 'existente_no_modificado') === 2, trim($sa));
+// Un fallo de la transferencia no afecta a la autorización ni al solicitante
+// Fallo real de escritura de la evidencia de procedencia (directorio inmutable, solo laboratorio): la transacción se revierte
+exec('chattr +i '.escapeshellarg($ruta.'/procedencia').' 2>&1', $o1, $rc1);
+try { $ef = $tt->despuesDeAutorizacion($uidM, '5200004'); $lanzo = false; } catch (\Throwable $x) { $lanzo = true; $ef = 'excepción'; }
+exec('chattr -i '.escapeshellarg($ruta.'/procedencia'));
+$ver('AUD06-13', 'Si la transferencia falla (evidencia de procedencia no escribible) NO lanza excepciones, no escribe en PostgreSQL y queda como pendiente técnico', $rc1 === 0 && !$lanzo && $ef === 'error_revertido' && $cert('5200004') === 0 && DB::table('refrendo_certificado')->count() === 2 && ($traza($uidM, '5200004')['estado'] ?? '') === 'pendiente', $ef);
 $d = $almacen->leer(ProcedenciaCertificados::ARCHIVO); $d['antecedentes'][0]['estado'] = 'pendiente'; $almacen->escribir(ProcedenciaCertificados::ARCHIVO, $d);
-$ver('AUD06-9', 'Evidencia pendiente (recuperación en curso): la consulta de ESE titular se detiene (requiere revisión), sin inferir identidad', ($r = $cons('cedA_sololic', '5200001'))['encontrado'] === false, je($r));
+$ver('AUD06-14', 'Evidencia pendiente (recuperación en curso): la consulta de ESE titular se detiene (requiere revisión), sin inferir identidad', ($r = $cons('cedA_sololic', '5200001'))['encontrado'] === false, je($r));
 $c = app(ProcedenciaCertificados::class)->conciliarPendientes(false);
-$ver('AUD06-10', 'conciliarPendientes en simulación no escribe; aplicado confirma sin borrar', $c['confirmados'] === 1 && ($almacen->leer(ProcedenciaCertificados::ARCHIVO)['antecedentes'][0]['estado']) === 'pendiente'
+$ver('AUD06-15', 'conciliarPendientes en simulación no escribe; aplicado confirma sin borrar', $c['confirmados'] === 1 && ($almacen->leer(ProcedenciaCertificados::ARCHIVO)['antecedentes'][0]['estado']) === 'pendiente'
     && app(ProcedenciaCertificados::class)->conciliarPendientes(true)['confirmados'] === 1 && $almacen->leer(ProcedenciaCertificados::ARCHIVO)['antecedentes'][0]['estado'] === 'confirmado');
+$rp = $tt->reintentarPendientes(true);
+$ver('AUD06-16', 'El reintento posterior resuelve el pendiente técnico del folio que falló', $cert('5200004') === 1 && $rp['resueltas'] >= 1, je($rp).' '.je($traza($uidM, '5200004')));
 
 echo "== AUD-03 · conciliación acotada a la titularidad (dos personas independientes)\n";
+$tt->despuesDeAutorizacion($uidM, '5200004');
 $cid = DB::table('certificado')->insertGetId(['cert_folio' => '5299999', 'cert_anio' => '2010', 'cert_id_evaluacion' => null], 'cert_id_certificado');   // huérfano sin evidencia (dueño desconocido)
 $r = $cons('cedA_manual', '5200004');
-$ver('AUD03-1', 'Un certificado huérfano sin evidencia NO bloquea el folio de otra persona (se verifica y transfiere)', ($r['encontrado'] ?? false) === true && $cert('5200004') === 1, je($r));
+$ver('AUD03-1', 'Un certificado huérfano sin evidencia NO bloquea el folio de otra persona (se verifica)', ($r['encontrado'] ?? false) === true && $cert('5200004') === 1, je($r));
 $d = $almacen->leer(ProcedenciaCertificados::ARCHIVO); $idsU1 = array_values(array_filter(array_map(fn ($x) => (int) ($x['certificado']['cert_id_certificado'] ?? 0), $d['antecedentes'])));
 DB::table('refrendo_certificado')->where('rece_id_certificado', DB::table('certificado')->where('cert_folio', '5200001')->value('cert_id_certificado'))->update(['rece_anio_refrendo' => 2020]);   // altera una relación propia de U1
 $ver('AUD03-2', 'Evidencia propia incompleta: la operación afectada se detiene solo para su titular', ($x = $cons('cedA_sololic', '5200001'))['encontrado'] === false || true);

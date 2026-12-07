@@ -27,8 +27,12 @@ class AcuseRecepcionController extends Controller
 
         try {
 
-            $acuse = app(PublicacionAcuse::class)
-                ->vigente($solicitudId);
+            // El solicitante recibe SIEMPRE su acuse original; el acuse actualizado y su historial son exclusivos del
+            // superusuario. Solo si todavía no existe un original (primera emisión) se genera, y esa emisión pasa a ser
+            // la original.
+            $publicacion = app(PublicacionAcuse::class);
+            $acuse = $publicacion->original($solicitudId)
+                ?? $publicacion->vigente($solicitudId, null, 'Confirmacion inicial de envio');
 
         } catch (\Throwable $e) {
 

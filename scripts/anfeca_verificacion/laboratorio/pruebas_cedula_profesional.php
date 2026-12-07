@@ -310,7 +310,24 @@ $flujo = function (string $nombre, array $o) use ($crear, $guardar, $autorizar, 
     $verifica($o['id'].'e', "Flujo {$o['etiqueta']}: tras el envío no se puede modificar la cédula", $estudios($x['pid'])[0]->pees_cedula === '0100200');
 };
 $flujo('flujo_pv', ['id' => '43', 'etiqueta' => 'primera vez']);
+$verTransf = getenv('ANFECA_VERIFICAR_TRANSFERENCIA') === '1';
+$histAntes = md5(json_encode(DB::table('historico_certificado')->orderBy('hice_id_historico_certificado')->get()));
+$evAntes = DB::table('evaluacion')->count();
+$certAntes = DB::table('certificado')->count();
 $flujo('flujo_rf', ['id' => '44', 'etiqueta' => 'refrendo', 'tramite' => 'refrendo']);
+if ($verTransf) {
+    // Transferencia AUTOMÁTICA y TRANSPARENTE por el flujo HTTP real (autorización de formación de un refrendo).
+    $uRf = DB::table('usuario')->where('usua_nombre', "{$P}_flujo_rf@lab.invalid")->first();
+    $sRf = DB::table('solicitud')->where('soli_id_persona', $uRf->usua_id_persona)->first();
+    $folioRf = ltrim((string) $sRf->soli_numero_certificado, '0');
+    $filaCert = DB::table('certificado')->whereRaw("ltrim(cert_folio,'0') = ?", [$folioRf])->first();
+    $verifica('TT-1', 'Refrendo autorizado por el flujo real: el antecedente se transfirió a «certificado» (sin evaluación) sin avisos ni pasos extra', $filaCert !== null && $filaCert->cert_id_evaluacion === null && DB::table('certificado')->count() === $certAntes + 1, 'cert='.($filaCert->cert_folio ?? 'no'));
+    $verifica('TT-2', 'El trámite del solicitante se completó igual (FA, DP, CA, EN) y el acuse sigue descargable', $tiene($sRf->soli_id_solicitud, 'FA') && $tiene($sRf->soli_id_solicitud, 'EN') && $llamar(Cuenta::find($uRf->usua_id_usuario), 'GET', '/registro/acuse/'.$sRf->soli_id_solicitud)['estado'] === 200);
+    $verifica('TT-3', 'historico_certificado intacto; sin evaluaciones nuevas; la primera vez NO transfiere nada', md5(json_encode(DB::table('historico_certificado')->where('hice_folio_certificado', '<>', (string) $sRf->soli_numero_certificado)->orderBy('hice_id_historico_certificado')->get())) === $histAntes && DB::table('historico_certificado')->where('hice_folio_certificado', (string) $sRf->soli_numero_certificado)->count() === 1 && DB::table('evaluacion')->count() === $evAntes && DB::table('certificado')->count() === $certAntes + 1);
+    $r2 = app(App\Services\Anfeca\TransferenciaTransparente::class)->despuesDeAutorizacion((int) $uRf->usua_id_usuario, (string) $sRf->soli_numero_certificado);
+    $verifica('TT-4', 'Repetir la transferencia es idempotente (no duplica ni sobrescribe)', $r2 === 'existente_no_modificado' && DB::table('certificado')->count() === $certAntes + 1, $r2);
+}
+
 
 echo "== Concurrencia entre guardado y autorización (procesos PHP simultáneos sobre el mismo trámite)\n";
 foreach (['autorizar' => ['concurrencia-autorizar', 'concurrencia-guardar'], 'guardar' => ['concurrencia-guardar', 'concurrencia-autorizar']] as $primero => [$accion1, $accion2]) {

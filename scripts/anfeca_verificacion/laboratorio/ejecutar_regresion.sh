@@ -1,0 +1,23 @@
+#!/bin/bash
+# ANFECA · 1.0.6 · Regresión PHP completa en el LABORATORIO (cada bloque sobre una base recién creada desde su plantilla).
+# Solo laboratorio y datos ficticios. Las pruebas de navegador (Playwright) se ejecutan aparte (pruebas_s2_navegador*.js).
+set -u
+cd "$(dirname "$0")/../../.." || exit 1
+BASE=$(grep -E '^DB_DATABASE=' .env | cut -d= -f2)
+case "$BASE" in *lab*) ;; *) echo "DETENIDO: la base '$BASE' no es de laboratorio"; exit 1;; esac
+P="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-54329} -U postgres -q"
+nueva() { $P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE certificacion_anfeca_lab" || exit 1; }
+rc=0; T=$(mktemp -d)
+echo "######## C5 (antecedentes, confirmación, correcciones, recepción, coordinadores, dashboard, solicitantes, concurrencia)"
+bash scripts/anfeca_verificacion/laboratorio/ejecutar_c5.sh || rc=1
+echo "######## AUD-01..11 y transferencia transparente"
+bash scripts/anfeca_verificacion/laboratorio/ejecutar_s2.sh || rc=1
+echo "######## R04 coordinación (incluye acuses original/actualizado)"
+nueva; $P -d "$BASE" -c "update solicitud set soli_numero_certificado=NULL where soli_id_persona=(select usua_id_persona from usuario where usua_nombre='cedA_flujo_pv@lab.invalid')"
+MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/r04" php scripts/anfeca_verificacion/laboratorio/pruebas_r04_coordinacion.php | grep -E "^FALLA|RESUMEN" || rc=1
+echo "######## Cédula profesional · estructura estricta (la transferencia se omite en silencio)"
+nueva; ANFECA_ALMACEN_PRIVADO="$T/ced1" ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN" || rc=1
+echo "######## Cédula profesional · transferencia transparente por el flujo real"
+nueva; $P -d "$BASE" -c "ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL"
+ANFECA_ALMACEN_PRIVADO="$T/ced2" ANFECA_VERIFICAR_TRANSFERENCIA=1 ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN|TT-" || rc=1
+exit $rc

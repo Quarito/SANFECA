@@ -241,7 +241,15 @@ final class ConsultaRefrendo
     {
         if ($this->operativoActivo()) {
             try {
-                return $this->resolverParaTramite($usuario, $certificacion, $folio);
+                $resolucion = $this->resolverParaTramite($usuario, $certificacion, $folio);
+
+                // El operativo tiene prioridad; si el antecedente aún no se transfirió (la transferencia es automática y
+                // posterior a la autorización) se sigue atendiendo con su histórico, sin bloquear al solicitante.
+                if ($resolucion['estado'] === 'pendiente_transferencia' && $resolucion['certificado']) {
+                    return ['estado' => 'verificado', 'certificado' => $resolucion['certificado'], 'origen' => 'historico'];
+                }
+
+                return $resolucion;
             } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
                 // Relación ambigua o evidencia pendiente (409 de ProcedenciaCertificados): se detiene SOLO esta operación,
                 // sin inferir identidad ni exponer datos de terceros.

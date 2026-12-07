@@ -249,6 +249,39 @@ final class PublicacionAcuse
         return $expediente;
     }
 
+    /**
+     * ACUSE ORIGINAL del solicitante (compatible con producción 1.0.5): el archivo previo al versionado si existe o, en su
+     * defecto, la versión 1. NO genera ni sustituye nada: las correcciones administrativas no lo alteran. Devuelve null si
+     * todavía no existe un acuse original.
+     *
+     * @return array{contenido:string,origen:string}|null
+     */
+    public function original(int $solicitud): ?array
+    {
+        return $this->conBloqueo($solicitud, function () use ($solicitud) {
+            $this->datos->cargar($solicitud);   // comprueba que la solicitud está enviada
+
+            // El acuse de producción 1.0.5 es un archivo previo al versionado: se conserva (copia verificada, el original no se
+            // elimina ni se modifica) y es el acuse original del solicitante.
+            $this->versiones->importarLegado(
+                $solicitud,
+                storage_path('app/private/anfeca/acuses/acuse_anfeca_'.$solicitud.'.pdf')
+            );
+
+            $legado = $this->versiones->legado($solicitud);
+            if ($legado !== null && isset($legado['contenido']) && $legado['contenido'] !== '') {
+                return ['contenido' => $legado['contenido'], 'origen' => 'legado'];
+            }
+
+            $primera = $this->versiones->obtenerVersion($solicitud, 1);
+            if ($primera !== null && isset($primera['contenido'])) {
+                return ['contenido' => $primera['contenido'], 'origen' => 'version_1'];
+            }
+
+            return null;
+        });
+    }
+
     public function vigente(
         int $solicitud,
         ?int $actor = null,

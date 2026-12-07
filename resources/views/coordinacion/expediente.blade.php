@@ -141,12 +141,10 @@
             
         </div>
         <div>
-            @if ($solicitudEnviada)
-                <a href="{{ route('coordinacion.solicitudes.acuse', $solicitudId) }}" class="coord-boton secundario" data-acuse>Acuse de recepción</a>
-
-                @if (app(\App\Services\Coordinacion\AlcanceZona::class)->esNacional(auth()->user()))
-                    @include('coordinacion.partials.historial-acuse')
-                @endif
+            @if ($solicitudEnviada && app(\App\Services\Coordinacion\AlcanceZona::class)->esNacional(auth()->user()))
+                {{-- Acuse actualizado e historial: exclusivos del superusuario (el solicitante conserva su acuse original). --}}
+                <a href="{{ route('coordinacion.solicitudes.acuse', $solicitudId) }}" class="coord-boton secundario" data-acuse>Acuse actualizado</a>
+                @include('coordinacion.partials.historial-acuse')
             @endif
             <a href="{{ route('coordinacion.solicitudes') }}" class="coord-boton secundario">← Volver a Solicitudes</a>
         </div>

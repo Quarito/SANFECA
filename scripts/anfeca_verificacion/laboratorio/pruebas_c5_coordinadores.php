@@ -22,7 +22,7 @@ $ligas = function () use ($bitacora) { $t = is_file($bitacora) ? (string) file_g
 $ultima = fn () => (($l = $ligas()) ? end($l) : null);
 $valida = fn (array $l) => (json_decode(arnes_llamar(null, 'POST', '/restablecer/validar', ['token' => $l[0], 'email' => $l[1]], [], $json)['cuerpo'], true)['valido'] ?? null) === true;
 $suf = (string) random_int(100000, 999999); $correo = "coord.c5b.$suf@lab.invalid";
-$alta = ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'C5', 'curp' => "COPD{$suf}MDFRRR09", 'rfc' => "COPD{$suf}AB1", 'telefono' => '5512345678', 'correo' => $correo, 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'];
+$alta = ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'Prueba', 'curp' => "COPD{$suf}MDFRRR09", 'rfc' => "COPD{$suf}AB1", 'telefono' => '5512345678', 'correo' => $correo, 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'];
 
 echo "== Alta con liga de activación\n";
 $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', $alta, [], $json); $b = json_decode($p['cuerpo'], true);
@@ -58,7 +58,7 @@ $n1 = count($ligas()); $p = $op('activar'); $liga4 = $ultima();
 $ver('C5-133', 'Reactivar: cuenta activa, liga nueva enviada y válida; las anteriores siguen inválidas', ($b = json_decode($p['cuerpo'], true))['enlace_enviado'] === true && count($ligas()) === $n1 + 1 && $valida($liga4) && !$valida($liga3) && !$valida($liga2));
 $ver('C5-134', 'Nueva liga para cuenta INACTIVA se rechaza (409)', ($op('desactivar')['estado'] === 200) && in_array($op('nueva_liga')['estado'], [409, 422], true) && $op('activar')['estado'] === 200);
 $liga5 = $ultima();
-$ver('C5-135', 'Cambio de institución/zona: 200, liga nueva, sin contraseña visible', ($p = $op('editar', ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'C5', 'zona' => '6', 'numero_afiliacion' => 'LAB0003']))['estado'] === 200
+$ver('C5-135', 'Cambio de institución/zona: 200, liga nueva, sin contraseña visible', ($p = $op('editar', ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'Prueba', 'zona' => '6', 'numero_afiliacion' => 'LAB0003']))['estado'] === 200
     && ($b = json_decode($p['cuerpo'], true))['enlace_enviado'] === true && !str_contains($p['cuerpo'], 'contrasena') && $valida($ultima()) && !$valida($liga5), je($b));
 
 echo "== Autorización, correo y regresión\n";
@@ -66,7 +66,7 @@ $reg = Cuenta::find($id);
 $ver('C5-136', 'Un coordinador regional no puede administrar coordinadores (403)', arnes_llamar($reg, 'POST', "/coordinacion/coordinadores/$id/administrar", ['operacion' => 'nueva_liga', 'motivo' => 'intento no autorizado', 'confirmacion' => '1'], [], $json)['estado'] === 403);
 $ver('C5-137', 'Un solicitante tampoco (403)', arnes_llamar($u('cedA_otro'), 'POST', '/coordinacion/coordinadores', $alta, [], $json)['estado'] === 403);
 $view = arnes_llamar($nac, 'GET', '/coordinacion/coordinadores')['cuerpo'];
-$ver('C5-138', 'La pantalla de coordinadores ya no contiene campos de «contraseña inicial/nueva»', !str_contains($view, 'Contraseña inicial') && !str_contains($view, 'coord028-password') && str_contains($view, 'Enviar nueva liga'));
+$ver('C5-138', 'La pantalla de coordinadores monta el componente Vue y no contiene campos de contraseña inicial/nueva', str_contains($view, 'data-vue="CoordinadoresAdmin"') && !str_contains($view, 'Contraseña inicial') && !str_contains($view, 'coord028-password'));
 putenv('MAIL_MAILER=transporte_inexistente'); $_ENV['MAIL_MAILER'] = $_SERVER['MAIL_MAILER'] = 'transporte_inexistente';
 $suf2 = (string) random_int(100000, 999999);
 $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', ['correo' => "coord.c5c.$suf2@lab.invalid", 'curp' => "COPE{$suf2}MDFRRR09", 'rfc' => "COPE{$suf2}AB1"] + $alta, [], $json); $b = json_decode($p['cuerpo'], true);

@@ -235,15 +235,26 @@ final class CertificadosController extends Controller
             'confirmacion.accepted' => 'Confirme la corrección administrativa.',
         ]);
 
-        $resultado = $correcciones->corregir(
-            $request->user(),
-            $certificado,
-            $datos['folio_operativo'],
-            (int) $datos['anio'],
-            array_map('intval', $datos['refrendos']),
-            $datos['motivo'],
-            $datos['version']
-        );
+        try {
+            $resultado = $correcciones->corregir(
+                $request->user(),
+                $certificado,
+                $datos['folio_operativo'],
+                (int) $datos['anio'],
+                array_map('intval', $datos['refrendos']),
+                $datos['motivo'],
+                $datos['version']
+            );
+        } catch (\Illuminate\Validation\ValidationException | \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            // Fallo de infraestructura (p. ej. almacén de evidencia): PostgreSQL no cambió; mensaje claro y diagnóstico en el registro.
+            report($e);
+
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'correccion' => 'No fue posible aplicar la corrección; los datos no cambiaron. Consulte el registro e inténtelo de nuevo.',
+            ]);
+        }
 
         if ($request->expectsJson()) {
             // Versión nueva del registro corregido, para encadenar otra corrección sin recargar la página.

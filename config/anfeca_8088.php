@@ -233,6 +233,9 @@ return [
     // Interruptores de funciones por validar (apagados por omisión; no alteran la estructura de PostgreSQL).
     //  · consulta_operativa_refrendo: antecedentes operativos (certificado/refrendo_certificado) con prioridad sobre el histórico.
     //  · confirmacion_antecedentes: confirmación Sí/No del solicitante sobre sus antecedentes (requiere incidencias y avisos internos).
+    //  · transferencia_automatica_antecedentes: transferencia individual y TRANSPARENTE hacia certificado/refrendo_certificado tras
+    //    autorizar el trámite de refrendo (independiente de las otras dos; se omite sola si la estructura no la admite).
+    'transferencia_automatica_antecedentes' => (bool) env('ANFECA_TRANSFERENCIA_AUTOMATICA_ANTECEDENTES', true),
     'consulta_operativa_refrendo' => (bool) env('ANFECA_CONSULTA_OPERATIVA_REFRENDO', false),
     'confirmacion_antecedentes' => (bool) env('ANFECA_CONFIRMACION_ANTECEDENTES', false),
 

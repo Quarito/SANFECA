@@ -300,6 +300,12 @@ class ExpedienteController extends Controller
             403
         );
 
+        // El acuse ACTUALIZADO y su historial son exclusivos del superusuario (el solicitante conserva su acuse original).
+        abort_unless(
+            app(\App\Services\Coordinacion\AlcanceZona::class)->esNacional($request->user()),
+            403
+        );
+
         try {
 
             $acuse = app(

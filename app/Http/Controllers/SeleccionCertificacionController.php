@@ -124,13 +124,6 @@ class SeleccionCertificacionController extends Controller
             // AUD-04: una sola fuente (bandera apagada = histórico; encendida = operativo acreditado) para consulta y guardado.
             $resolucion = $this->refrendo->fuenteAntecedente($cuenta->id, $certificacion, $datos['numero_certificado']);
 
-            // AUD-06: transferencia automática individual, solo con la bandera operativa encendida y solo del folio consultado.
-            if ($resolucion['estado'] === 'pendiente_transferencia' && $this->refrendo->operativoActivo()) {
-                app(\App\Services\Anfeca\PersistenciaAntecedentes::class)
-                    ->transferirFolioDeTitular((int) $cuenta->id, $datos['numero_certificado']);
-                $resolucion = $this->refrendo->fuenteAntecedente($cuenta->id, $certificacion, $datos['numero_certificado']);
-            }
-
             if ($resolucion['estado'] === 'verificado') {
                 $certificado = $resolucion['certificado'];
             } elseif (in_array($resolucion['estado'], ['requiere_conciliacion', 'pendiente_transferencia'], true)) {
@@ -408,12 +401,6 @@ class SeleccionCertificacionController extends Controller
 
         // AUD-04: misma fuente que la consulta (bandera apagada = histórico; encendida = operativo acreditado).
         $resultado = $this->refrendo->fuenteAntecedente($usuario, $certificacion, $folio);
-
-        // AUD-06: si aún no se transfirió, la transferencia individual ocurre aquí (idempotente) antes de guardar.
-        if ($resultado['estado'] === 'pendiente_transferencia' && $this->refrendo->operativoActivo()) {
-            app(\App\Services\Anfeca\PersistenciaAntecedentes::class)->transferirFolioDeTitular($usuario, $folio);
-            $resultado = $this->refrendo->fuenteAntecedente($usuario, $certificacion, $folio);
-        }
 
         $certificado = null;
 

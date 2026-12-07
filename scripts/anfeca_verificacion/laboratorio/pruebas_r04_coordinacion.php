@@ -23,8 +23,12 @@ $pid = fn (int $s) => (int) DB::table('solicitud')->where('soli_id_solicitud', $
 $pdf = function (string $n) { $r = sys_get_temp_dir()."/r04_$n.pdf"; file_put_contents($r, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"); return new UploadedFile($r, "$n.pdf", 'application/pdf', null, true); };
 $json = ['Accept' => 'application/json'];
 $get = fn (Cuenta $u, int $s) => arnes_llamar($u, 'GET', "/coordinacion/solicitudes/$s");
-$token = function (array $g, string $form) { preg_match('/id="'.$form.'".*?name="token"\s+value="([a-f0-9]{64})"/s', $g['cuerpo'], $m); return $m[1] ?? null; };
-$catalogo = function (array $g) { preg_match("/data-catalogo='([^']*)'/", $g['cuerpo'], $m); return json_decode(html_entity_decode($m[1] ?? '{}'), true) ?: []; };
+$props = function (array $g, string $nombre): array { preg_match('/data-vue="'.$nombre.'" data-props="([^"]*)"/', $g['cuerpo'], $m); return json_decode(html_entity_decode($m[1] ?? '{}'), true) ?: []; };
+$token = function (array $g, string $form) use ($props) { return match ($form) {
+    'admin006-directo' => $props($g, 'ExpedienteFichaFormacion')['edicion']['token'] ?? null,
+    'admin104-form' => $props($g, 'ExpedienteFichaSolicitud')['edicion']['modalidad']['token'] ?? null,
+    default => null }; };
+$catalogo = fn (array $g) => $props($g, 'ExpedienteFichaFormacion')['edicion']['estudios'] ?? [];
 $estudios = fn (int $p) => DB::table('persona_estudio_profesional')->where('pees_id_persona', $p)->orderBy('pees_id_persona_estudio_profesi')->get()->map(fn ($r) => (array) $r)->all();
 $fa = fn (int $s) => DB::table('estado_solicitud')->where('esso_id_solicitud', $s)->where('esso_siglas', 'FA')->first();
 $archivos = fn () => app(App\Services\Anfeca\DocumentosPdm::class)->disco()->allFiles('anfeca/expedientes');
@@ -98,14 +102,22 @@ $curpPv = DB::table('persona')->where('pers_id_persona', $pPv)->value('pers_curp
 DB::table('historico_certificado')->where('hice_folio_certificado', '4900002')->doesntExist() && DB::table('historico_certificado')->insert(['hice_anio_certificacion' => '2020', 'hice_numero_certificacion' => 'PV', 'hice_tipo' => 'Certificación', 'hice_folio_certificado' => '4900002', 'hice_curp' => $curpPv, 'hice_area_certificacion' => 'Administración', 'hice_nombre' => 'Persona', 'hice_apaterno' => DB::table('persona')->where('pers_id_persona', $pPv)->value('pers_apellido_paterno')]);
 $hist = true;
 $g = $get($nac, $pv); $tm = $token($g, 'admin104-form');
-$ver('001b', 'La ficha ofrece la corrección dentro de «Datos de solicitud» (panel inline, sin <dialog> de modalidad)', str_contains($g['cuerpo'], 'id="admin104-panel"') && !str_contains($g['cuerpo'], 'admin104-dialogo') && !str_contains($g['cuerpo'], 'data-admin009-abrir'));
+$ver('001b', 'La ficha ofrece la corrección dentro de «Datos de solicitud» (panel inline, sin <dialog> de modalidad)', str_contains($g['cuerpo'], 'data-vue="ExpedienteFichaSolicitud"') && $token($g, 'admin104-form') !== null && !str_contains($g['cuerpo'], 'admin104-dialogo') && !str_contains($g['cuerpo'], 'data-admin009-abrir'));
 $ver('ACU-10a', 'Cambio de modalidad rechazado: no crea versiones de acuse', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($rf)['versiones']) === $nRf);
 $nPv = count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']);
+$acuseOriginal = arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/registro/acuse/$pv");
+$huellaOriginal = hash('sha256', $acuseOriginal['cuerpo']);
 if ($hist) {
     $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'refrendo', 'numero_certificado' => '4900002', 'inciso' => '', 'token' => $tm, 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
     $ver('001c', 'Primera vez → refrendo con certificado anterior válido: se procesa (folio, estado y envío intactos)', $p['estado'] === 200 && str_contains($p['cuerpo'], '"modalidad_nueva":"refrendo"') && $fa($pv) == $faAntes, "HTTP {$p['estado']} ".substr($p['cuerpo'], 0, 300));
 }
 $ver('ACU-10b', 'Cambio de modalidad aceptado: una versión nueva del acuse', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']) === $nPv + 1);
+$acuseSolicitante = arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/registro/acuse/$pv");
+$acuseActualizado = arnes_llamar($nac, 'GET', "/coordinacion/solicitudes/$pv/acuse");
+$ver('ACU-11', 'El solicitante sigue recibiendo SU acuse original (idéntico byte a byte) tras la corrección administrativa', $acuseOriginal['estado'] === 200 && $acuseSolicitante['estado'] === 200 && hash('sha256', $acuseSolicitante['cuerpo']) === $huellaOriginal);
+$ver('ACU-12', 'El acuse actualizado (solo superusuario) es una versión distinta y no sustituye el original', $acuseActualizado['estado'] === 200 && str_starts_with($acuseActualizado['cuerpo'], '%PDF-') && hash('sha256', $acuseActualizado['cuerpo']) !== $huellaOriginal);
+$ver('ACU-13', 'Descargar el acuse como solicitante NO genera versiones nuevas ni regenera el original', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']) === $nPv + 1);
+$ver('ACU-14', 'Un solicitante no puede descargar el acuse actualizado ni el historial de coordinación', !in_array(arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/coordinacion/solicitudes/$pv/acuse")['estado'], [200], true) && !in_array(arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/coordinacion/solicitudes/$pv/acuse/historial")['estado'], [200], true));
 $g = $get($nac, $pv); preg_match('/id="admin010-antecedente-form".*?name="numero_anterior"/s', $g['cuerpo'], $mm);
 $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/certificado-anterior", ['numero_anterior' => '4900002', 'numero_certificado' => '9999999', 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
 $ver('002a', 'Certificado anterior inexistente/ajeno: rechazo justificado, sin cambios', in_array($p['estado'], [409, 422], true) && DB::table('solicitud')->where('soli_id_solicitud', $pv)->value('soli_numero_certificado') === '4900002', "HTTP {$p['estado']} ".substr(strip_tags($p['cuerpo']), 0, 90));
@@ -124,14 +136,14 @@ $a = arnes_llamar($sol('cedA_flujo_pv'), 'GET', '/coordinacion/api/instituciones
 $ver('007c', 'El solicitante no puede usar la consulta de coordinación (403)', $a['estado'] === 403);
 $g = $get($nac, $pv); $h = $g['cuerpo'];
 $ver('019a', 'Ficha del solicitante ya no contiene Institución/Escuela/Zona; sí datos personales almacenados', !preg_match('/Ficha del solicitante.*?Datos de solicitud/s', $h, $mx) || (!str_contains($mx[0], '<dt>Institución</dt>') && !str_contains($mx[0], 'Zona ANFECA') && str_contains($mx[0], 'CURP') && str_contains($mx[0], 'RFC')));
-$ver('019b', 'Tercera sección «Adscripción institucional» dentro de Formación académica, con consulta por clave', str_contains($h, 'data-titulo="Adscripción institucional"') && str_contains($h, 'class="vue-institucion-clave"') && strpos($h, 'exp11-estudios') < strpos($h, 'vue-institucion-expediente'));
+$ver('019b', 'Tercera sección «Adscripción institucional» dentro de Formación académica, con consulta por clave', str_contains($h, 'data-vue="ExpedienteFichaFormacion"') && str_contains($h, '&quot;institucion&quot;') && str_contains($h, '&quot;urlInstitucion&quot;'));
 $ver('006', 'Leyenda de revisión documental actualizada', str_contains($h, 'Revisión de documentos académicos y probatorios del expediente.') && !str_contains($h, 'permanecen en consulta'));
 $ver('012a', 'Sin separación «Buscar título» / «Título profesional» ni selector masivo de instituciones', !str_contains($h, 'Buscar título') && !str_contains($h, 'name="datos[institucion]"') && !str_contains($h, 'data-admin009-titulo'));
 $ver('010', 'Sin ventana «Corrección integral de estudio académico» ni botón «Corregir estudio académico»', !str_contains($h, 'Corrección integral de estudio') && !str_contains($h, 'Corregir estudio académico'));
 $cuerpoCoord = arnes_llamar($nac, 'GET', '/coordinacion/coordinadores')['cuerpo'];
-$ver('017a', 'Registro/administración de coordinadores usan la clave de institución (sin <select name="institucion">)', substr_count($cuerpoCoord, 'vue-institucion-clave') === 2 && !str_contains($cuerpoCoord, 'name="institucion"'));
+$ver('017a', 'Registro/administración de coordinadores usan la clave de institución en el componente Vue (sin <select name="institucion">)', str_contains($cuerpoCoord, 'data-vue="CoordinadoresAdmin"') && substr_count(file_get_contents(base_path('resources/js/components/coordinacion/CoordinadoresAdmin.vue')), '<AdscripcionInstitucional') === 2 && !str_contains($cuerpoCoord, 'name="institucion"'));
 $suf = sprintf('%06d', random_int(0, 999999));
-$alta = ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'R04', 'curp' => "COPR{$suf}MDFRRR09", 'rfc' => "COPR{$suf}AB1", 'telefono' => '5512345678', 'correo' => "coord.r04.$suf@lab.invalid", 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'];
+$alta = ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'Prueba', 'curp' => "COPR{$suf}MDFRRR09", 'rfc' => "COPR{$suf}AB1", 'telefono' => '5512345678', 'correo' => "coord.r04.$suf@lab.invalid", 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'];
 $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', $alta, [], $json); $jj = json_decode($p['cuerpo'], true);
 $ver('017b', 'Alta de coordinador con clave: 201, rol «coordinador», adscripción y zona correctas, liga de activación enviada y SIN contraseña visible (contrato C5)', $p['estado'] === 201 && ($jj['enlace_enviado'] ?? null) !== null && !isset($jj['contrasena']) && DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('u.usua_nombre', $alta['correo'])->value('r.rol_nombre') === 'coordinador', "HTTP {$p['estado']}");
 $alta2 = array_merge($alta, ['zona' => '5', 'correo' => "coord.r04b.$suf@lab.invalid"]);
@@ -140,7 +152,7 @@ $ver('017c', 'Zona que no corresponde a la institución: rechazo y sin cuenta cr
 $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', array_merge($alta, ['numero_afiliacion' => 'ZZZ9999', 'correo' => "coord.r04c.$suf@lab.invalid"]), [], $json);
 $ver('017d', 'Clave inexistente en el alta: 422 con mensaje de la clave', $p['estado'] === 422 && str_contains($p['cuerpo'], 'numero_afiliacion'));
 $uidCoord = (int) DB::table('usuario')->where('usua_nombre', $alta['correo'])->value('usua_id_usuario');
-$edit = ['operacion' => 'editar', 'nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'R04', 'zona' => '6', 'numero_afiliacion' => 'LAB0003', 'motivo' => 'Cambio de adscripción de prueba R04', 'confirmacion' => '1'];
+$edit = ['operacion' => 'editar', 'nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'Prueba', 'zona' => '6', 'numero_afiliacion' => 'LAB0003', 'motivo' => 'Cambio de adscripción de prueba R04', 'confirmacion' => '1'];
 $p = arnes_llamar($nac, 'POST', "/coordinacion/coordinadores/$uidCoord/administrar", array_merge($edit, ['zona' => '5']), [], $json);
 $ver('017e', 'Edición de coordinador con zona que no corresponde a la clave: rechazo y adscripción sin cambios', in_array($p['estado'], [409, 422], true) && (int) DB::table('persona as p')->join('usuario as u', 'u.usua_id_persona', '=', 'p.pers_id_persona')->where('u.usua_id_usuario', $uidCoord)->value('pers_id_institucion') === (int) DB::table('institucion')->where('inst_numero_afiliacion', 'LAB0002')->value('inst_id_institucion'), "HTTP {$p['estado']}");
 $p = arnes_llamar($nac, 'POST', "/coordinacion/coordinadores/$uidCoord/administrar", $edit, [], $json);
@@ -169,11 +181,12 @@ try {
     $p = arnes_llamar($nac, 'POST', "/coordinacion/coordinadores/$uidCoord/administrar", array_merge($edit, ['zona' => '5', 'numero_afiliacion' => 'LAB0001']), [], $json);
     $regional5 = Cuenta::find($uidCoord);
     $g5 = arnes_llamar($regional5, 'GET', "/coordinacion/solicitudes/$pv");
-    $ver('ZON-3', 'Regional de la zona 5 consulta expedientes de su zona (200) y no ve controles administrativos', $p['estado'] === 200 && $g5['estado'] === 200 && !str_contains($g5['cuerpo'], 'admin006-directo') && !str_contains($g5['cuerpo'], 'admin104-panel'), "HTTP {$p['estado']}/{$g5['estado']}");
+    $ver('ZON-3', 'Regional de la zona 5 consulta expedientes de su zona (200) y no ve controles administrativos', $p['estado'] === 200 && $g5['estado'] === 200 && array_key_exists('edicion', $props($g5, 'ExpedienteFichaFormacion')) && $props($g5, 'ExpedienteFichaFormacion')['edicion'] === null && array_key_exists('edicion', $props($g5, 'ExpedienteFichaSolicitud')) && $props($g5, 'ExpedienteFichaSolicitud')['edicion'] === null, "HTTP {$p['estado']}/{$g5['estado']}");
     $tk = $token(arnes_llamar($nac, 'GET', "/coordinacion/solicitudes/$pv"), 'admin006-directo');
     $e1 = arnes_llamar($regional5, 'POST', "/coordinacion/solicitudes/$pv/formacion", ['token' => $tk, 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'], [], $json);
     $e2 = arnes_llamar($regional5, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'inicial', 'token' => $tk], [], $json);
     $e3 = arnes_llamar($regional5, 'POST', '/coordinacion/coordinadores', $alta, [], $json);
+    $ver('ACU-15', 'El coordinador regional NO accede al acuse actualizado ni a su historial (solo superusuario)', arnes_llamar($regional5, 'GET', "/coordinacion/solicitudes/$pv/acuse")['estado'] === 403 && arnes_llamar($regional5, 'GET', "/coordinacion/solicitudes/$pv/acuse/historial")['estado'] === 403);
     $ver('ZON-4', 'Acciones administrativas del regional rechazadas (formación, modalidad, coordinadores): solo superusuario', in_array($e1['estado'], [403], true) && $e2['estado'] === 403 && $e3['estado'] === 403, "HTTP {$e1['estado']}/{$e2['estado']}/{$e3['estado']}");
 } finally {
     foreach ($insertados as $idRetirado) { DB::table('rol_privilegio')->where('ropr_id_rol_privilegio', $idRetirado)->delete(); }
@@ -215,12 +228,12 @@ $ver('015c', 'Certificado anterior con formato inválido: rechazo (422) con mens
 $ver('015d', 'Alta de coordinador con CURP inválida: mensaje en español que nombra el campo', (function () use ($nac, $json) { $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', ['nombre' => 'A', 'paterno' => 'B', 'curp' => 'X', 'rfc' => 'Y', 'correo' => 'z', 'zona' => '5', 'numero_afiliacion' => 'LAB0001', 'confirmacion' => '1'], [], $json); return $p['estado'] === 422 && str_contains($p['cuerpo'], 'CURP') && !preg_match('/The [a-z_ ]+ field/', $p['cuerpo']); })());
 $ed = file_get_contents(base_path('resources/views/coordinacion/partials/editor-compacto.blade.php'));
 $ver('003a', 'Los candados de «solo consulta» ya no marcan título, nivel, área, tipo de trámite ni certificado anterior (corregibles por el superusuario)', str_contains($ed, "['Autorizada por el solicitante']") && !str_contains($ed, "'Título de origen',\n            'Área del título de origen'") && !str_contains($ed, "'Tipo de trámite',\n            'Núm. de certificado histórico'"));
-$ver('003b', 'El buscador recupera nivel y área del estudio elegido (catálogo) y no abre ventanas independientes', str_contains(file_get_contents(base_path('resources/js/coordinacion/buscadorEstudios.js')), 'fijarFiltros') && !str_contains($g['cuerpo'], 'Corrección integral'));
+$ver('003b', 'El buscador recupera nivel y área del estudio elegido (catálogo) y no abre ventanas independientes', str_contains(file_get_contents(base_path('resources/js/components/coordinacion/EstudioCorreccion.vue')), 'nivel.value = r.nivel') && !str_contains($g['cuerpo'], 'Corrección integral'));
 
 echo "== OBS-106-013 · Ventanas centradas (CSS global reutilizable)\n";
 $css = collect(glob(base_path('public/build/assets/app-*.css')))->map(fn ($f) => file_get_contents($f))->implode("\n");
 $ver('013a', 'La regla global de <dialog> abierta (margin:auto, altura máxima, scroll interno) está en el CSS compilado', (bool) preg_match('/dialog\[open\]\{[^}]*margin:auto[^}]*max-height:calc\(100dvh - 24px\)[^}]*overflow:auto/', str_replace(["\n", ' {'], ['', '{'], $css)) || str_contains($css, 'dialog[open]'));
-$ver('013b', 'No se duplicó CSS de centrado por ventana', substr_count(file_get_contents(base_path('resources/views/coordinacion/coordinadores.blade.php')), 'margin:auto') === 0);
+$ver('013b', 'No se duplicó CSS de centrado por ventana', substr_count(file_get_contents(base_path('resources/views/coordinacion/coordinadores.blade.php')), 'margin:auto') === 0 && !str_contains(file_get_contents(base_path('resources/views/coordinacion/coordinadores.blade.php')), '<script'));
 
 echo "== OBS-106-004/005 · Revisión documental académica\n";
 echo "NO EJECUTADA | 004/005   | Revisión documental académica: impedimento del modelo (los documentos académicos son pees_url_* y no filas de solicitud_documento); ver MATRIZ_19_OBSERVACIONES.md\n";

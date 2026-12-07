@@ -61,7 +61,7 @@ class DatoRefrendoController extends Controller
             ->verificarVigenciaRefrendo($certificado);
 
         if (
-            !($vigencia['valido'] ?? false)
+            !($vigencia['valido'] ?? true)
             || !($vigencia['elegible'] ?? false)
         ) {
             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -129,6 +129,10 @@ class DatoRefrendoController extends Controller
                             $numero = $numeroOperativo;
                             $origenNumero = 'solicitado_calculado';
                         }
+                    } elseif ($resolucion['estado'] === 'pendiente_transferencia' && $numeroHistorico > 0) {
+                        // Aún no transferido (la transferencia es automática y posterior a la autorización): solo existe el histórico.
+                        $numero = $numeroHistorico;
+                        $origenNumero = 'solicitado_calculado';
                     }
                 }
             }
