@@ -1,0 +1,83 @@
+OK    | PRE       | Existen los solicitantes ficticios del prerrequisito (enviadas y autorizadas)                | 
+== OBS-106-008 · Institución por clave (HTTP 409 reproducido en la línea base)
+OK    | 008a      | Institución válida: se actualiza (antes terminaba en HTTP 409) y regresa al expediente     | institución 1 → 2
+OK    | 008b      | Conserva autorización original, estudios, cédulas y archivos                               | 
+OK    | 008c      | Número de afiliación registrado con ceros/texto tal cual                                   | 
+OK    | 008d      | Clave inexistente: rechazo justificado en la sección, sin cambios                           | No se encontró una institución con ese número de afiliación. Verifique la clave capturada.
+OK    | 008e      | Clave con ceros iniciales («0004567») se conserva y se resuelve                            | 
+== OBS-106-009/015 · Conflictos recuperables y mensajes específicos
+OK    | 009a      | Token obsoleto (409 interno): regresa al expediente con mensaje en español, no a página genérica | Los datos cambiaron. Actualice el expediente.
+OK    | 009b      | Peticiones JSON conservan HTTP 409 con el mensaje                                            | 
+OK    | 009c      | El mensaje del conflicto se muestra en la pantalla (banner de alerta del layout)             | 
+== OBS-106-014 · Corrección académica con formación autorizada (La formación resultante no es consistente)
+OK    | 014-0     | El panel de corrección entrega catálogo y token                                            | 
+OK    | 014a      | Token obsoleto: 409 JSON, sin cambios en PostgreSQL ni archivos huérfanos (rollback)        | HTTP 409
+OK    | 014b      | PDF inválido: rechazo (422) sin cambios                                                     | HTTP 422
+OK    | 014c      | Cédula con formato no permitido: rechazo (422) con mensaje específico en español          | El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales. Corrija el valor capturado.
+OK    | 014d      | Formación autorizada: la corrección se guarda (antes 409 «formación resultante no es consistente») | HTTP 200 {"mensaje":"Estudio acad\u00e9mico corregido.","auditoria_registrada":true}
+OK    | 014e      | Misma fila por llave primaria completa; sin filas duplicadas; origen intacto                 | 
+OK    | 014f      | Fecha original de autorización del solicitante conservada                                   | 
+OK    | 014g      | Los PDF anteriores se conservan en disco (sustitución con historial)                        | 
+OK    | 014h      | Otros expedientes de la misma persona no se modifican (solicitudes y estados)                | 
+OK    | ACU-11    | Corrección de estudios y cédulas: genera una versión nueva del acuse (y solo una)         | versiones 48 → 49
+OK    | 014i      | El acuse sigue disponible tras la corrección                                                | HTTP 200
+== OBS-106-001/002 · Modalidad y certificado anterior (solo superusuario; validaciones intactas)
+OK    | 001a      | Refrendo → primera vez con antecedentes: rechazo justificado (identidad y antecedentes), sin cambios | 
+OK    | 001b      | La ficha ofrece la corrección dentro de «Datos de solicitud» (panel inline, sin <dialog> de modalidad) | 
+OK    | ACU-10a   | Cambio de modalidad rechazado: no crea versiones de acuse                                    | 
+OK    | 001c      | Primera vez → refrendo con certificado anterior válido: se procesa (folio, estado y envío intactos) | HTTP 200 {"solicitud":396,"modalidad_anterior":"inicial","modalidad_nueva":"refrendo","convocatoria_anterior":2,"convocatoria_nueva":2,"certificado_anterior":null,"certificado_nuevo":"4900002","articulo_anterior":null,"articulo_nuevo":null,"liga_anterior_presente":false,"liga_nueva_presente":false}
+OK    | ACU-10b   | Cambio de modalidad aceptado: una versión nueva del acuse                                   | 
+OK    | 002a      | Certificado anterior inexistente/ajeno: rechazo justificado, sin cambios                     | HTTP 422 {"message":"El certificado no corresponde a la identidad autorizada.","errors":{"numero_ce
+OK    | 001d      | Restricción al superusuario: solicitante → HTTP 403                                       | HTTP 403
+OK    | 001d      | Restricción al superusuario: coordinador sin alcance nacional → HTTP 401/403              | HTTP 401
+== OBS-106-007/017/019 · Consulta de institución por clave y reorganización del expediente
+OK    | 007a      | La consulta devuelve institución, escuela o facultad y zona ANFECA                          | 
+OK    | 007b      | Clave inexistente: 404 con mensaje en español                                               | 
+OK    | 007c      | El solicitante no puede usar la consulta de coordinación (403)                              | 
+OK    | 019a      | Ficha del solicitante ya no contiene Institución/Escuela/Zona; sí datos personales almacenados | 
+OK    | 019b      | Tercera sección «Adscripción institucional» dentro de Formación académica, con consulta por clave | 
+OK    | 006       | Leyenda de revisión documental actualizada                                                  | 
+OK    | 012a      | Sin separación «Buscar título» / «Título profesional» ni selector masivo de instituciones | 
+OK    | 010       | Sin ventana «Corrección integral de estudio académico» ni botón «Corregir estudio académico» | 
+OK    | 017a      | Registro/administración de coordinadores usan la clave de institución (sin <select name="institucion">) | 
+OK    | 017b      | Alta de coordinador con clave: 201, rol «coordinador», adscripción y zona correctas, liga de activación enviada y SIN contraseña visible (contrato C5) | HTTP 201
+OK    | 017c      | Zona que no corresponde a la institución: rechazo y sin cuenta creada                       | HTTP 422
+OK    | 017d      | Clave inexistente en el alta: 422 con mensaje de la clave                                    | 
+OK    | 017e      | Edición de coordinador con zona que no corresponde a la clave: rechazo y adscripción sin cambios | HTTP 422
+OK    | 017f      | Edición de coordinador por clave (zona coherente): 200 y adscripción actualizada           | HTTP 200
+OK    | 016       | Solicitante no puede registrar coordinadores (403)                                           | 
+== Separación de zonas y restricción al superusuario (SIMULACIÓN DE LABORATORIO: privilegios del rol «coordinador» insertados y retirados dentro de la prueba)
+OK    | ZON-1     | Regional de la zona 6 no consulta un expediente de la zona 5 (404)                           | HTTP 404
+OK    | ZON-2     | La bandeja del regional de la zona 6 no incluye solicitudes de otras zonas                   | filas=0
+OK    | ZON-3     | Regional de la zona 5 consulta expedientes de su zona (200) y no ve controles administrativos | HTTP 200/200
+OK    | ZON-4     | Acciones administrativas del regional rechazadas (formación, modalidad, coordinadores): solo superusuario | HTTP 403/403/403
+OK    | ZON-5     | Los privilegios simulados se retiraron del laboratorio (catálogo de roles intacto)          | filas del rol: 0
+== Acuses: generador nativo, versionado y protección (solicitud con folio y fecha originales)
+OK    | ACU-1     | El acuse vigente es un PDF nativo (sin Dompdf en el código de la aplicación)               | 
+OK    | ACU-2     | Corrección rechazada: no se crean versiones innecesarias                                    | 
+OK    | ACU-3     | Operación sin cambios (misma institución): no se duplican versiones                        | 
+OK    | ACU-4     | Cambio real (institución con acentos, ñ, &, comillas): se genera exactamente una versión nueva | versiones 50 → 51
+OK    | ACU-5     | Huella del expediente distinta y PDF anterior conservado con la misma huella                 | 
+OK    | ACU-6     | Folio y fecha original de recepción (versión 1) intactos; la versión vigente es la última | 
+OK    | ACU-7     | No se presenta un acuse desactualizado como vigente (la vigente corresponde al expediente actual) | 
+OK    | ACU-8     | Accesos no autorizados: solicitante en coordinación (403) y acuse ajeno (404)               | HTTP 403/404
+NO EJECUTADA | ACU-9    | Concurrencia de generación de acuses y recuperación tras fallo: no se simularon procesos simultáneos de publicación en esta corrida
+== OBS-106-015 / OBS-106-003 · Mensajes específicos y edición académica sin candados indebidos
+OK    | 015a      | Modalidad sin motivo: mensaje en español que nombra el campo y la acción                   | Capture el motivo de la corrección (de 10 a 240 caracteres).
+OK    | 015b      | Modalidad sin referencia del expediente: mensaje específico (no «The token field…»)     | La pantalla perdió la referencia del expediente. Actualice la página e inténtelo de nuevo.
+OK    | 015c      | Certificado anterior con formato inválido: rechazo (422) con mensaje en español            | The número de certificado field format is invalid.
+OK    | 015d      | Alta de coordinador con CURP inválida: mensaje en español que nombra el campo              | 
+OK    | 003a      | Los candados de «solo consulta» ya no marcan título, nivel, área, tipo de trámite ni certificado anterior (corregibles por el superusuario) | 
+OK    | 003b      | El buscador recupera nivel y área del estudio elegido (catálogo) y no abre ventanas independientes | 
+== OBS-106-013 · Ventanas centradas (CSS global reutilizable)
+OK    | 013a      | La regla global de <dialog> abierta (margin:auto, altura máxima, scroll interno) está en el CSS compilado | 
+OK    | 013b      | No se duplicó CSS de centrado por ventana                                                   | 
+== OBS-106-004/005 · Revisión documental académica
+NO EJECUTADA | 004/005   | Revisión documental académica: impedimento del modelo (los documentos académicos son pees_url_* y no filas de solicitud_documento); ver MATRIZ_19_OBSERVACIONES.md
+== Control de sesión
+OK    | SES-1     | Sin sesión: la consulta del expediente exige iniciar sesión (redirección a login / 401 JSON) | HTTP 302/401
+OK    | SES-2     | Sin sesión: las operaciones administrativas no se ejecutan (401)                            | 
+NO EJECUTADA | SES-3    | Vencimiento por inactividad y aviso previo (ControlInactividad): requiere el temporizador real de sesión; no se simuló
+
+RESUMEN R04: 66 verificaciones, 0 fallas
+TODAS LAS PRUEBAS PASARON

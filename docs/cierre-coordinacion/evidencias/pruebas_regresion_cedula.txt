@@ -1,0 +1,77 @@
+== Modo: bandera de declaración de posgrado INACTIVA · PHP 8.3.6 · PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+== Primera vez: captura, guardado y recuperación
+OK    | 2/5   | Licenciatura y posgrado: guarda ambos números en su fila                      | 1:0012345 3:MA00777
+OK    | 6/7   | Recupera ambos valores después de recargar (nueva instancia/sesión)          | 
+OK    | 3/4   | Se muestran los campos en el formulario recuperado (valores y protección)     | 
+== Edición, cambio de estudio y conservación
+OK    | 20    | Rechaza guion («ES-1») por no ser letras/dígitos                            | El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales.
+OK    | 8/18  | Edición antes de autorizar (con espacios accidentales recortados)             | 98765,MA00888
+OK    | 10/11 | Edición sin archivos nuevos conserva las rutas y la institución              | 
+OK    | PK    | Misma fila (llave compuesta) actualizada; sin filas duplicadas                 | 
+OK    | 9a    | Cambio de estudio sin capturar número: se exige (no se hereda)                | Debes proporcionar el número de cédula profesional de tus estudios de origen.
+OK    | 9b    | Cambio de estudio con número nuevo: fila nueva con SU número; la anterior se retira | Licenciatura ficticia en Administración B:5550001 | Maestría ficticia en Administración:MA00888
+OK    | 9c    | Títulos/cédulas PDF conservados tras el cambio de estudio                    | 
+== Validaciones de servidor (peticiones manipuladas)
+OK    | 12    | Sin cédula de origen                                                          | Debes proporcionar el número de cédula profesional de tus estudios de origen.
+OK    | 13    | Sin cédula de último grado (con posgrado)                                    | Debes proporcionar el número de cédula profesional de tu último grado académico.
+OK    | 17a   | Valor vacío                                                                   | Debes proporcionar el número de cédula profesional de tus estudios de origen.
+OK    | 17b   | Solo espacios                                                                  | Debes proporcionar el número de cédula profesional de tus estudios de origen.
+OK    | 16    | Más de 20 caracteres                                                          | El número de cédula profesional no debe exceder los 20 caracteres.
+OK    | 20a   | Espacios internos                                                              | El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales.
+OK    | 20b   | Caracteres especiales / inyección                                             | El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales.
+OK    | 20c   | Valor tipo arreglo                                                             | El número de cédula profesional solo admite letras y números, sin espacios ni caracteres especiales.
+OK    | 16b/20d | Exactamente 20 caracteres y alfanumérico mixto se aceptan (sin longitud fija arbitraria) | 
+== Autorización, bloqueo y seguridad
+OK    | 14/15 | Autorizar sin cédulas guardadas en PostgreSQL: se rechaza y no se registra el evento FA | Debes proporcionar el número de cédula profesional de tus estudios de origen. Captúralo, selecciona «Guardar» y vuelve a autorizar.
+OK    | 15    | Con cédula de origen pero sin la del último grado: se rechaza                | Debes proporcionar el número de cédula profesional de tu último grado académico. Captúralo, selecciona «Guardar» y vuelve a autorizar.
+OK    | 22    | Autorización exitosa con datos completos (evento FA, solicitud sigue en borrador) | 
+OK    | 23    | Tras autorizar: formación bloqueada y números visibles (modo consulta)       | 
+OK    | 24/25 | POST manipulado tras autorizar: rechazado y sin cambios en PostgreSQL          | La formación académica está finalizada y no puede modificarse.
+OK    | 25b   | POST con solo la cédula tras autorizar también se rechaza                    | 
+OK    | 26    | Solicitud enviada: no se puede modificar (sin borrador activo)                 | http://localhost/registro/certificacion
+OK    | 27    | Otra persona no puede alterar el registro ajeno (la persona sale de la sesión, no del formulario) | 
+== Atomicidad (reversión ante fallo parcial)
+OK    | 28b   | Número compartido con un trámite enviado no se sobrescribe                   | El número de cédula profesional ya está registrado y no puede modificarse en este trámite. Si es incorrecto, comunícalo a Coordinación.
+OK    | 29    | Fallo del último grado revierte también el origen (sin guardado parcial)     | NULL,'MA00777'
+== Refrendo
+OK    | 30    | Refrendo: recupera el número de origen registrado y lo marca como no modificable | estado=200 ["0765432",true]
+OK    | 32    | Refrendo: último grado sin número: editable (no protegido)                   | 
+OK    | 31/32 | Refrendo: completa el número faltante del último grado en SU fila (sin crear estudios nuevos) |  0765432,MR0099
+OK    | 33/34 | Refrendo: título y cédula de origen (PDF) protegidos siguen intactos         | 
+OK    | 30b   | Refrendo: intento de cambiar un número existente de origen se rechaza         | El número de cédula profesional ya está registrado y no puede modificarse en este trámite. Si es incorrecto, comunícalo a Coordinación.
+OK    | 34    | Refrendo: sustitución del título de origen sigue prohibida                   | Este documento de origen ya está registrado y no puede sustituirse durante un refrendo.
+OK    | 35/36 | Histórico de certificados y datos de solicitud (vigencia) sin cambios         | 
+OK    | 31    | Refrendo con origen sin número: se completa en la MISMA fila (sin duplicar, sin tocar PDF) | 
+== Compatibilidad con registros anteriores (sin número de cédula)
+OK    | 37    | Formación autorizada sin número: se consulta (bloqueada) sin error; el número aparece vacío ("No registrado" en pantalla) | 
+OK    | 39    | Autorizada sin número: conserva su autorización y continúa a documentos (no se revalida) | http://localhost/registro/documentos-probatorios
+OK    | 39b   | Documentos probatorios accesibles para solicitud autorizada sin número        | 200
+OK    | 38    | Solicitud enviada sin número: la consulta de formación funciona              | 
+OK    | 42    | Acuse de una solicitud enviada sin número: se genera y descarga (PDF)         | 200
+OK    | 40    | Seguimiento (servicio real): autorizada sin número conserva la etapa de formación completa | formacion=en_proceso avance=57%
+OK    | 40b   | Seguimiento: solicitud enviada sin número sigue clasificada como enviada      | clasificacion=enviada
+OK    | 41    | Estados de solicitud previos intactos (borrador/enviada)                       | 
+== Regresión (catálogos, institución, formulario)
+OK    | 46    | Catálogo de licenciaturas responde                                            | 200
+OK    | 46b   | Catálogo de posgrados responde                                                | 200
+OK    | 48    | Selección de institución por afiliación                                     | 200
+OK    | 47    | Alta manual de título (flujo existente) sigue operando                        | 
+== Flujo completo hasta el envío y acuse
+OK    | 43a   | Flujo primera vez: formación, autorización, documentos, compromiso y envío  | FA=1 DP=1 CA=1 EN=1  
+OK    | 43b   | Flujo primera vez: las cédulas permanecen en PostgreSQL tras el envío        | 
+OK    | 43c   | Flujo primera vez: acuse de recepción generado y descargado (PDF)             | 200
+OK    | 43d   | Flujo primera vez: seguimiento marca enviada con avance de captura completo    | clasificacion=enviada avance=100
+OK    | 43e   | Flujo primera vez: tras el envío no se puede modificar la cédula             | 
+OK    | 44a   | Flujo refrendo: formación, autorización, documentos, compromiso y envío     | FA=1 DP=1 CA=1 EN=1  
+OK    | 44b   | Flujo refrendo: las cédulas permanecen en PostgreSQL tras el envío           | 
+OK    | 44c   | Flujo refrendo: acuse de recepción generado y descargado (PDF)                | 200
+OK    | 44d   | Flujo refrendo: seguimiento marca enviada con avance de captura completo       | clasificacion=enviada avance=100
+OK    | 44e   | Flujo refrendo: tras el envío no se puede modificar la cédula                | 
+== Concurrencia entre guardado y autorización (procesos PHP simultáneos sobre el mismo trámite)
+OK    | 28-autorizar | Orden «autorizar primero»: ambos procesos esperan el bloqueo de la solicitud y se serializan | 
+OK    | 28b-autorizar | Autorización primero: queda autorizada y el guardado concurrente se rechaza con números intactos | FA=1 nuevos=0 viejos=1 guardarRechazado=1
+OK    | 28-guardar | Orden «guardar primero»: ambos procesos esperan el bloqueo de la solicitud y se serializan | 
+OK    | 28b-guardar | Guardado primero: se guardan los números nuevos y la autorización posterior los respeta | FA=1 nuevos=1 viejos=0 guardarRechazado=0
+
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+TODAS LAS PRUEBAS PASARON

@@ -1,0 +1,516 @@
+COLUMNA|acta|acta_coordinador|character varying(1024)|notnull=false|default=|generado=|identidad=
+COLUMNA|acta|acta_id_acta|integer|notnull=true|default=nextval('acta_acta_id_acta_seq'::regclass)|generado=|identidad=
+COLUMNA|acta|acta_id_solicitud|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|acta|acta_secretario|character varying(1024)|notnull=false|default=|generado=|identidad=
+COLUMNA|acta|acta_sede|character varying(1024)|notnull=false|default=|generado=|identidad=
+COLUMNA|alcaldia_municipio|almu_id_alcaldia|integer|notnull=true|default=nextval('alcaldia_municipio_almu_id_alcaldia_seq'::regclass)|generado=|identidad=
+COLUMNA|alcaldia_municipio|almu_id_entidad_federativa|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|alcaldia_municipio|almu_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|area_certificacion|area_descripcion|character varying(200)|notnull=true|default=|generado=|identidad=
+COLUMNA|area_certificacion|area_id_area_certificacion|integer|notnull=true|default=nextval('area_certificacion_area_id_area_certificacion_seq'::regclass)|generado=|identidad=
+COLUMNA|articulo_subindice|arce_descripcion|character varying(100)|notnull=true|default=|generado=|identidad=
+COLUMNA|articulo_subindice|arce_id_articulo|integer|notnull=true|default=nextval('articulo_subindice_arce_id_articulo_seq'::regclass)|generado=|identidad=
+COLUMNA|articulo_subindice|arce_subindice|character varying(10)|notnull=true|default=|generado=|identidad=
+COLUMNA|c_estado_solicitud|ceso_estado_solicitud|character varying(50)|notnull=true|default=|generado=|identidad=
+COLUMNA|c_estado_solicitud|ceso_id_c_estado_solicitud|integer|notnull=true|default=nextval('c_estado_solicitud_ceso_id_c_estado_solicitud_seq'::regclass)|generado=|identidad=
+COLUMNA|certificacion|certi_id_certificacion|integer|notnull=true|default=nextval('certificacion_certi_id_certificacion_seq'::regclass)|generado=|identidad=
+COLUMNA|certificacion|certi_nombre|character varying(156)|notnull=false|default=|generado=|identidad=
+COLUMNA|certificado|cert_anio|character varying(15)|notnull=true|default=|generado=|identidad=
+COLUMNA|certificado|cert_estado|character varying(5)|notnull=false|default=|generado=|identidad=
+COLUMNA|certificado|cert_folio|character varying(100)|notnull=true|default=|generado=|identidad=
+COLUMNA|certificado|cert_id_certificado|integer|notnull=true|default=nextval('certificado_cert_id_certificado_seq'::regclass)|generado=|identidad=
+COLUMNA|certificado|cert_id_evaluacion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|colonia|colo_codigo_postal|character varying(5)|notnull=true|default=|generado=|identidad=
+COLUMNA|colonia|colo_id_alcaldia|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|colonia|colo_id_colonia|integer|notnull=true|default=nextval('colonia_colo_id_colonia_seq'::regclass)|generado=|identidad=
+COLUMNA|colonia|colo_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|comunicacion|comu_id_comunicacion|integer|notnull=true|default=nextval('comunicacion_comu_id_comunicacion_seq'::regclass)|generado=|identidad=
+COLUMNA|comunicacion|comu_id_persona|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|comunicacion|comu_id_tipo_comunicacion|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|comunicacion|comu_valor|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|comunicacion|comu_visible|boolean|notnull=false|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_anio|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_evento_entrega|character varying(300)|notnull=false|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_fecha_entrega_certificados|date|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_fecha_fin_registro|date|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_fecha_inicio_registro|date|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_fecha_resultado|date|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_id_certificacion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_id_convocatoria|integer|notnull=true|default=nextval('convocatoria_conv_id_convocatoria_seq'::regclass)|generado=|identidad=
+COLUMNA|convocatoria|conv_id_tipo_convocatoria|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_lugar_entrega|character varying(300)|notnull=false|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_monto_recuperacion|money|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_puntuacion_max|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|convocatoria|conv_puntuacion_min|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|dictamen|dict_encabezado|character varying(9)|notnull=true|default=|generado=|identidad=
+COLUMNA|dictamen|dict_fecha_dictamen_creacion|date|notnull=true|default=|generado=|identidad=
+COLUMNA|dictamen|dict_fecha_dictamen_ultima_impr|date|notnull=false|default=|generado=|identidad=
+COLUMNA|dictamen|dict_folio_dictamen|character varying(9)|notnull=true|default=|generado=|identidad=
+COLUMNA|dictamen|dict_hora_dictamen_creacion|time without time zone|notnull=true|default=|generado=|identidad=
+COLUMNA|dictamen|dict_id_dictamen|integer|notnull=true|default=nextval('dictamen_dict_id_dictamen_seq'::regclass)|generado=|identidad=
+COLUMNA|dictamen|dict_id_evaluacion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|dictamen|dict_id_tipo_dictamen|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|documento|docu_descripcion|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|documento|docu_estatus|character varying(3)|notnull=true|default=|generado=|identidad=
+COLUMNA|documento|docu_id_documento|integer|notnull=true|default=nextval('documento_docu_id_documento_seq'::regclass)|generado=|identidad=
+COLUMNA|domicilio|domi_calle|character varying(170)|notnull=true|default=|generado=|identidad=
+COLUMNA|domicilio|domi_id_domicilio|integer|notnull=true|default=nextval('domicilio_domi_id_domicilio_seq'::regclass)|generado=|identidad=
+COLUMNA|domicilio|domi_id_entidad_federativa|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|domicilio|domi_id_persona|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|domicilio|domi_numero_ext|character varying(6)|notnull=true|default=|generado=|identidad=
+COLUMNA|domicilio|domi_numero_int|character varying(4)|notnull=false|default=|generado=|identidad=
+COLUMNA|entidad_federativa|enfe_id_entidad_federativa|integer|notnull=true|default=nextval('entidad_federativa_enfe_id_entidad_federativa_seq'::regclass)|generado=|identidad=
+COLUMNA|entidad_federativa|enfe_nombre|character varying(85)|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_documento|esdo_estado_documento|character varying(250)|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_documento|esdo_estado|character varying(3)|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_documento|esdo_id_estado_documento|integer|notnull=true|default=nextval('estado_documento_esdo_id_estado_documento_seq'::regclass)|generado=|identidad=
+COLUMNA|estado_solicitud_documento|esdo_fecha|date|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud_documento|esdo_hora|time without time zone|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud_documento|esdo_id_documentacion|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud_documento|esdo_id_estado_documento|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud_documento|esdo_id_estado_solicitud_docume|integer|notnull=true|default=nextval('estado_solicitud_documento_esdo_id_estado_solicitud_docume_seq'::regclass)|generado=|identidad=
+COLUMNA|estado_solicitud_documento|esdo_observacion|character varying(300)|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud|esso_descripcion|character varying(55)|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud|esso_fecha|date|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud|esso_hora|time without time zone|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud|esso_id__estado_solicitud|integer|notnull=true|default=nextval('estado_solicitud_esso_id__estado_solicitud_seq'::regclass)|generado=|identidad=
+COLUMNA|estado_solicitud|esso_id_c_estado_solicitud|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|estado_solicitud|esso_id_solicitud|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|estado_solicitud|esso_motivo_rechazo|character varying(300)|notnull=false|default=|generado=|identidad=
+COLUMNA|estado_solicitud|esso_siglas|character varying(2)|notnull=true|default=|generado=|identidad=
+COLUMNA|estudio_profesional|espr_estado|character varying(3)|notnull=true|default=|generado=|identidad=
+COLUMNA|estudio_profesional|espr_id_area_certificacion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|estudio_profesional|espr_id_estudio_profesional|integer|notnull=true|default=nextval('estudio_profesional_espr_id_estudio_profesional_seq'::regclass)|generado=|identidad=
+COLUMNA|estudio_profesional|espr_id_nivel_profesional|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|estudio_profesional|espr_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|evaluacion|eval_fecha_evaluacion|date|notnull=true|default=|generado=|identidad=
+COLUMNA|evaluacion|eval_folio_evaluacion|character varying(15)|notnull=false|default=|generado=|identidad=
+COLUMNA|evaluacion|eval_hora_evaluacion|time without time zone|notnull=true|default=|generado=|identidad=
+COLUMNA|evaluacion|eval_id_evaluacion|integer|notnull=true|default=nextval('evaluacion_eval_id_evaluacion_seq'::regclass)|generado=|identidad=
+COLUMNA|evaluacion|eval_id_solicitud|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|evaluacion|eval_puntuacion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_amaterno|character varying(250)|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_anio_certificacion|character varying(4)|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_apaterno|character varying(250)|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_area_certificacion|character varying(120)|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_curp|character varying(18)|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_folio_certificado|character varying(7)|notnull=true|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_id_historico_certificado|integer|notnull=true|default=nextval('historico_certificado_hice_id_historico_certificado_seq'::regclass)|generado=|identidad=
+COLUMNA|historico_certificado|hice_nombre|character varying(250)|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_numero_certificacion|character varying(4)|notnull=false|default=|generado=|identidad=
+COLUMNA|historico_certificado|hice_tipo|character varying(15)|notnull=false|default=|generado=|identidad=
+COLUMNA|institucion|inst_campus|character varying(255)|notnull=false|default=|generado=|identidad=
+COLUMNA|institucion|inst_coord_regional_cert_academica|character varying(200)|notnull=false|default=|generado=|identidad=
+COLUMNA|institucion|inst_facultad|character varying(500)|notnull=false|default=|generado=|identidad=
+COLUMNA|institucion|inst_id_institucion|integer|notnull=true|default=nextval('institucion_inst_id_institucion_seq'::regclass)|generado=|identidad=
+COLUMNA|institucion|inst_nombre|character varying(300)|notnull=true|default=|generado=|identidad=
+COLUMNA|institucion|inst_numero_afiliacion|character varying(7)|notnull=false|default=|generado=|identidad=
+COLUMNA|institucion|inst_sede|character varying(255)|notnull=false|default=|generado=|identidad=
+COLUMNA|institucion|inst_zona|character varying(80)|notnull=false|default=|generado=|identidad=
+COLUMNA|nivel_profesional|nipr_id_nivel_profesional|integer|notnull=true|default=nextval('nivel_profesional_nipr_id_nivel_profesional_seq'::regclass)|generado=|identidad=
+COLUMNA|nivel_profesional|nipr_nivel_profesional|character varying(300)|notnull=true|default=|generado=|identidad=
+COLUMNA|organismo_accede_certificacion|orac_estado|boolean|notnull=false|default=|generado=|identidad=
+COLUMNA|organismo_accede_certificacion|orac_id_organismo_accede_certificacion|integer|notnull=true|default=nextval('organismo_accede_certificacio_orac_id_organismo_accede_cert_seq'::regclass)|generado=|identidad=
+COLUMNA|organismo_accede_certificacion|orac_organismo|character varying(225)|notnull=false|default=|generado=|identidad=
+COLUMNA|organismo_accede_certificacion|orac_siglas|character varying(7)|notnull=false|default=|generado=|identidad=
+COLUMNA|pago|pago_id_pago|integer|notnull=true|default=nextval('pago_pago_id_pago_seq'::regclass)|generado=|identidad=
+COLUMNA|pago|pago_id_solicitud|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|pago|pago_url_comprobante|character varying(255)|notnull=true|default=|generado=|identidad=
+COLUMNA|persona_estudio_profesional|pees_cedula|character varying(20)|notnull=false|default=|generado=|identidad=
+COLUMNA|persona_estudio_profesional|pees_id_estuido_profesional|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|persona_estudio_profesional|pees_id_persona_estudio_profesi|integer|notnull=true|default=nextval('persona_estudio_profesional_pees_id_persona_estudio_profesi_seq'::regclass)|generado=|identidad=
+COLUMNA|persona_estudio_profesional|pees_id_persona|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|persona_estudio_profesional|pees_url_cedula|character varying(180)|notnull=false|default=|generado=|identidad=
+COLUMNA|persona_estudio_profesional|pees_url_titulo|character varying(300)|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_activo|boolean|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_apellido_materno|character varying(60)|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_apellido_paterno|character varying(60)|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_curp|character varying(18)|notnull=true|default=|generado=|identidad=
+COLUMNA|persona|pers_genero|character varying(1)|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_id_institucion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_id_organismo_accede_certificacion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_id_persona|integer|notnull=true|default=nextval('persona_pers_id_persona_seq'::regclass)|generado=|identidad=
+COLUMNA|persona|pers_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|persona|pers_num_afiliacion_institucion|character varying(10)|notnull=false|default=|generado=|identidad=
+COLUMNA|persona|pers_rfc|character varying(13)|notnull=true|default=|generado=|identidad=
+COLUMNA|privilegio|priv_descripcion|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|privilegio|priv_id_privilegio|integer|notnull=true|default=nextval('privilegio_priv_id_privilegio_seq'::regclass)|generado=|identidad=
+COLUMNA|privilegio|priv_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|refrendo_certificado|rece_anio_refrendo|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|refrendo_certificado|rece_art13|boolean|notnull=true|default=|generado=|identidad=
+COLUMNA|refrendo_certificado|rece_art14|boolean|notnull=false|default=|generado=|identidad=
+COLUMNA|refrendo_certificado|rece_id_certificado|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|refrendo_certificado|rece_id_evaluacion|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|refrendo_certificado|rece_id_refrendo_certificacion|integer|notnull=true|default=nextval('refrendo_certificado_rece_id_refrendo_certificacion_seq'::regclass)|generado=|identidad=
+COLUMNA|refrendo_certificado|rece_numero_refrendo|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|rol_privilegio|ropr_id_privilegio|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|rol_privilegio|ropr_id_rol_privilegio|integer|notnull=true|default=nextval('rol_privilegio_ropr_id_rol_privilegio_seq'::regclass)|generado=|identidad=
+COLUMNA|rol_privilegio|ropr_id_rol|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|rol|rol_id_rol|integer|notnull=true|default=nextval('rol_rol_id_rol_seq'::regclass)|generado=|identidad=
+COLUMNA|rol|rol_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|sede|inst_id_institucion|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|sede|sede_descripcion|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|sede|sede_id_sede|integer|notnull=true|default=nextval('sede_sede_id_sede_seq'::regclass)|generado=|identidad=
+COLUMNA|solicitud_documento|socu_fecha|date|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud_documento|socu_hora|time without time zone|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud_documento|socu_id_documentacion|integer|notnull=true|default=nextval('solicitud_documento_socu_id_documentacion_seq'::regclass)|generado=|identidad=
+COLUMNA|solicitud_documento|socu_id_documento|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud_documento|socu_id_solicitud|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud_documento|sodo_url|character varying(300)|notnull=false|default=|generado=|identidad=
+COLUMNA|solicitud|soli_art13|boolean|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud|soli_art14|boolean|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud|soli_fecha_registro_solicitud|date|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud|soli_folio_solicitud|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud|soli_id_area_certificacion|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud|soli_id_articulo|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|solicitud|soli_id_convocatoria|integer|notnull=false|default=|generado=|identidad=
+COLUMNA|solicitud|soli_id_persona|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud|soli_id_solicitud|integer|notnull=true|default=nextval('solicitud_soli_id_solicitud_seq'::regclass)|generado=|identidad=
+COLUMNA|solicitud|soli_id_tipo_personal_academico|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|solicitud|soli_numero_certificado|character varying(10)|notnull=false|default=|generado=|identidad=
+COLUMNA|tipo_comunicacion|tico_estado|character varying(3)|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_comunicacion|tico_id_tipo_comunicacion|integer|notnull=true|default=nextval('tipo_comunicacion_tico_id_tipo_comunicacion_seq'::regclass)|generado=|identidad=
+COLUMNA|tipo_comunicacion|tico_tipo_comunicacion|character varying(50)|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_convocatoria|tico_estado|character varying(3)|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_convocatoria|tico_id_tipo_convocatoria|integer|notnull=true|default=nextval('tipo_convocatoria_tico_id_tipo_convocatoria_seq'::regclass)|generado=|identidad=
+COLUMNA|tipo_convocatoria|tico_siglas|character varying(65)|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_convocatoria|tico_tipo_convocatoria|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_dictamen|tidi_descripcion|character varying(120)|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_dictamen|tidi_id_tipo_dictamen|integer|notnull=true|default=nextval('tipo_dictamen_tidi_id_tipo_dictamen_seq'::regclass)|generado=|identidad=
+COLUMNA|tipo_dictamen|tidi_tipo_dictamen_estado|boolean|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_personal_academico|tipa_descripcion|character varying(150)|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_personal_academico|tipa_estado|boolean|notnull=true|default=|generado=|identidad=
+COLUMNA|tipo_personal_academico|tipa_id_tipo_personal_academico|integer|notnull=true|default=nextval('tipo_personal_academico_tipa_id_tipo_personal_academico_seq'::regclass)|generado=|identidad=
+COLUMNA|usuario|usua_contrasenia|character varying(255)|notnull=true|default=|generado=|identidad=
+COLUMNA|usuario|usua_estatus|character varying(20)|notnull=true|default=|generado=|identidad=
+COLUMNA|usuario|usua_id_persona|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|usuario|usua_id_rol|integer|notnull=true|default=|generado=|identidad=
+COLUMNA|usuario|usua_id_usuario|integer|notnull=true|default=nextval('usuario_usua_id_usuario_seq'::regclass)|generado=|identidad=
+COLUMNA|usuario|usua_nombre|character varying(150)|notnull=true|default=|generado=|identidad=
+INDICE|acta|acta_pk|CREATE UNIQUE INDEX acta_pk ON public.acta USING btree (acta_id_acta)
+INDICE|acta|pk_acta|CREATE UNIQUE INDEX pk_acta ON public.acta USING btree (acta_id_acta)
+INDICE|acta|proporciona_fk|CREATE INDEX proporciona_fk ON public.acta USING btree (acta_id_solicitud)
+INDICE|alcaldia_municipio|alcaldia_municipio_pk|CREATE UNIQUE INDEX alcaldia_municipio_pk ON public.alcaldia_municipio USING btree (almu_id_alcaldia)
+INDICE|alcaldia_municipio|contiene_fk|CREATE INDEX contiene_fk ON public.alcaldia_municipio USING btree (almu_id_entidad_federativa)
+INDICE|alcaldia_municipio|pk_alcaldia_municipio|CREATE UNIQUE INDEX pk_alcaldia_municipio ON public.alcaldia_municipio USING btree (almu_id_alcaldia)
+INDICE|area_certificacion|area_certificacion_pk|CREATE UNIQUE INDEX area_certificacion_pk ON public.area_certificacion USING btree (area_id_area_certificacion)
+INDICE|area_certificacion|pk_area_certificacion|CREATE UNIQUE INDEX pk_area_certificacion ON public.area_certificacion USING btree (area_id_area_certificacion)
+INDICE|articulo_subindice|articulo_subindice_pk|CREATE UNIQUE INDEX articulo_subindice_pk ON public.articulo_subindice USING btree (arce_id_articulo)
+INDICE|articulo_subindice|pk_articulo_subindice|CREATE UNIQUE INDEX pk_articulo_subindice ON public.articulo_subindice USING btree (arce_id_articulo)
+INDICE|c_estado_solicitud|c_estado_solicitud_pk|CREATE UNIQUE INDEX c_estado_solicitud_pk ON public.c_estado_solicitud USING btree (ceso_id_c_estado_solicitud)
+INDICE|c_estado_solicitud|pk_c_estado_solicitud|CREATE UNIQUE INDEX pk_c_estado_solicitud ON public.c_estado_solicitud USING btree (ceso_id_c_estado_solicitud)
+INDICE|certificacion|certificacion_pkey|CREATE UNIQUE INDEX certificacion_pkey ON public.certificacion USING btree (certi_id_certificacion)
+INDICE|certificado|certificado_pk|CREATE UNIQUE INDEX certificado_pk ON public.certificado USING btree (cert_id_certificado)
+INDICE|certificado|pk_certificado|CREATE UNIQUE INDEX pk_certificado ON public.certificado USING btree (cert_id_certificado)
+INDICE|certificado|relationship_36_fk|CREATE INDEX relationship_36_fk ON public.certificado USING btree (cert_id_evaluacion)
+INDICE|colonia|colonia_pk|CREATE UNIQUE INDEX colonia_pk ON public.colonia USING btree (colo_id_colonia)
+INDICE|colonia|pk_colonia|CREATE UNIQUE INDEX pk_colonia ON public.colonia USING btree (colo_id_colonia)
+INDICE|colonia|se_compone_fk|CREATE INDEX se_compone_fk ON public.colonia USING btree (colo_id_alcaldia)
+INDICE|comunicacion|clasificado_por_fk|CREATE INDEX clasificado_por_fk ON public.comunicacion USING btree (comu_id_tipo_comunicacion)
+INDICE|comunicacion|contacto_pk|CREATE UNIQUE INDEX contacto_pk ON public.comunicacion USING btree (comu_id_comunicacion, comu_id_persona, comu_id_tipo_comunicacion)
+INDICE|comunicacion|pk_comunicacion|CREATE UNIQUE INDEX pk_comunicacion ON public.comunicacion USING btree (comu_id_comunicacion, comu_id_persona, comu_id_tipo_comunicacion)
+INDICE|comunicacion|tiene_contacto_fk|CREATE INDEX tiene_contacto_fk ON public.comunicacion USING btree (comu_id_persona)
+INDICE|convocatoria|convocatoria_pk|CREATE UNIQUE INDEX convocatoria_pk ON public.convocatoria USING btree (conv_id_convocatoria)
+INDICE|convocatoria|pk_convocatoria|CREATE UNIQUE INDEX pk_convocatoria ON public.convocatoria USING btree (conv_id_convocatoria)
+INDICE|convocatoria|relationship_31_fk|CREATE INDEX relationship_31_fk ON public.convocatoria USING btree (conv_id_tipo_convocatoria)
+INDICE|dictamen|pk_dictamen|CREATE UNIQUE INDEX pk_dictamen ON public.dictamen USING btree (dict_id_dictamen)
+INDICE|documento|pk_documento|CREATE UNIQUE INDEX pk_documento ON public.documento USING btree (docu_id_documento)
+INDICE|domicilio|domicilio_pk|CREATE UNIQUE INDEX domicilio_pk ON public.domicilio USING btree (domi_id_domicilio)
+INDICE|domicilio|pk_domicilio|CREATE UNIQUE INDEX pk_domicilio ON public.domicilio USING btree (domi_id_domicilio)
+INDICE|domicilio|se_encuentra_fk|CREATE INDEX se_encuentra_fk ON public.domicilio USING btree (domi_id_entidad_federativa)
+INDICE|domicilio|tiene_dom_fk|CREATE INDEX tiene_dom_fk ON public.domicilio USING btree (domi_id_persona)
+INDICE|entidad_federativa|entidad_federativa_pk|CREATE UNIQUE INDEX entidad_federativa_pk ON public.entidad_federativa USING btree (enfe_id_entidad_federativa)
+INDICE|entidad_federativa|pk_entidad_federativa|CREATE UNIQUE INDEX pk_entidad_federativa ON public.entidad_federativa USING btree (enfe_id_entidad_federativa)
+INDICE|estado_documento|estado_documento_pk|CREATE UNIQUE INDEX estado_documento_pk ON public.estado_documento USING btree (esdo_id_estado_documento)
+INDICE|estado_documento|pk_estado_documento|CREATE UNIQUE INDEX pk_estado_documento ON public.estado_documento USING btree (esdo_id_estado_documento)
+INDICE|estado_solicitud_documento|estado_solicitud_documento_pk|CREATE UNIQUE INDEX estado_solicitud_documento_pk ON public.estado_solicitud_documento USING btree (esdo_id_estado_solicitud_docume)
+INDICE|estado_solicitud_documento|pk_estado_solicitud_documento|CREATE UNIQUE INDEX pk_estado_solicitud_documento ON public.estado_solicitud_documento USING btree (esdo_id_estado_solicitud_docume)
+INDICE|estado_solicitud_documento|relationship_40_fk|CREATE INDEX relationship_40_fk ON public.estado_solicitud_documento USING btree (esdo_id_documentacion)
+INDICE|estado_solicitud_documento|relationship_41_fk|CREATE INDEX relationship_41_fk ON public.estado_solicitud_documento USING btree (esdo_id_estado_documento)
+INDICE|estado_solicitud|estado_solicitud_pk|CREATE UNIQUE INDEX estado_solicitud_pk ON public.estado_solicitud USING btree (esso_id__estado_solicitud)
+INDICE|estado_solicitud|pk_estado_solicitud|CREATE UNIQUE INDEX pk_estado_solicitud ON public.estado_solicitud USING btree (esso_id__estado_solicitud)
+INDICE|estado_solicitud|relationship_42_fk|CREATE INDEX relationship_42_fk ON public.estado_solicitud USING btree (esso_id_c_estado_solicitud)
+INDICE|estudio_profesional|grado_academico_pk|CREATE UNIQUE INDEX grado_academico_pk ON public.estudio_profesional USING btree (espr_id_estudio_profesional)
+INDICE|estudio_profesional|pk_estudio_profesional|CREATE UNIQUE INDEX pk_estudio_profesional ON public.estudio_profesional USING btree (espr_id_estudio_profesional)
+INDICE|evaluacion|evaluacion_pk|CREATE UNIQUE INDEX evaluacion_pk ON public.evaluacion USING btree (eval_id_evaluacion)
+INDICE|evaluacion|pk_evaluacion|CREATE UNIQUE INDEX pk_evaluacion ON public.evaluacion USING btree (eval_id_evaluacion)
+INDICE|evaluacion|relationship_34_fk|CREATE INDEX relationship_34_fk ON public.evaluacion USING btree (eval_id_solicitud)
+INDICE|historico_certificado|pk_historico_certificado|CREATE UNIQUE INDEX pk_historico_certificado ON public.historico_certificado USING btree (hice_id_historico_certificado, hice_folio_certificado)
+INDICE|institucion|institucion_pk|CREATE UNIQUE INDEX institucion_pk ON public.institucion USING btree (inst_id_institucion)
+INDICE|institucion|pk_institucion|CREATE UNIQUE INDEX pk_institucion ON public.institucion USING btree (inst_id_institucion)
+INDICE|nivel_profesional|pk_nivel_profesional|CREATE UNIQUE INDEX pk_nivel_profesional ON public.nivel_profesional USING btree (nipr_id_nivel_profesional)
+INDICE|organismo_accede_certificacion|organismo_accede_certificacion_pkey|CREATE UNIQUE INDEX organismo_accede_certificacion_pkey ON public.organismo_accede_certificacion USING btree (orac_id_organismo_accede_certificacion)
+INDICE|pago|pago_pk|CREATE UNIQUE INDEX pago_pk ON public.pago USING btree (pago_id_pago)
+INDICE|pago|pk_pago|CREATE UNIQUE INDEX pk_pago ON public.pago USING btree (pago_id_pago)
+INDICE|persona_estudio_profesional|pk_persona_estudio_profesional|CREATE UNIQUE INDEX pk_persona_estudio_profesional ON public.persona_estudio_profesional USING btree (pees_id_persona_estudio_profesi, pees_id_estuido_profesional, pees_id_persona)
+INDICE|persona_estudio_profesional|relationship_27_fk|CREATE INDEX relationship_27_fk ON public.persona_estudio_profesional USING btree (pees_id_estuido_profesional)
+INDICE|persona_estudio_profesional|relationship_27_pk|CREATE UNIQUE INDEX relationship_27_pk ON public.persona_estudio_profesional USING btree (pees_id_persona_estudio_profesi, pees_id_estuido_profesional, pees_id_persona)
+INDICE|persona_estudio_profesional|relationship_28_fk|CREATE INDEX relationship_28_fk ON public.persona_estudio_profesional USING btree (pees_id_persona)
+INDICE|persona|persona_pk|CREATE UNIQUE INDEX persona_pk ON public.persona USING btree (pers_id_persona)
+INDICE|persona|pertenece_a_fk|CREATE INDEX pertenece_a_fk ON public.persona USING btree (pers_id_institucion)
+INDICE|persona|pk_persona|CREATE UNIQUE INDEX pk_persona ON public.persona USING btree (pers_id_persona)
+INDICE|privilegio|pk_privilegio|CREATE UNIQUE INDEX pk_privilegio ON public.privilegio USING btree (priv_id_privilegio)
+INDICE|privilegio|privilegio_pk|CREATE UNIQUE INDEX privilegio_pk ON public.privilegio USING btree (priv_id_privilegio)
+INDICE|refrendo_certificado|pk_refrendo_certificado|CREATE UNIQUE INDEX pk_refrendo_certificado ON public.refrendo_certificado USING btree (rece_id_refrendo_certificacion)
+INDICE|refrendo_certificado|refrendo_certificacion_pk|CREATE UNIQUE INDEX refrendo_certificacion_pk ON public.refrendo_certificado USING btree (rece_id_refrendo_certificacion)
+INDICE|refrendo_certificado|relationship_37_fk|CREATE INDEX relationship_37_fk ON public.refrendo_certificado USING btree (rece_id_evaluacion)
+INDICE|refrendo_certificado|relationship_38_fk|CREATE INDEX relationship_38_fk ON public.refrendo_certificado USING btree (rece_id_certificado)
+INDICE|rol_privilegio|pk_rol_privilegio|CREATE UNIQUE INDEX pk_rol_privilegio ON public.rol_privilegio USING btree (ropr_id_rol_privilegio)
+INDICE|rol_privilegio|rol_privilegio2_fk|CREATE INDEX rol_privilegio2_fk ON public.rol_privilegio USING btree (ropr_id_privilegio)
+INDICE|rol_privilegio|rol_privilegio_fk|CREATE INDEX rol_privilegio_fk ON public.rol_privilegio USING btree (ropr_id_rol)
+INDICE|rol_privilegio|rol_privilegio_pk|CREATE UNIQUE INDEX rol_privilegio_pk ON public.rol_privilegio USING btree (ropr_id_rol_privilegio)
+INDICE|rol|pk_rol|CREATE UNIQUE INDEX pk_rol ON public.rol USING btree (rol_id_rol)
+INDICE|rol|rol_pk|CREATE UNIQUE INDEX rol_pk ON public.rol USING btree (rol_id_rol)
+INDICE|sede|pk_sede|CREATE UNIQUE INDEX pk_sede ON public.sede USING btree (sede_id_sede)
+INDICE|sede|sede_pk|CREATE UNIQUE INDEX sede_pk ON public.sede USING btree (sede_id_sede)
+INDICE|sede|tiene_sede_fk|CREATE INDEX tiene_sede_fk ON public.sede USING btree (inst_id_institucion)
+INDICE|solicitud_documento|pk_solicitud_documento|CREATE UNIQUE INDEX pk_solicitud_documento ON public.solicitud_documento USING btree (socu_id_documentacion)
+INDICE|solicitud_documento|relationship_39_fk|CREATE INDEX relationship_39_fk ON public.solicitud_documento USING btree (socu_id_documento)
+INDICE|solicitud_documento|solicitud_documento_pk|CREATE UNIQUE INDEX solicitud_documento_pk ON public.solicitud_documento USING btree (socu_id_documentacion)
+INDICE|solicitud_documento|tiene_as_fk|CREATE INDEX tiene_as_fk ON public.solicitud_documento USING btree (socu_id_solicitud)
+INDICE|solicitud|esta_asociada_fk|CREATE INDEX esta_asociada_fk ON public.solicitud USING btree (soli_id_tipo_personal_academico)
+INDICE|solicitud|pertenece_a_area_fk|CREATE INDEX pertenece_a_area_fk ON public.solicitud USING btree (soli_id_area_certificacion)
+INDICE|solicitud|pk_solicitud|CREATE UNIQUE INDEX pk_solicitud ON public.solicitud USING btree (soli_id_solicitud)
+INDICE|solicitud|puede_hacer_fk|CREATE INDEX puede_hacer_fk ON public.solicitud USING btree (soli_id_persona)
+INDICE|solicitud|relationship_32_fk|CREATE INDEX relationship_32_fk ON public.solicitud USING btree (soli_id_convocatoria)
+INDICE|solicitud|solicitud_pk|CREATE UNIQUE INDEX solicitud_pk ON public.solicitud USING btree (soli_id_solicitud)
+INDICE|tipo_comunicacion|pk_tipo_comunicacion|CREATE UNIQUE INDEX pk_tipo_comunicacion ON public.tipo_comunicacion USING btree (tico_id_tipo_comunicacion)
+INDICE|tipo_comunicacion|tipo_comunicacion_pk|CREATE UNIQUE INDEX tipo_comunicacion_pk ON public.tipo_comunicacion USING btree (tico_id_tipo_comunicacion)
+INDICE|tipo_convocatoria|pk_tipo_convocatoria|CREATE UNIQUE INDEX pk_tipo_convocatoria ON public.tipo_convocatoria USING btree (tico_id_tipo_convocatoria)
+INDICE|tipo_convocatoria|tipo_convocatoria_pk|CREATE UNIQUE INDEX tipo_convocatoria_pk ON public.tipo_convocatoria USING btree (tico_id_tipo_convocatoria)
+INDICE|tipo_dictamen|pk_tipo_dictamen|CREATE UNIQUE INDEX pk_tipo_dictamen ON public.tipo_dictamen USING btree (tidi_id_tipo_dictamen)
+INDICE|tipo_personal_academico|pk_tipo_personal_academico|CREATE UNIQUE INDEX pk_tipo_personal_academico ON public.tipo_personal_academico USING btree (tipa_id_tipo_personal_academico)
+INDICE|tipo_personal_academico|tipo_personal_academico_pk|CREATE UNIQUE INDEX tipo_personal_academico_pk ON public.tipo_personal_academico USING btree (tipa_id_tipo_personal_academico)
+INDICE|usuario|pk_usuario|CREATE UNIQUE INDEX pk_usuario ON public.usuario USING btree (usua_id_usuario)
+INDICE|usuario|tiene_rol_fk|CREATE INDEX tiene_rol_fk ON public.usuario USING btree (usua_id_rol)
+INDICE|usuario|tiene_usuario2_fk|CREATE INDEX tiene_usuario2_fk ON public.usuario USING btree (usua_id_persona)
+INDICE|usuario|usuario_pk|CREATE UNIQUE INDEX usuario_pk ON public.usuario USING btree (usua_id_usuario)
+RESTRICCION|acta|fk_acta_proporcio_solicitu|f|FOREIGN KEY (acta_id_solicitud) REFERENCES solicitud(soli_id_solicitud) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|acta|pk_acta|p|PRIMARY KEY (acta_id_acta)|validada=true
+RESTRICCION|alcaldia_municipio|fk_alcaldia_contiene_entidad_|f|FOREIGN KEY (almu_id_entidad_federativa) REFERENCES entidad_federativa(enfe_id_entidad_federativa) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|alcaldia_municipio|pk_alcaldia_municipio|p|PRIMARY KEY (almu_id_alcaldia)|validada=true
+RESTRICCION|area_certificacion|pk_area_certificacion|p|PRIMARY KEY (area_id_area_certificacion)|validada=true
+RESTRICCION|articulo_subindice|pk_articulo_subindice|p|PRIMARY KEY (arce_id_articulo)|validada=true
+RESTRICCION|c_estado_solicitud|pk_c_estado_solicitud|p|PRIMARY KEY (ceso_id_c_estado_solicitud)|validada=true
+RESTRICCION|certificacion|certificacion_pkey|p|PRIMARY KEY (certi_id_certificacion)|validada=true
+RESTRICCION|certificado|fk_certific_relations_evaluaci|f|FOREIGN KEY (cert_id_evaluacion) REFERENCES evaluacion(eval_id_evaluacion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|certificado|pk_certificado|p|PRIMARY KEY (cert_id_certificado)|validada=true
+RESTRICCION|colonia|fk_colonia_se_compon_alcaldia|f|FOREIGN KEY (colo_id_alcaldia) REFERENCES alcaldia_municipio(almu_id_alcaldia) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|colonia|pk_colonia|p|PRIMARY KEY (colo_id_colonia)|validada=true
+RESTRICCION|comunicacion|fk_comunica_clasifica_tipo_com|f|FOREIGN KEY (comu_id_tipo_comunicacion) REFERENCES tipo_comunicacion(tico_id_tipo_comunicacion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|comunicacion|fk_comunica_tiene_con_persona|f|FOREIGN KEY (comu_id_persona) REFERENCES persona(pers_id_persona) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|comunicacion|pk_comunicacion|p|PRIMARY KEY (comu_id_comunicacion, comu_id_persona, comu_id_tipo_comunicacion)|validada=true
+RESTRICCION|convocatoria|fk_convocat_relations_tipo_con|f|FOREIGN KEY (conv_id_tipo_convocatoria) REFERENCES tipo_convocatoria(tico_id_tipo_convocatoria) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|convocatoria|fk_convocatoria_certificacion|f|FOREIGN KEY (conv_id_certificacion) REFERENCES certificacion(certi_id_certificacion)|validada=true
+RESTRICCION|convocatoria|pk_convocatoria|p|PRIMARY KEY (conv_id_convocatoria)|validada=true
+RESTRICCION|dictamen|fk_dictamen_reference_evaluaci|f|FOREIGN KEY (dict_id_evaluacion) REFERENCES evaluacion(eval_id_evaluacion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|dictamen|fk_dictamen_reference_tipo_dic|f|FOREIGN KEY (dict_id_tipo_dictamen) REFERENCES tipo_dictamen(tidi_id_tipo_dictamen) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|dictamen|pk_dictamen|p|PRIMARY KEY (dict_id_dictamen)|validada=true
+RESTRICCION|documento|pk_documento|p|PRIMARY KEY (docu_id_documento)|validada=true
+RESTRICCION|domicilio|fk_domicili_se_encuen_entidad_|f|FOREIGN KEY (domi_id_entidad_federativa) REFERENCES entidad_federativa(enfe_id_entidad_federativa) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|domicilio|fk_domicili_tiene_dom_persona|f|FOREIGN KEY (domi_id_persona) REFERENCES persona(pers_id_persona) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|domicilio|pk_domicilio|p|PRIMARY KEY (domi_id_domicilio)|validada=true
+RESTRICCION|entidad_federativa|pk_entidad_federativa|p|PRIMARY KEY (enfe_id_entidad_federativa)|validada=true
+RESTRICCION|estado_documento|pk_estado_documento|p|PRIMARY KEY (esdo_id_estado_documento)|validada=true
+RESTRICCION|estado_solicitud_documento|fk_estado_s_relations_estado_d|f|FOREIGN KEY (esdo_id_estado_documento) REFERENCES estado_documento(esdo_id_estado_documento) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|estado_solicitud_documento|fk_estado_s_relations_solicitu|f|FOREIGN KEY (esdo_id_documentacion) REFERENCES solicitud_documento(socu_id_documentacion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|estado_solicitud_documento|pk_estado_solicitud_documento|p|PRIMARY KEY (esdo_id_estado_solicitud_docume)|validada=true
+RESTRICCION|estado_solicitud|fk_estado_s_reference_solicitu|f|FOREIGN KEY (esso_id_solicitud) REFERENCES solicitud(soli_id_solicitud) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|estado_solicitud|fk_estado_s_relations_c_estado|f|FOREIGN KEY (esso_id_c_estado_solicitud) REFERENCES c_estado_solicitud(ceso_id_c_estado_solicitud) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|estado_solicitud|pk_estado_solicitud|p|PRIMARY KEY (esso_id__estado_solicitud)|validada=true
+RESTRICCION|estudio_profesional|fk_estudio__reference_nivel_pr|f|FOREIGN KEY (espr_id_nivel_profesional) REFERENCES nivel_profesional(nipr_id_nivel_profesional) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|estudio_profesional|fk_estudio_area_certificacion|f|FOREIGN KEY (espr_id_area_certificacion) REFERENCES area_certificacion(area_id_area_certificacion)|validada=true
+RESTRICCION|estudio_profesional|pk_estudio_profesional|p|PRIMARY KEY (espr_id_estudio_profesional)|validada=true
+RESTRICCION|evaluacion|fk_evaluaci_relations_solicitu|f|FOREIGN KEY (eval_id_solicitud) REFERENCES solicitud(soli_id_solicitud) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|evaluacion|pk_evaluacion|p|PRIMARY KEY (eval_id_evaluacion)|validada=true
+RESTRICCION|historico_certificado|pk_historico_certificado|p|PRIMARY KEY (hice_id_historico_certificado, hice_folio_certificado)|validada=true
+RESTRICCION|institucion|pk_institucion|p|PRIMARY KEY (inst_id_institucion)|validada=true
+RESTRICCION|nivel_profesional|pk_nivel_profesional|p|PRIMARY KEY (nipr_id_nivel_profesional)|validada=true
+RESTRICCION|organismo_accede_certificacion|organismo_accede_certificacion_pkey|p|PRIMARY KEY (orac_id_organismo_accede_certificacion)|validada=true
+RESTRICCION|pago|fk_pago_reference_solicitu|f|FOREIGN KEY (pago_id_solicitud) REFERENCES solicitud(soli_id_solicitud) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|pago|pk_pago|p|PRIMARY KEY (pago_id_pago)|validada=true
+RESTRICCION|persona_estudio_profesional|fk_persona__relations_estudio_|f|FOREIGN KEY (pees_id_estuido_profesional) REFERENCES estudio_profesional(espr_id_estudio_profesional) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|persona_estudio_profesional|fk_persona__relations_persona|f|FOREIGN KEY (pees_id_persona) REFERENCES persona(pers_id_persona) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|persona_estudio_profesional|pk_persona_estudio_profesional|p|PRIMARY KEY (pees_id_persona_estudio_profesi, pees_id_estuido_profesional, pees_id_persona)|validada=true
+RESTRICCION|persona|fk_persona_organismo_accede_certificacion|f|FOREIGN KEY (pers_id_organismo_accede_certificacion) REFERENCES organismo_accede_certificacion(orac_id_organismo_accede_certificacion)|validada=true
+RESTRICCION|persona|fk_persona_pertenece_instituc|f|FOREIGN KEY (pers_id_institucion) REFERENCES institucion(inst_id_institucion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|persona|pk_persona|p|PRIMARY KEY (pers_id_persona)|validada=true
+RESTRICCION|privilegio|pk_privilegio|p|PRIMARY KEY (priv_id_privilegio)|validada=true
+RESTRICCION|refrendo_certificado|fk_refrendo_relations_certific|f|FOREIGN KEY (rece_id_certificado) REFERENCES certificado(cert_id_certificado) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|refrendo_certificado|fk_refrendo_relations_evaluaci|f|FOREIGN KEY (rece_id_evaluacion) REFERENCES evaluacion(eval_id_evaluacion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|refrendo_certificado|pk_refrendo_certificado|p|PRIMARY KEY (rece_id_refrendo_certificacion)|validada=true
+RESTRICCION|rol_privilegio|fk_rol_priv_rol_privi_privileg|f|FOREIGN KEY (ropr_id_privilegio) REFERENCES privilegio(priv_id_privilegio) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|rol_privilegio|fk_rol_priv_rol_privi_rol|f|FOREIGN KEY (ropr_id_rol) REFERENCES rol(rol_id_rol) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|rol_privilegio|pk_rol_privilegio|p|PRIMARY KEY (ropr_id_rol_privilegio)|validada=true
+RESTRICCION|rol|pk_rol|p|PRIMARY KEY (rol_id_rol)|validada=true
+RESTRICCION|sede|fk_sede_tiene_sed_instituc|f|FOREIGN KEY (inst_id_institucion) REFERENCES institucion(inst_id_institucion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|sede|pk_sede|p|PRIMARY KEY (sede_id_sede)|validada=true
+RESTRICCION|solicitud_documento|fk_solicitu_relations_document|f|FOREIGN KEY (socu_id_documento) REFERENCES documento(docu_id_documento) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|solicitud_documento|fk_solicitu_tiene_as_solicitu|f|FOREIGN KEY (socu_id_solicitud) REFERENCES solicitud(soli_id_solicitud) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|solicitud_documento|pk_solicitud_documento|p|PRIMARY KEY (socu_id_documentacion)|validada=true
+RESTRICCION|solicitud|fk_solicitu_esta_asoc_tipo_per|f|FOREIGN KEY (soli_id_tipo_personal_academico) REFERENCES tipo_personal_academico(tipa_id_tipo_personal_academico) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|solicitud|fk_solicitu_pertenece_area_cer|f|FOREIGN KEY (soli_id_area_certificacion) REFERENCES area_certificacion(area_id_area_certificacion) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|solicitud|fk_solicitu_puede_hac_persona|f|FOREIGN KEY (soli_id_persona) REFERENCES persona(pers_id_persona) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|solicitud|fk_solicitu_relations_convocat|f|FOREIGN KEY (soli_id_convocatoria) REFERENCES convocatoria(conv_id_convocatoria) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|solicitud|fk_solicitu_tiene_art_articulo|f|FOREIGN KEY (soli_id_articulo) REFERENCES articulo_subindice(arce_id_articulo) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|solicitud|pk_solicitud|p|PRIMARY KEY (soli_id_solicitud)|validada=true
+RESTRICCION|tipo_comunicacion|pk_tipo_comunicacion|p|PRIMARY KEY (tico_id_tipo_comunicacion)|validada=true
+RESTRICCION|tipo_convocatoria|pk_tipo_convocatoria|p|PRIMARY KEY (tico_id_tipo_convocatoria)|validada=true
+RESTRICCION|tipo_dictamen|pk_tipo_dictamen|p|PRIMARY KEY (tidi_id_tipo_dictamen)|validada=true
+RESTRICCION|tipo_personal_academico|pk_tipo_personal_academico|p|PRIMARY KEY (tipa_id_tipo_personal_academico)|validada=true
+RESTRICCION|usuario|fk_usuario_tiene_rol_rol|f|FOREIGN KEY (usua_id_rol) REFERENCES rol(rol_id_rol) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|usuario|fk_usuario_tiene_usu_persona|f|FOREIGN KEY (usua_id_persona) REFERENCES persona(pers_id_persona) ON UPDATE RESTRICT ON DELETE RESTRICT|validada=true
+RESTRICCION|usuario|pk_usuario|p|PRIMARY KEY (usua_id_usuario)|validada=true
+SECUENCIA_DUENA|acta_acta_id_acta_seq|acta.acta_id_acta
+SECUENCIA_DUENA|alcaldia_municipio_almu_id_alcaldia_seq|alcaldia_municipio.almu_id_alcaldia
+SECUENCIA_DUENA|area_certificacion_area_id_area_certificacion_seq|area_certificacion.area_id_area_certificacion
+SECUENCIA_DUENA|articulo_subindice_arce_id_articulo_seq|articulo_subindice.arce_id_articulo
+SECUENCIA_DUENA|c_estado_solicitud_ceso_id_c_estado_solicitud_seq|c_estado_solicitud.ceso_id_c_estado_solicitud
+SECUENCIA_DUENA|certificacion_certi_id_certificacion_seq|certificacion.certi_id_certificacion
+SECUENCIA_DUENA|certificado_cert_id_certificado_seq|certificado.cert_id_certificado
+SECUENCIA_DUENA|colonia_colo_id_colonia_seq|colonia.colo_id_colonia
+SECUENCIA_DUENA|comunicacion_comu_id_comunicacion_seq|comunicacion.comu_id_comunicacion
+SECUENCIA_DUENA|convocatoria_conv_id_convocatoria_seq|convocatoria.conv_id_convocatoria
+SECUENCIA_DUENA|dictamen_dict_id_dictamen_seq|dictamen.dict_id_dictamen
+SECUENCIA_DUENA|documento_docu_id_documento_seq|documento.docu_id_documento
+SECUENCIA_DUENA|domicilio_domi_id_domicilio_seq|domicilio.domi_id_domicilio
+SECUENCIA_DUENA|entidad_federativa_enfe_id_entidad_federativa_seq|entidad_federativa.enfe_id_entidad_federativa
+SECUENCIA_DUENA|estado_documento_esdo_id_estado_documento_seq|estado_documento.esdo_id_estado_documento
+SECUENCIA_DUENA|estado_solicitud_documento_esdo_id_estado_solicitud_docume_seq|estado_solicitud_documento.esdo_id_estado_solicitud_docume
+SECUENCIA_DUENA|estado_solicitud_esso_id__estado_solicitud_seq|estado_solicitud.esso_id__estado_solicitud
+SECUENCIA_DUENA|estudio_profesional_espr_id_estudio_profesional_seq|estudio_profesional.espr_id_estudio_profesional
+SECUENCIA_DUENA|evaluacion_eval_id_evaluacion_seq|evaluacion.eval_id_evaluacion
+SECUENCIA_DUENA|historico_certificado_hice_id_historico_certificado_seq|historico_certificado.hice_id_historico_certificado
+SECUENCIA_DUENA|institucion_inst_id_institucion_seq|institucion.inst_id_institucion
+SECUENCIA_DUENA|nivel_profesional_nipr_id_nivel_profesional_seq|nivel_profesional.nipr_id_nivel_profesional
+SECUENCIA_DUENA|organismo_accede_certificacio_orac_id_organismo_accede_cert_seq|organismo_accede_certificacion.orac_id_organismo_accede_certificacion
+SECUENCIA_DUENA|pago_pago_id_pago_seq|pago.pago_id_pago
+SECUENCIA_DUENA|persona_estudio_profesional_pees_id_persona_estudio_profesi_seq|persona_estudio_profesional.pees_id_persona_estudio_profesi
+SECUENCIA_DUENA|persona_pers_id_persona_seq|persona.pers_id_persona
+SECUENCIA_DUENA|privilegio_priv_id_privilegio_seq|privilegio.priv_id_privilegio
+SECUENCIA_DUENA|refrendo_certificado_rece_id_refrendo_certificacion_seq|refrendo_certificado.rece_id_refrendo_certificacion
+SECUENCIA_DUENA|rol_privilegio_ropr_id_rol_privilegio_seq|rol_privilegio.ropr_id_rol_privilegio
+SECUENCIA_DUENA|rol_rol_id_rol_seq|rol.rol_id_rol
+SECUENCIA_DUENA|sede_sede_id_sede_seq|sede.sede_id_sede
+SECUENCIA_DUENA|solicitud_documento_socu_id_documentacion_seq|solicitud_documento.socu_id_documentacion
+SECUENCIA_DUENA|solicitud_soli_id_solicitud_seq|solicitud.soli_id_solicitud
+SECUENCIA_DUENA|tipo_comunicacion_tico_id_tipo_comunicacion_seq|tipo_comunicacion.tico_id_tipo_comunicacion
+SECUENCIA_DUENA|tipo_convocatoria_tico_id_tipo_convocatoria_seq|tipo_convocatoria.tico_id_tipo_convocatoria
+SECUENCIA_DUENA|tipo_dictamen_tidi_id_tipo_dictamen_seq|tipo_dictamen.tidi_id_tipo_dictamen
+SECUENCIA_DUENA|tipo_personal_academico_tipa_id_tipo_personal_academico_seq|tipo_personal_academico.tipa_id_tipo_personal_academico
+SECUENCIA_DUENA|usuario_usua_id_usuario_seq|usuario.usua_id_usuario
+SECUENCIA|acta_acta_id_acta_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|alcaldia_municipio_almu_id_alcaldia_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|area_certificacion_area_id_area_certificacion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|articulo_subindice_arce_id_articulo_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|c_estado_solicitud_ceso_id_c_estado_solicitud_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|certificacion_certi_id_certificacion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|certificado_cert_id_certificado_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|colonia_colo_id_colonia_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|comunicacion_comu_id_comunicacion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|convocatoria_conv_id_convocatoria_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|dictamen_dict_id_dictamen_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|documento_docu_id_documento_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|domicilio_domi_id_domicilio_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|entidad_federativa_enfe_id_entidad_federativa_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|estado_documento_esdo_id_estado_documento_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|estado_solicitud_documento_esdo_id_estado_solicitud_docume_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|estado_solicitud_esso_id__estado_solicitud_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|estudio_profesional_espr_id_estudio_profesional_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|evaluacion_eval_id_evaluacion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|historico_certificado_hice_id_historico_certificado_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|institucion_inst_id_institucion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|nivel_profesional_nipr_id_nivel_profesional_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|organismo_accede_certificacio_orac_id_organismo_accede_cert_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|pago_pago_id_pago_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|persona_estudio_profesional_pees_id_persona_estudio_profesi_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|persona_pers_id_persona_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|privilegio_priv_id_privilegio_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|refrendo_certificado_rece_id_refrendo_certificacion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|rol_privilegio_ropr_id_rol_privilegio_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|rol_rol_id_rol_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|sede_sede_id_sede_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|solicitud_documento_socu_id_documentacion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|solicitud_soli_id_solicitud_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|tipo_comunicacion_tico_id_tipo_comunicacion_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|tipo_convocatoria_tico_id_tipo_convocatoria_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|tipo_dictamen_tidi_id_tipo_dictamen_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|tipo_personal_academico_tipa_id_tipo_personal_academico_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+SECUENCIA|usuario_usua_id_usuario_seq|integer|inicio=1|min=1|max=2147483647|incremento=1|ciclo=false|cache=1
+TABLA|acta_acta_id_acta_seq|S
+TABLA|acta|r
+TABLA|alcaldia_municipio_almu_id_alcaldia_seq|S
+TABLA|alcaldia_municipio|r
+TABLA|area_certificacion_area_id_area_certificacion_seq|S
+TABLA|area_certificacion|r
+TABLA|articulo_subindice_arce_id_articulo_seq|S
+TABLA|articulo_subindice|r
+TABLA|c_estado_solicitud_ceso_id_c_estado_solicitud_seq|S
+TABLA|c_estado_solicitud|r
+TABLA|certificacion_certi_id_certificacion_seq|S
+TABLA|certificacion|r
+TABLA|certificado_cert_id_certificado_seq|S
+TABLA|certificado|r
+TABLA|colonia_colo_id_colonia_seq|S
+TABLA|colonia|r
+TABLA|comunicacion_comu_id_comunicacion_seq|S
+TABLA|comunicacion|r
+TABLA|convocatoria_conv_id_convocatoria_seq|S
+TABLA|convocatoria|r
+TABLA|dictamen_dict_id_dictamen_seq|S
+TABLA|dictamen|r
+TABLA|documento_docu_id_documento_seq|S
+TABLA|documento|r
+TABLA|domicilio_domi_id_domicilio_seq|S
+TABLA|domicilio|r
+TABLA|entidad_federativa_enfe_id_entidad_federativa_seq|S
+TABLA|entidad_federativa|r
+TABLA|estado_documento_esdo_id_estado_documento_seq|S
+TABLA|estado_documento|r
+TABLA|estado_solicitud_documento_esdo_id_estado_solicitud_docume_seq|S
+TABLA|estado_solicitud_documento|r
+TABLA|estado_solicitud_esso_id__estado_solicitud_seq|S
+TABLA|estado_solicitud|r
+TABLA|estudio_profesional_espr_id_estudio_profesional_seq|S
+TABLA|estudio_profesional|r
+TABLA|evaluacion_eval_id_evaluacion_seq|S
+TABLA|evaluacion|r
+TABLA|historico_certificado_hice_id_historico_certificado_seq|S
+TABLA|historico_certificado|r
+TABLA|institucion_inst_id_institucion_seq|S
+TABLA|institucion|r
+TABLA|nivel_profesional_nipr_id_nivel_profesional_seq|S
+TABLA|nivel_profesional|r
+TABLA|organismo_accede_certificacio_orac_id_organismo_accede_cert_seq|S
+TABLA|organismo_accede_certificacion|r
+TABLA|pago_pago_id_pago_seq|S
+TABLA|pago|r
+TABLA|persona_estudio_profesional_pees_id_persona_estudio_profesi_seq|S
+TABLA|persona_estudio_profesional|r
+TABLA|persona_pers_id_persona_seq|S
+TABLA|persona|r
+TABLA|privilegio_priv_id_privilegio_seq|S
+TABLA|privilegio|r
+TABLA|refrendo_certificado_rece_id_refrendo_certificacion_seq|S
+TABLA|refrendo_certificado|r
+TABLA|rol_privilegio_ropr_id_rol_privilegio_seq|S
+TABLA|rol_privilegio|r
+TABLA|rol_rol_id_rol_seq|S
+TABLA|rol|r
+TABLA|sede_sede_id_sede_seq|S
+TABLA|sede|r
+TABLA|solicitud_documento_socu_id_documentacion_seq|S
+TABLA|solicitud_documento|r
+TABLA|solicitud_soli_id_solicitud_seq|S
+TABLA|solicitud|r
+TABLA|tipo_comunicacion_tico_id_tipo_comunicacion_seq|S
+TABLA|tipo_comunicacion|r
+TABLA|tipo_convocatoria_tico_id_tipo_convocatoria_seq|S
+TABLA|tipo_convocatoria|r
+TABLA|tipo_dictamen_tidi_id_tipo_dictamen_seq|S
+TABLA|tipo_dictamen|r
+TABLA|tipo_personal_academico_tipa_id_tipo_personal_academico_seq|S
+TABLA|tipo_personal_academico|r
+TABLA|usuario_usua_id_usuario_seq|S
+TABLA|usuario|r
