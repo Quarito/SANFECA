@@ -1,0 +1,302 @@
+<?php
+
+namespace App\Services\Anfeca;
+
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+final class ProcedenciaCertificados
+{
+    public function consultar(int $certificadoId): ?array
+    {
+        $archivo = storage_path(
+            'app/private/anfeca/procedencia/antecedentes.json'
+        );
+
+        if (!is_readable($archivo)) {
+            return null;
+        }
+
+        $contenido = json_decode(
+            file_get_contents($archivo),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        $base = DB::selectOne(
+            'SELECT current_database() AS base'
+        )->base;
+
+        if (($contenido['base'] ?? null) !== $base) {
+            return null;
+        }
+
+        $candidatos = collect(
+            $contenido['antecedentes'] ?? []
+        )->filter(
+            fn ($r) =>
+                (int) ($r['certificado']['cert_id_certificado'] ?? 0)
+                === $certificadoId
+        )->values();
+
+        if ($candidatos->count() !== 1) {
+            return null;
+        }
+
+        $registro = $candidatos->first();
+
+        if (
+            ($registro['origen'] ?? null)
+            !== 'historico_certificado'
+        ) {
+            return null;
+        }
+
+        $certificado = DB::table('certificado')
+            ->where(
+                'cert_id_certificado',
+                $certificadoId
+            )->first();
+
+        if (
+            !$certificado
+            || $certificado->cert_id_evaluacion !== null
+        ) {
+            return null;
+        }
+
+        $folioOriginal = (string) $registro['folio'];
+        $folioActual = (string) $certificado->cert_folio;
+
+        if (!$this->folioAcreditado(
+            $certificadoId,
+            $folioOriginal,
+            $folioActual
+        )) {
+            return null;
+        }
+
+        $historicos = $registro['historicos'] ?? [];
+
+        if ($historicos === []) {
+            return null;
+        }
+
+        foreach ($historicos as $h) {
+
+            $actual = DB::table('historico_certificado')
+                ->where(
+                    'hice_id_historico_certificado',
+                    $h['hice_id_historico_certificado']
+                )
+                ->where(
+                    'hice_folio_certificado',
+                    $registro['folio']
+                )->first();
+
+            if (!$actual) {
+                return null;
+            }
+
+            foreach ([
+                'hice_anio_certificacion',
+                'hice_numero_certificacion',
+                'hice_tipo'
+            ] as $campo) {
+
+                if (
+                    ($actual->{$campo} ?? null)
+                    !== ($h[$campo] ?? null)
+                ) {
+                    return null;
+                }
+            }
+        }
+
+        $refrendos = [];
+
+        foreach ($registro['refrendos'] as $r) {
+
+            $id = (int)
+                $r['rece_id_refrendo_certificacion'];
+
+            $actual = DB::table('refrendo_certificado')
+                ->where(
+                    'rece_id_refrendo_certificacion',
+                    $id
+                )
+                ->where(
+                    'rece_id_certificado',
+                    $certificadoId
+                )->first();
+
+            if (
+                !$actual
+                || $actual->rece_id_evaluacion !== null
+                || (int) $actual->rece_numero_refrendo
+                    !== (int) $r['rece_numero_refrendo']
+            ) {
+                return null;
+            }
+
+            $refrendos[$id] = [
+                'numero' => (int)
+                    $r['rece_numero_refrendo'],
+                'anio_original' => (int)
+                    $r['rece_anio_refrendo'],
+                'anio_operativo' => (int)
+                    $actual->rece_anio_refrendo,
+                'origen' => 'historico',
+                'articulos' =>
+                    'Sin información histórica'
+            ];
+        }
+
+        return [
+            'certificado_id' => $certificadoId,
+            'folio' => $folioActual,
+            'folio_historico' => $folioOriginal,
+            'folio_operativo' => $folioActual,
+            'persona_id' => (int) $registro['persona_id'],
+            'origen' => 'historico',
+            'anio_original' => (int)
+                $registro['certificado']['cert_anio'],
+            'anio_operativo' => (int)
+                $certificado->cert_anio,
+            'refrendos' => $refrendos
+        ];
+    }
+
+    private function folioAcreditado(
+        int $id,
+        string $original,
+        string $actual
+    ): bool {
+
+        $directorio = storage_path(
+            'app/private/anfeca/auditoria-certificados'
+        );
+
+        $eventos = [];
+
+        foreach (
+            glob($directorio.'/'.$id.'-*.confirmado.json') ?: []
+            as $archivo
+        ) {
+            $datos = json_decode(
+                file_get_contents($archivo),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
+
+            if ((int) ($datos['certificado_id'] ?? 0) !== $id) {
+                return false;
+            }
+
+            foreach ($datos['cambios'] ?? [] as $c) {
+
+                if (
+                    ($c['tabla'] ?? '') === 'certificado'
+                    && ($c['campo'] ?? '') === 'cert_folio'
+                    && (int) ($c['id'] ?? 0) === $id
+                ) {
+                    $eventos[] = [
+                        'fecha' => $datos['fecha'],
+                        'antes' => (string) $c['antes'],
+                        'despues' => (string) $c['despues']
+                    ];
+                }
+            }
+        }
+
+        usort(
+            $eventos,
+            fn ($a, $b) => strcmp($a['fecha'], $b['fecha'])
+        );
+
+        $folio = $original;
+
+        foreach ($eventos as $e) {
+            if ($e['antes'] !== $folio) {
+                return false;
+            }
+            $folio = $e['despues'];
+        }
+
+        return $folio === $actual;
+    }
+
+    public function resolverFolio(string $folio): array
+    {
+        $resultado = [
+            'historico' => $folio,
+            'operativo' => $folio
+        ];
+
+        $archivo = storage_path(
+            'app/private/anfeca/procedencia/antecedentes.json'
+        );
+
+        if ($folio === '' || !is_readable($archivo)) {
+            return $resultado;
+        }
+
+        $datos = json_decode(
+            file_get_contents($archivo),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        $base = DB::selectOne(
+            'SELECT current_database() AS base'
+        )->base;
+
+        if (($datos['base'] ?? null) !== $base) {
+            return $resultado;
+        }
+
+        $coincidencias = [];
+
+        foreach ($datos['antecedentes'] ?? [] as $r) {
+
+            $id = (int) (
+                $r['certificado']['cert_id_certificado'] ?? 0
+            );
+
+            $c = DB::table('certificado')
+                ->where('cert_id_certificado', $id)
+                ->first();
+
+            if (!$c) {
+                continue;
+            }
+
+            if (
+                (string) $r['folio'] !== $folio
+                && (string) $c->cert_folio !== $folio
+            ) {
+                continue;
+            }
+
+            $origen = $this->consultar($id);
+
+            if (!$origen) {
+                abort(409, 'El certificado requiere revisión.');
+            }
+
+            $coincidencias[] = [
+                'historico' => $origen['folio_historico'],
+                'operativo' => $origen['folio_operativo']
+            ];
+        }
+
+        if (count($coincidencias) > 1) {
+            abort(409, 'El folio requiere revisión.');
+        }
+
+        return $coincidencias[0] ?? $resultado;
+    }
+}
