@@ -1,0 +1,3 @@
+# Entrega ANFECA 1.0.6 — CANDIDATO DE PRUEBAS — NO PRODUCCIÓN
+Paquete: `certificacion_anfeca-1.0.6.tar.gz` (SHA-256 en `certificacion_anfeca-1.0.6.tar.gz.sha256`), construido desde el commit e2359bd (el commit posterior solo agrega este directorio de documentación). Contiene vendor sin dev (sin .git/tests/docs de terceros) y public/build. Excluye .env, credenciales, SQL, node_modules, respaldos, logs, docs de reconstrucción/fuentes del 8097 y scripts/pruebas de laboratorio.
+Verificado: arranque de artisan desde el TAR extraído, 79 rutas, comandos de reintento/conciliación disponibles, manifiesto Vite sin faltantes.
