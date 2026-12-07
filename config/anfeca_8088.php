@@ -231,4 +231,9 @@ return [
     'consulta_operativa_refrendo' => (bool) env('ANFECA_CONSULTA_OPERATIVA_REFRENDO', false),
     'confirmacion_antecedentes' => (bool) env('ANFECA_CONFIRMACION_ANTECEDENTES', false),
 
+    // Almacenamiento privado auxiliar PROVISIONAL (fuera de public): evidencia de procedencia de antecedentes e
+    // incidencias de confirmación. No es una segunda base de datos general; se sustituirá cuando la institución
+    // autorice la estructura definitiva (ver docs/cierre-coordinacion/DECISIONES_PROVISIONALES.md).
+    'almacen_privado' => env('ANFECA_ALMACEN_PRIVADO', storage_path('app/private/anfeca')),
+
 ];
