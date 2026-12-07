@@ -344,6 +344,8 @@
         @endif
     </section>
 
+    @include('coordinacion.partials.recepcion-fisica')
+
     {{-- Visor documental modal (siempre) y panel de revisión (solo con la revisión documental activa). --}}
     <div id="vue-expediente-documentos" data-folio="{{ $detalle->folio }}"
          data-url-base="{{ url('/coordinacion/solicitudes/'.$detalle->folio.'/documentos') }}"

@@ -465,6 +465,10 @@ Route::middleware(['auth', 'coordinacion'])
         Route::get('/solicitudes/{solicitud}/documentos/{campo}', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'documento'])
             ->whereNumber('solicitud')->where('campo', '[a-z0-9_]+')->name('solicitudes.documento');
 
+        // Recepción documental física (documentos 6 y 7; estado Completado). Idempotente y transaccional.
+        Route::post('/solicitudes/{solicitud}/recepcion-fisica', [\App\Http\Controllers\Coordinacion\RecepcionDocumentalController::class, 'confirmar'])
+            ->whereNumber('solicitud')->middleware('throttle:20,1')->name('solicitudes.recepcion');
+
         // Acuse de recepción de una solicitud ENVIADA (EXP-02): mismo Policy y alcance que los documentos; reutiliza el generador existente.
         Route::get('/solicitudes/{solicitud}/acuse', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'acuse'])
             ->whereNumber('solicitud')->name('solicitudes.acuse');

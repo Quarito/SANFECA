@@ -211,7 +211,18 @@ class ExpedienteController extends Controller
 
         $zona = app(\App\Services\Zonas\ZonasAnfeca::class)->deInstitucion($detalle->institucion_id !== null ? (int) $detalle->institucion_id : null);
 
+        // Recepción física (solo solicitudes enviadas). Un catálogo faltante no debe impedir ver el expediente.
+        $recepcion = null;
+        if ($modelo->estado === 'enviado') {
+            try {
+                $recepcion = app(\App\Services\Coordinacion\RecepcionDocumental::class)->estado($request->user(), $modelo->id);
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+                $recepcion = null;
+            }
+        }
+
         return view('coordinacion.expediente', [
+            'recepcion' => $recepcion,
             'edicionCertificacion' =>
                 $revision && !($revision['evaluada'] ?? true)
                     ? app(\App\Http\Controllers\Coordinacion\EdicionCertificacionController::class)

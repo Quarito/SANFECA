@@ -82,6 +82,8 @@ return [
         'DP' => 'Documentos probatorios registrados',
         'CA' => 'Compromiso de entrega aceptado',
         'EN' => 'Enviada',
+        // Estado del catálogo institucional (ID 9). La aplicación no lo crea: si falta, la recepción física se detiene.
+        'CO' => 'Completado',
     ],
 
     // DOCUMENTO.DOCU_DESCRIPCION (VARCHAR 150): campo de la aplicación => descripción
