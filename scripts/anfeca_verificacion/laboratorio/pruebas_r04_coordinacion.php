@@ -103,7 +103,7 @@ $ver('ACU-10a', 'Cambio de modalidad rechazado: no crea versiones de acuse', cou
 $nPv = count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']);
 if ($hist) {
     $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'refrendo', 'numero_certificado' => '4900002', 'inciso' => '', 'token' => $tm, 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
-    $ver('001c', 'Primera vez → refrendo con certificado anterior válido: se procesa (folio, estado y envío intactos)', $p['estado'] === 200 && str_contains($p['cuerpo'], '"modalidad_nueva":"refrendo"') && $fa($pv) == $faAntes, "HTTP {$p['estado']}");
+    $ver('001c', 'Primera vez → refrendo con certificado anterior válido: se procesa (folio, estado y envío intactos)', $p['estado'] === 200 && str_contains($p['cuerpo'], '"modalidad_nueva":"refrendo"') && $fa($pv) == $faAntes, "HTTP {$p['estado']} ".substr($p['cuerpo'], 0, 300));
 }
 $ver('ACU-10b', 'Cambio de modalidad aceptado: una versión nueva del acuse', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']) === $nPv + 1);
 $g = $get($nac, $pv); preg_match('/id="admin010-antecedente-form".*?name="numero_anterior"/s', $g['cuerpo'], $mm);
@@ -133,7 +133,7 @@ $ver('017a', 'Registro/administración de coordinadores usan la clave de institu
 $suf = sprintf('%06d', random_int(0, 999999));
 $alta = ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'R04', 'curp' => "COPR{$suf}MDFRRR09", 'rfc' => "COPR{$suf}AB1", 'telefono' => '5512345678', 'correo' => "coord.r04.$suf@lab.invalid", 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'];
 $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', $alta, [], $json); $jj = json_decode($p['cuerpo'], true);
-$ver('017b', 'Alta de coordinador con clave: 201, rol «coordinador», adscripción y zona correctas, contraseña generada (no se imprime)', $p['estado'] === 201 && isset($jj['contrasena']) && DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('u.usua_nombre', $alta['correo'])->value('r.rol_nombre') === 'coordinador', "HTTP {$p['estado']}");
+$ver('017b', 'Alta de coordinador con clave: 201, rol «coordinador», adscripción y zona correctas, liga de activación enviada y SIN contraseña visible (contrato C5)', $p['estado'] === 201 && ($jj['enlace_enviado'] ?? null) !== null && !isset($jj['contrasena']) && DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('u.usua_nombre', $alta['correo'])->value('r.rol_nombre') === 'coordinador', "HTTP {$p['estado']}");
 $alta2 = array_merge($alta, ['zona' => '5', 'correo' => "coord.r04b.$suf@lab.invalid"]);
 $p = arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', $alta2, [], $json);
 $ver('017c', 'Zona que no corresponde a la institución: rechazo y sin cuenta creada', in_array($p['estado'], [409, 422], true) && DB::table('usuario')->where('usua_nombre', $alta2['correo'])->doesntExist(), "HTTP {$p['estado']}");
