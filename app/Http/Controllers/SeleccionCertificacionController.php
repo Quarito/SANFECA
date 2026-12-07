@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cuenta;
 use App\Services\Anfeca\Catalogo;
 use App\Services\Anfeca\ConsultaRefrendo;
 use App\Services\Anfeca\Convocatorias;
@@ -118,73 +119,34 @@ class SeleccionCertificacionController extends Controller
 
         $mensajeNoDisponible = 'No fue posible verificar un certificado con los datos proporcionados.';
         $certificado = null;
+        $habilitarIncidencia = config('anfeca_8088.confirmacion_antecedentes', false) && !$this->enviadaSinBorrador($request);
         foreach ((array) config('anfeca_8088.certificaciones_soportadas') as $certificacion) {
-            if (
-                config(
-                    'anfeca_8088.consulta_operativa_refrendo',
-                    false
-                )
-            ) {
-                $resolucion = $this->refrendo
-                    ->resolverParaTramite(
-                        $cuenta->id,
-                        $certificacion,
-                        $datos['numero_certificado']
-                    );
+            // AUD-04: una sola fuente (bandera apagada = histórico; encendida = operativo acreditado) para consulta y guardado.
+            $resolucion = $this->refrendo->fuenteAntecedente($cuenta->id, $certificacion, $datos['numero_certificado']);
 
-                $certificado =
-                    $resolucion['estado'] === 'verificado'
-                    ? $resolucion['certificado']
-                    : null;
-            } else {
+            // AUD-06: transferencia automática individual, solo con la bandera operativa encendida y solo del folio consultado.
+            if ($resolucion['estado'] === 'pendiente_transferencia' && $this->refrendo->operativoActivo()) {
+                app(\App\Services\Anfeca\PersistenciaAntecedentes::class)
+                    ->transferirFolioDeTitular((int) $cuenta->id, $datos['numero_certificado']);
+                $resolucion = $this->refrendo->fuenteAntecedente($cuenta->id, $certificacion, $datos['numero_certificado']);
+            }
 
-                // CONSULTA_ANTECEDENTES_V2
-                // Consulta de lectura: mostrar correcciones
-                // acreditadas sin modificar el guardado.
-
-                $resolucion = $this->refrendo
-                    ->resolverParaTramite(
-                        $cuenta->id,
-                        $certificacion,
-                        $datos['numero_certificado']
-                    );
-
-                if ($resolucion['estado'] === 'verificado') {
-
-                    $certificado = $resolucion['certificado'];
-
-                } elseif (
-                    $resolucion['estado'] === 'pendiente_transferencia'
-                ) {
-
-                    $certificado = $this->refrendo
-                        ->validarCertificadoAnterior(
-                            $cuenta->id,
-                            $certificacion,
-                            $datos['numero_certificado']
-                        );
-
-                } elseif (
-                    $resolucion['estado'] === 'requiere_conciliacion'
-                ) {
-
-                    return response()->json([
-                        'encontrado' => false,
-                        'mensaje' => 'Los antecedentes requieren revisión por Coordinación.'
-                    ]);
-
-                } else {
-
-                    $certificado = null;
-
-                }
+            if ($resolucion['estado'] === 'verificado') {
+                $certificado = $resolucion['certificado'];
+            } elseif (in_array($resolucion['estado'], ['requiere_conciliacion', 'pendiente_transferencia'], true)) {
+                return response()->json([
+                    'encontrado' => false,
+                    'mensaje' => 'Los antecedentes requieren revisión por Coordinación.',
+                    'incidencia_habilitada' => $habilitarIncidencia,
+                ]);
             }
             if ($certificado) {
                 break;
             }
         }
         if (!$certificado) {
-            return response()->json(['encontrado' => false, 'mensaje' => $mensajeNoDisponible]);
+            // Respuesta genérica: no revela existencia ni titularidad del folio. La acción de reportar sigue disponible.
+            return response()->json(['encontrado' => false, 'mensaje' => $mensajeNoDisponible, 'incidencia_habilitada' => $habilitarIncidencia]);
         }
         // OBS-018: el área del refrendo es la del certificado histórico seleccionado.
         $area = \App\Services\Anfeca\Catalogo::areaHistorica($certificado->area_certificacion);
@@ -207,7 +169,8 @@ class SeleccionCertificacionController extends Controller
                     && !$this->enviadaSinBorrador($request),
                 'incidencia_abierta' =>
                     config('anfeca_8088.confirmacion_antecedentes', false)
-                    && app(\App\Services\Anfeca\IncidenciasAntecedentes::class)->abiertaDe((int) $cuenta->id),
+                    && app(\App\Services\Anfeca\IncidenciasAntecedentes::class)
+                        ->abiertaDe((int) $cuenta->id, (string) $certificado->numero_certificado, $this->organismoCanonico($cuenta)),
 
                 'huella_antecedentes' => $this->huellaAntecedentes(
                     (int) $cuenta->id,
@@ -443,38 +406,20 @@ class SeleccionCertificacionController extends Controller
         string $folio
     ): ?\Illuminate\Support\Fluent {
 
-        $resultado = $this->refrendo->resolverParaTramite(
-            $usuario,
-            $certificacion,
-            $folio
-        );
+        // AUD-04: misma fuente que la consulta (bandera apagada = histórico; encendida = operativo acreditado).
+        $resultado = $this->refrendo->fuenteAntecedente($usuario, $certificacion, $folio);
+
+        // AUD-06: si aún no se transfirió, la transferencia individual ocurre aquí (idempotente) antes de guardar.
+        if ($resultado['estado'] === 'pendiente_transferencia' && $this->refrendo->operativoActivo()) {
+            app(\App\Services\Anfeca\PersistenciaAntecedentes::class)->transferirFolioDeTitular($usuario, $folio);
+            $resultado = $this->refrendo->fuenteAntecedente($usuario, $certificacion, $folio);
+        }
 
         $certificado = null;
 
         if ($resultado['estado'] === 'verificado') {
-
             $certificado = $resultado['certificado'];
-
-        } elseif (
-            $resultado['estado'] === 'pendiente_transferencia'
-            && !config(
-                'anfeca_8088.consulta_operativa_refrendo',
-                false
-            )
-        ) {
-
-            $certificado = $this->refrendo
-                ->validarCertificadoAnterior(
-                    $usuario,
-                    $certificacion,
-                    $folio
-                );
-
-        } elseif (
-            $resultado['estado'] === 'requiere_conciliacion'
-            || $resultado['estado'] === 'pendiente_transferencia'
-        ) {
-
+        } elseif (in_array($resultado['estado'], ['requiere_conciliacion', 'pendiente_transferencia'], true)) {
             throw ValidationException::withMessages([
                 'numero_certificado_anterior' =>
                     'Los antecedentes requieren revisión por Coordinación.'
@@ -562,8 +507,11 @@ class SeleccionCertificacionController extends Controller
         }
 
         $incidencias = app(\App\Services\Anfeca\IncidenciasAntecedentes::class);
+        $folio = (string) $certificado->numero_certificado;
+        $organismo = $this->organismoCanonico(Cuenta::find($usuario));
 
-        if ($incidencias->abiertaDe($usuario)) {
+        // AUD-01: solo una incidencia abierta de ESTE certificado (y organismo) bloquea este trámite.
+        if ($incidencias->abiertaDe($usuario, $folio, $organismo)) {
             throw ValidationException::withMessages([
                 'confirmacion_antecedentes' =>
                     'Su notificación a Coordinación sigue pendiente de atención. No es posible continuar hasta que se resuelva.'
@@ -578,12 +526,34 @@ class SeleccionCertificacionController extends Controller
             ]);
         }
 
-        $incidencias->confirmar($usuario, $datos['huella_antecedentes']);
+        try {
+            // AUD-02: la comprobación de incidencia abierta y la escritura de la confirmación comparten el bloqueo por usuario.
+            $incidencias->confirmar($usuario, $folio, $datos['huella_antecedentes'], $organismo);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages([
+                'confirmacion_antecedentes' =>
+                    'Su notificación a Coordinación sigue pendiente de atención. No es posible continuar hasta que se resuelva.'
+            ]);
+        }
+    }
+
+    /** Organismo CANÓNICO del servidor: el de la persona (organismo_accede_certificacion), nunca el que envía el cliente. */
+    private function organismoCanonico(?Cuenta $cuenta): ?int
+    {
+        if (!$cuenta) {
+            return null;
+        }
+
+        $id = DB::table('persona')->where('pers_id_persona', $cuenta->usua_id_persona)->value('pers_id_organismo_accede_certificacion');
+
+        return $id === null ? null : (int) $id;
     }
 
     /**
-     * Notifica a Coordinación que el solicitante NO confirma sus antecedentes. Solo avisos internos (sin correo).
-     * Se permite reportar aunque el certificado no sea elegible o no se localice; no crea ni modifica solicitudes.
+     * Notifica a Coordinación que el solicitante NO confirma sus antecedentes (solo avisos internos, sin correo).
+     * AUD-11: el organismo se toma del servidor; un organismo del cliente se valida contra el catálogo y la titularidad.
+     * Se permite reportar sin elegibilidad y sin solicitud. Si el servidor no acredita el folio, la respuesta es genérica
+     * (no revela existencia ni titularidad) y la incidencia se registra como NO verificada (no bloquea trámites).
      */
     public function reportarIncidencia(Request $request)
     {
@@ -598,33 +568,47 @@ class SeleccionCertificacionController extends Controller
         $datos = $request->validate([
             'numero_certificado' => ['required', 'string', 'regex:/^[0-9]{1,7}$/'],
             'observacion_antecedentes' => ['required', 'string', 'max:'.\App\Services\Anfeca\IncidenciasAntecedentes::MAX_OBSERVACION],
-            'huella_antecedentes' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
+            'huella_antecedentes' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'organismo' => ['nullable', 'integer'],
         ], [
             'observacion_antecedentes.required' => 'Indique qué información requiere corrección.',
             'observacion_antecedentes.max' => 'La observación no puede exceder 300 caracteres.',
         ]);
 
-        // La huella debe corresponder a lo que el servidor consulta HOY para esta persona (no se confía en el cliente).
+        // Organismo: canónico del servidor; el del cliente solo se acepta si es un organismo activo y coincide con el de la persona.
+        $canonico = $this->organismoCanonico($cuenta);
+        if (isset($datos['organismo'])) {
+            if (!\App\Services\Anfeca\Catalogo::organismoActivo((int) $datos['organismo'])
+                || ($canonico !== null && (int) $datos['organismo'] !== $canonico)) {
+                throw ValidationException::withMessages(['organismo' => 'Seleccione un organismo válido y habilitado.']);
+            }
+        }
+        $organismo = $canonico ?? (isset($datos['organismo']) ? (int) $datos['organismo'] : null);
+
         $folio = $datos['numero_certificado'];
         $certificado = null;
         $certificacion = (string) (config('anfeca_8088.certificaciones_soportadas')[0] ?? 'ANFECA');
 
         foreach ((array) config('anfeca_8088.certificaciones_soportadas') as $c) {
-            $resolucion = $this->refrendo->resolverParaTramite((int) $cuenta->id, $c, $folio);
-
-            if ($resolucion['estado'] === 'verificado' && $resolucion['certificado']) {
-                $certificado = $resolucion['certificado'];
+            $r = $this->refrendo->fuenteAntecedente((int) $cuenta->id, $c, $folio);
+            if ($r['estado'] === 'verificado' && $r['certificado']) {
+                $certificado = $r['certificado'];
                 $certificacion = $c;
                 break;
             }
         }
 
-        $esperada = $certificado
-            ? $this->huellaAntecedentes((int) $cuenta->id, $certificado)
-            : hash_hmac('sha256', json_encode(['usuario' => (int) $cuenta->id, 'folio' => $folio, 'resultado' => 'sin_antecedente'], JSON_THROW_ON_ERROR), (string) config('app.key'));
+        $verificado = $certificado !== null
+            && isset($datos['huella_antecedentes'])
+            && hash_equals($this->huellaAntecedentes((int) $cuenta->id, $certificado), $datos['huella_antecedentes']);
 
-        if (!hash_equals($esperada, $datos['huella_antecedentes'])) {
+        // Huella: la del antecedente acreditado; si no se acredita, una huella del servidor ligada a persona, folio y organismo.
+        $huella = $verificado
+            ? $datos['huella_antecedentes']
+            : hash_hmac('sha256', json_encode(['usuario' => (int) $cuenta->id, 'folio' => ltrim($folio, '0'), 'organismo' => $organismo, 'resultado' => 'no_verificado'], JSON_THROW_ON_ERROR), (string) config('app.key'));
+
+        if ($certificado !== null && isset($datos['huella_antecedentes']) && !$verificado) {
+            // Huella obsoleta de un folio propio: se informa de forma genérica (sin confirmar ni negar nada de terceros).
             return response()->json(['registrada' => false, 'mensaje' => 'Los antecedentes cambiaron. Consulte nuevamente su certificado.'], 409);
         }
 
@@ -632,10 +616,11 @@ class SeleccionCertificacionController extends Controller
             $r = app(\App\Services\Anfeca\IncidenciasAntecedentes::class)->registrar(
                 (int) $cuenta->id,
                 $certificacion,
-                isset($datos['organismo']) ? (int) $datos['organismo'] : null,
+                $organismo,
                 $folio,
                 $datos['observacion_antecedentes'],
-                $datos['huella_antecedentes']
+                $huella,
+                $verificado
             );
         } catch (\Throwable $e) {
             report($e);
@@ -651,8 +636,10 @@ class SeleccionCertificacionController extends Controller
         return response()->json([
             'registrada' => true,
             'nueva' => $r['nueva'],
-            'mensaje' => 'Su notificación fue enviada a Coordinación. No podrá continuar hasta que se atienda.',
+            'bloquea' => $verificado,
+            'mensaje' => $verificado
+                ? 'Su notificación fue enviada a Coordinación. No podrá continuar hasta que se atienda.'
+                : 'Su notificación fue enviada a Coordinación para su revisión.',
         ]);
     }
-
 }

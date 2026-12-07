@@ -94,6 +94,38 @@ final class PersistenciaAntecedentes
         return ['estado' => $estado, 'resultados' => $resultados];
     }
 
+    /**
+     * AUD-06: transferencia automática INDIVIDUAL dentro del flujo de Certificación. Solo el folio que el solicitante
+     * autorizado consulta (nunca masiva), con compuerta estructural, bloqueos, idempotencia y procedencia. No crea
+     * solicitudes ni evaluaciones.
+     *
+     * @return array<string,mixed> estado: transferido|existente_no_modificado|impedimento_estructural|no_autorizado|...
+     */
+    public function transferirFolioDeTitular(int $usuario, string $folio): array
+    {
+        $folio = trim($folio);
+        $cuenta = Cuenta::find($usuario);
+
+        if (!$cuenta || $cuenta->rol !== Cuenta::ROL_SOLICITANTE || !$cuenta->datosAutorizados()) {
+            return ['folio' => $folio, 'estado' => 'no_autorizado'];
+        }
+
+        $estructura = $this->estructuraAptaParaTransferencia();
+
+        if (!$estructura['apta']) {
+            return ['folio' => $folio, 'estado' => 'impedimento_estructural', 'motivo' => $estructura['motivo']];
+        }
+
+        // El folio debe pertenecer al titular (el listado se calcula desde su identidad autorizada).
+        $propios = array_map(fn ($r) => (string) $r['folio'], $this->preparacion->preparar($usuario));
+
+        if (!in_array($folio, $propios, true)) {
+            return ['folio' => $folio, 'estado' => 'no_autorizado'];
+        }
+
+        return $this->transferirFolio($usuario, $folio);
+    }
+
     /** @return array<string,mixed> */
     private function transferirFolio(int $usuario, string $folio): array
     {

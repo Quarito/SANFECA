@@ -98,7 +98,7 @@ const refrendoActual = computed(() => {
                 v-if="origenNumeroRefrendo === 'solicitado_calculado'"
                 class="nota-numero-refrendo"
             >
-                Número calculado a partir de los antecedentes de certificación.
+                Número calculado a partir de los antecedentes de certificación; no es un dato congelado al envío y puede diferir si hubo correcciones posteriores.
             </small>
         </div>
 

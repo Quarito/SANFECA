@@ -188,17 +188,18 @@ final class ConsultaRefrendo
             ];
         }
 
-        // Si existen antecedentes operativos sin
-        // procedencia acreditada, no asumir que el
-        // folio historico nunca fue transferido.
+        // AUD-03: la conciliación se acota a la TITULARIDAD relevante. Solo se examinan los certificados operativos que
+        // la evidencia atribuye a esta misma persona; un certificado sin evidencia (dueño desconocido) o de otra persona
+        // no bloquea un folio ajeno. Si la relación propia es incompleta no se infiere identidad: se detiene solo esta
+        // operación y se deja diagnóstico (sin datos personales) para Coordinación.
+        foreach ($procedencia->certificadosDe((int) $cuenta->usua_id_persona) as $id) {
 
-        $sinEvaluacion = DB::table('certificado')
-            ->whereNull('cert_id_evaluacion')
-            ->pluck('cert_id_certificado');
+            if (!$procedencia->consultar($id)) {
 
-        foreach ($sinEvaluacion as $id) {
-
-            if (!$procedencia->consultar((int) $id)) {
+                \Illuminate\Support\Facades\Log::notice('ANFECA: antecedente propio sin procedencia acreditada', [
+                    'certificado' => $id,
+                    'usuario' => $usuario,
+                ]);
 
                 return [
                     'estado' => 'requiere_conciliacion',
@@ -216,6 +217,47 @@ final class ConsultaRefrendo
             'certificado' => $historico,
             'origen' => 'historico'
         ];
+    }
+
+    /** ¿Está activa la consulta operativa de refrendo? (bandera apagada por omisión) */
+    public function operativoActivo(): bool
+    {
+        return (bool) config('anfeca_8088.consulta_operativa_refrendo', false);
+    }
+
+    /**
+     * FUENTE ÚNICA de antecedentes (AUD-04) para consulta visual, guardado, datos de refrendo, solicitud activa y envío.
+     *
+     *  · Bandera APAGADA: únicamente el histórico (comportamiento existente); estados «verificado» (origen histórico) o
+     *    «no_verificado». Nunca se mezclan datos operativos.
+     *  · Bandera ENCENDIDA: resolverParaTramite() (operativo acreditado; histórico solo como «pendiente_transferencia»).
+     *
+     * Matriz: consulta y guardado usan SIEMPRE la misma resolución; no existe un estado híbrido que muestre una versión
+     * y guarde otra.
+     *
+     * @return array{estado:string,certificado:?Fluent,origen:?string}
+     */
+    public function fuenteAntecedente(int $usuario, string $certificacion, string $folio): array
+    {
+        if ($this->operativoActivo()) {
+            try {
+                return $this->resolverParaTramite($usuario, $certificacion, $folio);
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+                // Relación ambigua o evidencia pendiente (409 de ProcedenciaCertificados): se detiene SOLO esta operación,
+                // sin inferir identidad ni exponer datos de terceros.
+                if ($e->getStatusCode() !== 409) {
+                    throw $e;
+                }
+
+                return ['estado' => 'requiere_conciliacion', 'certificado' => null, 'origen' => null];
+            }
+        }
+
+        $historico = $this->validarCertificadoAnterior($usuario, $certificacion, trim($folio));
+
+        return $historico
+            ? ['estado' => 'verificado', 'certificado' => $historico, 'origen' => 'historico']
+            : ['estado' => 'no_verificado', 'certificado' => null, 'origen' => null];
     }
 
     /** Antecedentes de la persona en la certificación (pantalla de selección). */
@@ -263,8 +305,12 @@ final class ConsultaRefrendo
     /** Número del refrendo que corresponde (último registrado + 1). */
     public function refrendoCorrespondiente(SolicitudVista|Fluent $solicitud): ?int
     {
-        $certificado = $solicitud->numero_certificado
-            ? $this->historico->certificado((string) $solicitud->numero_certificado, $solicitud->certificacion) : null;
+        $certificado = null;
+        if ($solicitud->numero_certificado) {
+            $certificado = $this->operativoActivo() && ($solicitud->user_id ?? null)
+                ? $this->fuenteAntecedente((int) $solicitud->user_id, (string) $solicitud->certificacion, (string) $solicitud->numero_certificado)['certificado']
+                : $this->historico->certificado((string) $solicitud->numero_certificado, $solicitud->certificacion);
+        }
         if (!$certificado) {
             return null;
         }

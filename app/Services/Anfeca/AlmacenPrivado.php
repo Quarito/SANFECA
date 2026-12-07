@@ -62,7 +62,12 @@ final class AlmacenPrivado
             throw new RuntimeException('NO SE PUDO LEER EL ALMACEN PRIVADO');
         }
 
-        $datos = json_decode($contenido, true, 512, JSON_THROW_ON_ERROR);
+        try {
+            $datos = json_decode($contenido, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            // Datos corruptos: nunca se interpretan ni se sobrescriben en silencio; el llamador decide (conservador).
+            throw new RuntimeException('DATOS PRIVADOS CORRUPTOS: '.$relativa);
+        }
 
         return is_array($datos) ? $datos : null;
     }

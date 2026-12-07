@@ -479,7 +479,8 @@ final class CorreccionCertificados
             // anteriores, se retira para no bloquear correcciones futuras; si hay duda, se conserva para conciliar.
             if ($archivo !== null && $this->estadoCambios($cambiosPrevistos) === 'ninguno') {
                 try {
-                    $this->almacen->eliminar($archivo);
+                    // No se borra: la evidencia se conserva como «descartada» (trazabilidad).
+                    $this->almacen->renombrar($archivo, substr($archivo, 0, -10).'.descartada.json');
                 } catch (\Throwable) {
                 }
             }
@@ -527,7 +528,7 @@ final class CorreccionCertificados
      *
      * @return array{confirmadas:int,retiradas:int,sin_resolver:int}
      */
-    public function conciliarPendientes(): array
+    public function conciliarPendientes(bool $aplicar = true): array
     {
         $r = ['confirmadas' => 0, 'retiradas' => 0, 'sin_resolver' => 0];
 
@@ -536,10 +537,14 @@ final class CorreccionCertificados
             $estado = $datos === null ? 'parcial' : $this->estadoCambios($datos['cambios'] ?? []);
 
             if ($estado === 'todos') {
-                $this->almacen->renombrar($ruta, substr($ruta, 0, -10).'.confirmado.json');
+                if ($aplicar) {
+                    $this->almacen->renombrar($ruta, substr($ruta, 0, -10).'.confirmado.json');
+                }
                 $r['confirmadas']++;
             } elseif ($estado === 'ninguno') {
-                $this->almacen->eliminar($ruta);
+                if ($aplicar) {
+                    $this->almacen->renombrar($ruta, substr($ruta, 0, -10).'.descartada.json');
+                }
                 $r['retiradas']++;
             } else {
                 $r['sin_resolver']++;

@@ -33,13 +33,40 @@ final class ProcedenciaCertificados
     /** @return array<string,mixed>|null contenido válido para la base en uso, o null */
     private function contenido(): ?array
     {
-        $datos = $this->almacen->leer(self::ARCHIVO);
+        try {
+            $datos = $this->almacen->leer(self::ARCHIVO);
+        } catch (\RuntimeException $e) {
+            // Evidencia corrupta: no acredita procedencia (conservador) y se deja diagnóstico.
+            \Illuminate\Support\Facades\Log::error('ANFECA: evidencia de procedencia ilegible', ['archivo' => self::ARCHIVO]);
+
+            return null;
+        }
 
         if ($datos === null || ($datos['base'] ?? null) !== $this->base()) {
             return null;
         }
 
         return $datos;
+    }
+
+    /**
+     * Identificadores de certificados operativos que la evidencia atribuye a esta persona (incluye los «pendiente»).
+     * Permite acotar la conciliación a la titularidad relevante sin examinar ni exponer certificados de terceros.
+     *
+     * @return list<int>
+     */
+    public function certificadosDe(int $persona): array
+    {
+        $contenido = $this->contenido();
+        $ids = [];
+
+        foreach ($contenido['antecedentes'] ?? [] as $r) {
+            if ((int) ($r['persona_id'] ?? 0) === $persona) {
+                $ids[] = (int) ($r['certificado']['cert_id_certificado'] ?? 0);
+            }
+        }
+
+        return array_values(array_filter($ids));
     }
 
     /** Registros que acreditan procedencia (los «pendiente» no cuentan). */
@@ -314,29 +341,33 @@ final class ProcedenciaCertificados
         }
     }
 
-    /** Retira un registro «pendiente» cuya transacción se revirtió. Nunca retira registros confirmados. */
-    public function descartarPendiente(int $certificadoId): void
+    /**
+     * Marca como «descartado» un registro «pendiente» cuya transacción se revirtió. NO borra: conserva la evidencia con
+     * motivo y fecha para trazabilidad. Nunca toca registros confirmados.
+     */
+    public function descartarPendiente(int $certificadoId, string $motivo = 'transaccion_revertida'): void
     {
         try {
-            $this->almacen->bloqueado(self::ARCHIVO, function () use ($certificadoId) {
+            $this->almacen->bloqueado(self::ARCHIVO, function () use ($certificadoId, $motivo) {
                 $contenido = $this->almacen->leer(self::ARCHIVO);
 
                 if ($contenido === null) {
                     return;
                 }
 
-                $contenido['antecedentes'] = array_values(array_filter(
-                    $contenido['antecedentes'] ?? [],
-                    fn ($r) => !(
-                        (int) ($r['certificado']['cert_id_certificado'] ?? 0) === $certificadoId
-                        && ($r['estado'] ?? 'confirmado') === 'pendiente'
-                    )
-                ));
+                foreach ($contenido['antecedentes'] as &$r) {
+                    if ((int) ($r['certificado']['cert_id_certificado'] ?? 0) === $certificadoId && ($r['estado'] ?? 'confirmado') === 'pendiente') {
+                        $r['estado'] = 'descartado';
+                        $r['descartado_en'] = now()->toIso8601String();
+                        $r['motivo_descarte'] = $motivo;
+                    }
+                }
+                unset($r);
 
                 $this->almacen->escribir(self::ARCHIVO, $contenido);
             });
         } catch (\Throwable) {
-            // Un pendiente huérfano no acredita nada; conciliarPendientes() lo retirará.
+            // Un pendiente huérfano no acredita nada; conciliarPendientes() lo resolverá.
         }
     }
 
@@ -344,9 +375,10 @@ final class ProcedenciaCertificados
      * Recuperación tras una interrupción: confirma los «pendiente» cuyo certificado existe en PostgreSQL y coincide
      * con la evidencia, y descarta los que no existen. Idempotente.
      *
+     * @param bool $aplicar false = simulación (solo cuenta; no escribe)
      * @return array{confirmados:int,descartados:int,sin_resolver:int}
      */
-    public function conciliarPendientes(): array
+    public function conciliarPendientes(bool $aplicar = true): array
     {
         $resumen = ['confirmados' => 0, 'descartados' => 0, 'sin_resolver' => 0];
         $contenido = $this->contenido();
@@ -360,14 +392,17 @@ final class ProcedenciaCertificados
             $c = DB::table('certificado')->where('cert_id_certificado', $id)->first();
 
             if (!$c) {
-                $this->descartarPendiente($id);
+                // Sin certificado en PostgreSQL: la evidencia no se borra, se marca «descartado» con su motivo.
+                if ($aplicar) {
+                    $this->descartarPendiente($id, 'sin_certificado_en_postgresql');
+                }
                 $resumen['descartados']++;
-            } elseif (
-                $c->cert_id_evaluacion === null
-                && (string) $c->cert_folio === (string) $r['folio']
-                && $this->confirmar($id)
-            ) {
-                $resumen['confirmados']++;
+            } elseif ($c->cert_id_evaluacion === null && (string) $c->cert_folio === (string) $r['folio']) {
+                if (!$aplicar || $this->confirmar($id)) {
+                    $resumen['confirmados']++;
+                } else {
+                    $resumen['sin_resolver']++;
+                }
             } else {
                 $resumen['sin_resolver']++;
             }

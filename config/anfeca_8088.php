@@ -23,7 +23,10 @@ return [
     // organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion). Firma 38|190|38|38|38|98.
     // Variantes de nulabilidad autorizadas frente al esquema de referencia: ninguna (modelo institucional estricto;
     // certificado.cert_id_evaluacion NOT NULL según la estructura institucional vigente).
-    'nulabilidad_autorizada' => ['certificado.cert_id_evaluacion'],
+    // AUD (verificador): NINGUNA variante de nulabilidad está autorizada institucionalmente. Que el entorno de pruebas 8097
+    // permita NULL en certificado.cert_id_evaluacion es una DIFERENCIA DE MODELO sin autorización: el verificador la
+    // reporta como diferencia. Mientras no exista evidencia institucional escrita, la lista permanece vacía.
+    'nulabilidad_autorizada' => [],
     'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/certificacion_anfeca_final.sql')),
 
     // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado

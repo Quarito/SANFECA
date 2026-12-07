@@ -156,7 +156,8 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             \App\Services\Anfeca\ConsultaRefrendo::class
         );
 
-        $resultado = $consulta->resolverParaTramite(
+        // AUD-04: misma fuente que la consulta y el guardado (bandera apagada = histórico).
+        $resultado = $consulta->fuenteAntecedente(
             $usuario,
             $certificacion,
             $folio
@@ -203,8 +204,13 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         if (config('anfeca_8088.confirmacion_antecedentes', false)) {
             $incidencias = app(\App\Services\Anfeca\IncidenciasAntecedentes::class);
 
-            return !$incidencias->abiertaDe($usuario)
-                && $incidencias->confirmacionVigente($usuario, $consulta->huellaAntecedentes($usuario, $certificado));
+            // AUD-01/02: incidencia abierta de ESTE certificado/organismo y confirmación vigente de ESTE antecedente.
+            $organismo = DB::table('persona')->join('usuario', 'usuario.usua_id_persona', '=', 'persona.pers_id_persona')
+                ->where('usuario.usua_id_usuario', $usuario)->value('persona.pers_id_organismo_accede_certificacion');
+            $organismo = $organismo === null ? null : (int) $organismo;
+
+            return !$incidencias->abiertaDe($usuario, $folio, $organismo)
+                && $incidencias->confirmacionVigente($usuario, $folio, $consulta->huellaAntecedentes($usuario, $certificado));
         }
 
         return true;
@@ -311,7 +317,15 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
         $usuario = (int) $request->user()->id;
         $persona = (int) $request->user()->usua_id_persona;
 
-        $envioRealizado = DB::transaction(function () use (
+        // AUD-02: la comprobación de confirmación/incidencia y la escritura del envío ocurren bajo el MISMO bloqueo por
+        // usuario que registrar/confirmar/resolver, de modo que no queda una carrera entre comprobar y escribir. El
+        // bloqueo de archivo es el más externo; PostgreSQL toma sus bloqueos dentro (sin ciclos).
+        $coordinar = config('anfeca_8088.confirmacion_antecedentes', false) && $solicitud->tipo_tramite === 'refrendo';
+        $envolver = fn (callable $f) => $coordinar
+            ? app(\App\Services\Anfeca\IncidenciasAntecedentes::class)->conBloqueoUsuario($usuario, $f)
+            : $f();
+
+        $envioRealizado = $envolver(fn () => DB::transaction(function () use (
             $solicitud,
             $operativo,
             $usuario,
@@ -394,7 +408,7 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             $this->tramites->registrarEvento($actual->id, 'EN');
 
             return true;
-        });
+        }));
 
         if (!$envioRealizado) {
             return redirect()

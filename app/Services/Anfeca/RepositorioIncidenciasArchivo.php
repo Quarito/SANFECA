@@ -31,7 +31,13 @@ final class RepositorioIncidenciasArchivo implements RepositorioIncidencias
         $lista = [];
 
         foreach ($this->almacen->listar(self::DIRECTORIO, '*.json') as $ruta) {
-            $dato = $this->almacen->leer($ruta);
+            try {
+                $dato = $this->almacen->leer($ruta);
+            } catch (\RuntimeException $e) {
+                // Un archivo corrupto no derriba la bandeja ni se oculta: se registra para su revisión.
+                \Illuminate\Support\Facades\Log::warning('ANFECA: incidencia ilegible en el almacén privado', ['archivo' => basename($ruta)]);
+                continue;
+            }
 
             if (is_array($dato) && isset($dato['id'])) {
                 $lista[] = $dato;
@@ -57,13 +63,35 @@ final class RepositorioIncidenciasArchivo implements RepositorioIncidencias
         return $this->almacen->bloqueado('bloqueos/'.$clave, $accion);
     }
 
-    public function confirmacion(int $usuario): ?array
+    private function rutaConfirmacion(int $usuario, string $folio): string
     {
-        return $this->almacen->leer(self::CONFIRMACIONES.'/usuario-'.$usuario.'.json');
+        if (!preg_match('/^[0-9]{1,7}$/D', $folio)) {
+            throw new \InvalidArgumentException('FOLIO CANONICO INVALIDO');
+        }
+
+        return self::CONFIRMACIONES.'/usuario-'.$usuario.'-folio-'.$folio.'.json';
     }
 
-    public function guardarConfirmacion(int $usuario, array $confirmacion): void
+    public function confirmacion(int $usuario, string $folio): ?array
     {
-        $this->almacen->escribir(self::CONFIRMACIONES.'/usuario-'.$usuario.'.json', $confirmacion);
+        return $this->almacen->leer($this->rutaConfirmacion($usuario, $folio));
+    }
+
+    public function guardarConfirmacion(int $usuario, string $folio, array $confirmacion): void
+    {
+        $this->almacen->escribir($this->rutaConfirmacion($usuario, $folio), $confirmacion);
+    }
+
+    public function foliosConfirmados(int $usuario): array
+    {
+        $folios = [];
+
+        foreach ($this->almacen->listar(self::CONFIRMACIONES, 'usuario-'.$usuario.'-folio-*.json') as $ruta) {
+            if (preg_match('/-folio-([0-9]{1,7})\.json$/', $ruta, $m)) {
+                $folios[] = $m[1];
+            }
+        }
+
+        return $folios;
     }
 }

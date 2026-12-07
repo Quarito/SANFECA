@@ -79,6 +79,43 @@ watch(confirmacionAntecedentes, (valor) => {
 const estadoIncidencia = ref('');
 const mensajeIncidencia = ref('');
 const radioNo = ref(null);
+
+// AUD-11: reportar una inconsistencia aunque el certificado no se pueda verificar (respuesta genérica; sin huella).
+const incidenciaHabilitada = ref(false);
+const observacionSinVerificar = ref('');
+const estadoSinVerificar = ref('');
+const mensajeSinVerificar = ref('');
+const puedeReportarSinVerificar = computed(
+    () => observacionSinVerificar.value.trim().length > 0
+        && observacionSinVerificar.value.length <= 300
+        && estadoSinVerificar.value !== 'enviando'
+        && estadoSinVerificar.value !== 'registrada'
+);
+
+async function reportarSinVerificar() {
+    if (!puedeReportarSinVerificar.value) return;
+    estadoSinVerificar.value = 'enviando';
+    try {
+        const token = document.querySelector('input[name="_token"]')?.value;
+        const respuesta = await fetch('/registro/certificacion/antecedentes/incidencia', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token ?? '' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                numero_certificado: numeroCertificadoAnterior.value.trim(),
+                observacion_antecedentes: observacionSinVerificar.value.trim()
+            })
+        });
+        const resultado = await respuesta.json().catch(() => ({}));
+        estadoSinVerificar.value = respuesta.ok && resultado.registrada === true ? 'registrada' : 'error';
+        mensajeSinVerificar.value = resultado.mensaje
+            ?? Object.values(resultado.errors ?? {}).flat()[0]
+            ?? 'No fue posible registrar la notificación. Intente nuevamente.';
+    } catch (error) {
+        estadoSinVerificar.value = 'error';
+        mensajeSinVerificar.value = 'No fue posible registrar la notificación. Verifique su conexión e intente nuevamente.';
+    }
+}
 const radioSi = ref(null);
 const huellaAntecedentes = computed(() => historialConsultado.value?.huella_antecedentes ?? '');
 const incidenciaPendiente = computed(
@@ -219,6 +256,10 @@ async function consultarCertificadoAnterior() {
     mensajeConsulta.value = '';
     tipoMensajeConsulta.value = 'error';
     historialConsultado.value = null;
+    incidenciaHabilitada.value = false;
+    estadoSinVerificar.value = '';
+    mensajeSinVerificar.value = '';
+    observacionSinVerificar.value = '';
 
     if (!numero) {
         mensajeConsulta.value = 'Ingrese un número de certificado.';
@@ -282,6 +323,7 @@ const versionActual = ++versionConsulta;
 		consultandoCertificado.value = false;
 	} else {
 	    tipoMensajeConsulta.value = 'error';
+            incidenciaHabilitada.value = resultado.incidencia_habilitada === true;
             mensajeConsulta.value =
                 resultado.mensaje ??
                 'No fue posible verificar un certificado con los datos proporcionados.';
@@ -346,6 +388,30 @@ const versionActual = ++versionConsulta;
                 </span>
             </div>
         </div>
+
+        <section
+            v-if="incidenciaHabilitada && !historialConsultado"
+            class="anfeca-confirmacion-antecedentes anfeca-reporte-sin-verificar"
+            aria-label="Reportar una inconsistencia"
+        >
+            <p>¿Considera que hay un error en sus antecedentes de certificación?</p>
+            <textarea
+                v-model="observacionSinVerificar"
+                maxlength="300"
+                rows="3"
+                placeholder="Describa la inconsistencia…"
+                aria-label="Descripción de la inconsistencia"
+            ></textarea>
+            <small class="anfeca-confirmacion-contador">{{ observacionSinVerificar.length }}/300</small>
+            <div class="anfeca-confirmacion-notificar">
+                <button type="button" class="boton" :disabled="!puedeReportarSinVerificar" @click="reportarSinVerificar">
+                    {{ estadoSinVerificar === 'enviando' ? 'Enviando…' : 'Notificar a Coordinación' }}
+                </button>
+            </div>
+            <p v-if="mensajeSinVerificar" :class="estadoSinVerificar === 'registrada' ? 'anfeca-confirmacion-correcta' : 'anfeca-confirmacion-error'" role="status">
+                {{ mensajeSinVerificar }}
+            </p>
+        </section>
 
         <div class="consulta-certificado-controles">
             <input

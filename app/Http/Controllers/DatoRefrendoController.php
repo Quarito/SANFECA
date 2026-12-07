@@ -101,58 +101,35 @@ class DatoRefrendoController extends Controller
 
         // NUMERO_REFRENDO_SOLICITADO_V1: sin registro otorgado, se muestra el número solicitado solo si
         // el histórico y los antecedentes operativos coinciden.
+        // AUD-05: sin registro «otorgado» ligado a una evaluación real, el número NO es un dato congelado al envío: es un
+        // CÁLCULO a partir de los antecedentes (origen «solicitado_calculado») o «requiere_revision» si no se puede
+        // acreditar. AUD-04: una sola fuente según la bandera (apagada = histórico; encendida = histórico y operativo
+        // deben concordar).
         if ($numeros->isEmpty()) {
 
             $usuario = (int) $enviada->user_id;
+            $certificacion = (string) $enviada->certificacion;
+            $folio = (string) $enviada->numero_certificado;
 
-            $certificacion =
-                (string) $enviada->certificacion;
+            $historico = $this->refrendo->validarCertificadoAnterior($usuario, $certificacion, $folio);
 
-            $folio =
-                (string) $enviada->numero_certificado;
+            if ($historico) {
+                $numeroHistorico = (int) $this->refrendo->obtenerDatosRefrendo($historico)['refrendo_actual'];
 
-            $historico = $this->refrendo
-                ->validarCertificadoAnterior(
-                    $usuario,
-                    $certificacion,
-                    $folio
-                );
+                if (!$this->refrendo->operativoActivo()) {
+                    $numero = $numeroHistorico > 0 ? $numeroHistorico : null;
+                    $origenNumero = $numero !== null ? 'solicitado_calculado' : 'requiere_revision';
+                } else {
+                    $resolucion = $this->refrendo->resolverParaTramite($usuario, $certificacion, $folio);
 
-            $resolucion = $this->refrendo
-                ->resolverParaTramite(
-                    $usuario,
-                    $certificacion,
-                    $folio
-                );
+                    if ($resolucion['estado'] === 'verificado' && $resolucion['certificado']) {
+                        $numeroOperativo = (int) $this->refrendo->obtenerDatosRefrendo($resolucion['certificado'])['refrendo_actual'];
 
-            if (
-                $historico
-                && $resolucion['estado'] === 'verificado'
-                && $resolucion['certificado']
-            ) {
-
-                $datosHistoricos = $this->refrendo
-                    ->obtenerDatosRefrendo($historico);
-
-                $datosOperativos = $this->refrendo
-                    ->obtenerDatosRefrendo(
-                        $resolucion['certificado']
-                    );
-
-                $numeroHistorico = (int)
-                    $datosHistoricos['refrendo_actual'];
-
-                $numeroOperativo = (int)
-                    $datosOperativos['refrendo_actual'];
-
-                if (
-                    $numeroHistorico > 0
-                    && $numeroHistorico === $numeroOperativo
-                ) {
-                    $numero = $numeroOperativo;
-
-                    $origenNumero =
-                        'solicitado_calculado';
+                        if ($numeroHistorico > 0 && $numeroHistorico === $numeroOperativo) {
+                            $numero = $numeroOperativo;
+                            $origenNumero = 'solicitado_calculado';
+                        }
+                    }
                 }
             }
         }

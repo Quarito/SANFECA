@@ -23,8 +23,11 @@ interface RepositorioIncidencias
     /** Serializa una operación de lectura-modificación-escritura por clave (p. ej. «usuario-12», «incidencia-<id>»). */
     public function bloqueado(string $clave, callable $accion): mixed;
 
-    /** @return array<string,mixed>|null */
-    public function confirmacion(int $usuario): ?array;
+    /** Confirmación «Sí» vigente de un antecedente (usuario + folio canónico), o null. */
+    public function confirmacion(int $usuario, string $folio): ?array;
 
-    public function guardarConfirmacion(int $usuario, array $confirmacion): void;
+    public function guardarConfirmacion(int $usuario, string $folio, array $confirmacion): void;
+
+    /** @return list<string> folios canónicos con confirmación guardada para el usuario */
+    public function foliosConfirmados(int $usuario): array;
 }
