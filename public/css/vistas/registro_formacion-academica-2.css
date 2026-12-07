@@ -1,0 +1,19 @@
+#vue-formacion-academica .mejora-columnas-97153 {
+    border: 1px solid #d9d9d9;
+    border-radius: 10px;
+    padding: 22px 18px;
+    background: #ffffff;
+    box-sizing: border-box;
+}
+
+#vue-formacion-academica .mejora-columnas-97153 h2 {
+    text-align: center;
+    margin-top: 0;
+    margin-bottom: 22px;
+}
+
+@media (max-width: 768px) {
+    #vue-formacion-academica .mejora-columnas-97153 {
+        padding: 16px 12px;
+    }
+}

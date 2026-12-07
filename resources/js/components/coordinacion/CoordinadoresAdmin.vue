@@ -4,7 +4,7 @@
  * nueva liga y recuperación). Laravel valida, autoriza y envía la liga de activación (24 h, un solo uso); aquí solo
  * se captura y se muestra el resultado. Nunca se muestra una contraseña.
  */
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { useEnvioAdministrativo } from '../../composables/useEnvioAdministrativo.js';
 import { LIMITES, filtrarEntrada, normalizarSalida, errorCampo } from '../../utilidades/validacionesCaptura.js';
 import ModalDialogo from '../compartidos/ModalDialogo.vue';
@@ -36,7 +36,8 @@ const erroresAlta = computed(() => Object.fromEntries(ETIQUETAS.map(([c]) => [c,
 const altaValida = computed(() => ETIQUETAS.every(([c]) => (OPCIONALES.has(c) || valoresAlta[c] !== '') && errorCampo(c, valoresAlta[c]) === '')
     && alta.formulario.zona !== '' && alta.formulario.confirmacion);
 
-function escribir(c) { alta.tocados[c] = true; valoresAlta[c] = filtrarEntrada(c, valoresAlta[c]); }
+ETIQUETAS.forEach(([c]) => watch(() => valoresAlta[c], (v) => { const f = filtrarEntrada(c, v); if (f !== v) valoresAlta[c] = f; }, { flush: 'sync' }));
+function escribir(c) { alta.tocados[c] = true; }
 function salir(c) { alta.tocados[c] = true; valoresAlta[c] = normalizarSalida(c, valoresAlta[c]); }
 function abrirAlta() {
     if (alta.registrado) { window.location.reload(); return; }
@@ -133,7 +134,7 @@ async function aplicar() {
                 <div class="coord028-campos">
                     <label v-for="[c, etiqueta] in ETIQUETAS" :key="c" class="cv-campo" :class="{ 'cv-invalido': erroresAlta[c] }">
                         {{ etiqueta }}
-                        <input v-model="valoresAlta[c]" :name="c" :type="c === 'correo' ? 'email' : 'text'" :maxlength="LIMITES[c]" autocomplete="off"
+                        <input v-model="valoresAlta[c]" :name="c" :type="c === 'correo' ? 'email' : 'text'" autocomplete="off"
                                :required="!OPCIONALES.has(c)" :disabled="alta.registrado" @input="escribir(c)" @blur="salir(c)">
                         <small v-if="erroresAlta[c]" class="cv-error">{{ erroresAlta[c] }}</small>
                     </label>
@@ -171,9 +172,9 @@ async function aplicar() {
                 </label>
                 <fieldset v-show="esEdicion" class="coord028-datos">
                     <div class="coord028-campos">
-                        <label class="cv-campo">Nombre(s) <input v-model="admin.nombre" name="nombre" :maxlength="LIMITES.nombre" :disabled="!esEdicion || admin.terminado" @blur="admin.nombre = normalizarSalida('nombre', admin.nombre)"></label>
-                        <label class="cv-campo">Apellido paterno <input v-model="admin.paterno" name="paterno" :maxlength="LIMITES.paterno" :disabled="!esEdicion || admin.terminado" @blur="admin.paterno = normalizarSalida('paterno', admin.paterno)"></label>
-                        <label class="cv-campo">Apellido materno <input v-model="admin.materno" name="materno" :maxlength="LIMITES.materno" :disabled="!esEdicion || admin.terminado" @blur="admin.materno = normalizarSalida('materno', admin.materno)"></label>
+                        <label class="cv-campo">Nombre(s) <input v-model="admin.nombre" name="nombre" :disabled="!esEdicion || admin.terminado" @blur="admin.nombre = normalizarSalida('nombre', admin.nombre)"></label>
+                        <label class="cv-campo">Apellido paterno <input v-model="admin.paterno" name="paterno" :disabled="!esEdicion || admin.terminado" @blur="admin.paterno = normalizarSalida('paterno', admin.paterno)"></label>
+                        <label class="cv-campo">Apellido materno <input v-model="admin.materno" name="materno" :disabled="!esEdicion || admin.terminado" @blur="admin.materno = normalizarSalida('materno', admin.materno)"></label>
                         <label class="cv-campo">Zona
                             <select v-model="admin.zona" name="zona" :disabled="!esEdicion || admin.terminado">
                                 <option value="">Seleccionar</option>

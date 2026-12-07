@@ -1,0 +1,48 @@
+/* Ajustes exclusivos de la actualización de datos */
+
+    .cert-layout .cert-main {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .panel-contenedor {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+    }
+
+    #vue-actualizar-datos {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #vue-actualizar-datos .panel-etapas {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        width: 100%;
+    }
+
+    #vue-actualizar-datos .tarjeta-etapa {
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 18px;
+    }
+
+    #vue-actualizar-datos .campo-actualizacion {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    #vue-actualizar-datos .campo-actualizacion input,
+    #vue-actualizar-datos .campo-actualizacion select {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    @media (max-width: 900px) {
+        #vue-actualizar-datos .panel-etapas {
+            grid-template-columns: 1fr;
+        }
+    }

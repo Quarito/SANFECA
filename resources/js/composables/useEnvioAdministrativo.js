@@ -25,13 +25,15 @@ export function useEnvioAdministrativo() {
     const mensaje = ref('');
     const estado = ref('');   // '', 'exito', 'error'
 
-    async function enviar(url, cuerpo, { metodo = 'POST' } = {}) {
+    async function enviar(url, cuerpo, { metodo = 'POST', sinSeguir = false } = {}) {
         if (ocupado.value) return null;
         ocupado.value = true; mensaje.value = ''; estado.value = '';
         try {
             const esFormData = cuerpo instanceof FormData;
             const respuesta = await fetch(url, {
                 method: metodo,
+                // sinSeguir: la operación termina con una redirección (PRG); no se sigue para no consumir el aviso (flash) del servidor.
+                redirect: sinSeguir ? 'manual' : 'follow',
                 credentials: 'same-origin',
                 headers: {
                     Accept: 'application/json',
@@ -41,6 +43,10 @@ export function useEnvioAdministrativo() {
                 },
                 body: esFormData ? cuerpo : JSON.stringify(cuerpo),
             });
+            if (sinSeguir && respuesta.type === 'opaqueredirect') {
+                estado.value = 'exito';
+                return { ok: true, estado: 302, datos: {} };
+            }
             const datos = await respuesta.json().catch(() => ({}));
             if (!respuesta.ok) {
                 estado.value = 'error';

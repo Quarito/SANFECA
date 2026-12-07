@@ -72,7 +72,6 @@ async function guardar() {
     const r = await enviar(props.url, f);
     if (r?.ok) window.location.reload();
 }
-const alElegirArchivo = (e, destino) => { destino.value = e.target.files?.[0] ?? null; };
 </script>
 
 <template>
@@ -103,14 +102,14 @@ const alElegirArchivo = (e, destino) => { destino.value = e.target.files?.[0] ??
                     <small v-if="errorTitulo" class="cv-error">{{ errorTitulo }}</small>
                 </div>
                 <label class="cv-campo" :class="{ 'cv-invalido': cedula.error.value }">Número de cédula profesional *
-                    <input v-model="cedula.valor.value" name="cedula" type="text" maxlength="20" autocomplete="off" required @input="cedula.alEscribir" @blur="cedula.alSalir">
+                    <input v-model="cedula.valor.value" name="cedula" type="text" autocomplete="off" required @input="cedula.alEscribir" @blur="cedula.alSalir">
                     <small v-if="cedula.error.value" class="cv-error">{{ cedula.error.value }}</small>
                 </label>
                 <label class="cv-campo">PDF del título *
-                    <input type="file" name="titulo_pdf" accept=".pdf,application/pdf" required @change="alElegirArchivo($event, pdfTitulo)">
+                    <input type="file" name="titulo_pdf" accept=".pdf,application/pdf" required @change="pdfTitulo = $event.target.files?.[0] ?? null">
                 </label>
                 <label class="cv-campo">PDF de la cédula *
-                    <input type="file" name="cedula_pdf" accept=".pdf,application/pdf" required @change="alElegirArchivo($event, pdfCedula)">
+                    <input type="file" name="cedula_pdf" accept=".pdf,application/pdf" required @change="pdfCedula = $event.target.files?.[0] ?? null">
                 </label>
                 <label class="cv-campo cv-completo">Motivo de la corrección *
                     <textarea v-model="motivo" name="motivo" maxlength="240" rows="2" required></textarea>

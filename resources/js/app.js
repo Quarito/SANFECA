@@ -150,7 +150,13 @@ const contenedorNuevaPassword = document.getElementById(
 );
 
 if (contenedorNuevaPassword) {
-    createApp(NuevaPassword).mount(contenedorNuevaPassword);
+    createApp(NuevaPassword, {
+        urlValidar: contenedorNuevaPassword.dataset.urlValidar || '',
+        urlActualizar: contenedorNuevaPassword.dataset.urlActualizar || '',
+        urlSolicitar: contenedorNuevaPassword.dataset.urlSolicitar || '',
+        urlLogin: contenedorNuevaPassword.dataset.urlLogin || '',
+        csrf: contenedorNuevaPassword.dataset.csrf || ''
+    }).mount(contenedorNuevaPassword);
 }
 // ACTUALIZACIÓN DE DATOS PERSONALES
 import ActualizarDatos from './components/ActualizarDatos.vue';
@@ -315,6 +321,9 @@ import CampanaAntecedentes from './components/coordinacion/CampanaAntecedentes.v
 import CoordinadoresAdmin from './components/coordinacion/CoordinadoresAdmin.vue';
 import ExpedienteFichaSolicitud from './components/coordinacion/ExpedienteFichaSolicitud.vue';
 import ExpedienteFichaFormacion from './components/coordinacion/ExpedienteFichaFormacion.vue';
+import ExpedienteFichaSolicitante from './components/coordinacion/ExpedienteFichaSolicitante.vue';
+import HistorialAcuses from './components/coordinacion/HistorialAcuses.vue';
+import SustitucionAcademica from './components/coordinacion/SustitucionAcademica.vue';
 
 montarComponentes({ RecepcionFisica, CertificadosCorreccion, BandejaAntecedentes, CampanaAntecedentes, CoordinadoresAdmin,
-    ExpedienteFichaSolicitud, ExpedienteFichaFormacion });
+    ExpedienteFichaSolicitud, ExpedienteFichaFormacion, ExpedienteFichaSolicitante, HistorialAcuses, SustitucionAcademica });

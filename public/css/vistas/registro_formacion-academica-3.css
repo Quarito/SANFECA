@@ -1,0 +1,40 @@
+/* Recuadro de Institución de Procedencia */
+#vue-formacion-academica .institucion {
+    border: 1px solid #d9d9d9;
+    border-radius: 10px;
+    background: #ffffff;
+    padding: 22px 18px;
+    margin-top: 24px;
+    box-sizing: border-box;
+}
+
+/* Título */
+#vue-formacion-academica .institucion h2 {
+    text-align: center;
+    margin-top: 0;
+    margin-bottom: 22px;
+}
+
+/* Desplegable de número de afiliación */
+#vue-formacion-academica .institucion select {
+    width: 80%;
+    max-width: 300px;
+    margin-left: auto;
+    margin-right: auto;
+    display: block;
+    text-align: center;
+    text-align-last: center;
+    box-sizing: border-box;
+}
+
+/* Adaptación a pantallas pequeñas */
+@media (max-width: 768px) {
+    #vue-formacion-academica .institucion {
+        padding: 16px 12px;
+    }
+
+    #vue-formacion-academica .institucion select {
+        width: 100%;
+        max-width: 100%;
+    }
+}

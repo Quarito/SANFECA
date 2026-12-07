@@ -1,0 +1,7 @@
+.formulario-refrendo .botones button:disabled {
+                background-color: #a6a6a6 !important;
+                border-color: #a6a6a6 !important;
+                color: #ffffff !important;
+                cursor: not-allowed;
+                opacity: 0.75;
+            }

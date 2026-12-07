@@ -7,7 +7,6 @@
           content="width=device-width, initial-scale=1.0">
 
     <meta name="referrer" content="no-referrer">
-    <style>[hidden] { display: none !important; }</style>
 
     <title>Nueva Contraseña | ANFECA</title>
 
@@ -50,37 +49,12 @@
 
         {{-- El token llega en el fragmento de la URL (#t=…&e=…): nunca se envía al servidor en la petición GET, por lo que
              no queda en los registros de Apache ni de Laravel. Se valida con una petición POST antes de mostrar el formulario. --}}
-        <div id="enlace-verificando" class="mensaje-recuperacion">Verificando el enlace…</div>
-        <div id="enlace-invalido" class="errores-recuperacion" hidden>
-            <p>El enlace es inválido, ya fue utilizado o ha expirado.</p>
-            <p><a href="{{ route('password.request') }}">Solicite uno nuevo</a>.</p>
-        </div>
-
-        <form method="POST"
-              action="{{ route('password.update') }}"
-              class="formulario-recuperacion"
-              id="formulario-nueva-password"
-              hidden>
-
-            @csrf
-
-            <input type="hidden" name="token" id="campo-token" value="">
-
-            <input type="hidden" name="email" id="campo-email" value="">
-
-            <div id="vue-nueva-password"></div>
-
-            <div class="botones-recuperacion">
-                <a href="{{ route('login') }}"
-                   class="boton-rojo">
-                    Anterior
-                </a>
-
-                <button type="submit" class="boton-rojo">
-                    Guardar Contraseña
-                </button>
-            </div>
-        </form>
+        <div id="vue-nueva-password"
+             data-url-validar="{{ route('password.validar') }}"
+             data-url-actualizar="{{ route('password.update') }}"
+             data-url-solicitar="{{ route('password.request') }}"
+             data-url-login="{{ route('login') }}"
+             data-csrf="{{ csrf_token() }}"></div>
     </main>
 
     <footer class="pie-pagina">
@@ -95,28 +69,5 @@
     </footer>
 
 </div>
-<script>
-(function () {
-    var datos = new URLSearchParams(location.hash.slice(1));
-    var token = datos.get('t') || '', email = datos.get('e') || '';
-    // Se retira el fragmento de la barra de direcciones y del historial.
-    if (location.hash) { history.replaceState(null, '', location.pathname); }
-    var verificando = document.getElementById('enlace-verificando');
-    var invalido = function () { verificando.hidden = true; document.getElementById('enlace-invalido').hidden = false; };
-    if (!token || !email) { invalido(); return; }
-    fetch(@json(route('password.validar')), {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
-                   'X-CSRF-TOKEN': @json(csrf_token()) },
-        body: JSON.stringify({ token: token, email: email })
-    }).then(function (r) { return r.ok ? r.json() : { valido: false }; }).then(function (r) {
-        if (!r.valido) { invalido(); return; }
-        document.getElementById('campo-token').value = token;
-        document.getElementById('campo-email').value = email;
-        verificando.hidden = true;
-        document.getElementById('formulario-nueva-password').hidden = false;
-    }).catch(invalido);
-})();
-</script>
 </body>
 </html>

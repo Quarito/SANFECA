@@ -19,242 +19,25 @@
     <link rel="stylesheet"
           href="{{ asset('css/barra-usuario-certificacion.css') }}">
 
-<style id="mejora-visual-formacion-97152">
-/* Mejorar la separación visual de los dos bloques académicos */
-.formacion-columnas > *,
-.columnas-formacion > *,
-.formacion-academica .columna-formacion {
-    box-sizing: border-box;
-}
-
-/* Desplegables: ancho más equilibrado y texto centrado */
-#vue-formacion-academica select {
-    width: 80%;
-    max-width: 360px;
-    min-height: 34px;
-    margin-left: auto;
-    margin-right: auto;
-    display: block;
-    text-align: center;
-    text-align-last: center;
-    box-sizing: border-box;
-}
-
-#vue-formacion-academica select option {
-    text-align: center;
-}
-
-/* Conservar una presentación cómoda en pantallas pequeñas */
-@media (max-width: 768px) {
-    #vue-formacion-academica select {
-        width: 100%;
-        max-width: 100%;
-    }
-}
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/registro_formacion-academica-1.css') }}">
 
 
-<style id="bordes-formacion-97153">
-#vue-formacion-academica .mejora-columnas-97153 {
-    border: 1px solid #d9d9d9;
-    border-radius: 10px;
-    padding: 22px 18px;
-    background: #ffffff;
-    box-sizing: border-box;
-}
-
-#vue-formacion-academica .mejora-columnas-97153 h2 {
-    text-align: center;
-    margin-top: 0;
-    margin-bottom: 22px;
-}
-
-@media (max-width: 768px) {
-    #vue-formacion-academica .mejora-columnas-97153 {
-        padding: 16px 12px;
-    }
-}
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/registro_formacion-academica-2.css') }}">
 
 
-<style id="mejora-institucion-97154">
-
-/* Recuadro de Institución de Procedencia */
-#vue-formacion-academica .institucion {
-    border: 1px solid #d9d9d9;
-    border-radius: 10px;
-    background: #ffffff;
-    padding: 22px 18px;
-    margin-top: 24px;
-    box-sizing: border-box;
-}
-
-/* Título */
-#vue-formacion-academica .institucion h2 {
-    text-align: center;
-    margin-top: 0;
-    margin-bottom: 22px;
-}
-
-/* Desplegable de número de afiliación */
-#vue-formacion-academica .institucion select {
-    width: 80%;
-    max-width: 300px;
-    margin-left: auto;
-    margin-right: auto;
-    display: block;
-    text-align: center;
-    text-align-last: center;
-    box-sizing: border-box;
-}
-
-/* Adaptación a pantallas pequeñas */
-@media (max-width: 768px) {
-    #vue-formacion-academica .institucion {
-        padding: 16px 12px;
-    }
-
-    #vue-formacion-academica .institucion select {
-        width: 100%;
-        max-width: 100%;
-    }
-}
-
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/registro_formacion-academica-3.css') }}">
 
 
-<style id="tipografia-compacta-97158">
-
-/* Títulos de las secciones académicas */
-#vue-formacion-academica .seccion h2,
-#vue-formacion-academica .institucion h2 {
-    font-size: 16px !important;
-    line-height: 1.3 !important;
-}
-
-/* Etiquetas y campos */
-#vue-formacion-academica label,
-#vue-formacion-academica select,
-#vue-formacion-academica input {
-    font-size: 13px !important;
-}
-
-/* Información de documentos */
-#vue-formacion-academica .seccion {
-    font-size: 13px;
-}
-
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/registro_formacion-academica-4.css') }}">
 
 
     <!-- tipografia-global-97159 -->
     <link rel="stylesheet" href="{{ asset('css/tipografia-global-anfeca.css') }}?v=97159">
 
-<style id="homologacion-tipografia-formacion-97173">
-
-/* Homologación con la pantalla Certificación */
-
-/* Texto general */
-.cert-main {
-    font-size: 12px !important;
-}
-
-/* Títulos de secciones */
-.cert-main h2,
-.cert-main h3 {
-    font-size: 15px !important;
-    line-height: 1.3 !important;
-}
-
-/* Etiquetas y contenido */
-.cert-main label,
-.cert-main p,
-.cert-main small {
-    font-size: 12px !important;
-    line-height: 1.4 !important;
-}
-
-/* Valores de campos */
-.cert-main input:not([type="checkbox"]):not([type="radio"]),
-.cert-main select,
-.cert-main textarea {
-    font-size: 12px !important;
-    min-height: 32px;
-    box-sizing: border-box;
-}
-
-/* Botones */
-.cert-main button,
-.cert-main .boton {
-    font-size: 12px !important;
-    min-height: 32px;
-}
-
-/* Menú lateral */
-.cert-layout aside,
-.cert-layout aside a {
-    font-size: 11px !important;
-}
-
-/* Mantener tamaño legible en móviles */
-@media (max-width: 768px) {
-    .cert-main input,
-    .cert-main select,
-    .cert-main textarea {
-        font-size: 16px !important;
-    }
-}
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/registro_formacion-academica-5.css') }}">
 
 
-<style id="estilos-autorizacion-formacion-1214">
-.fila-autorizacion-formacion {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    margin-top: 12px;
-    margin-bottom: 12px;
-    width: 100%;
-}
-
-.fila-autorizacion-formacion .confirmacion-formacion {
-    flex: 1;
-    min-width: 0;
-}
-
-.etiqueta-confirmacion-formacion {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    line-height: 1.5;
-}
-
-.etiqueta-confirmacion-formacion input {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    accent-color: #b40000;
-}
-
-.fila-autorizacion-formacion #boton-autorizar-formacion {
-    flex-shrink: 0;
-    white-space: nowrap;
-}
-
-@media (max-width: 700px) {
-    .fila-autorizacion-formacion {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 14px;
-    }
-
-    .fila-autorizacion-formacion #boton-autorizar-formacion {
-        align-self: flex-end;
-    }
-}
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/registro_formacion-academica-6.css') }}">
 
 
 <link rel="stylesheet" href="{{ asset('css/anfeca-layout-compacto-v3.css') }}?v=3">
@@ -262,18 +45,7 @@
     <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=r04">
 
 
-<style id="botones-formacion-navegacion-8086">
-#guardar-formacion[hidden], #autorizacion-formacion[hidden] { display: none !important; }
-.cert-main .botones-formacion-navegacion {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center;
-    width: 100%;
-    gap: 20px;
-    flex-wrap: wrap;
-    box-sizing: border-box;
-}
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/registro_formacion-academica-7.css') }}">
     {{-- H-021: estructura común (pie al fondo sin pie fijo) --}}
     <link rel="stylesheet" href="{{ asset('css/anfeca-estructura.css') }}?v={{ @filemtime(public_path('css/anfeca-estructura.css')) ?: 'h021' }}">
 </head>

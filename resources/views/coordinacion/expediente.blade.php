@@ -10,6 +10,34 @@
     $grupos = collect($principales)->chunk(6)->map(fn ($g) => $g->values()->chunk(2));
 @endphp
 @php
+    $lectura = [
+        ['etiqueta' => 'Nombre completo', 'valor' => $nombre !== '' ? $nombre : '—', 'ancho' => 'exp113-col-6'],
+        ['etiqueta' => 'CURP', 'valor' => $contacto?->curp ?? $detalle->curp ?? '—', 'ancho' => 'exp113-col-3 exp113-curp'],
+    ];
+    foreach ([['rfc', 'RFC', 'exp113-col-3'], ['genero', 'Género', 'exp113-col-3']] as [$c, $e, $w]) {
+        if (filled($contacto?->{$c})) { $lectura[] = ['etiqueta' => $e, 'valor' => $contacto->{$c}, 'ancho' => $w]; }
+    }
+    $lectura[] = ['etiqueta' => 'Correo electrónico', 'valor' => $detalle->correo_electronico ?? '—', 'ancho' => 'exp113-col-6'];
+    foreach ([['telefono_particular', 'Teléfono particular', 'exp113-col-3'], ['telefono_celular', 'Teléfono celular', 'exp113-col-3']] as [$c, $e, $w]) {
+        if (filled($contacto?->{$c})) { $lectura[] = ['etiqueta' => $e, 'valor' => $contacto->{$c}, 'ancho' => $w]; }
+    }
+    if (filled($contacto?->calle)) {
+        $lectura[] = ['etiqueta' => 'Domicilio', 'ancho' => 'exp113-col-6',
+            'valor' => $contacto->calle.(filled($contacto->numero_exterior) ? ' '.$contacto->numero_exterior : '').(filled($contacto->numero_interior) ? ' int. '.$contacto->numero_interior : '')];
+    }
+    if (filled($contacto?->entidad_federativa)) { $lectura[] = ['etiqueta' => 'Entidad federativa', 'valor' => $contacto->entidad_federativa, 'ancho' => 'exp113-col-3']; }
+    $propsSolicitante = [
+        'lectura' => $lectura,
+        'edicion' => ($revision && !($revision['evaluada'] ?? true)) ? [
+            'url' => route('coordinacion.solicitudes.personal.actualizar', $solicitudId),
+            'token' => \App\Http\Controllers\Coordinacion\EdicionPersonalController::token($contacto, $solicitudId),
+            'valores' => \App\Http\Controllers\Coordinacion\EdicionPersonalController::valores($contacto),
+        ] : null,
+        'resultado' => session('admin007_resultado'),
+    ];
+@endphp
+
+@php
     $tramiteTexto = $detalle->tipo_tramite === 'refrendo'
         ? ($refrendo?->aplica_articulo_14
             ? 'Refrendo por artículo'.(filled($refrendo->inciso_articulo_14) ? ' (inciso '.$refrendo->inciso_articulo_14.')' : '')
@@ -125,66 +153,8 @@
     </div>
 
     <div class="coord-fichas exp112-fichas exp113-fichas">
-        {{-- Ficha izquierda (50 %): datos del solicitante --}}
-        <section class="coord-panel coord-ficha coord-ficha-solicitante" aria-labelledby="ficha-solicitante">
-            <h2 id="ficha-solicitante" class="admin001-encabezado">
-                <span>Ficha del solicitante</span>
-                @if ($revision && !($revision['evaluada'] ?? true))
-                    
-                    <button type="button"
-                            class="admin001-edicion"
-                            data-seccion="datos_personales"
-                            title="Editar datos personales"
-                            aria-label="Habilitar edición: Ficha del solicitante"
-                            disabled>
-                        <svg xmlns="http://www.w3.org/2000/svg"
-                         width="15" height="15"
-                         viewBox="0 0 24 24"
-                         fill="none"
-                         stroke="currentColor"
-                         stroke-width="1.7"
-                         stroke-linecap="round"
-                         stroke-linejoin="round"
-                         aria-hidden="true">
-                        <path d="M12 20h9"/>
-                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                        <path d="m14 6 4 4"/>
-                    </svg>
-                    </button>
-                @endif
-            </h2>
-
-            
-            <dl class="coord-datos">
-                {{-- OBS-106-019: datos personales realmente almacenados; solo se muestran los que existen. --}}
-                <div data-admin007-lectura class="exp113-col-6"><dt>Nombre completo</dt><dd>{{ $nombre !== '' ? $nombre : '—' }}</dd></div>
-                <div data-admin007-lectura class="exp113-col-3 exp113-curp"><dt>CURP</dt><dd>{{ $contacto?->curp ?? $detalle->curp ?? '—' }}</dd></div>
-                @if (filled($contacto?->rfc))
-                    <div data-admin007-lectura class="exp113-col-3"><dt>RFC</dt><dd>{{ $contacto->rfc }}</dd></div>
-                @endif
-                @if (filled($contacto?->genero))
-                    <div data-admin007-lectura class="exp113-col-3"><dt>Género</dt><dd>{{ $contacto->genero }}</dd></div>
-                @endif
-                <div data-admin007-lectura class="exp113-col-6"><dt>Correo electrónico</dt><dd>{{ $detalle->correo_electronico ?? '—' }}</dd></div>
-                @if (filled($contacto?->telefono_particular))
-                    <div data-admin007-lectura class="exp113-col-3"><dt>Teléfono particular</dt><dd>{{ $contacto->telefono_particular }}</dd></div>
-                @endif
-                @if (filled($contacto?->telefono_celular))
-                    <div data-admin007-lectura class="exp113-col-3"><dt>Teléfono celular</dt><dd>{{ $contacto->telefono_celular }}</dd></div>
-                @endif
-                @if (filled($contacto?->calle))
-                    <div data-admin007-lectura class="exp113-col-6"><dt>Domicilio</dt><dd>{{ $contacto->calle.(filled($contacto->numero_exterior) ? ' '.$contacto->numero_exterior : '').(filled($contacto->numero_interior) ? ' int. '.$contacto->numero_interior : '') }}</dd></div>
-                @endif
-                @if (filled($contacto?->entidad_federativa))
-                    <div data-admin007-lectura class="exp113-col-3"><dt>Entidad federativa</dt><dd>{{ $contacto->entidad_federativa }}</dd></div>
-                @endif
-            </dl>
-
-
-            @if ($revision && !($revision['evaluada'] ?? true))
-                @include('coordinacion.partials.edicion-personal')
-            @endif
-        </section>
+        {{-- Ficha izquierda (50 %): datos del solicitante — componente Vue con corrección administrativa. --}}
+        <div data-vue="ExpedienteFichaSolicitante" data-props="{{ json_encode($propsSolicitante, JSON_UNESCAPED_UNICODE) }}"></div>
 
         {{-- Ficha derecha (50 %): datos de la solicitud — componente Vue con edición directa en los campos. --}}
         <div data-vue="ExpedienteFichaSolicitud" data-props="{{ json_encode($propsSolicitud, JSON_UNESCAPED_UNICODE) }}"></div>

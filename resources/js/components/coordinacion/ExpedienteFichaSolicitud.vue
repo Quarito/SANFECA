@@ -74,9 +74,12 @@ async function guardar() {
             numero_certificado: campoNumero.valor.value, motivo: aux.motivo.trim(), confirmacion: true };
     } else {
         url = props.edicion.directo.url;
-        cuerpo = { token: props.edicion.directo.token, datos: Object.fromEntries(Object.entries(directo)) };
+        // Formulario (no JSON): el servidor delega cada campo en una solicitud derivada que solo lee datos de formulario.
+        cuerpo = new FormData();
+        cuerpo.append('token', props.edicion.directo.token);
+        cambiosDirectos.value.forEach((k) => cuerpo.append(`datos[${k}]`, directo[k]));
     }
-    const r = await enviar(url, cuerpo);
+    const r = await enviar(url, cuerpo, { sinSeguir: operacion.value === null });
     if (r?.ok) window.location.reload();   // el expediente se recarga con el estado autorizado y el aviso del servidor
 }
 </script>
@@ -131,7 +134,7 @@ async function guardar() {
                 <dd>
                     <template v-if="editando">
                         <label v-if="mostrarNumero" class="cv-campo cv-en-sitio-etiqueta" :class="{ 'cv-invalido': campoNumero.error.value }">
-                            <input v-model="campoNumero.valor.value" name="numero_certificado" type="text" inputmode="numeric" :maxlength="campoNumero.maxlength"
+                            <input v-model="campoNumero.valor.value" name="numero_certificado" type="text" inputmode="numeric"
                                    class="cv-en-sitio" :class="{ 'cv-modificado': campoNumero.valor.value !== numeroOriginal }" aria-label="Número de certificado histórico"
                                    autocomplete="off" @input="campoNumero.alEscribir" @blur="campoNumero.alSalir">
                             <small v-if="campoNumero.error.value" class="cv-error">{{ campoNumero.error.value }}</small>

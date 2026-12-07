@@ -17,97 +17,10 @@
 
           href="{{ asset('css/panel-anfeca.css') }}">
 
-<style>
-/* Barra de usuario y cierre de sesión */
-
-.barra-usuario-acciones {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 15px;
-}
-
-.usuario-bienvenida {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.barra-usuario-acciones form {
-    margin: 0;
-}
-
-.btn-cerrar-sesion {
-    background: #a71930;
-    color: #ffffff;
-    border: none;
-    border-radius: 5px;
-    padding: 9px 15px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.btn-cerrar-sesion:hover {
-    background: #821326;
-}
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/solicitante_mis-datos-1.css') }}">
 
 
-<style id="compactacion-mis-datos-97166">
-
-/* Diseño compacto de la pantalla Mis Datos */
-.cert-main .panel-contenedor {
-    font-size: 12px;
-}
-
-/* Etiquetas y valores */
-.cert-main .panel-contenedor label,
-.cert-main .panel-contenedor p,
-.cert-main .panel-contenedor span,
-.cert-main .panel-contenedor strong {
-    font-size: 12px;
-    line-height: 1.4;
-}
-
-/* Títulos */
-.cert-main .panel-contenedor h2,
-.cert-main .panel-contenedor h3 {
-    font-size: 15px;
-    line-height: 1.3;
-}
-
-/* Campos */
-.cert-main .panel-contenedor input:not([type="radio"]):not([type="checkbox"]),
-.cert-main .panel-contenedor select,
-.cert-main .panel-contenedor textarea {
-    font-size: 12px;
-    min-height: 32px;
-    box-sizing: border-box;
-}
-
-/* Botones */
-.cert-main .panel-contenedor button,
-.cert-main .panel-contenedor .boton {
-    font-size: 12px;
-    min-height: 32px;
-}
-
-/* Reducir espacios de los contenedores */
-.cert-main .panel-contenedor {
-    margin-top: 0;
-    margin-bottom: 12px;
-}
-
-@media (max-width: 768px) {
-    .cert-main .panel-contenedor input,
-    .cert-main .panel-contenedor select,
-    .cert-main .panel-contenedor textarea {
-        font-size: 16px;
-    }
-}
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/solicitante_mis-datos-2.css') }}">
 
 
     <!-- CSS global de homologación ANFECA -->
@@ -124,56 +37,7 @@
     <link rel="stylesheet" href="{{ asset('css/anfeca-estructura.css') }}?v={{ @filemtime(public_path('css/anfeca-estructura.css')) ?: 'h021' }}">
 </head>
 
-<style>
-    /* Ajustes exclusivos de la actualización de datos */
-
-    .cert-layout .cert-main {
-        min-width: 0;
-        width: 100%;
-    }
-
-    .panel-contenedor {
-        width: 100%;
-        max-width: none;
-        min-width: 0;
-    }
-
-    #vue-actualizar-datos {
-        width: 100%;
-        min-width: 0;
-    }
-
-    #vue-actualizar-datos .panel-etapas {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 18px;
-        width: 100%;
-    }
-
-    #vue-actualizar-datos .tarjeta-etapa {
-        min-width: 0;
-        box-sizing: border-box;
-        padding: 18px;
-    }
-
-    #vue-actualizar-datos .campo-actualizacion {
-        min-width: 0;
-        overflow-wrap: anywhere;
-    }
-
-    #vue-actualizar-datos .campo-actualizacion input,
-    #vue-actualizar-datos .campo-actualizacion select {
-        width: 100%;
-        min-width: 0;
-        box-sizing: border-box;
-    }
-
-    @media (max-width: 900px) {
-        #vue-actualizar-datos .panel-etapas {
-            grid-template-columns: 1fr;
-        }
-    }
-</style>
+<link rel="stylesheet" href="{{ asset('css/vistas/solicitante_mis-datos-3.css') }}">
 
 
 

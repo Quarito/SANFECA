@@ -14,15 +14,7 @@
     <link rel="stylesheet" href="{{ asset('css/refrendo.css') }}">
 
     @if(request()->is('preview/*'))
-        <style>
-            .formulario-refrendo .botones button:disabled {
-                background-color: #a6a6a6 !important;
-                border-color: #a6a6a6 !important;
-                color: #ffffff !important;
-                cursor: not-allowed;
-                opacity: 0.75;
-            }
-        </style>
+        <link rel="stylesheet" href="{{ asset('css/vistas/registro_refrendo.css') }}">
     @endif
 
 <link rel="stylesheet" href="{{ asset('css/anfeca-layout-compacto-v3.css') }}?v=3">

@@ -47,7 +47,7 @@ async function guardar() {
     Object.values(campos).forEach((c) => c.validarAhora());
     const f = new FormData(form.value);   // incluye numero_afiliacion del componente de adscripción (asociado por form=)
     Object.entries(campos).forEach(([c, campo]) => f.set(`datos[${c}]`, campo.valor.value));
-    const r = await enviar(props.edicion.url, f);
+    const r = await enviar(props.edicion.url, f, { sinSeguir: true });
     if (r?.ok) window.location.reload();
 }
 </script>
@@ -74,7 +74,7 @@ async function guardar() {
                             <dd>
                                 <template v-if="editando && fila.campo && campos[fila.campo]">
                                     <input v-model="campos[fila.campo].valor.value" :name="`datos[${fila.campo}]`" type="text" class="cv-en-sitio" :aria-label="fila.etiqueta"
-                                           :class="{ 'cv-modificado': campos[fila.campo].valor.value !== originales[fila.campo] }" :maxlength="campos[fila.campo].maxlength" autocomplete="off"
+                                           :class="{ 'cv-modificado': campos[fila.campo].valor.value !== originales[fila.campo] }" autocomplete="off"
                                            @input="campos[fila.campo].alEscribir" @blur="campos[fila.campo].alSalir">
                                     <small v-if="campos[fila.campo].error.value" class="cv-error">{{ campos[fila.campo].error.value }}</small>
                                 </template>

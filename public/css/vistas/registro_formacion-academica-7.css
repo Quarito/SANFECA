@@ -1,0 +1,10 @@
+#guardar-formacion[hidden], #autorizacion-formacion[hidden] { display: none !important; }
+.cert-main .botones-formacion-navegacion {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center;
+    width: 100%;
+    gap: 20px;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+}

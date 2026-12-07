@@ -82,7 +82,7 @@ async function guardar() {
         <AlertaMensaje v-if="solicitudes.length" tipo="aviso" :texto="`Solicitudes relacionadas para revisión: ${solicitudes.join(', ')}. No se cancelaron ni modificaron automáticamente.`" />
 
         <label v-if="editando" class="cv-campo cert-campo-folio" :class="{ 'cv-invalido': campoFolio.error.value }">Folio
-            <input v-model="campoFolio.valor.value" name="folio_operativo" type="text" inputmode="numeric" :maxlength="campoFolio.maxlength"
+            <input v-model="campoFolio.valor.value" name="folio_operativo" type="text" inputmode="numeric"
                    required @input="campoFolio.alEscribir" @blur="campoFolio.alSalir">
             <small v-if="campoFolio.error.value" class="cv-error">{{ campoFolio.error.value }}</small>
         </label>
