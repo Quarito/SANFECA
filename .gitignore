@@ -88,3 +88,4 @@ CPdescargaxls.zip
 *.respaldo_*
 *.bak2
 /_respaldo_composer/
+/node_modules
