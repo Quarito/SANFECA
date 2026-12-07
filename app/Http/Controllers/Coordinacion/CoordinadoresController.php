@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Coordinacion;
 
 use App\Http\Controllers\Controller;
+use App\Services\Anfeca\NombrePropio;
 use App\Services\Coordinacion\EdicionAdministrativa;
 use App\Services\Zonas\ZonasAnfeca;
 use Illuminate\Http\Request;
@@ -92,10 +93,12 @@ final class CoordinadoresController extends Controller
 
         app(\App\Services\Coordinacion\ClaveInstitucion::class)->fusionar($request);
 
+        $this->normalizarCaptura($request);
+
         $datos = $request->validate([
-            'nombre' => ['required','string','max:150'],
-            'paterno' => ['required','string','max:60'],
-            'materno' => ['nullable','string','max:60'],
+            'nombre' => ['required','string','max:150','regex:'.NombrePropio::PATRON],
+            'paterno' => ['required','string','max:60','regex:'.NombrePropio::PATRON],
+            'materno' => ['nullable','string','max:60','regex:'.NombrePropio::PATRON],
             'curp' => [
                 'required','string','size:18',
                 'regex:/^[A-Za-z]{4}[0-9]{6}[HMhm][A-Za-z]{5}[A-Za-z0-9][0-9]$/',
@@ -131,6 +134,8 @@ final class CoordinadoresController extends Controller
             app(\App\Services\Coordinacion\ClaveInstitucion::class)->fusionar($request);
         }
 
+        $this->normalizarCaptura($request);
+
         $datos = $request->validate([
             'operacion' => [
                 'required',
@@ -138,13 +143,13 @@ final class CoordinadoresController extends Controller
             ],
             'nombre' => [
                 'required_if:operacion,editar',
-                'nullable','string','max:150',
+                'nullable','string','max:150','regex:'.NombrePropio::PATRON,
             ],
             'paterno' => [
                 'required_if:operacion,editar',
-                'nullable','string','max:60',
+                'nullable','string','max:60','regex:'.NombrePropio::PATRON,
             ],
-            'materno' => ['nullable','string','max:60'],
+            'materno' => ['nullable','string','max:60','regex:'.NombrePropio::PATRON],
             'zona' => [
                 'required_if:operacion,editar',
                 'nullable','integer','between:1,7',
@@ -166,5 +171,36 @@ final class CoordinadoresController extends Controller
                 $datos
             )
         )->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Mismas normalizaciones de captura del 8097: nombres con NombrePropio; CURP y RFC en mayúsculas; correo en minúsculas. */
+    private function normalizarCaptura(Request $request): void
+    {
+        $datos = [];
+
+        foreach (['nombre', 'paterno', 'materno'] as $campo) {
+            $valor = $request->input($campo);
+
+            if (is_string($valor)) {
+                $limpio = NombrePropio::normalizar($valor);
+                $datos[$campo] = $limpio === '' ? null : $limpio;
+            }
+        }
+
+        foreach (['curp', 'rfc'] as $campo) {
+            $valor = $request->input($campo);
+
+            if (is_string($valor)) {
+                $datos[$campo] = mb_strtoupper(trim($valor));
+            }
+        }
+
+        $correo = $request->input('correo');
+
+        if (is_string($correo)) {
+            $datos['correo'] = mb_strtolower(trim($correo));
+        }
+
+        $request->merge($datos);
     }
 }

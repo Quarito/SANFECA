@@ -30,7 +30,7 @@ return [
         ['clave' => 'inicio', 'etiqueta' => 'Inicio', 'ruta' => 'coordinacion.inicio', 'icono' => '⌂'],
         ['clave' => 'seguimiento', 'etiqueta' => 'Seguimiento de registros', 'ruta' => 'coordinacion.seguimiento', 'icono' => '◔'],
         ['clave' => 'solicitudes', 'etiqueta' => 'Solicitudes', 'ruta' => 'coordinacion.solicitudes', 'icono' => '☰'],
-        ['clave' => 'evaluaciones', 'etiqueta' => 'Evaluaciones', 'ruta' => null, 'icono' => '✎', 'fase' => '6.4'],
+        ['clave' => 'evaluaciones', 'etiqueta' => 'Evaluaciones', 'ruta' => 'coordinacion.evaluaciones', 'icono' => '✎'],
         [
             'etiqueta' => 'Certificados y refrendos',
             'ruta' => 'coordinacion.certificados',

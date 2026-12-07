@@ -127,6 +127,58 @@ final class RecepcionDocumental
             ->first();
     }
 
+    /**
+     * Restringe una consulta de solicitudes con alias s e id.
+     * Exige CO y un unico registro por cada documento fisico,
+     * cuyo ultimo estado sea Entregado o Validado.
+     */
+    public function filtrarCompletas(
+        \Illuminate\Database\Query\Builder $consulta
+    ): \Illuminate\Database\Query\Builder {
+
+        $consulta->whereExists(function ($q) {
+            $q->selectRaw('1')
+                ->from('estado_solicitud as ec')
+                ->whereColumn('ec.esso_id_solicitud', 's.id')
+                ->where('ec.esso_siglas', 'CO')
+                ->where('ec.esso_id_c_estado_solicitud', 9);
+        });
+
+        foreach (array_keys(self::DOCUMENTOS) as $tipo) {
+
+            $consulta->whereRaw("
+                (
+                    SELECT COUNT(*)
+                    FROM solicitud_documento sd
+                    WHERE sd.socu_id_solicitud = s.id
+                    AND sd.socu_id_documento = ?
+                ) = 1
+            ", [$tipo]);
+
+            $consulta->whereRaw("
+                EXISTS (
+                    SELECT 1
+                    FROM solicitud_documento sd
+                    WHERE sd.socu_id_solicitud = s.id
+                    AND sd.socu_id_documento = ?
+                    AND (
+                        SELECT ed.esdo_id_estado_documento
+                        FROM estado_solicitud_documento ed
+                        WHERE ed.esdo_id_documentacion =
+                            sd.socu_id_documentacion
+                        ORDER BY
+                            ed.esdo_fecha DESC,
+                            ed.esdo_hora DESC,
+                            ed.esdo_id_estado_solicitud_docume DESC
+                        LIMIT 1
+                    ) IN (1,3)
+                )
+            ", [$tipo]);
+        }
+
+        return $consulta;
+    }
+
     public function estado(
         Cuenta $usuario,
         int $solicitud
@@ -178,10 +230,11 @@ final class RecepcionDocumental
             'EN'
         );
 
-        $completada = $this->tramites->tieneEvento(
-            $solicitud,
-            'CO'
-        );
+        $completada = DB::table('estado_solicitud')
+            ->where('esso_id_solicitud', $solicitud)
+            ->where('esso_siglas', 'CO')
+            ->where('esso_id_c_estado_solicitud', 9)
+            ->exists();
 
         return [
             'solicitud_id' => $solicitud,

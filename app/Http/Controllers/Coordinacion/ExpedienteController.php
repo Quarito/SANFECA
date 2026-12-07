@@ -7,6 +7,7 @@ use App\Services\Anfeca\SolicitudVista as SolicitudCertificacion;
 use App\Services\Coordinacion\ConsultaSolicitudes;
 use App\Services\Coordinacion\DocumentosAplicables;
 use Illuminate\Http\Request;
+use App\Services\Coordinacion\RecepcionDocumental;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -211,18 +212,45 @@ class ExpedienteController extends Controller
 
         $zona = app(\App\Services\Zonas\ZonasAnfeca::class)->deInstitucion($detalle->institucion_id !== null ? (int) $detalle->institucion_id : null);
 
-        // Recepción física (solo solicitudes enviadas). Un catálogo faltante no debe impedir ver el expediente.
-        $recepcion = null;
-        if ($modelo->estado === 'enviado') {
+        $recepcionFisica = null;
+        $errorRecepcionFisica = null;
+        $puedeConfirmarRecepcion = false;
+
+        $usuario = $request->user();
+
+        if (
+            $modelo->estado === 'enviado'
+            && $usuario->esCoordinador()
+            && $usuario->tienePrivilegio('consultar_expedientes')
+            && Gate::forUser($usuario)->allows('acceder-coordinacion')
+        ) {
             try {
-                $recepcion = app(\App\Services\Coordinacion\RecepcionDocumental::class)->estado($request->user(), $modelo->id);
-            } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
-                $recepcion = null;
+                $recepcionFisica = app(
+                    RecepcionDocumental::class
+                )->estado($usuario, (int) $modelo->id);
+
+                $puedeConfirmarRecepcion =
+                    !$recepcionFisica['completada']
+                    && !\Illuminate\Support\Facades\DB::table('evaluacion')
+                        ->where('eval_id_solicitud', $modelo->id)
+                        ->exists();
+
+            } catch (
+                \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e
+            ) {
+                if ($e->getStatusCode() !== 409) {
+                    throw $e;
+                }
+
+                $errorRecepcionFisica =
+                    'La recepción documental requiere revisión administrativa.';
             }
         }
 
         return view('coordinacion.expediente', [
-            'recepcion' => $recepcion,
+            'recepcionFisica' => $recepcionFisica,
+            'errorRecepcionFisica' => $errorRecepcionFisica,
+            'puedeConfirmarRecepcion' => $puedeConfirmarRecepcion,
             'edicionCertificacion' =>
                 $revision && !($revision['evaluada'] ?? true)
                     ? app(\App\Http\Controllers\Coordinacion\EdicionCertificacionController::class)
@@ -488,4 +516,52 @@ class ExpedienteController extends Controller
             'Referrer-Policy' => 'no-referrer',
         ], $disposicion);
     }
+
+    public function confirmarRecepcion(
+        Request $request,
+        int $solicitud,
+        RecepcionDocumental $recepcion
+    ) {
+
+        $this->solicitudAutorizada(
+            $request,
+            $solicitud,
+            'consultarComoCoordinacion'
+        );
+
+        $recepcion->autorizar($request->user());
+
+        $datos = $request->validate([
+            'fotografias' => ['required','accepted'],
+            'pago_original' => ['required','accepted'],
+            'observacion' => [
+                'nullable','string','max:220'
+            ],
+            'confirmacion' => ['required','accepted'],
+        ], [
+            'fotografias.accepted' =>
+                'Debe confirmar las fotografías físicas.',
+            'pago_original.accepted' =>
+                'Debe confirmar el comprobante original.',
+            'confirmacion.accepted' =>
+                'Debe confirmar la recepción documental.',
+        ]);
+
+        $recepcion->confirmar(
+            $request->user(),
+            $solicitud,
+            true,
+            true,
+            $datos['observacion'] ?? ''
+        );
+
+        return redirect()
+            ->route('coordinacion.solicitudes.ver', $solicitud)
+            ->withFragment('recepcion-fisica')
+            ->with(
+                'recepcion_correcta',
+                'Recepción confirmada. El expediente está completo.'
+            );
+    }
+
 }

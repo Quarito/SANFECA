@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Services\Anfeca\CertificadosOperativos;
 use App\Services\Anfeca\HistoricoCertificados;
 use App\Services\Anfeca\ConsultaRefrendo;
+use App\Services\Anfeca\VigenciaCertificadoOperativo;
 use App\Services\Coordinacion\AlcanceZona;
 use Illuminate\Http\Request;
+use App\Services\Anfeca\ProcedenciaCertificados;
+use App\Services\Coordinacion\CorreccionCertificados;
 use App\Services\Coordinacion\SeguimientoCertificaciones;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * Visor institucional de antecedentes y certificados operativos.
  *
  * Restringido al superusuario con alcance nacional.
- * No realiza escrituras en PostgreSQL.
+ * Permite correcciones administrativas de años acreditados.
  * Los registros operativos no acreditados se muestran por separado.
  */
 final class CertificadosController extends Controller
@@ -27,8 +30,9 @@ final class CertificadosController extends Controller
         CertificadosOperativos $operativos,
         ConsultaRefrendo $consulta,
         SeguimientoCertificaciones $seguimiento,
-        \App\Services\Anfeca\ProcedenciaCertificados $procedencia,
-        \App\Services\Coordinacion\CorreccionCertificados $correcciones
+        VigenciaCertificadoOperativo $calculoOperativo,
+        ProcedenciaCertificados $procedencia,
+        CorreccionCertificados $correcciones
     ) {
         abort_unless(
             $alcance->esNacional($request->user()),
@@ -51,14 +55,22 @@ final class CertificadosController extends Controller
 
         $folio = trim($datos['folio'] ?? '');
 
+        $folios = $procedencia->resolverFolio($folio);
+        $folioHistorico = $folios['historico'];
+        $folioOperativo = $folios['operativo'];
+
         $eventos = collect();
         $certificados = collect();
         $antecedente = null;
         $vigencia = null;
 
+        $vigenciaOperativa = null;
+        $observacionesOperativas = [];
+
+
         if ($folio !== '') {
             $eventos = DB::table('historico_certificado')
-                ->where('hice_folio_certificado', $folio)
+                ->where('hice_folio_certificado', $folioHistorico)
                 ->orderBy('hice_id_historico_certificado')
                 ->get([
                     'hice_id_historico_certificado',
@@ -76,7 +88,7 @@ final class CertificadosController extends Controller
                 ->values();
 
             $antecedente = $historico->certificado(
-                $folio,
+                $folioHistorico,
                 'ANFECA'
             );
 
@@ -86,29 +98,75 @@ final class CertificadosController extends Controller
             }
 
             $certificados = $operativos
-                ->porFolio($folio)
-                ->map(function ($c) use ($operativos, $procedencia, $correcciones) {
-                    $id = (int) $c->cert_id_certificado;
-                    // Solo se puede corregir un operativo cuya procedencia histórica está acreditada.
-                    $origen = $procedencia->consultar($id);
+                ->porFolio($folioOperativo)
+                ->map(function ($c) use (
+                    $operativos,
+                    $calculoOperativo,
+                    $procedencia,
+                    $correcciones
+                ) {
+
+                    $refrendos = $operativos->refrendos(
+                        (int) $c->cert_id_certificado
+                    );
+
+                    $origen = $procedencia->consultar(
+                        (int) $c->cert_id_certificado
+                    );
 
                     return [
+                        'procedencia' => $origen,
+                        'version' => $origen
+                            ? $correcciones->version($origen)
+                            : null,
                         'certificado' => $c,
-                        'refrendos' => $operativos->refrendos($id),
-                        'origen' => $origen,
-                        'version' => $origen ? $correcciones->version($origen) : null,
-                        'solicitudes' => $origen
-                            ? DB::table('solicitud')->where('soli_id_persona', $origen['persona_id'])
-                                ->whereIn('soli_numero_certificado', array_unique([$origen['folio_historico'], $origen['folio_operativo']]))
-                                ->orderBy('soli_id_solicitud')->pluck('soli_id_solicitud')->all()
-                            : [],
+                        'refrendos' => $refrendos,
+                        'calculo' => $calculoOperativo
+                            ->calcular($c, $refrendos),
                     ];
                 });
+
+            if ($certificados->count() > 1) {
+
+                $observacionesOperativas[] =
+                    'Existen varios certificados operativos '
+                    .'con el mismo folio. Requiere conciliación.';
+
+            } elseif ($certificados->count() === 1) {
+
+                $registro = $certificados->first();
+
+                // Un folio por si solo no acredita titularidad.
+                // Se muestra el calculo para revision administrativa,
+                // no para autorizar un nuevo tramite.
+
+                $vigenciaOperativa = $registro['calculo'];
+
+                $observacionesOperativas[] =
+                    'Cálculo operativo sujeto a verificación '
+                    .'de titularidad y procedencia.';
+
+            } elseif ($antecedente !== null) {
+
+                $observacionesOperativas[] =
+                    'Antecedente histórico sin certificado operativo.';
+
+                if (count(
+                    $consulta->refrendos($antecedente)
+                ) > 0) {
+
+                    $observacionesOperativas[] =
+                        'La transferencia de refrendos históricos '
+                        .'requiere acreditar el artículo 13.';
+                }
+            }
         }
 
         return response()
             ->view('coordinacion.certificados', [
                 'folio' => $folio,
+                'folioHistorico' => $folioHistorico,
+                'folioOperativo' => $folioOperativo,
                 'resumenTramites' => $seguimiento->resumen(),
                 'tramitesCertificacion' => $seguimiento->listado(
                     $datos['modalidad'] ?? null
@@ -118,10 +176,86 @@ final class CertificadosController extends Controller
                 'eventos' => $eventos,
                 'antecedente' => $antecedente,
                 'vigencia' => $vigencia,
+                'vigenciaOperativa' => $vigenciaOperativa,
+                'observacionesOperativas' =>
+                    $observacionesOperativas,
+
                 'certificados' => $certificados,
             ])
             ->header('Cache-Control', 'private, no-store, max-age=0')
             ->header('Pragma', 'no-cache')
             ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function corregir(
+        Request $request,
+        int $certificado,
+        AlcanceZona $alcance,
+        CorreccionCertificados $correcciones
+    ) {
+        abort_unless(
+            $alcance->esNacional($request->user()),
+            403
+        );
+
+        $datos = $request->validate([
+            'folio_operativo' => [
+                'required',
+                'string',
+                'regex:/^[0-9]{1,7}$/D',
+            ],
+            'anio' => [
+                'required',
+                'integer',
+                'digits:4',
+                'min:1900',
+                'max:'.now('America/Mexico_City')->year,
+            ],
+            'refrendos' => ['present', 'array'],
+            'refrendos.*' => [
+                'required',
+                'integer',
+                'digits:4',
+                'min:1900',
+                'max:'.now('America/Mexico_City')->year,
+            ],
+            'motivo' => ['required', 'string', 'min:5', 'max:300'],
+            'version' => ['required', 'string', 'size:64'],
+            'confirmacion' => ['required', 'accepted'],
+        ], [
+            'anio.required' => 'Capture el año de certificación.',
+            'anio.digits' => 'Capture un año de cuatro dígitos.',
+            'anio.max' => 'El año no puede ser futuro.',
+            'refrendos.*.required' => 'Capture el año del refrendo.',
+            'refrendos.*.digits' => 'Capture un año de cuatro dígitos.',
+            'refrendos.*.max' => 'El año no puede ser futuro.',
+            'motivo.required' => 'Capture el motivo de la corrección.',
+            'motivo.min' => 'El motivo debe contener al menos cinco caracteres.',
+            'motivo.max' => 'El motivo no puede superar 300 caracteres.',
+            'confirmacion.accepted' => 'Confirme la corrección administrativa.',
+        ]);
+
+        $resultado = $correcciones->corregir(
+            $request->user(),
+            $certificado,
+            $datos['folio_operativo'],
+            (int) $datos['anio'],
+            array_map('intval', $datos['refrendos']),
+            $datos['motivo'],
+            $datos['version']
+        );
+
+        return redirect()
+            ->route('coordinacion.certificados', [
+                'folio' => $resultado['folio']
+            ])
+            ->with(
+                'correccion_exitosa',
+                'Los datos fueron actualizados correctamente.'
+            )
+            ->with(
+                'solicitudes_revision',
+                $resultado['solicitudes_para_revision']
+            );
     }
 }

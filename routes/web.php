@@ -435,10 +435,14 @@ Route::middleware(['auth', 'coordinacion'])
             ->name('coordinadores.administrar');
 
 
+        // Evaluaciones: pantalla PRELIMINAR del 8097 (solicitudes con recepción física completa). Sin reglas de evaluación.
+        Route::get('/evaluaciones', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'index'])
+            ->name('evaluaciones');
+
         Route::get('/certificados', [\App\Http\Controllers\Coordinacion\CertificadosController::class, 'index'])
             ->name('certificados');
-        Route::post('/certificados/{certificado}/corregir', [\App\Http\Controllers\Coordinacion\CorreccionCertificadosController::class, 'corregir'])
-            ->whereNumber('certificado')->middleware('throttle:20,1')->name('certificados.corregir');
+        Route::post('/certificados/{certificado}/corregir', [\App\Http\Controllers\Coordinacion\CertificadosController::class, 'corregir'])
+            ->whereNumber('certificado')->middleware('throttle:10,1')->name('certificados.corregir');
         Route::get('/api/solicitudes', [\App\Http\Controllers\Coordinacion\SolicitudesController::class, 'api'])
             ->name('api.solicitudes');
 
@@ -466,8 +470,8 @@ Route::middleware(['auth', 'coordinacion'])
             ->whereNumber('solicitud')->where('campo', '[a-z0-9_]+')->name('solicitudes.documento');
 
         // Recepción documental física (documentos 6 y 7; estado Completado). Idempotente y transaccional.
-        Route::post('/solicitudes/{solicitud}/recepcion-fisica', [\App\Http\Controllers\Coordinacion\RecepcionDocumentalController::class, 'confirmar'])
-            ->whereNumber('solicitud')->middleware('throttle:20,1')->name('solicitudes.recepcion');
+        Route::post('/solicitudes/{solicitud}/recepcion', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'confirmarRecepcion'])
+            ->whereNumber('solicitud')->middleware('throttle:15,1')->name('solicitudes.recepcion');
 
         // Acuse de recepción de una solicitud ENVIADA (EXP-02): mismo Policy y alcance que los documentos; reutiliza el generador existente.
         Route::get('/solicitudes/{solicitud}/acuse', [\App\Http\Controllers\Coordinacion\ExpedienteController::class, 'acuse'])

@@ -40,9 +40,42 @@ watch(aplicaArticulo14, (nuevoValor) => {
     }
 });
 
-const refrendoActual = computed(
-    () => `Refrendo número: ${props.automaticos.refrendo_actual ?? ''}`
+// LEYENDA_REFRENDO_V1
+
+const origenNumeroRefrendo = computed(
+    () => props.automaticos.origen_numero_refrendo ?? ''
 );
+
+const tituloRefrendo = computed(() => {
+
+    switch (origenNumeroRefrendo.value) {
+
+        case 'asignado':
+            return 'Refrendo otorgado';
+
+        case 'solicitado_calculado':
+        case 'requiere_revision':
+            return 'Refrendo solicitado';
+
+        default:
+            return 'Próximo refrendo';
+    }
+});
+
+const refrendoActual = computed(() => {
+
+    const numero = props.automaticos.refrendo_actual;
+
+    if (numero === null || numero === undefined || numero === '') {
+        return '';
+    }
+
+    if (!/^[0-9]+$/.test(String(numero))) {
+        return String(numero);
+    }
+
+    return `Refrendo número: ${numero}`;
+});
 </script>
 
 <template>
@@ -51,7 +84,7 @@ const refrendoActual = computed(
         <!-- Próximo refrendo calculado automáticamente -->
         <div class="campo">
             <label for="refrendo_actual">
-                Próximo refrendo
+                {{ tituloRefrendo }}
             </label>
 
             <input
@@ -60,6 +93,13 @@ const refrendoActual = computed(
                 :value="refrendoActual"
                 readonly
             >
+
+            <small
+                v-if="origenNumeroRefrendo === 'solicitado_calculado'"
+                class="nota-numero-refrendo"
+            >
+                Número calculado a partir de los antecedentes de certificación.
+            </small>
         </div>
 
         <!-- Pregunta principal -->
@@ -125,6 +165,17 @@ const refrendoActual = computed(
 
 
 <style scoped>
+
+.nota-numero-refrendo {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.35;
+    color: #666;
+    text-align: center;
+}
+
+
 .formulario-refrendo {
     width: 100%;
     max-width: 540px;

@@ -45,6 +45,16 @@ final class SeguimientoCertificaciones
             ->selectRaw("
                 EXISTS (
                     SELECT 1
+                    FROM estado_solicitud ec
+                    WHERE ec.esso_id_solicitud =
+                        s.soli_id_solicitud
+                    AND ec.esso_siglas = 'CO'
+                    AND ec.esso_id_c_estado_solicitud = 9
+                ) AS completada
+            ")
+            ->selectRaw("
+                EXISTS (
+                    SELECT 1
                     FROM evaluacion e
                     WHERE e.eval_id_solicitud =
                         s.soli_id_solicitud
@@ -76,8 +86,15 @@ final class SeguimientoCertificaciones
                     WHERE NOT enviada
                 ) AS borradores,
                 COUNT(*) FILTER (
-                    WHERE enviada AND NOT evaluada
-                ) AS pendientes_evaluacion
+                    WHERE enviada
+                    AND completada
+                    AND NOT evaluada
+                ) AS pendientes_evaluacion,
+                COUNT(*) FILTER (
+                    WHERE enviada
+                    AND NOT completada
+                    AND NOT evaluada
+                ) AS pendientes_entrega_fisica
             ")
             ->first();
 
