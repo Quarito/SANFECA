@@ -1,0 +1,191 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\Anfeca\ConsultaRefrendo;
+use App\Services\Anfeca\HistoricoCertificados;
+use App\Services\Anfeca\SolicitudActiva;
+use App\Services\Anfeca\Tramites;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Datos de refrendo sobre SOLICITUD (SOLI_ART14, SOLI_ART13, SOLI_ID_ARTICULO → ARTICULO_SUBINDICE) y el evento
+ * «Datos de refrendo registrados». El número de refrendo correspondiente se calcula del histórico del certificado.
+ */
+class DatoRefrendoController extends Controller
+{
+    public function __construct(
+        private readonly SolicitudActiva $activa,
+        private readonly Tramites $tramites,
+        private readonly ConsultaRefrendo $refrendo,
+        private readonly HistoricoCertificados $historico,
+    ) {
+    }
+
+    private function solicitudRefrendo(Request $request)
+    {
+        $solicitud = $this->activa->borrador($request->user());
+
+        return $solicitud && $solicitud->tipo_tramite === 'refrendo' ? $solicitud : null;
+    }
+
+    /**
+     * Recupera antecedentes vigentes sin modificar
+     * el certificado ni su registro historico.
+     */
+    private function certificadoOperativo(
+        int $usuario,
+        $solicitud
+    ): \Illuminate\Support\Fluent {
+
+        $resultado = $this->refrendo->resolverParaTramite(
+            $usuario,
+            (string) $solicitud->certificacion,
+            (string) $solicitud->numero_certificado
+        );
+
+        $certificado = $resultado['certificado'];
+
+        if (
+            $resultado['estado'] !== 'verificado'
+            || !$certificado
+        ) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'numero_certificado' =>
+                    'Los antecedentes del certificado requieren revisión.'
+            ]);
+        }
+
+        $vigencia = $this->refrendo
+            ->verificarVigenciaRefrendo($certificado);
+
+        if (
+            !($vigencia['valido'] ?? false)
+            || !($vigencia['elegible'] ?? false)
+        ) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'numero_certificado' =>
+                    'El certificado no corresponde al periodo vigente de refrendo.'
+            ]);
+        }
+
+        if (
+            (string) $certificado->numero_certificado
+            !== (string) $solicitud->numero_certificado
+        ) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'numero_certificado' =>
+                    'El folio del certificado fue actualizado. Solicite la revisión de su trámite.'
+            ]);
+        }
+
+        return $certificado;
+    }
+
+    public function create(Request $request)
+    {
+        $solicitud = $this->solicitudRefrendo($request);
+        if (!$solicitud) {
+            return redirect()->route('registro.certificacion')
+                ->with('error', 'No existe un refrendo activo. Primero debe guardar su selección de certificación.');
+        }
+        // DATOS_REFRENDO_OPERATIVOS_V1
+        if (config(
+            'anfeca_8088.consulta_operativa_refrendo',
+            false
+        )) {
+
+            $certificado = $this->certificadoOperativo(
+                (int) $request->user()->id,
+                $solicitud
+            );
+
+        } else {
+
+        $certificado = $this->historico->certificado((string) $solicitud->numero_certificado, $solicitud->certificacion);
+
+        }
+
+        return view('registro.refrendo', [
+            'incisos' => \App\Services\Anfeca\Catalogo::incisosDisponibles(),
+            'solicitud' => $solicitud,
+            'datosRefrendo' => $solicitud->datosRefrendo,
+            'datosAutomaticos' => $this->refrendo->obtenerDatosRefrendo($certificado),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $solicitud = $this->solicitudRefrendo($request);
+        if (!$solicitud) {
+            return redirect()->route('registro.certificacion')->with('error', 'No existe una solicitud de refrendo activa.');
+        }
+
+        // OBS-023: solo incisos aprobados presentes en ARTICULO_SUBINDICE (misma lista que la pantalla).
+        $datos = $request->validate([
+            'aplica_articulo_14' => ['required', 'boolean'],
+            'inciso_articulo_14' => ['nullable', 'required_if:aplica_articulo_14,1', \Illuminate\Validation\Rule::in(\App\Services\Anfeca\Catalogo::incisosDisponibles())],
+        ], [
+            'inciso_articulo_14.required_if' => 'Seleccione el inciso del artículo 13 o 14.',
+            'inciso_articulo_14.in' => 'El inciso seleccionado no está disponible en el catálogo de artículos.',
+        ]);
+        $aplica = (int) $datos['aplica_articulo_14'] === 1;
+
+        $operativo = config(
+            'anfeca_8088.consulta_operativa_refrendo',
+            false
+        );
+
+        $usuario = (int) $request->user()->id;
+        $persona = (int) $request->user()->usua_id_persona;
+
+        DB::transaction(function () use (
+            $solicitud,
+            $aplica,
+            $datos,
+            $operativo,
+            $usuario,
+            $persona
+        ) {
+
+            if ($operativo) {
+
+                // Mismo bloqueo utilizado por las
+                // correcciones administrativas.
+                DB::selectOne(
+                    'SELECT pg_advisory_xact_lock(1062027, -13)'
+                );
+
+                $titular = DB::table('persona')
+                    ->where('pers_id_persona', $persona)
+                    ->where('pers_activo', true)
+                    ->lockForUpdate()
+                    ->first();
+
+                abort_unless($titular, 403);
+            }
+
+            $actual = $this->tramites->bloquear($solicitud->id);
+            abort_unless($actual && $actual->estado === 'borrador', 409, 'La solicitud ya no admite modificaciones.');
+            if ($operativo) {
+
+                abort_unless(
+                    $actual->tipo_tramite === 'refrendo',
+                    409
+                );
+
+                $this->certificadoOperativo(
+                    $usuario,
+                    $actual
+                );
+            }
+
+            $this->tramites->guardarRefrendo($solicitud->id, $aplica, $aplica ? $datos['inciso_articulo_14'] : null);
+        });
+
+        // Todos los refrendos, incluido artículo 14, continúan a Formación académica.
+        // OBS-019: sin confirmación transitoria; el indicador verde de la barra lateral refleja la etapa concluida.
+        return redirect()->route('registro.formacion');
+    }
+}
