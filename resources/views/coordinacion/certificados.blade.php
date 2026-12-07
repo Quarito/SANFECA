@@ -148,6 +148,18 @@
             </section>
         @endif
 
+        @if (session('correccion_aplicada'))
+            <div class="anfeca-aviso anfeca-aviso--exito" role="status" data-correccion-aplicada>
+                Corrección aplicada ({{ session('correccion_aplicada.cambios') }} cambio(s)).
+                @if (!empty(session('correccion_aplicada.solicitudes')))
+                    Solicitudes señaladas para revisión: {{ implode(', ', session('correccion_aplicada.solicitudes')) }}. No fueron canceladas ni modificadas.
+                @endif
+            </div>
+        @endif
+        @if ($errors->has('correccion') || $errors->has('motivo') || $errors->has('confirmacion') || $errors->has('folio'))
+            <div class="anfeca-aviso anfeca-aviso--error" role="alert" data-correccion-error>{{ $errors->first() }}</div>
+        @endif
+
         <section class="coord-panel">
             <h2>Registros operativos asociados por folio</h2>
 
@@ -187,6 +199,35 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @if ($registro['origen'] && !empty($registro['version']))
+                        <form method="POST" action="{{ route('coordinacion.certificados.corregir', (int) $registro['certificado']->cert_id_certificado) }}"
+                              class="cert-correccion" data-correccion-certificado>
+                            @csrf
+                            <h3>Corrección administrativa</h3>
+                            <p class="cert-nota">Certificación original en «certificado»; refrendos acumulados en «refrendo_certificado». El histórico no se modifica.
+                               Folio histórico original: <strong>{{ $registro['origen']['folio_historico'] }}</strong>.</p>
+                            <input type="hidden" name="version" value="{{ $registro['version'] }}">
+                            <input type="hidden" name="folio_consulta" value="{{ $folio }}">
+                            <label>Folio <input type="text" name="folio" value="{{ old('folio', $registro['certificado']->cert_folio) }}" inputmode="numeric" maxlength="7" required></label>
+                            <label>Año de la certificación <input type="number" name="anio" value="{{ old('anio', $registro['certificado']->cert_anio) }}" min="1990" max="2100" required></label>
+                            @foreach ($registro['refrendos'] as $r)
+                                <label>Año del refrendo {{ $r->rece_numero_refrendo }}
+                                    <input type="number" name="refrendos[{{ $r->rece_id_refrendo_certificacion }}]" value="{{ old('refrendos.'.$r->rece_id_refrendo_certificacion, $r->rece_anio_refrendo) }}" min="1990" max="2100" required></label>
+                            @endforeach
+                            <label>Motivo de la corrección (5 a 300 caracteres)
+                                <textarea name="motivo" rows="2" minlength="5" maxlength="300" required>{{ old('motivo') }}</textarea></label>
+                            <label class="cert-confirmacion"><input type="checkbox" name="confirmacion" value="1" required>
+                                Confirmo que revisé la evidencia y que deseo aplicar esta corrección.</label>
+                            @if (!empty($registro['solicitudes']))
+                                <p class="cert-nota">Solicitudes vinculadas a este antecedente (se señalarán para revisión; no se cancelan):
+                                    {{ implode(', ', $registro['solicitudes']) }}.</p>
+                            @endif
+                            <button type="submit" class="boton">Aplicar corrección</button>
+                        </form>
+                    @else
+                        <p class="cert-nota">Procedencia no acreditada: este registro no puede corregirse desde aquí y requiere conciliación.</p>
+                    @endif
                 </div>
             @empty
                 <p class="cert-nota">

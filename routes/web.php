@@ -437,6 +437,8 @@ Route::middleware(['auth', 'coordinacion'])
 
         Route::get('/certificados', [\App\Http\Controllers\Coordinacion\CertificadosController::class, 'index'])
             ->name('certificados');
+        Route::post('/certificados/{certificado}/corregir', [\App\Http\Controllers\Coordinacion\CorreccionCertificadosController::class, 'corregir'])
+            ->whereNumber('certificado')->middleware('throttle:20,1')->name('certificados.corregir');
         Route::get('/api/solicitudes', [\App\Http\Controllers\Coordinacion\SolicitudesController::class, 'api'])
             ->name('api.solicitudes');
 

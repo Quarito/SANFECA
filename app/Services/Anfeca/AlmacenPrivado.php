@@ -125,6 +125,23 @@ final class AlmacenPrivado
         }
     }
 
+    /** Renombra de forma atómica dentro del almacén (misma partición). */
+    public function renombrar(string $desde, string $hasta): void
+    {
+        if (!@rename($this->ruta($desde), $this->ruta($hasta))) {
+            throw new RuntimeException('NO SE PUDO RENOMBRAR EN EL ALMACEN PRIVADO');
+        }
+    }
+
+    public function eliminar(string $relativa): void
+    {
+        $ruta = $this->ruta($relativa);
+
+        if (is_file($ruta) && !@unlink($ruta)) {
+            throw new RuntimeException('NO SE PUDO ELIMINAR DEL ALMACEN PRIVADO');
+        }
+    }
+
     /** @return list<string> rutas relativas bajo $directorio cuyo nombre cumple $patron (fnmatch). */
     public function listar(string $directorio, string $patron = '*'): array
     {

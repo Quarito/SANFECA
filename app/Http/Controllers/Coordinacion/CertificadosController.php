@@ -26,7 +26,9 @@ final class CertificadosController extends Controller
         HistoricoCertificados $historico,
         CertificadosOperativos $operativos,
         ConsultaRefrendo $consulta,
-        SeguimientoCertificaciones $seguimiento
+        SeguimientoCertificaciones $seguimiento,
+        \App\Services\Anfeca\ProcedenciaCertificados $procedencia,
+        \App\Services\Coordinacion\CorreccionCertificados $correcciones
     ) {
         abort_unless(
             $alcance->esNacional($request->user()),
@@ -85,12 +87,23 @@ final class CertificadosController extends Controller
 
             $certificados = $operativos
                 ->porFolio($folio)
-                ->map(fn ($c) => [
-                    'certificado' => $c,
-                    'refrendos' => $operativos->refrendos(
-                        (int) $c->cert_id_certificado
-                    ),
-                ]);
+                ->map(function ($c) use ($operativos, $procedencia, $correcciones) {
+                    $id = (int) $c->cert_id_certificado;
+                    // Solo se puede corregir un operativo cuya procedencia histórica está acreditada.
+                    $origen = $procedencia->consultar($id);
+
+                    return [
+                        'certificado' => $c,
+                        'refrendos' => $operativos->refrendos($id),
+                        'origen' => $origen,
+                        'version' => $origen ? $correcciones->version($origen) : null,
+                        'solicitudes' => $origen
+                            ? DB::table('solicitud')->where('soli_id_persona', $origen['persona_id'])
+                                ->whereIn('soli_numero_certificado', array_unique([$origen['folio_historico'], $origen['folio_operativo']]))
+                                ->orderBy('soli_id_solicitud')->pluck('soli_id_solicitud')->all()
+                            : [],
+                    ];
+                });
         }
 
         return response()
