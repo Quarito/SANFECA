@@ -107,7 +107,7 @@ final class AdministracionCoordinador
             );
 
             $operacion = $datos['operacion'];
-            $contrasena = null;
+            $emitirLiga = false;
             $cambios = [];
 
             switch ($operacion) {
@@ -175,13 +175,14 @@ final class AdministracionCoordinador
                             ]);
 
                         if ($usuario->usua_estatus === $activo) {
-                            $contrasena = $nueva;
+                            $emitirLiga = true;   // el alcance cambió: se revocan sesiones y se envía liga nueva
                         }
                     }
 
                     break;
 
                 case 'restablecer':
+                case 'nueva_liga':
 
                     abort_unless(
                         $usuario->usua_estatus === $activo,
@@ -189,14 +190,16 @@ final class AdministracionCoordinador
                         'La cuenta debe estar activa.'
                     );
 
-                    $contrasena = Str::password(20);
-
+                    // Contraseña aleatoria desconocida: invalida ligas y sesiones anteriores; el acceso se recupera
+                    // solo con la liga nueva (24 h, un uso).
                     DB::table('usuario')
                         ->where('usua_id_usuario', $id)
                         ->update([
                             'usua_contrasenia' =>
-                                Hash::make($contrasena),
+                                Hash::make(Str::password(32)),
                         ]);
+
+                    $emitirLiga = true;
 
                     break;
 
@@ -244,15 +247,15 @@ final class AdministracionCoordinador
                         'Debe asignar una zona válida.'
                     );
 
-                    $contrasena = Str::password(20);
-
                     DB::table('usuario')
                         ->where('usua_id_usuario', $id)
                         ->update([
                             'usua_estatus' => $activo,
                             'usua_contrasenia' =>
-                                Hash::make($contrasena),
+                                Hash::make(Str::password(32)),
                         ]);
+
+                    $emitirLiga = true;
 
                     break;
 
@@ -263,7 +266,7 @@ final class AdministracionCoordinador
             return [
                 'id' => $id,
                 'correo' => $usuario->usua_nombre,
-                'contrasena' => $contrasena,
+                'emitir_liga' => $emitirLiga,
                 'operacion' => $operacion,
                 'estado_anterior' => $usuario->usua_estatus,
                 'cambios' => $cambios,
@@ -278,6 +281,12 @@ final class AdministracionCoordinador
             'estado_anterior' => $resultado['estado_anterior'],
             'cambios' => $resultado['cambios'],
         ]);
+
+        // Después del commit. Sin contraseñas visibles: solo se informa si la liga pudo enviarse.
+        $resultado['enlace_enviado'] = $resultado['emitir_liga']
+            ? app(\App\Services\Anfeca\Autenticacion\RecuperacionCuentas::class)->enviarActivacionCoordinador($id)
+            : null;
+        unset($resultado['emitir_liga']);
 
         return $resultado;
     }

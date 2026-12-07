@@ -134,7 +134,7 @@ final class CoordinadoresController extends Controller
         $datos = $request->validate([
             'operacion' => [
                 'required',
-                'in:editar,restablecer,activar,desactivar',
+                'in:editar,restablecer,nueva_liga,activar,desactivar',
             ],
             'nombre' => [
                 'required_if:operacion,editar',

@@ -25,9 +25,10 @@ final class RegistroCoordinador
         $curp = mb_strtoupper(trim($datos['curp']));
         $rfc = mb_strtoupper(trim($datos['rfc']));
 
-        $contrasena = Str::password(20);
+        // Contraseña aleatoria que nadie conoce ni ve: el acceso se habilita solo con la liga de activación (24 h, un uso).
+        $contrasena = Str::password(32);
 
-        return DB::transaction(function () use (
+        $resultado = DB::transaction(function () use (
             $datos, $correo, $curp, $rfc, $contrasena
         ) {
             DB::statement(
@@ -162,9 +163,14 @@ final class RegistroCoordinador
             return [
                 'id' => $usuario,
                 'correo' => $correo,
-                'contrasena' => $contrasena,
                 'zona' => (int) $datos['zona'],
             ];
         });
+
+        // Después del commit: si el correo no puede enviarse la cuenta existe y se resuelve con «nueva liga».
+        $resultado['enlace_enviado'] = app(\App\Services\Anfeca\Autenticacion\RecuperacionCuentas::class)
+            ->enviarActivacionCoordinador((int) $resultado['id']);
+
+        return $resultado;
     }
 }

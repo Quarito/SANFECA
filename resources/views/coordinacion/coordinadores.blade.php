@@ -275,9 +275,9 @@
                 </label>
 
                 <label>
-                    Contraseña inicial
+                    Acceso
 
-                    <input value="Generación automática" readonly>
+                    <input value="Liga por correo (24 h, un solo uso)" readonly>
                 </label>
 
             </div>
@@ -298,28 +298,6 @@
             </label>
 
             <p id="coord028-mensaje" role="alert"></p>
-
-            <div id="coord028-credenciales" hidden>
-
-                <h4>Credenciales generadas</h4>
-
-                <p>
-                    Entregue esta contraseña por un medio seguro.
-                    No volverá a mostrarse.
-                </p>
-
-                <label>
-                    Usuario
-                    <input id="coord028-usuario" readonly>
-                </label>
-
-                <label>
-                    Contraseña inicial
-                    <input id="coord028-password"
-                           readonly autocomplete="off">
-                </label>
-
-            </div>
 
             <div style="display:flex;justify-content:flex-end;
                         gap:8px;margin-top:12px">
@@ -350,8 +328,7 @@
         }
 
         .coord028-campos input,
-        .coord028-campos select,
-        #coord028-credenciales input {
+        .coord028-campos select {
             display:block;
             width:100%;
             box-sizing:border-box;
@@ -376,7 +353,6 @@
         const guardar = document.getElementById('coord028-guardar');
         const cerrar = document.getElementById('coord028-cerrar');
         const mensaje = document.getElementById('coord028-mensaje');
-        const credenciales = document.getElementById('coord028-credenciales');
         let procesando = false;
         let registrado = false;
 
@@ -396,7 +372,6 @@
 
                 form.reset();
                 mensaje.textContent = '';
-                credenciales.hidden = true;
                 dialogo.showModal();
             });
 
@@ -404,7 +379,6 @@
             if (procesando) return;
 
             if (registrado) {
-                document.getElementById('coord028-password').value = '';
                 window.location.reload();
                 return;
             }
@@ -452,16 +426,9 @@
 
                 registrado = true;
 
-                document.getElementById('coord028-usuario').value =
-                    datos.correo;
-
-                document.getElementById('coord028-password').value =
-                    datos.contrasena;
-
-                credenciales.hidden = false;
-
-                mensaje.textContent =
-                    'Coordinador registrado. Resguarde las credenciales.';
+                mensaje.textContent = datos.enlace_enviado
+                    ? 'Coordinador registrado. Se envió una liga de activación a su correo (vigente 24 horas, un solo uso).'
+                    : 'Coordinador registrado, pero no fue posible enviar el correo. Use «Enviar nueva liga».';
 
                 cerrar.textContent = 'Finalizar';
                 guardar.hidden = true;
@@ -501,7 +468,10 @@
                     Editar datos y adscripción
                 </option>
                 <option value="restablecer">
-                    Restablecer contraseña
+                    Recuperar acceso (enviar liga)
+                </option>
+                <option value="nueva_liga">
+                    Enviar nueva liga
                 </option>
                 <option value="desactivar">
                     Desactivar cuenta
@@ -572,17 +542,6 @@
 
         <p id="coord028-admin-mensaje" role="alert"></p>
 
-        <div id="coord028-admin-credenciales" hidden>
-            <p>
-                Nueva contraseña. Entregar por un medio seguro.
-                No volverá a mostrarse.
-            </p>
-
-            <input id="coord028-admin-password"
-                   readonly autocomplete="off"
-                   style="width:100%">
-        </div>
-
         <div style="display:flex;justify-content:flex-end;
                     gap:8px;margin-top:12px">
 
@@ -628,13 +587,7 @@
         'coord028-admin-cerrar'
     );
 
-    const password = document.getElementById(
-        'coord028-admin-password'
-    );
 
-    const credenciales = document.getElementById(
-        'coord028-admin-credenciales'
-    );
 
     const activo = @json($estadoActivo);
     const inactivo = @json(config('anfeca_8088.estatus_usuario.INACTIVO'));
@@ -671,7 +624,7 @@
             Array.from(form.elements.operacion.options)
                 .forEach(o => {
                     o.disabled =
-                        (['restablecer','desactivar'].includes(o.value)
+                        (['restablecer','nueva_liga','desactivar'].includes(o.value)
                             && estado !== activo)
                         || (o.value === 'activar'
                             && estado !== inactivo);
@@ -682,8 +635,6 @@
             ).textContent = b.dataset.correo;
 
             mensaje.textContent = '';
-            password.value = '';
-            credenciales.hidden = true;
 
             actualizarOperacion();
             dialogo.showModal();
@@ -702,7 +653,6 @@
     cerrar.addEventListener('click', () => {
         if (ocupado) return;
 
-        password.value = '';
 
         if (terminado) {
             location.reload();
@@ -758,9 +708,10 @@
             mensaje.textContent =
                 'Operación realizada correctamente.';
 
-            if (datos.contrasena) {
-                password.value = datos.contrasena;
-                credenciales.hidden = false;
+            if (datos.enlace_enviado === true) {
+                mensaje.textContent = 'Operación realizada. Se envió una liga de activación al correo (vigente 24 horas, un solo uso).';
+            } else if (datos.enlace_enviado === false) {
+                mensaje.textContent = 'Operación realizada, pero no fue posible enviar el correo. Use «Enviar nueva liga».';
             }
 
             cerrar.textContent = 'Finalizar';

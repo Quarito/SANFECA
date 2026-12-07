@@ -30,6 +30,9 @@ final class RecuperacionCuentas
 {
     public const MINUTOS = 60;
 
+    /** Vigencia de la liga de activación de una cuenta de coordinación. */
+    public const HORAS_ACTIVACION = 24;
+
     public const PATRON_CURP = '/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]$/';
 
     public function enviar(string $curp, string $email): void
@@ -43,6 +46,41 @@ final class RecuperacionCuentas
         $enlace = route('password.reset').'#'.http_build_query(['t' => $token, 'e' => $email], '', '&', PHP_QUERY_RFC3986);
         // Se envía al terminar la respuesta: el tiempo de respuesta no distingue cuentas existentes de inexistentes.
         \Illuminate\Support\defer(fn () => $cuenta->notify(new EnlaceRecuperacion($enlace, self::MINUTOS)));
+    }
+
+    /**
+     * Liga de activación de una cuenta de COORDINACIÓN (24 h, un solo uso). Reutiliza el mismo token firmado y la misma
+     * pantalla de contraseña que la recuperación: queda atada al hash vigente de la contraseña, así que se invalida al
+     * usarse y también cuando se emite una contraseña aleatoria nueva (nueva liga). No muestra ni guarda contraseñas.
+     * Devuelve false si la cuenta no puede recibirla (inexistente, inactiva o sin correo confirmado).
+     */
+    public function enviarActivacionCoordinador(int $usuario): bool
+    {
+        $fila = DB::table('usuario')->where('usua_id_usuario', $usuario)->first();
+
+        if (!$fila) {
+            return false;
+        }
+
+        $email = mb_strtolower((string) $fila->usua_nombre);
+        $cuenta = $this->cuentaConCorreoConfirmado($email);
+
+        if (!$cuenta || (int) $cuenta->usua_id_usuario !== $usuario || !$cuenta->esCoordinadorZona()) {
+            return false;
+        }
+
+        $token = $this->emitir($cuenta, $email, now()->addHours(self::HORAS_ACTIVACION)->getTimestamp());
+        $enlace = route('password.reset').'#'.http_build_query(['t' => $token, 'e' => $email], '', '&', PHP_QUERY_RFC3986);
+
+        try {
+            $cuenta->notify(new \App\Notifications\EnlaceActivacionCoordinador($enlace, self::HORAS_ACTIVACION));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;   // nunca se informa «enviada» si el correo no pudo entregarse al transporte
+        }
+
+        return true;
     }
 
     public function restablecer(#[\SensitiveParameter] array $datos): bool
