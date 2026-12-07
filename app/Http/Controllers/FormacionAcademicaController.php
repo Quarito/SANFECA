@@ -52,7 +52,8 @@ public function create(Request $request)
     {
         $solicitud = $this->activa->paraConsulta($request->user());
         if (!$solicitud) return redirect()->route("registro.certificacion")->with("error", "No existe una solicitud válida para continuar.");
-        if ($solicitud->tipo_tramite === "refrendo" && !$solicitud->datosRefrendo) return redirect()->route("registro.refrendo")->with("error", "Primero debe completar los datos de refrendo.");
+        // Una solicitud ENVIADA se consulta siempre (solo lectura): la falta de datos de refrendo no la bloquea.
+        if ($solicitud->estado !== 'enviado' && $solicitud->tipo_tramite === "refrendo" && !$solicitud->datosRefrendo) return redirect()->route("registro.refrendo")->with("error", "Primero debe completar los datos de refrendo.");
         $formacion = $solicitud->formacionAcademica;
 
         
