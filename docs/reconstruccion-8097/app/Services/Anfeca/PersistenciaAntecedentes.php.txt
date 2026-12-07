@@ -1,0 +1,344 @@
+<?php
+
+namespace App\Services\Anfeca;
+
+use App\Models\Cuenta;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+final class PersistenciaAntecedentes
+{
+    public function __construct(
+        private readonly TransferenciaAntecedentes $preparacion,
+        private readonly CertificadosOperativos $operativos,
+        private readonly VigenciaCertificadoOperativo $vigencia
+    ) {}
+
+    public function transferirEnPruebas(): array
+    {
+        if (
+            !app()->runningInConsole()
+            || DB::selectOne(
+                'SELECT current_database() AS base'
+            )->base !== 'certificacion_anfeca_8097'
+        ) {
+            throw new RuntimeException(
+                'OPERACION RESTRINGIDA A PRUEBAS'
+            );
+        }
+
+        return DB::transaction(function () {
+
+            DB::selectOne(
+                'SELECT pg_advisory_xact_lock(1062027, -13)'
+            );
+
+            $usuarios = DB::table('usuario as u')
+                ->join(
+                    'rol as r',
+                    'r.rol_id_rol',
+                    '=',
+                    'u.usua_id_rol'
+                )
+                ->where('r.rol_nombre', 'solicitante')
+                ->orderBy('u.usua_id_usuario')
+                ->pluck('u.usua_id_usuario');
+
+            $candidatos = [];
+
+            foreach ($usuarios as $id) {
+
+                $cuenta = Cuenta::find($id);
+
+                if (
+                    !$cuenta
+                    || $cuenta->rol !== Cuenta::ROL_SOLICITANTE
+                    || !$cuenta->datosAutorizados()
+                ) {
+                    continue;
+                }
+
+                $persona = DB::table('persona')
+                    ->where(
+                        'pers_id_persona',
+                        $cuenta->usua_id_persona
+                    )
+                    ->where('pers_activo', true)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$persona) {
+                    continue;
+                }
+
+                $cuenta = Cuenta::query()
+                    ->where('usua_id_usuario', $id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (
+                    !$cuenta
+                    || !$cuenta->datosAutorizados()
+                    || $cuenta->rol !== Cuenta::ROL_SOLICITANTE
+                    || (int) $cuenta->usua_id_persona
+                        !== (int) $persona->pers_id_persona
+                ) {
+                    continue;
+                }
+
+                foreach (
+                    $this->preparacion->preparar((int) $id)
+                    as $registro
+                ) {
+
+                    if (
+                        (int) $registro['persona_id']
+                        !== (int) $persona->pers_id_persona
+                    ) {
+                        throw new RuntimeException(
+                            'IDENTIDAD INCONSISTENTE'
+                        );
+                    }
+
+                    $candidatos[] = $registro;
+                }
+            }
+
+            DB::statement(
+                'LOCK TABLE certificado
+                 IN SHARE ROW EXCLUSIVE MODE'
+            );
+
+            $resultados = [];
+            $folios = [];
+
+            foreach ($candidatos as $registro) {
+
+                $folio = (string) $registro['folio'];
+
+                if (!preg_match('/^[0-9]{1,7}$/D', $folio)) {
+                    throw new RuntimeException(
+                        'FOLIO INVALIDO'
+                    );
+                }
+
+                $clave = ltrim($folio, '0');
+
+                if (isset($folios[$clave])) {
+                    throw new RuntimeException(
+                        'FOLIO DUPLICADO ENTRE CANDIDATOS'
+                    );
+                }
+
+                $folios[$clave] = true;
+            }
+
+            foreach ($candidatos as $registro) {
+
+                $folio = (string) $registro['folio'];
+
+                // CONCILIACION_OPERATIVA_V2
+                // Reconocer el folio original y el vigente.
+                // Nunca sobrescribir correcciones administrativas.
+
+                $procedencia = app(
+                    ProcedenciaCertificados::class
+                );
+
+                $relacion = $procedencia->resolverFolio(
+                    $folio
+                );
+
+                $folioVigente = $relacion['operativo'];
+
+                if (
+                    $relacion['historico'] !== $folio
+                ) {
+                    throw new RuntimeException(
+                        'PROCEDENCIA INCONSISTENTE'
+                    );
+                }
+
+                $claves = array_unique([
+                    ltrim($folio, '0'),
+                    ltrim($folioVigente, '0')
+                ]);
+
+                $existentes = DB::table('certificado')
+                    ->whereIn(
+                        DB::raw("ltrim(cert_folio, '0')"),
+                        $claves
+                    )
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($existentes->isNotEmpty()) {
+
+                    if ($existentes->count() !== 1) {
+                        throw new RuntimeException(
+                            'CONFLICTO DE FOLIOS OPERATIVOS'
+                        );
+                    }
+
+                    $existente = $existentes->first();
+
+                    $id = (int)
+                        $existente->cert_id_certificado;
+
+                    $origen = $procedencia->consultar($id);
+
+                    if (
+                        !$origen
+                        || $origen['persona_id']
+                            !== (int) $registro['persona_id']
+                        || $origen['folio_historico']
+                            !== $folio
+                        || $origen['folio_operativo']
+                            !== (string) $existente->cert_folio
+                    ) {
+                        throw new RuntimeException(
+                            'CERTIFICADO EXISTENTE REQUIERE CONCILIACION'
+                        );
+                    }
+
+                    $refrendos = $this->operativos
+                        ->refrendos($id);
+
+                    $calculo = $this->vigencia->calcular(
+                        $existente,
+                        $refrendos
+                    );
+
+                    if (!$calculo['valido']) {
+                        throw new RuntimeException(
+                            'VIGENCIA EXISTENTE REQUIERE REVISION'
+                        );
+                    }
+
+                    $resultados[] = [
+                        'folio' => $folio,
+                        'folio_vigente' =>
+                            $existente->cert_folio,
+                        'certificado_id' => $id,
+                        'persona_id' =>
+                            $registro['persona_id'],
+                        'estado' =>
+                            'existente_no_modificado',
+                        'refrendos' =>
+                            $refrendos->count(),
+                        'vigencia' => $calculo
+                    ];
+
+                    continue;
+                }
+
+                if ($folioVigente !== $folio) {
+                    throw new RuntimeException(
+                        'FOLIO CORREGIDO NO CONCILIADO'
+                    );
+                }
+
+                // No insertar si existen certificados sin
+                // evaluacion cuya procedencia no se acredita.
+                // Evita duplicar antecedentes por perdida
+                // de una relacion historica.
+
+                $sinEvaluacion = DB::table('certificado')
+                    ->whereNull('cert_id_evaluacion')
+                    ->pluck('cert_id_certificado');
+
+                foreach ($sinEvaluacion as $existenteId) {
+
+                    if (!$procedencia->consultar(
+                        (int) $existenteId
+                    )) {
+                        throw new RuntimeException(
+                            'EXISTEN ANTECEDENTES SIN CONCILIAR'
+                        );
+                    }
+                }
+
+                $observaciones = array_values(
+                    array_filter(
+                        $registro['observaciones'],
+                        fn ($o) => !str_starts_with(
+                            $o,
+                            'ART13_NO_ACREDITADO_REFRENDO_'
+                        )
+                    )
+                );
+
+                if (
+                    $observaciones !== []
+                    || !$registro['certificacion']
+                    || !($registro['vigencia']['valido'] ?? false)
+                ) {
+                    throw new RuntimeException(
+                        'ANTECEDENTE NO APTO: '.$folio
+                    );
+                }
+
+                $certificadoId = DB::table('certificado')
+                    ->insertGetId(
+                        $registro['certificacion'],
+                        'cert_id_certificado'
+                    );
+
+                foreach ($registro['refrendos'] as $r) {
+
+                    $r['rece_id_certificado'] = $certificadoId;
+
+                    // Convencion historica exclusiva de pruebas.
+                    $r['rece_art13'] = false;
+                    $r['rece_art14'] = null;
+
+                    DB::table('refrendo_certificado')->insert($r);
+                }
+
+                $certificados =
+                    $this->operativos->porFolio($folio);
+
+                $refrendos = $this->operativos->refrendos(
+                    (int) $certificadoId
+                );
+
+                if ($certificados->count() !== 1) {
+                    throw new RuntimeException(
+                        'CERTIFICADO NO CONCILIADO'
+                    );
+                }
+
+                $calculo = $this->vigencia->calcular(
+                    $certificados->first(),
+                    $refrendos
+                );
+
+                if (
+                    !$calculo['valido']
+                    || $refrendos->count()
+                        !== count($registro['refrendos'])
+                    || $calculo['proximo_anio']
+                        !== $registro['vigencia']['proximo_anio']
+                    || $calculo['refrendo_correspondiente']
+                        !== $registro['vigencia']['refrendo_correspondiente']
+                ) {
+                    throw new RuntimeException(
+                        'VIGENCIA OPERATIVA INCORRECTA'
+                    );
+                }
+
+                $resultados[] = [
+                    'folio' => $folio,
+                    'estado' => 'transferido',
+                    'persona_id' => $registro['persona_id'],
+                    'certificado_id' => $certificadoId,
+                    'refrendos' => $refrendos->count(),
+                    'vigencia' => $calculo,
+                    'origen' => 'historico',
+                ];
+            }
+
+            return $resultados;
+        });
+    }
+}
