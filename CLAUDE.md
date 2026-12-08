@@ -61,4 +61,6 @@ Fuente: `docs/arquitectura/REGLAS_ARQUITECTURA.md`, `docs/arquitectura/POLITICA_
 9. Proteger siempre las funcionalidades existentes en producción (Solicitantes).
 10. No declarar cerrada una implementación solo con pruebas de laboratorio: distinguir implementación, validación de laboratorio, validación institucional, riesgos, bloqueadores y deuda técnica.
 
+11. Los PDF nuevos se generan con PHP nativo (`PdfNativo`); no incorporar Dompdf, TCPDF, FPDF ni otras dependencias documentales, procesos externos ni servicios de Internet; no modificar `GeneradorAcuse.php`, `PublicacionAcuse.php` ni `PdfNativo.php` sin autorización (ADR-002).
+
 Vigentes además: estados administrativos BO=7, EN=8, CO=9; `ANFECA_ETAPAS_JSON=false` por omisión hasta superar los controles institucionales; PDM apagado; sin Password Broker ni ANUIES; no modificar `/usr/local/bin/despliega-app`; no desplegar en 8097/producción sin autorización; una inconsistencia nunca desbloquea un expediente.

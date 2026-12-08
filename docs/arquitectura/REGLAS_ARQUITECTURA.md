@@ -13,6 +13,8 @@ Estas reglas obligan a toda persona o agente que desarrolle en este repositorio.
 9. **Se protegen siempre las funcionalidades existentes en producción** (Solicitantes en particular); los cambios llegan con compatibilidad histórica, apagados por bandera si hay riesgo, y con reversión.
 10. **Una implementación no se declara cerrada solo con pruebas de laboratorio.** Se distinguen siempre: implementación, validación de laboratorio, validación institucional, riesgos residuales, bloqueadores y deuda técnica.
 
+11. **Generación de PDF:** los documentos PDF nuevos se generan con **PHP nativo (`PdfNativo`)**. No se incorporan Dompdf, TCPDF, FPDF ni nuevas dependencias documentales; no se usan procesos externos ni servicios de Internet. `GeneradorAcuse.php`, `PublicacionAcuse.php` y `PdfNativo.php` no se modifican sin autorización (ADR-002).
+
 ## Reglas derivadas (vigentes)
 - Laravel conserva autorización, validación, reglas de negocio y transacciones; Vue es la capa de presentación; Blade se limita a estructura y montaje.
 - PDM apagado; sin Password Broker; sin ANUIES.
