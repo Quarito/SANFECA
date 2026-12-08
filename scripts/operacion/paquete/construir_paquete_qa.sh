@@ -1,0 +1,30 @@
+#!/bin/bash
+# Construye el candidato QA a partir de la LISTA_PERMITIDA y de un commit de Git. NO despliega ni modifica el repositorio ni servidores.
+# Uso: construir_paquete_qa.sh <directorio_salida> [commit=HEAD] [--compilar]
+#   --compilar  ejecuta `npx vite build` (requiere Node/npm del entorno de compilación) y restaura las fuentes tipográficas locales
+#               declaradas en el entorno (ANFECA_FUENTES_BASE: directorio con assets/fonts-*, *.woff2 y fonts-manifest.json); sin --compilar se usa public/build existente.
+set -eu
+RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"; cd "$RAIZ"
+SALIDA="${1:?Indique el directorio de salida (se crea; no se sobrescribe)}"; COMMIT="${2:-HEAD}"; COMPILAR="${3:-}"
+[ -e "$SALIDA" ] && { echo "El directorio de salida ya existe: $SALIDA" >&2; exit 2; }
+SHA=$(git rev-parse "$COMMIT"); RAMA=$(git rev-parse --abbrev-ref HEAD); FECHA=$(git show -s --format=%cI "$SHA"); EPOCH=$(git show -s --format=%ct "$SHA")
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "El árbol de trabajo tiene cambios sin confirmar: no se empaqueta algo distinto del commit." >&2; exit 2; }
+NOMBRE="certificacion_anfeca-1.0.8-rc1-qa"; mkdir -p "$SALIDA"; STAGE="$(mktemp -d)"
+INC=(); EXC=()
+while IFS= read -r l; do case "$l" in "+ "*) INC+=("${l#+ }");; "- "*) EXC+=(":(exclude,glob)${l#- }");; esac; done < <(grep -E '^[+-] ' scripts/operacion/paquete/LISTA_PERMITIDA.txt)
+git archive --format=tar "$SHA" -- "${INC[@]}" "${EXC[@]}" | tar -x -C "$STAGE"
+if [ "$COMPILAR" = "--compilar" ]; then
+  ANFECA_SIN_FUENTES_REMOTAS=1 npx vite build >/dev/null
+  if [ -n "${ANFECA_FUENTES_BASE:-}" ]; then cp "$ANFECA_FUENTES_BASE"/assets/fonts-*.css "$ANFECA_FUENTES_BASE"/assets/*.woff* public/build/assets/ && cp "$ANFECA_FUENTES_BASE/fonts-manifest.json" public/build/; fi
+fi
+[ -f public/build/manifest.json ] || { echo "No existe public/build/manifest.json (compile con Vite)" >&2; exit 3; }
+mkdir -p "$STAGE/public/build" && cp -a public/build/. "$STAGE/public/build/"
+python3 - "$STAGE" "$SHA" "$RAMA" "$FECHA" > "$STAGE/VERSION_CANDIDATO.json" <<'PY'
+import json,sys,subprocess
+stage,sha,rama,fecha=sys.argv[1:5]
+print(json.dumps({"producto":"ANFECA","version":"1.0.8-rc1-qa","clasificacion":"CANDIDATO DE PRUEBAS QA — NO PRODUCCIÓN — NO DESPLEGAR SIN AUTORIZACIÓN","commit":sha,"rama":rama,"fecha_commit":fecha,"etapas_json_por_omision":False},ensure_ascii=False,indent=2))
+PY
+( cd "$STAGE" && find . -type f -printf '%P\0' | sort -z | tar --null -T - --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
+( cd "$SALIDA" && sha256sum "$NOMBRE.tar.gz" > "$NOMBRE.tar.gz.sha256" )
+tar -tzf "$SALIDA/$NOMBRE.tar.gz" | sed 's|^\./||' | grep -v '/$' | sort > "$SALIDA/INVENTARIO_ARCHIVOS.txt"
+echo "Paquete: $SALIDA/$NOMBRE.tar.gz"; cat "$SALIDA/$NOMBRE.tar.gz.sha256"; echo "Archivos: $(wc -l < "$SALIDA/INVENTARIO_ARCHIVOS.txt")"; echo "$STAGE" > "$SALIDA/.stage_temporal"

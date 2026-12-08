@@ -1,0 +1,35 @@
+# ANFECA · Lista PERMITIDA de empaquetado del candidato QA (convenciones del TAR institucional 1.0.7: raíz sin prefijo, sin vendor, sin scripts, sin docs).
+# Formato: "+ ruta" incluye (archivo o directorio versionado en Git); "- patrón" excluye (glob de Git pathspec, se aplica después).
+# Solo se empaqueta lo que está versionado en el commit indicado (git archive): nunca archivos sin versionar (.env, storage, logs, respaldos).
++ .editorconfig
++ .gitattributes
++ .gitignore
++ .npmrc
++ README.md
++ artisan
++ composer.json
++ composer.lock
++ package.json
++ package-lock.json
++ vite.config.js
++ app/
++ bootstrap/app.php
++ bootstrap/providers.php
++ config/
++ database/.gitignore
++ lang/
++ public/
++ resources/
++ routes/
+# --- Exclusiones explícitas dentro de lo permitido ---
+# compilados: se regeneran con Vite a partir de las fuentes y se agregan aparte desde public/build (nunca se toma lo versionado)
+- public/build/**
+# datos sintéticos / laboratorio (comando guardado por APP_ENV=local|testing; no necesario en la instalación institucional)
+- app/Console/Commands/SembrarLaboratorioAnfeca.php
+# cualquier SQL, volcado, respaldo, log o credencial que hubiera quedado dentro de las rutas permitidas
+- **/*.sql
+- **/*.dump
+- **/*.bak
+- **/*.log
+- **/.env
+- **/.env.*
