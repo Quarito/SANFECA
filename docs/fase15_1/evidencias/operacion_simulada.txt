@@ -1,0 +1,28 @@
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+OK    | OP-00    | Prerrequisito: el flujo HTTP real dejó evidencia JSON en el almacén
+OK    | OP-01    | Inventario SHA-256 de los datos persistentes (almacén privado y documentos)
+OK    | OP-02    | Diagnóstico sano: sin problemas graves
+OK    | OP-03    | El inventario NO sobrescribe un archivo existente
+OK    | OP-04    | Respaldo coordinado (pg_dump + almacén + inventario + RESPALDO.sha256)
+OK    | OP-05    | Las huellas del respaldo se verifican
+OK    | OP-06    | El respaldo se niega a escribir sobre un destino existente
+OK    | OP-07    | Actualización con almacén EXTERNO: la validación posterior es correcta (nada faltante ni modificado)
+OK    | OP-08    | Control negativo: si la actualización elimina el almacén, la validación posterior FALLA
+OK    | OP-09    | …y lista los archivos de evidencia faltantes
+OK    | OP-10    | El diagnóstico previo ya advertía que el almacén estaba dentro del directorio de la versión
+OK    | OP-11    | Pérdida de un archivo: la validación posterior FALLA y lo señala
+OK    | OP-12    | El diagnóstico señala la pérdida probable de la solicitud enviada (no reconstruye nada)
+OK    | OP-13    | Ninguna herramienta recreó el archivo perdido (no se inventan autorizaciones ni fechas)
+NOTICE:  database "certificacion_anfeca_lab_c5_rest" does not exist, skipping
+OK    | OP-14    | Restauración coordinada en base y directorio NUEVOS (con verificación del respaldo y diagnóstico)
+OK    | OP-15    | La restauración exige confirmación y no pisa una base existente
+OK    | OP-16    | Lo restaurado es idéntico (SHA-256) al inventario previo, incluido el archivo que se había perdido
+OK    | OP-17    | Un respaldo alterado se rechaza antes de restaurar (huellas no coinciden)
+NOTICE:  database "certificacion_anfeca_lab_c5_rest3" does not exist, skipping
+OK    | OP-18    | Reversión (simulación): informa las etapas solo-JSON que se exportarían
+OK    | OP-19    | Reversión aplicada en la base restaurada (solo inserta lo que falta)
+OK    | OP-20    | La exportación es idempotente (segunda ejecución no inserta)
+OK    | OP-21    | Con la versión anterior (sin etapas JSON ni almacén) las etapas se reconocen por los eventos exportados: [true,true,true]
+
+RESUMEN H20-OPERACION: 22 verificaciones, 0 fallas
+(temporal: /tmp/tmp.nmlH2jIpBn)

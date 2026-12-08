@@ -26,3 +26,12 @@ Leyenda — **Impl.:** implementado en la rama. **Lab:** validación de laborato
 | H-20 | Estados 7/8/9 + etapas JSON | Sí (bandera apagada por omisión) | Matriz de fallos 26, aceptación 37, operación 22, navegador con bandera 6 | **No** | `despliega-app` sin comprobar; DT-001 |
 | DT-002 | Persistencia auxiliar heredada | Inventario (`docs/deuda_tecnica/DT-002-PERSISTENCIA-AUXILIAR.md`, 10 mecanismos); sin cambios | — | **No** | Acuses y `correccion_pendiente.json` usan ruta fija fuera de `ANFECA_ALMACEN_PRIVADO`; solo las etapas tienen diagnóstico |
 | Auditoría de catálogos | | Sí (`anfeca:auditar-catalogos`) | Salida de laboratorio | **No** | Contenido original autorizado solo parcialmente confirmado |
+
+## Actualización Fase 15.1 (candidato QA 1.0.8-rc1)
+| Ítem | Impl. | Lab | Inst. | Notas |
+|---|---|---|---|---|
+| H-19 Paquete | **Candidato QA generado** (`certificacion_anfeca-1.0.8-rc1-qa.tar.gz`, lista permitida, 0 violaciones, reproducible); **no** es el TAR de producción | Verificador con control negativo; smoke de arranque (82 rutas) | Pend. | Corrige el hallazgo H-17: sin scripts heredados, SQL, `.env`, JSON operativos, acuses ni logs |
+| H-18 Pruebas | — | Regresión PHP completa con bandera apagada y activa sobre el código final: 0 fallas | **No** | PHP 8.3.37/8.5.12, PG 18.6 y Node 24 bloqueados por falta de recursos |
+| H-20 | Sin cambios funcionales | Operación simulada 22/22 (con acuses de ruta fija en inventario/respaldo) | **No** | Bloqueante: `despliega-app` sin comprobar; `ANFECA_ETAPAS_JSON=false` por omisión |
+| PDF nativo | Regla permanente (ADR-002); archivos PDF intactos | SHA-256 = TAR 1.0.7 | Pend. | Dompdf no se retira |
+| OBS-01..04 | No reconstruidos | No evaluable | **Pend. evidencia auténtica 8097** | `HUELLAS_CANDIDATO_PARA_COTEJO.txt` |

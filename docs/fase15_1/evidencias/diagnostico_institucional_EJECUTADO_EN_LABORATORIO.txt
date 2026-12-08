@@ -1,0 +1,294 @@
+
+######## 1. Versión instalada
+2026-12-08T23:18:34+00:00
+vm
+/tmp/claude-0/labc5
+(sin VERSION_CANDIDATO.json: instalación anterior a 1.0.8-rc1)
+5a8e43288f8773400cbe36bb0a22a84c43879e84e9d441a16223411c1715f816  composer.json
+88b861934d360cd5dadd5deff4fe4aa947d1dc1056eb7e25e6c270a91274352c  composer.lock
+5eab878adf133a491462acd028e986d4227d9562b737d625c2965c10ac56e177  package.json
+f91a517c0c5d3a904c3f390933964a5e08ec1fc68146882730daac4aca4ffcec  artisan
+d0ff52a130cc6586a1a4a2e5096e0739752efbcb289d34394f726dc6b715c79c  app/Services/Anfeca/Tramites.php
+0c81c0f604496f646eed64d653cca96576726d436090c6dff6a4dc53f88545ff  app/Services/Anfeca/GeneradorAcuse.php
+0e3c2609ff0606a3d422a9b05e080f1a0cfb63f04ec8e1325e9b07aa879fafb6  app/Services/Anfeca/PublicacionAcuse.php
+60fde3aae5913e544f8bb77ed076a201fbf37e11df1b5ae0d05faf78c8973152  app/Services/Anfeca/PdfNativo.php
+421efc7d81588e64852068e6f5d5d4acaf222b3e51238aa3c9b464379d1d17b5  config/anfeca_8088.php
+4d0ca7a2b3a45e7f22199f4bfa7de1255dc581012eec42b9155339e657b0bcba  routes/web.php
+Laravel Framework 13.42.0
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8099
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=54329
+DB_DATABASE=certificacion_anfeca_lab_c5
+DB_USERNAME=postgres
+SESSION_DRIVER=file
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+MAIL_MAILER=log
+ANFECA_DECLARACION_POSGRADO=true
+
+######## 2. PHP CLI y PHP-FPM
+PHP 8.3.6 (cli) (built: Nov 18 2026 23:42:07) (NTS)
+Copyright (c) The PHP Group
+PHP_VERSION=8.3.6 SAPI=cli
+pdo_pgsql   ok
+mbstring    ok
+openssl     ok
+json        ok
+fileinfo    ok
+dom         ok
+xml         ok
+ctype       ok
+tokenizer   ok
+gd          ok
+zip         ok
+intl        ok
+fsync: ok
+Configuration File (php.ini) Path: /etc/php/8.3/cli
+Loaded Configuration File:         /etc/php/8.3/cli/php.ini
+Scan for additional .ini files in: /etc/php/8.3/cli/conf.d
+System has not been booted with systemd as init system (PID 1). Can't operate.
+Failed to connect to bus: Host is down
+Composer plugins have been disabled for safety in this non-interactive session.
+Set COMPOSER_ALLOW_SUPERUSER=1 if you want to allow plugins to run as root/super user.
+Do not run Composer as root/super user! See https://getcomposer.org/root for details
+Checking platform requirements using the lock file
+composer-runtime-api 2.2.2      success                                       
+ext-ctype            *          success provided by symfony/polyfill-ctype    
+ext-dom              20031129   success                                       
+ext-fileinfo         8.3.6      success                                       
+ext-filter           8.3.6      success                                       
+ext-gd               8.3.6      success                                       
+ext-hash             8.3.6      success                                       
+ext-iconv            8.3.6      success                                       
+ext-json             8.3.6      success                                       
+ext-libxml           8.3.6      success                                       
+ext-mbstring         *          success provided by symfony/polyfill-mbstring 
+ext-openssl          8.3.6      success                                       
+ext-pcre             8.3.6      success                                       
+ext-phar             8.3.6      success                                       
+ext-session          8.3.6      success                                       
+ext-simplexml        8.3.6      success                                       
+ext-tokenizer        8.3.6      success                                       
+ext-xml              8.3.6      success                                       
+ext-xmlreader        8.3.6      success                                       
+ext-xmlwriter        8.3.6      success                                       
+ext-zip              1.22.3     success                                       
+ext-zlib             8.3.6      success                                       
+php                  8.3.6      success                                       
+php-64bit            8.3.6      success                                       
+
+######## 3. PostgreSQL y base de datos
+psql (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+version: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+server_version_num: 160015
+base: certificacion_anfeca_lab_c5
+PostgreSQL >= 13 (pg_xact_status/pg_current_xact_id): sí
+pg_xact_status(pg_current_xact_id()) = in progress
+oid de la base = 106496
+solicitud                 48
+estado_solicitud          128
+c_estado_solicitud        9
+evaluacion                0
+dictamen                  0
+certificado               0
+refrendo_certificado      0
+historico_certificado     12
+documento                 10
+estado_documento          3
+
+######## 4. Huellas de archivos relacionados con OBS-01..OBS-04 (comparar con huellas del candidato)
+1bf1ac3fd7a653ac513ac7f8d2c9bc99748e4450c197d0b2337cefb2cf5984bc  resources/js/app.js
+bb1cf573683515e69308207cdf1e4f41b3d31ff9d64e843c970abdbcccb5e940  resources/js/components/SeguimientoRegistros.vue
+5a751fbd07e6a8970b4391e672b1b13a4ebd64bf6f15a551e16c9c8bc4cee833  resources/js/components/coordinacion/EvaluacionesTabla.vue
+8a57c3bf2adf17db909cf91c0a85d8418a68ef3cf036e68189a1982422e62fa6  resources/js/components/BandejaSolicitudes.vue
+5262122363f34e210c8eac942fcfebf5499386ddb1b078008586eadf18afda8f  public/css/coordinacion.css
+47b3789d10471c54d0c8ac0a09d82cc34f3ca7cf3bb1ae56884b8c6037bf5e6f  public/css/vistas/coordinacion_evaluaciones.css
+8493aaf99a43e839270e28c8291046c2362ff87a4508c7366076f9b7cbd09669  resources/views/coordinacion/evaluaciones.blade.php
+28632e1ae22d93b9364865fa154a713d5a5789e4c8eba7f8e03aa9beafcd07f8  resources/views/coordinacion/layout.blade.php
+e315b383c566fd53def6d60da9a89beb8a45b67d2a768ae374849916a77c1b7e  app/Http/Controllers/Coordinacion/EvaluacionesController.php
+
+######## 5. Manifiesto Vite, app.js y recursos
+3a8c44549c32835c05b47812001520b4b33ec63510ac18635f0d600ac92793dd  public/build/manifest.json
+644 root:root 23a34fa44bed0dc9 assets/app-B64Tzn6t.css
+644 root:root 3e8e334eaed03e7c assets/app-CxJ9XB63.css
+644 root:root cabd2c5505709186 assets/app-J9hcxNWE.js
+600 root:root 3846a9bb60bfad92 assets/fonts-C9MNnjVw.css
+644 root:root 93cdb2fea3af4ba3 assets/pdf-DgMHKLtX.js
+644 root:root d9b0437f5b807350 assets/pdf.worker.min-DKtyq4oJ.js
+644 root:root 145d2dd3ab0c8615 assets/pdf.worker.min-Dkey6ZUl.mjs
+Recursos del manifiesto: 7
+RECURSOS CORRECTOS
+total 5196
+-rw-r--r-- 1 root root   52767 Dec  8 22:57 app-B64Tzn6t.css
+-rw-r--r-- 1 root root  272723 Dec  7 16:37 app-BETnOQqV.js
+-rw-r--r-- 1 root root   52767 Dec  8 05:14 app-BGjKm-nW.css
+-rw-r--r-- 1 root root   52767 Dec  8 05:40 app-C89mBAcg.css
+-rw-r--r-- 1 root root  273042 Dec  7 16:19 app-CuHMzMlw.js
+-rw-r--r-- 1 root root   28695 Dec  8 22:57 app-CxJ9XB63.css
+-rw-r--r-- 1 root root  283186 Dec  8 05:40 app-D2W4_NRW.js
+-rw-r--r-- 1 root root  258485 Dec  7 16:13 app-D5d-NxeJ.js
+-rw-r--r-- 1 root root  278855 Dec  8 05:23 app-DFyaxHot.js
+-rw-r--r-- 1 root root  270701 Dec  7 16:17 app-DRFWr7sq.js
+-rw-r--r-- 1 root root   48891 Dec  7 16:37 app-D_PPj6eM.css
+-rw-r--r-- 1 root root   48198 Dec  7 16:13 app-H3C3xtGC.css
+-rw-r--r-- 1 root root  284125 Dec  8 22:57 app-J9hcxNWE.js
+-rw-r--r-- 1 root root  272869 Dec  7 16:18 app-fkddi-iv.js
+-rw-r--r-- 1 root root  258658 Dec  7 16:13 app-nwY4HtCY.js
+-rw-r--r-- 1 root root  278630 Dec  8 05:14 app-o0L4O6HA.js
+-rw-r--r-- 1 root root   45903 Dec  7 16:17 app-sDaa3W3d.css
+-rw-r--r-- 1 root root  258492 Dec  7 16:09 app-vGWKooVI.js
+-rw------- 1 root root    2352 Dec  8 22:57 fonts-C9MNnjVw.css
+-rw------- 1 root root   21240 Dec  8 22:57 instrument-sans-400-normal-D1W7dsQl.woff
+-rw------- 1 root root   16860 Dec  8 22:57 instrument-sans-400-normal-DRC__1Mx.woff2
+-rw------- 1 root root   17232 Dec  8 22:57 instrument-sans-500-normal-Dk9ku72i.woff2
+-rw------- 1 root root   21652 Dec  8 22:57 instrument-sans-500-normal-Z6ESRlEs.woff
+-rw------- 1 root root   17408 Dec  8 22:57 instrument-sans-600-normal-B7fBEWYG.woff2
+-rw------- 1 root root   21676 Dec  8 22:57 instrument-sans-600-normal-B9e8oLYv.woff
+-rw-r--r-- 1 root root  487478 Dec  8 22:57 pdf-DgMHKLtX.js
+-rw-r--r-- 1 root root      71 Dec  8 22:57 pdf.worker.min-DKtyq4oJ.js
+-rw-r--r-- 1 root root 1321307 Dec  8 22:57 pdf.worker.min-Dkey6ZUl.mjs
+
+######## 6. Catálogos (solo lectura)
+== c_estado_solicitud · riesgo alto · referenciada por: estado_solicitud.esso_id_c_estado_solicitud
+     1 | Borrador                                                     | incorporado            | refs 32
+     2 | Datos de refrendo registrados                                | incorporado            | refs 10
+     3 | Formación académica autorizada                             | incorporado            | refs 24
+     4 | Documentos probatorios registrados                           | incorporado            | refs 15
+     5 | Compromiso de entrega aceptado                               | incorporado            | refs 15
+     6 | Enviada                                                      | incorporado            | refs 11
+     7 | En borrador                                                  | autorizado             | refs 16
+     8 | Enviado                                                      | autorizado             | refs 5
+     9 | Completado                                                   | autorizado             | refs 0
+== documento · riesgo medio · referenciada por: solicitud_documento.socu_id_documento
+     1 | Título de licenciatura (origen)                             | incorporado            | refs 0 | ACT
+     2 | Cédula de licenciatura (origen)                             | incorporado            | refs 0 | ACT
+     3 | Título del último grado                                    | incorporado            | refs 0 | ACT
+     4 | Cédula del último grado                                    | incorporado            | refs 0 | ACT
+     5 | Constancia de antigüedad                                    | autorizado_id_distinto | refs 11 | ACT
+     6 | Comprobante de pago                                          | autorizado_id_distinto | refs 10 | ACT
+     7 | Carta solicitud de refrendo por Art. 14                      | autorizado_id_distinto | refs 3 | ACT
+     8 | Constancia de refrendo por Art. 14                           | autorizado_id_distinto | refs 1 | ACT
+     9 | Documento probatorio por Art. 14                             | autorizado_id_distinto | refs 0 | ACT
+    10 | Enlace de evidencias                                         | incorporado            | refs 0 | ACT
+   Autorizados ausentes: Fotografías físicas; Comprobante de pago original
+== estado_documento · riesgo bajo · referenciada por: estado_solicitud_documento.esdo_id_estado_documento
+     1 | Entregado                                                    | autorizado             | refs 25 | ACT
+     2 | Rechazado                                                    | autorizado             | refs 0 | ACT
+     3 | Validado                                                     | autorizado             | refs 0 | ACT
+== nivel_profesional · riesgo bajo · referenciada por: estudio_profesional.espr_id_nivel_profesional
+     1 | Licenciatura                                                 | declarado_por_aplicacion | refs 10
+     2 | Especialidad                                                 | declarado_por_aplicacion | refs 1
+     3 | Maestría                                                    | declarado_por_aplicacion | refs 8
+     4 | Doctorado                                                    | declarado_por_aplicacion | refs 0
+== area_certificacion · riesgo bajo · referenciada por: estudio_profesional.espr_id_area_certificacion, solicitud.soli_id_area_certificacion
+     1 | Contaduría Pública                                         | declarado_por_aplicacion | refs 1
+     2 | Administración                                              | declarado_por_aplicacion | refs 65
+     3 | Informática Administrativa                                  | declarado_por_aplicacion | refs 1
+     4 | Negocios Internacionales                                     | declarado_por_aplicacion | refs 0
+     5 | Disciplinas vinculadas al ámbito económico-administrativo  | declarado_por_aplicacion | refs 0
+== articulo_subindice · riesgo bajo · referenciada por: solicitud.soli_id_articulo
+     1 | 13.1                                                         | declarado_por_aplicacion | refs 0
+     2 | 14                                                           | declarado_por_aplicacion | refs 2
+     3 | 14.1                                                         | declarado_por_aplicacion | refs 1
+     4 | 14.2                                                         | declarado_por_aplicacion | refs 0
+     5 | 14.3                                                         | declarado_por_aplicacion | refs 0
+== tipo_convocatoria · riesgo bajo · referenciada por: convocatoria.conv_id_tipo_convocatoria
+     1 | ANFECA                                                       | declarado_por_aplicacion | refs 1 | ACT
+     2 | CACSLA                                                       | declarado_por_aplicacion | refs 1 | ACT
+     3 | CACECA                                                       | declarado_por_aplicacion | refs 1 | ACT
+== tipo_comunicacion · riesgo bajo · referenciada por: comunicacion.comu_id_tipo_comunicacion
+     1 | Correo electrónico                                          | declarado_por_aplicacion | refs 19 | ACT
+     2 | Teléfono de casa                                            | declarado_por_aplicacion | refs 0 | ACT
+     3 | Teléfono celular                                            | declarado_por_aplicacion | refs 19 | ACT
+== rol · riesgo bajo · referenciada por: rol_privilegio.ropr_id_rol, usuario.usua_id_rol
+     1 | solicitante                                                  | declarado_por_aplicacion | refs 47
+     2 | coordinador                                                  | sin_clasificar         | refs 15
+     3 | superusuario                                                 | declarado_por_aplicacion | refs 4
+    10 | coordinador_zona_1                                           | declarado_por_aplicacion | refs 6
+    11 | coordinador_zona_2                                           | declarado_por_aplicacion | refs 6
+    12 | coordinador_zona_3                                           | declarado_por_aplicacion | refs 4
+    13 | coordinador_zona_4                                           | declarado_por_aplicacion | refs 4
+    14 | coordinador_zona_5                                           | declarado_por_aplicacion | refs 4
+    15 | coordinador_zona_6                                           | declarado_por_aplicacion | refs 4
+    16 | coordinador_zona_7                                           | declarado_por_aplicacion | refs 4
+== privilegio · riesgo bajo · referenciada por: rol_privilegio.ropr_id_privilegio
+     1 | consultar_solicitudes                                        | declarado_por_aplicacion | refs 8
+     2 | consultar_expedientes                                        | declarado_por_aplicacion | refs 8
+     3 | alcance_nacional                                             | declarado_por_aplicacion | refs 1
+    10 | alcance_zona_5                                               | declarado_por_aplicacion | refs 1
+    11 | alcance_zona_7                                               | declarado_por_aplicacion | refs 1
+    13 | solicitar_certificacion                                      | declarado_por_aplicacion | refs 1
+    14 | revisar_documentos                                           | declarado_por_aplicacion | refs 7
+    15 | alcance_zona_1                                               | declarado_por_aplicacion | refs 1
+    16 | alcance_zona_2                                               | declarado_por_aplicacion | refs 1
+    17 | alcance_zona_3                                               | declarado_por_aplicacion | refs 1
+    18 | alcance_zona_4                                               | declarado_por_aplicacion | refs 1
+    19 | alcance_zona_5                                               | declarado_por_aplicacion | refs 1
+    20 | alcance_zona_6                                               | declarado_por_aplicacion | refs 1
+    21 | alcance_zona_7                                               | declarado_por_aplicacion | refs 1
+   Duplicados: alcance_zona_5; alcance_zona_7
+== tipo_dictamen · riesgo bajo · referenciada por: dictamen.dict_id_tipo_dictamen
+== tipo_personal_academico · riesgo bajo · referenciada por: solicitud.soli_id_tipo_personal_academico
+
+######## 7. Rutas persistentes
+{"almacen_privado":"/tmp/claude-0/labc5/storage/app/private/anfeca","documentos":"/tmp/claude-0/labc5/storage/app/private","acuses":"/tmp/claude-0/labc5/storage/app/private/anfeca/acuses"}
+[almacen_privado] /tmp/claude-0/labc5/storage/app/private/anfeca
+drwx------ 8 root root 4096 Dec  8 21:34 /tmp/claude-0/labc5/storage/app/private/anfeca
+   procedencia: 2 archivos
+   incidencias: 1 archivos
+   bloqueos: 1 archivos
+   acuses: 947 archivos
+   expedientes: 3757 archivos
+[documentos] /tmp/claude-0/labc5/storage/app/private
+drwxr-xr-x 3 root root 4096 Dec  1 19:52 /tmp/claude-0/labc5/storage/app/private
+[acuses] /tmp/claude-0/labc5/storage/app/private/anfeca/acuses
+drwx------ 49 root root 4096 Dec  7 10:10 /tmp/claude-0/labc5/storage/app/private/anfeca/acuses
+{
+    "graves": [
+        "Solicitud 412 ENVIADA sin evidencia de FA, DP, CA (pérdida probable de archivos). No se reconstruye ninguna autorización ni fecha.",
+        "Solicitud 413 ENVIADA sin evidencia de FA, DP, CA (pérdida probable de archivos). No se reconstruye ninguna autorización ni fecha."
+    ],
+    "avisos": [
+        "El almacén está dentro del directorio de la versión del código y no es un enlace a un volumen compartido: una actualización que sustituya el directorio podría eliminarlo (ver POLITICA_PERSISTENCIA)."
+    ],
+    "resumen": {
+        "archivos": 0,
+        "corruptos": 0,
+        "huerfanos": 0,
+        "pendientes": 0,
+        "pendientes_viejas": 0,
+        "ambiguas": 0,
+        "descartadas": 0,
+        "confirmadas": 0,
+        "inconsistentes_relacionales": 0,
+        "envios_sin_evidencia": 2
+    },
+    "ubicacion": "archivo JSON privado: \/tmp\/claude-0\/labc5\/storage\/app\/private\/anfeca\/etapas"
+}
+
+######## 8. Permisos y SELinux
+drwxr-xr-x root:root storage
+drwxr-xr-x 5 root root ? 4096 Dec  7 09:51 storage
+drwxr-xr-x root:root storage/app/private
+drwxr-xr-x 3 root root ? 4096 Dec  1 19:52 storage/app/private
+drwxr-xr-x root:root public/build
+drwxr-xr-x 3 root root ? 4096 Dec  8 22:57 public/build
+drwxr-xr-x root:root bootstrap/cache
+drwxr-xr-x 2 root root ? 4096 Dec  7 09:44 bootstrap/cache
+drwx------ 8 root root ? 4096 Dec  8 21:34 /tmp/claude-0/labc5/storage/app/private/anfeca
+ABIERTO A OTROS: 644 /tmp/claude-0/labc5/storage/app/private/anfeca/h20_fixture/comprobante_pago_archivo.pdf
+ABIERTO A OTROS: 644 /tmp/claude-0/labc5/storage/app/private/anfeca/h20_fixture/probatorio_articulo_14_archivo.pdf
+ABIERTO A OTROS: 644 /tmp/claude-0/labc5/storage/app/private/anfeca/h20_fixture/solicitud_articulo_14_archivo.pdf
+ABIERTO A OTROS: 644 /tmp/claude-0/labc5/storage/app/private/anfeca/procedencia/antecedentes.json.lock
+ABIERTO A OTROS: 644 /tmp/claude-0/labc5/storage/app/private/anfeca/bloqueos/usuario-386.lock
+drwxr-xr-x 3 root root ? 4096 Dec  1 19:52 /tmp/claude-0/labc5/storage/app/private
+ABIERTO A OTROS: 755 /tmp/claude-0/labc5/storage/app/private
+ABIERTO A OTROS: 644 /tmp/claude-0/labc5/storage/app/private/.gitignore
+drwx------ 49 root root ? 4096 Dec  7 10:10 /tmp/claude-0/labc5/storage/app/private/anfeca/acuses
+uid=0(root) gid=0(root) groups=0(root)
+/dev/vda        252G   21G   49G  30% /
+
+######## 9. Fin del diagnóstico (solo lectura)

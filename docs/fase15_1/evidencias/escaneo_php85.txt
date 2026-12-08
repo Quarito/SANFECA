@@ -1,0 +1,3 @@
+Archivos revisados: 188
+Hallazgos: 1
+  [operador backtick (8.5)] config/filesystems.php:71  | `storage:link` Artisan command is executed. The array keys should be

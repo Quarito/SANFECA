@@ -1,0 +1,2 @@
+Paquetes de producción: 89 · con restricción php: 88 · versiones evaluadas: 8.3.37, 8.5.12
+Todas las restricciones de PHP se satisfacen (evaluación estática).
