@@ -45,3 +45,20 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## REGLAS ARQUITECTÓNICAS PERMANENTES (ANFECA) — obligatorias en todas las fases
+
+Fuente: `docs/arquitectura/REGLAS_ARQUITECTURA.md`, `docs/arquitectura/POLITICA_PERSISTENCIA.md`, `docs/arquitectura/decisiones/ADR-001-PERSISTENCIA-ETAPAS.md` y `docs/deuda_tecnica/DT-001-PERSISTENCIA-ETAPAS.md`. Leerlas antes de desarrollar.
+
+1. PostgreSQL es la fuente de verdad preferente para la información crítica.
+2. Antes de desarrollar una funcionalidad, identificar dónde persistirá cada dato.
+3. No usar almacenamiento externo para nuevas autorizaciones, estados o decisiones críticas sin aprobación expresa.
+4. No modificar el modelo institucional (tablas, columnas, llaves, índices, secuencias, catálogos, migraciones estructurales) sin autorización.
+5. No reutilizar atributos con una finalidad distinta a la establecida en el modelo.
+6. Documentar las limitaciones del modelo antes de implementar soluciones alternativas.
+7. Toda excepción requiere justificación, respaldo, recuperación, reversión y pruebas (ADR + deuda técnica).
+8. Las actualizaciones de código no eliminan ni sustituyen información operativa; los paquetes no incluyen datos operativos.
+9. Proteger siempre las funcionalidades existentes en producción (Solicitantes).
+10. No declarar cerrada una implementación solo con pruebas de laboratorio: distinguir implementación, validación de laboratorio, validación institucional, riesgos, bloqueadores y deuda técnica.
+
+Vigentes además: estados administrativos BO=7, EN=8, CO=9; `ANFECA_ETAPAS_JSON=false` por omisión hasta superar los controles institucionales; PDM apagado; sin Password Broker ni ANUIES; no modificar `/usr/local/bin/despliega-app`; no desplegar en 8097/producción sin autorización; una inconsistencia nunca desbloquea un expediente.
