@@ -1,5 +1,7 @@
 # Verificación de OBS-01 a OBS-04
 
+> **ACTUALIZADO EN FASE 15.2.** Con la evidencia auténtica del 8097 (`ANFECA_CONCILIACION_COMPLETA.tar.gz`) OBS-01 y OBS-04 fueron conciliados e integrados de forma selectiva y OBS-02/OBS-03 confirmados. La tabla siguiente conserva el estado previo (RC1) por trazabilidad; el estado vigente está en `docs/fase15_2/CONCILIACION_OBS01_OBS04.md` y `docs/fase15_2/RESULTADOS_PRUEBAS.md`.
+
 Las observaciones se aplicaron **en el servidor 8097** (archivos que no están completos en GitHub). Aquí solo puede verificarse lo reproducible desde el repositorio; el resto queda como **validación institucional pendiente**, con comandos reproducibles.
 
 | Obs. | Contenido | Implementación en esta rama | Validación de laboratorio | Validación institucional (pendiente) |
