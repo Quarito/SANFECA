@@ -1,0 +1,9 @@
+{
+  "producto": "ANFECA",
+  "version": "1.0.8-rc1-qa",
+  "clasificacion": "CANDIDATO DE PRUEBAS QA — NO PRODUCCIÓN — NO DESPLEGAR SIN AUTORIZACIÓN",
+  "commit": "9ff48a56114fd06d7476fe874549d578c5cde8e1",
+  "rama": "integracion/anfeca-h20-1.0.8",
+  "fecha_commit": "2026-12-08T23:17:16+00:00",
+  "etapas_json_por_omision": false
+}
