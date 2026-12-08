@@ -61,7 +61,10 @@ class DocumentosAplicables
                 $pendientes[] = $campo;
             }
         }
-        if (!\App\Services\Anfeca\RequisitosArticulo::linkCompleto($modelo)) {
+        // La liga se exigió al ENVIAR (1.0.7). Una solicitud ya enviada sin liga (anterior a la regla) conserva su situación: no se
+        // bloquea su recepción ni su evaluación por una regla posterior; una liga registrada pero inválida sí es una inconsistencia.
+        $liga = $modelo->documentosProbatorios?->link;
+        if (!\App\Services\Anfeca\RequisitosArticulo::linkCompleto($modelo) && !($modelo->estado === 'enviado' && trim((string) $liga) === '')) {
             $pendientes[] = 'link';
         }
 

@@ -30,6 +30,7 @@ if (!DB::table('c_estado_solicitud')->where('ceso_id_c_estado_solicitud', 9)->ex
     DB::table('c_estado_solicitud')->insert(['ceso_id_c_estado_solicitud' => 9, 'ceso_estado_solicitud' => 'Completado']);
 }
 $s1 = $sid('cedA_flujo_rf'); $s2 = $sid('cedA_flujo_pv');
+DB::table('solicitud')->where('soli_id_solicitud', $s2)->update(['soli_numero_certificado' => null]);   // FIXTURE de laboratorio (igual que R04): cedA_flujo_pv se prueba como PRIMERA VEZ
 $evals = fn () => DB::table('evaluacion')->count();
 $post = fn (Cuenta $c, int $s, array $d) => arnes_llamar($c, 'POST', "/coordinacion/evaluaciones/$s", $d, [], $json);
 $recibir = fn (int $s) => arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$s/recepcion", ['fotografias' => '1', 'pago_original' => '1', 'confirmacion' => '1']);

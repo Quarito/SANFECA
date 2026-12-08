@@ -19,6 +19,11 @@ echo "######## Fase 14 · menú, visor en borrador, edición en borrador, Comple
 nueva; MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f14" php scripts/anfeca_verificacion/laboratorio/pruebas_f14_coordinacion.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Fase 14 · Evaluaciones numéricas (elegibilidad, validación, persistencia, concurrencia)"
 nueva; MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f14ev" php scripts/anfeca_verificacion/laboratorio/pruebas_f14_evaluaciones.php | grep -E "^FALLA|RESUMEN" || rc=1
+echo "######## H-20 · matriz de fallos y recuperación (kill -9, concurrencia, restauración)"
+nueva; ANFECA_ETAPAS_JSON=true APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/h20f" php scripts/anfeca_verificacion/laboratorio/pruebas_h20_fallos.php | grep -E "^FALLA|RESUMEN" || rc=1
+echo "######## H-20 · aceptación sobre el flujo HTTP real con etapas JSON activas"
+nueva; ANFECA_ETAPAS_JSON=true ANFECA_ALMACEN_PRIVADO="$T/h20a" ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN" || rc=1
+ANFECA_ETAPAS_JSON=true ANFECA_ALMACEN_PRIVADO="$T/h20a" APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_h20_aceptacion.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Cédula profesional · estructura estricta (la transferencia se omite en silencio)"
 nueva; ANFECA_ALMACEN_PRIVADO="$T/ced1" ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Cédula profesional · transferencia transparente por el flujo real"

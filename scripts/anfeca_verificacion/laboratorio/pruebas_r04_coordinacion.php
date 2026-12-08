@@ -108,7 +108,7 @@ $nPv = count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['v
 $acuseOriginal = arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/registro/acuse/$pv");
 $huellaOriginal = hash('sha256', $acuseOriginal['cuerpo']);
 if ($hist) {
-    $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'refrendo', 'numero_certificado' => '4900002', 'inciso' => '', 'token' => $tm, 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
+    $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/modalidad", ['modalidad' => 'refrendo', 'numero_certificado' => '4900002', 'inciso' => '', 'liga' => 'https://ejemplo.invalid/evidencias', 'token' => $tm, 'motivo' => 'Corrección de prueba R04', 'confirmacion' => '1'], [], $json);
     $ver('001c', 'Primera vez → refrendo con certificado anterior válido: se procesa (folio, estado y envío intactos)', $p['estado'] === 200 && str_contains($p['cuerpo'], '"modalidad_nueva":"refrendo"') && $fa($pv) == $faAntes, "HTTP {$p['estado']} ".substr($p['cuerpo'], 0, 300));
 }
 $ver('ACU-10b', 'Cambio de modalidad aceptado: una versión nueva del acuse', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']) === $nPv + 1);
