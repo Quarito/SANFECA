@@ -4,8 +4,8 @@
 |--------------------------------------------------------------------------
 | ANFECA · Módulo de Coordinación
 |--------------------------------------------------------------------------
-| Menú lateral. Las opciones con 'ruta' => null están PENDIENTES: se muestran
-| deshabilitadas y no ejecutan ninguna operación.
+| Menú lateral (H-01): solo opciones con ruta operativa. Las opciones sin desarrollo se retiraron de la navegación
+| (no se muestran deshabilitadas ni con etiqueta «Pendiente»); sus servicios y rutas, si existen, se conservan.
 */
 
 return [
@@ -24,8 +24,7 @@ return [
     'revision_texto_minimo' => 10,
 
     // Orden de la barra lateral: Inicio / Seguimiento de registros / Solicitudes / Evaluaciones / Certificados y refrendos /
-    // Coordinadores de zona. «Evaluaciones» conserva su pantalla pendiente (reglas por definir); el resto de opciones sin
-    // ruta se mantiene al final.
+    // Coordinadores de zona. La consulta de expedientes continúa desde Solicitudes.
     'menu' => [
         ['clave' => 'inicio', 'etiqueta' => 'Inicio', 'ruta' => 'coordinacion.inicio', 'icono' => '⌂'],
         ['clave' => 'seguimiento', 'etiqueta' => 'Seguimiento de registros', 'ruta' => 'coordinacion.seguimiento', 'icono' => '◔'],
@@ -44,14 +43,6 @@ return [
             'icono' => '♙',
             'solo_nacional' => true,
         ],
-        ['clave' => 'expedientes', 'etiqueta' => 'Expedientes', 'ruta' => null, 'icono' => '▤', 'fase' => '6.3',
-            'nota' => 'Consulta básica disponible desde Solicitudes'],
-        ['clave' => 'nuevo-registro', 'etiqueta' => 'Nuevo registro', 'ruta' => null, 'icono' => '+', 'fase' => '6.5'],
-        ['clave' => 'actas', 'etiqueta' => 'Actas', 'ruta' => null, 'icono' => '§', 'fase' => '6.7'],
-        ['clave' => 'certificados', 'etiqueta' => 'Certificados', 'ruta' => null, 'icono' => '✓', 'fase' => '6.7'],
-        ['clave' => 'reportes', 'etiqueta' => 'Reportes', 'ruta' => null, 'icono' => '▦', 'fase' => '6.6'],
-        ['clave' => 'historial', 'etiqueta' => 'Historial', 'ruta' => null, 'icono' => '↺', 'fase' => '6.8'],
-        ['clave' => 'configuracion', 'etiqueta' => 'Configuración', 'ruta' => null, 'icono' => '⚙', 'fase' => '—'],
     ],
 
 ];

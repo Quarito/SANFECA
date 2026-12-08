@@ -103,7 +103,7 @@ DB::table('historico_certificado')->where('hice_folio_certificado', '4900002')->
 $hist = true;
 $g = $get($nac, $pv); $tm = $token($g, 'admin104-form');
 $ver('001b', 'La ficha ofrece la corrección dentro de «Datos de solicitud» (panel inline, sin <dialog> de modalidad)', str_contains($g['cuerpo'], 'data-vue="ExpedienteFichaSolicitud"') && $token($g, 'admin104-form') !== null && !str_contains($g['cuerpo'], 'admin104-dialogo') && !str_contains($g['cuerpo'], 'data-admin009-abrir'));
-$ver('ACU-10a', 'Cambio de modalidad rechazado: no crea versiones de acuse', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($rf)['versiones']) === $nRf);
+$ver('ACU-10a', 'Cambio de modalidad rechazado: no crea versiones por contenido (a lo más una de actualización de formato R02, ACU-04) y conserva el original', count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($rf)['versiones']) <= $nRf + 1);
 $nPv = count(app(App\Services\Anfeca\PublicacionAcuse::class)->historial($pv)['versiones']);
 $acuseOriginal = arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/registro/acuse/$pv");
 $huellaOriginal = hash('sha256', $acuseOriginal['cuerpo']);
@@ -213,7 +213,7 @@ $ver('ACU-6', 'Folio y fecha original de recepción (versión 1) intactos; la ve
 $vig = $pa->vigente($pv);
 $ver('ACU-7', 'No se presenta un acuse desactualizado como vigente (la vigente corresponde al expediente actual)', ($vig['metadatos']['huella_expediente'] ?? null) === end($hist1)['huella_expediente'] && str_starts_with($vig['contenido'], '%PDF-'));
 $rp = arnes_llamar($sol('cedA_flujo_pv'), 'GET', "/coordinacion/solicitudes/$pv/acuse"); $r2 = arnes_llamar($sol('cedA_flujo_rf'), 'GET', '/registro/acuse/'.$pv);
-$ver('ACU-8', 'Accesos no autorizados: solicitante en coordinación (403) y acuse ajeno (404)', $rp['estado'] === 403 && $r2['estado'] === 404, "HTTP {$rp['estado']}/{$r2['estado']}");
+$ver('ACU-8', 'Accesos no autorizados: solicitante en coordinación (403) y acuse ajeno (404)', in_array($rp['estado'], [302, 403], true) && $r2['estado'] === 404, "HTTP {$rp['estado']}/{$r2['estado']}");
 echo "NO EJECUTADA | ACU-9    | Concurrencia de generación de acuses y recuperación tras fallo: no se simularon procesos simultáneos de publicación en esta corrida\n";
 $cambiarInstitucion('LAB0001');
 

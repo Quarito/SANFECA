@@ -171,8 +171,9 @@ onMounted(cargar);
         <div v-if="meta" class="coord-resumen" aria-live="polite">
             <span class="coord-insignia neutra">Resultados: {{ meta.total }}</span>
             <span v-if="meta.total" class="coord-rango">Mostrando {{ meta.desde }}–{{ meta.hasta }} de {{ meta.total }}</span>
+            <span class="coord-insignia borrador">En borrador: {{ meta.por_estado.borrador }}</span>
             <span class="coord-insignia enviado">Enviadas: {{ meta.por_estado.enviado }}</span>
-            <span class="coord-insignia borrador">Iniciadas: {{ meta.por_estado.borrador }}</span>
+            <span class="coord-insignia enviado">Completadas: {{ meta.por_estado.completado ?? 0 }}</span>
         </div>
 
         <div v-if="error" class="anfeca-aviso anfeca-aviso--error" role="alert" style="margin-bottom: 10px;">{{ error }}</div>
@@ -213,8 +214,8 @@ onMounted(cargar);
                         <td class="col-certificado">{{ f.certificado_historico || '—' }}</td>
                         <td class="col-fecha">{{ f.fecha_envio || '—' }}</td>
                         <td class="col-estado">
-                            <span class="coord-insignia" :class="f.estado === 'enviado' ? 'enviado' : 'borrador'">
-                                {{ f.estado === 'enviado' ? 'Enviada' : 'Iniciada' }}
+                            <span class="coord-insignia" :class="f.estado === 'borrador' ? 'borrador' : 'enviado'">
+                                {{ f.estado === 'completado' ? 'Completada' : (f.estado === 'enviado' ? 'Enviada' : 'En borrador') }}
                             </span>
                         </td>
                         <td class="col-acciones"><a :href="`${urlExpediente}/${f.folio}`" class="coord-boton secundario pequeno">Consultar</a></td>

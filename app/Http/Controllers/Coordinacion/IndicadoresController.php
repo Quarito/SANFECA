@@ -45,6 +45,7 @@ class IndicadoresController extends Controller
             count(*) as total,
             sum(case when s.estado = 'borrador' then 1 else 0 end) as iniciadas,
             sum(case when s.estado = 'enviado' then 1 else 0 end) as enviadas,
+            sum(case when s.estado_admin = 'completado' then 1 else 0 end) as completadas,
             sum(case when s.tipo_tramite = 'inicial' then 1 else 0 end) as primera_vez,
             sum(case when s.tipo_tramite = 'refrendo' then 1 else 0 end) as refrendos,
             count(distinct s.user_id) as solicitantes_con_solicitud
@@ -77,7 +78,7 @@ class IndicadoresController extends Controller
                 ['clave' => 'en_proceso', 'etiqueta' => 'Registros en proceso', 'valor' => (int) $totales->iniciadas + $sinFolio,
                     'nota' => (int) $totales->iniciadas.' con folio · '.$sinFolio.' sin folio (no enviados)'],
                 ['clave' => 'enviadas', 'etiqueta' => 'Solicitudes enviadas', 'valor' => (int) $totales->enviadas,
-                    'nota' => 'Envío confirmado por el solicitante'],
+                    'nota' => 'Envío confirmado · '.(int) $totales->completadas.' completadas (entrega integral)'],
                 ['clave' => 'primera_vez', 'etiqueta' => 'Primera vez', 'valor' => (int) $totales->primera_vez,
                     'nota' => 'Certificación inicial'],
                 ['clave' => 'refrendos', 'etiqueta' => 'Refrendos', 'valor' => (int) $totales->refrendos,
@@ -97,7 +98,7 @@ class IndicadoresController extends Controller
                     fn ($v) => $v === 'refrendo' ? 'Refrendo' : ($v === 'inicial' ? 'Primera vez' : $v)),
             ],
             'recientes' => $base()
-                ->select('s.id as folio', 's.estado', 's.tipo_tramite', 's.certificacion', 'i.nombre as institucion',
+                ->select('s.id as folio', 's.estado_admin as estado', 's.tipo_tramite', 's.certificacion', 'i.nombre as institucion',
                     'i.id as institucion_id', 's.fecha_envio', 's.created_at')
                 ->orderByRaw('coalesce(s.fecha_envio, s.created_at) desc')
                 ->orderByDesc('s.id')

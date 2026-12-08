@@ -135,4 +135,16 @@ class SeguimientoController extends Controller
 
         return view('coordinacion.seguimiento-detalle', ['r' => $fila]);
     }
+
+    /** H-20: seguimiento JSON de una persona (dentro del alcance del usuario; nunca de otra zona). */
+    public function json(Request $request, int $usuario): \Illuminate\Http\JsonResponse
+    {
+        $fila = $this->seguimiento->filas($request->user())->firstWhere('usuario_id', $usuario);
+        abort_if($fila === null, 404);
+
+        $estado = $fila['folio'] === null ? null
+            : app(\App\Services\Coordinacion\ConsultaSolicitudes::class)->base($request->user())->where('s.id', $fila['folio'])->value('s.estado_admin');
+
+        return response()->json($this->seguimiento->json($fila, $estado));
+    }
 }

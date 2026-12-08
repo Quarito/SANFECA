@@ -26,7 +26,7 @@ class SolicitudesController extends Controller
         'nombre' => 'd.apellido_paterno',
         'institucion' => 'i.nombre',
         'zona' => 'coalesce(z.siglas, i.zona_anfeca)',
-        'estado' => 's.estado',
+        'estado' => 's.estado_admin',
         'tramite' => 's.tipo_tramite',
         'certificacion' => 's.certificacion',
     ];
@@ -102,7 +102,8 @@ class SolicitudesController extends Controller
             // COORD-014/015: catálogos reales (ids y descripciones de la base); nada fijo en el frontend.
             'areas' => $this->catalogoAreas()->map(fn ($r) => ['valor' => (string) $r->id, 'etiqueta' => $r->descripcion])->values(),
             'tipos_personal' => $this->catalogoTiposPersonal()->map(fn ($r) => ['valor' => (string) $r->id, 'etiqueta' => $r->descripcion])->values(),
-            'estados' => [['valor' => 'enviado', 'etiqueta' => 'Enviada'], ['valor' => 'borrador', 'etiqueta' => 'Iniciada']],
+            // H-12: tres estados administrativos (En borrador / Enviada / Completada); no se crean estados adicionales.
+            'estados' => [['valor' => 'borrador', 'etiqueta' => 'En borrador'], ['valor' => 'enviado', 'etiqueta' => 'Enviada'], ['valor' => 'completado', 'etiqueta' => 'Completada']],
             'tramites' => [['valor' => 'inicial', 'etiqueta' => 'Primera vez'], ['valor' => 'refrendo', 'etiqueta' => 'Refrendo']],
         ];
 
@@ -114,7 +115,7 @@ class SolicitudesController extends Controller
         $usuario = $request->user();
         $f = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'estado' => ['nullable', Rule::in(['borrador', 'enviado'])],
+            'estado' => ['nullable', Rule::in(['borrador', 'enviado', 'completado'])],
             'tipo_tramite' => ['nullable', Rule::in(['inicial', 'refrendo'])],
             'certificacion' => ['nullable', Rule::in(\Illuminate\Support\Facades\DB::table('organismo_accede_certificacion')
                 ->where('orac_estado', true)
@@ -157,7 +158,7 @@ class SolicitudesController extends Controller
                 });
             }
             if ($conEstado && filled($f['estado'] ?? null)) {
-                $q->where('s.estado', $f['estado']);
+                $q->where('s.estado_admin', $f['estado']);
             }
             foreach (['tipo_tramite' => 's.tipo_tramite', 'certificacion' => 's.certificacion'] as $campo => $columna) {
                 if (filled($f[$campo] ?? null)) {
@@ -197,8 +198,8 @@ class SolicitudesController extends Controller
 
         // Contadores por estado con los mismos filtros (salvo el propio estado).
         $porEstado = $filtrada(false)
-            ->select('s.estado')->selectRaw('count(*) as total')->groupBy('s.estado')
-            ->pluck('total', 's.estado');
+            ->select('s.estado_admin')->selectRaw('count(*) as total')->groupBy('s.estado_admin')
+            ->pluck('total', 's.estado_admin');
 
         return response()->json([
             // «num»: consecutivo VISUAL (no es folio ni id). Continúa entre páginas y se
@@ -218,7 +219,7 @@ class SolicitudesController extends Controller
                 'area' => $r->area_certificacion,
                 'certificado_historico' => $r->tipo_tramite === 'refrendo' ? $r->certificado_historico : null,
                 'fecha_envio' => $r->fecha_envio ? Carbon::parse($r->fecha_envio)->timezone('America/Mexico_City')->format('d/m/Y H:i') : null,
-                'estado' => $r->estado,
+                'estado' => $r->estado_admin,
             ]),
             'meta' => [
                 'total' => $pagina->total(),
@@ -230,6 +231,7 @@ class SolicitudesController extends Controller
                 'por_estado' => [
                     'enviado' => (int) ($porEstado['enviado'] ?? 0),
                     'borrador' => (int) ($porEstado['borrador'] ?? 0),
+                    'completado' => (int) ($porEstado['completado'] ?? 0),
                 ],
             ],
         ]);

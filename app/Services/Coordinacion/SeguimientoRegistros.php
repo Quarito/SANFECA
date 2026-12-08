@@ -62,6 +62,37 @@ class SeguimientoRegistros
     ) {
     }
 
+    /** Claves del seguimiento JSON (H-20 §6.5) respecto de las etapas internas de evaluar(). */
+    public const CLAVES_JSON = [
+        'cuenta' => 'creacion_cuenta', 'datos' => 'datos_personales', 'autorizacion' => 'autorizacion_datos',
+        'certificacion' => 'seleccion_certificacion', 'certificado' => 'validacion_historico', 'refrendo' => 'datos_refrendo',
+        'formacion' => 'formacion_academica', 'probatorios' => 'documentos_probatorios', 'adicionales' => 'documentos_adicionales',
+        'compromiso' => 'aceptacion_compromiso', 'envio' => 'envio_definitivo',
+    ];
+
+    /**
+     * H-20: representación JSON del seguimiento de una solicitud. Se CALCULA en cada consulta a partir de PostgreSQL
+     * (sin columnas ni tablas JSON). El estado administrativo es solo uno de los tres autorizados (En borrador / Enviada /
+     * Completada); las etapas de captura NO son estados administrativos.
+     */
+    public function json(array $fila, ?string $estadoAdmin): array
+    {
+        $etapas = [];
+        foreach (self::CLAVES_JSON as $interna => $externa) {
+            $etapas[$externa] = $fila['etapas'][$interna] ?? self::PENDIENTE;
+        }
+
+        return [
+            'solicitud_id' => $fila['folio'],
+            'estado_administrativo' => match ($estadoAdmin) {
+                'completado' => 'Completada', 'enviado' => 'Enviada', 'borrador' => 'En borrador', default => null,
+            },
+            'avance' => $fila['avance'],
+            'etapa_actual' => $fila['etapa_actual'] === null ? null : (self::CLAVES_JSON[$fila['etapa_actual']] ?? $fila['etapa_actual']),
+            'etapas' => $etapas,
+        ];
+    }
+
     /** Filas del seguimiento dentro del ALCANCE del usuario (aplicado antes de cualquier filtro o conteo). */
     public function filas(User $usuario): Collection
     {

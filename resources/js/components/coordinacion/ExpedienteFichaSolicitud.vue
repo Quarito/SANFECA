@@ -98,7 +98,7 @@ async function guardar() {
 
         <dl class="coord-datos">
             <div class="exp113-col-1"><dt>Folio</dt><dd>{{ solicitud.folio }}</dd></div>
-            <div class="exp113-col-2"><dt>Estado</dt><dd><span class="coord-insignia" :class="solicitud.enviada ? 'enviado' : 'borrador'">{{ solicitud.enviada ? 'Enviada' : 'Iniciada (borrador)' }}</span></dd></div>
+            <div class="exp113-col-2"><dt>Estado</dt><dd><span class="coord-insignia" :class="solicitud.enviada ? 'enviado' : 'borrador'">{{ solicitud.estado_admin === 'completado' ? 'Completada' : (solicitud.enviada ? 'Enviada' : 'En borrador') }}</span></dd></div>
             <div class="exp113-col-3">
                 <dt>Tipo de trámite</dt>
                 <dd>

@@ -1,0 +1,84 @@
+== c_estado_solicitud · riesgo alto · referenciada por: estado_solicitud.esso_id_c_estado_solicitud
+     1 | Borrador                                                     | incorporado            | refs 48
+     2 | Datos de refrendo registrados                                | incorporado            | refs 10
+     3 | Formación académica autorizada                             | incorporado            | refs 29
+     4 | Documentos probatorios registrados                           | incorporado            | refs 17
+     5 | Compromiso de entrega aceptado                               | incorporado            | refs 17
+     6 | Enviada                                                      | incorporado            | refs 16
+== documento · riesgo medio · referenciada por: solicitud_documento.socu_id_documento
+     1 | Título de licenciatura (origen)                             | incorporado            | refs 0 | ACT
+     2 | Cédula de licenciatura (origen)                             | incorporado            | refs 0 | ACT
+     3 | Título del último grado                                    | incorporado            | refs 0 | ACT
+     4 | Cédula del último grado                                    | incorporado            | refs 0 | ACT
+     5 | Constancia de antigüedad                                    | autorizado_id_distinto | refs 11 | ACT
+     6 | Comprobante de pago                                          | autorizado_id_distinto | refs 10 | ACT
+     7 | Carta solicitud de refrendo por Art. 14                      | autorizado_id_distinto | refs 3 | ACT
+     8 | Constancia de refrendo por Art. 14                           | autorizado_id_distinto | refs 1 | ACT
+     9 | Documento probatorio por Art. 14                             | autorizado_id_distinto | refs 0 | ACT
+    10 | Enlace de evidencias                                         | incorporado            | refs 0 | ACT
+   Autorizados ausentes: Fotografías físicas; Comprobante de pago original
+== estado_documento · riesgo bajo · referenciada por: estado_solicitud_documento.esdo_id_estado_documento
+     1 | Entregado                                                    | autorizado             | refs 25 | ACT
+     2 | Rechazado                                                    | autorizado             | refs 0 | ACT
+     3 | Validado                                                     | autorizado             | refs 0 | ACT
+== nivel_profesional · riesgo bajo · referenciada por: estudio_profesional.espr_id_nivel_profesional
+     1 | Licenciatura                                                 | declarado_por_aplicacion | refs 10
+     2 | Especialidad                                                 | declarado_por_aplicacion | refs 1
+     3 | Maestría                                                    | declarado_por_aplicacion | refs 8
+     4 | Doctorado                                                    | declarado_por_aplicacion | refs 0
+== area_certificacion · riesgo bajo · referenciada por: estudio_profesional.espr_id_area_certificacion, solicitud.soli_id_area_certificacion
+     1 | Contaduría Pública                                         | declarado_por_aplicacion | refs 1
+     2 | Administración                                              | declarado_por_aplicacion | refs 65
+     3 | Informática Administrativa                                  | declarado_por_aplicacion | refs 1
+     4 | Negocios Internacionales                                     | declarado_por_aplicacion | refs 0
+     5 | Disciplinas vinculadas al ámbito económico-administrativo  | declarado_por_aplicacion | refs 0
+== articulo_subindice · riesgo bajo · referenciada por: solicitud.soli_id_articulo
+     1 | 13.1                                                         | declarado_por_aplicacion | refs 0
+     2 | 14                                                           | declarado_por_aplicacion | refs 2
+     3 | 14.1                                                         | declarado_por_aplicacion | refs 1
+     4 | 14.2                                                         | declarado_por_aplicacion | refs 0
+     5 | 14.3                                                         | declarado_por_aplicacion | refs 0
+== tipo_convocatoria · riesgo bajo · referenciada por: convocatoria.conv_id_tipo_convocatoria
+     1 | ANFECA                                                       | declarado_por_aplicacion | refs 1 | ACT
+     2 | CACSLA                                                       | declarado_por_aplicacion | refs 1 | ACT
+     3 | CACECA                                                       | declarado_por_aplicacion | refs 1 | ACT
+== tipo_comunicacion · riesgo bajo · referenciada por: comunicacion.comu_id_tipo_comunicacion
+     1 | Correo electrónico                                          | declarado_por_aplicacion | refs 19 | ACT
+     2 | Teléfono de casa                                            | declarado_por_aplicacion | refs 0 | ACT
+     3 | Teléfono celular                                            | declarado_por_aplicacion | refs 19 | ACT
+== rol · riesgo bajo · referenciada por: rol_privilegio.ropr_id_rol, usuario.usua_id_rol
+     1 | solicitante                                                  | declarado_por_aplicacion | refs 47
+     2 | coordinador                                                  | sin_clasificar         | refs 15
+     3 | superusuario                                                 | declarado_por_aplicacion | refs 4
+    10 | coordinador_zona_1                                           | declarado_por_aplicacion | refs 6
+    11 | coordinador_zona_2                                           | declarado_por_aplicacion | refs 6
+    12 | coordinador_zona_3                                           | declarado_por_aplicacion | refs 4
+    13 | coordinador_zona_4                                           | declarado_por_aplicacion | refs 4
+    14 | coordinador_zona_5                                           | declarado_por_aplicacion | refs 4
+    15 | coordinador_zona_6                                           | declarado_por_aplicacion | refs 4
+    16 | coordinador_zona_7                                           | declarado_por_aplicacion | refs 4
+== privilegio · riesgo bajo · referenciada por: rol_privilegio.ropr_id_privilegio
+     1 | consultar_solicitudes                                        | declarado_por_aplicacion | refs 8
+     2 | consultar_expedientes                                        | declarado_por_aplicacion | refs 8
+     3 | alcance_nacional                                             | declarado_por_aplicacion | refs 1
+    10 | alcance_zona_5                                               | declarado_por_aplicacion | refs 1
+    11 | alcance_zona_7                                               | declarado_por_aplicacion | refs 1
+    13 | solicitar_certificacion                                      | declarado_por_aplicacion | refs 1
+    14 | revisar_documentos                                           | declarado_por_aplicacion | refs 7
+    15 | alcance_zona_1                                               | declarado_por_aplicacion | refs 1
+    16 | alcance_zona_2                                               | declarado_por_aplicacion | refs 1
+    17 | alcance_zona_3                                               | declarado_por_aplicacion | refs 1
+    18 | alcance_zona_4                                               | declarado_por_aplicacion | refs 1
+    19 | alcance_zona_5                                               | declarado_por_aplicacion | refs 1
+    20 | alcance_zona_6                                               | declarado_por_aplicacion | refs 1
+    21 | alcance_zona_7                                               | declarado_por_aplicacion | refs 1
+   Duplicados: alcance_zona_5; alcance_zona_7
+== tipo_dictamen · riesgo bajo · referenciada por: dictamen.dict_id_tipo_dictamen
+== tipo_personal_academico · riesgo bajo · referenciada por: solicitud.soli_id_tipo_personal_academico
+     1 | Profesoras y profesores de Tiempo Completo (40 horas)        | sin_clasificar         | refs 47
+     2 | Profesoras y profesores de Medio Tiempo (20 horas)           | sin_clasificar         | refs 1
+     3 | Profesoras y profesores de Asignatura de Educación Superior  | sin_clasificar         | refs 0
+== organismo_accede_certificacion · riesgo bajo · referenciada por: persona.pers_id_organismo_accede_certificacion
+     1 | ANFECA                                                       | sin_clasificar         | refs 48 | 1
+     2 | CACECA                                                       | sin_clasificar         | refs 0 | 1
+     3 | CACSLA                                                       | sin_clasificar         | refs 0 | 1

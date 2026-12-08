@@ -50,6 +50,7 @@
         'solicitud' => [
             'folio' => $detalle->folio,
             'enviada' => $detalle->estado === 'enviado',
+            'estado_admin' => $detalle->estado_admin ?? $detalle->estado,
             'tipo_tramite' => $detalle->tipo_tramite,
             'tramite_texto' => $tramiteTexto,
             'organismo_texto' => $detalle->certificacion ?? '—',

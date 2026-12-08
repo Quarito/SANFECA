@@ -43,12 +43,12 @@
 .coord-layout {
     flex: 1;
     display: grid;
-    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-columns: 290px minmax(0, 1fr);   /* H-02: menú ampliado */
     border-top: 1px solid var(--coord-borde);
 }
 
 .coord-menu {
-    padding: 22px 14px;
+    padding: 22px 18px;
     background: linear-gradient(180deg, #fcf7f7 0%, #f8eff0 100%);
     border-right: 1px solid var(--coord-borde);
 }
@@ -59,18 +59,18 @@
     font-size: 15px;
     font-weight: 700;
 }
-.coord-menu nav { display: flex; flex-direction: column; gap: 6px; }
+.coord-menu nav { display: flex; flex-direction: column; gap: 8px; }
 .coord-menu-item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 11px;
+    gap: 12px;
+    padding: 11px 14px;
     background: var(--coord-blanco);
     border: 1px solid var(--coord-borde);
     border-radius: 7px;
     color: var(--coord-texto);
     text-decoration: none;
-    font-size: 14px;
+    font-size: 15px;
     white-space: nowrap;
     transition: background .2s ease, border-color .2s ease;
 }
@@ -82,20 +82,7 @@ a.coord-menu-item:hover { background: var(--coord-rosa); border-color: #dbaeb3; 
     padding-left: 8px;
     font-weight: 700;
 }
-.coord-menu-item.pendiente { color: #9a9a9a; background: rgba(255, 255, 255, .55); cursor: not-allowed; }
-.coord-menu-icono { width: 18px; text-align: center; color: var(--coord-rojo); }
-.coord-menu-item.pendiente .coord-menu-icono { color: #b5b5b5; }
-.coord-etiqueta-pendiente {
-    margin-left: auto;
-    flex-shrink: 0;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    padding: 1px 5px;
-    border: 1px solid #d8d2d2;
-    border-radius: 999px;
-    color: #8a8a8a;
-}
+.coord-menu-icono { width: 22px; font-size: 16px; text-align: center; color: var(--coord-rojo); }
 
 .coord-contenido { padding: 22px 26px 30px; min-width: 0; container-type: inline-size; container-name: contenido; }
 .coord-titulo-seccion { margin-bottom: 14px; }
@@ -300,8 +287,7 @@ a.coord-menu-item:hover { background: var(--coord-rosa); border-color: #dbaeb3; 
     .coord-menu { padding: 10px; border-right: 0; border-bottom: 1px solid var(--coord-borde); }
     .coord-menu-titulo { display: none; }
     .coord-menu nav { flex-direction: row; overflow-x: auto; gap: 6px; }
-    .coord-etiqueta-pendiente { display: none; }
-    .coord-contenido { padding: 16px; }
+        .coord-contenido { padding: 16px; }
     .coord-filtros .coord-filtro-busqueda { grid-column: auto; }
     .coord-barra-usuario { margin: 8px 12px; }
 }

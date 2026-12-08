@@ -460,6 +460,8 @@ Route::middleware(['auth', 'coordinacion'])
             ->where('incidencia', '[a-f0-9]{32}')->middleware('throttle:30,1')->name('antecedentes.atender');
         Route::post('/seguimiento/antecedentes-pendientes/{incidencia}/resolver', [\App\Http\Controllers\Coordinacion\AntecedentesPendientesController::class, 'resolver'])
             ->where('incidencia', '[a-f0-9]{32}')->middleware('throttle:30,1')->name('antecedentes.resolver');
+        Route::get('/seguimiento/{usuario}/json', [\App\Http\Controllers\Coordinacion\SeguimientoController::class, 'json'])
+            ->whereNumber('usuario')->name('seguimiento.json');
         Route::get('/seguimiento/{usuario}', [\App\Http\Controllers\Coordinacion\SeguimientoController::class, 'show'])
             ->whereNumber('usuario')->name('seguimiento.ver');
 

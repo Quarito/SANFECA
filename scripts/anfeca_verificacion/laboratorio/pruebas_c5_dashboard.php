@@ -44,7 +44,7 @@ $inicio = arnes_llamar($nac, 'GET', '/coordinacion');
 preg_match_all('/<span class="coord-menu-icono"[^>]*>[^<]*<\/span>\s*<span>([^<]+)<\/span>/', $inicio['cuerpo'], $m);
 $esperado = ['Inicio', 'Seguimiento de registros', 'Solicitudes', 'Evaluaciones', 'Certificados y refrendos', 'Coordinadores de zona'];
 $ver('C5-160', 'Menú lateral: Inicio / Seguimiento / Solicitudes / Evaluaciones / Certificados y refrendos / Coordinadores', array_slice(array_map('trim', $m[1]), 0, 6) === $esperado, je(array_slice($m[1], 0, 7)));
-$ver('C5-161', 'Evaluaciones permanece como pantalla pendiente (sin criterios inventados)', str_contains($inicio['cuerpo'], 'coord-etiqueta-pendiente') && str_contains($inicio['cuerpo'], 'Evaluaciones'));
+$ver('C5-161', 'H-01: el menú no muestra opciones pendientes ni las 7 opciones retiradas; Evaluaciones sigue en el menú', !str_contains($inicio['cuerpo'], 'coord-etiqueta-pendiente') && !preg_match('/coord-menu-item[^>]*>\\s*<span[^>]*>[^<]*<\\/span>\\s*<span>(Expedientes|Nuevo registro|Actas|Certificados|Reportes|Historial|Configuración)</', $inicio['cuerpo']) && str_contains($inicio['cuerpo'], 'Evaluaciones'));
 $ver('C5-162', 'Evaluación (por revisar, aceptadas…) sigue informada como «No disponible»', collect($d['evaluacion'])->every(fn ($e) => $e['implementado'] === false && $e['valor'] === null));
 printf("\nTOTAL %d · FALLAS %d\n", $total, $fallos);
 exit($fallos ? 1 : 0);

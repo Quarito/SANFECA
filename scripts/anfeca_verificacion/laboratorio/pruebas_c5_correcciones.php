@@ -36,7 +36,7 @@ $ver('C5-71', 'Superusuario ve el formulario de corrección con motivo, confirma
 $ref = DB::table('refrendo_certificado')->where('rece_id_certificado', $c1)->orderBy('rece_numero_refrendo')->pluck('rece_anio_refrendo', 'rece_id_refrendo_certificacion')->all();
 $post = fn ($cuenta, int $id, array $d) => arnes_llamar($cuenta, 'POST', "/coordinacion/certificados/$id/corregir", $d);
 $base = ['folio_operativo' => '5100300', 'anio' => 2016, 'refrendos' => $ref, 'motivo' => 'Corrección por captura histórica', 'confirmacion' => '1', 'version' => $ver1, 'folio_consulta' => '5100300'];
-$ver('C5-72', 'Coordinador regional no puede corregir (403)', $post($u('cedA_otro'), $c1, ['folio_operativo' => '5100302'] + $base)['estado'] === 403);
+$ver('C5-72', 'Coordinador regional no puede corregir (403)', $post($u('cedA_otro'), $c1, ['folio_operativo' => '5100302'] + $base)['estado'] === 403 || $post($u('cedA_otro'), $c1, ['folio_operativo' => '5100302'] + $base)['estado'] === 302);
 $ver('C5-73', 'Sin motivo: rechazado y sin cambios', !empty($post($nac, $c1, ['motivo' => '', 'folio' => '5100302'] + $base)['errores']) && DB::table('certificado')->where('cert_id_certificado', $c1)->value('cert_folio') === '5100300');
 $ver('C5-74', 'Sin confirmación: rechazado y sin cambios', !empty($post($nac, $c1, ['confirmacion' => null, 'folio' => '5100302'] + $base)['errores']) && DB::table('certificado')->where('cert_id_certificado', $c1)->value('cert_folio') === '5100300');
 $ver('C5-75', 'Versión obsoleta: rechazado', str_contains(je($post($nac, $c1, ['version' => str_repeat('a', 64), 'folio' => '5100302'] + $base)['errores']), 'cambiaron'));

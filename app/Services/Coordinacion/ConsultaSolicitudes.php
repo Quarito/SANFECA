@@ -48,6 +48,8 @@ class ConsultaSolicitudes
                 oc.orac_siglas as certificacion,
                 case when so.soli_numero_certificado is null then 'inicial' else 'refrendo' end as tipo_tramite,
                 case when {$evento('EN')} is null then 'borrador' else 'enviado' end as estado,
+                case when {$evento('EN')} is null then 'borrador' when {$evento('CO')} is not null then 'completado' else 'enviado' end as estado_admin,
+                {$evento('CO')} as fecha_completado,
                 {$evento('EN')} as fecha_envio,
                 coalesce({$evento('BO')}, so.soli_fecha_registro_solicitud::timestamp at time zone '".Tramites::ZONA."') as created_at,
                 tp.tipa_descripcion as tipo_personal, a.area_descripcion as area_certificacion,
@@ -94,7 +96,7 @@ class ConsultaSolicitudes
     {
         return [
             's.id as folio',
-            's.estado', 's.tipo_tramite', 's.certificacion', 's.tipo_personal', 's.area_certificacion',
+            's.estado', 's.estado_admin', 's.fecha_completado', 's.tipo_tramite', 's.certificacion', 's.tipo_personal', 's.area_certificacion',
             's.area_id', 's.tipo_personal_id',
             's.fecha_envio', 's.created_at', 's.compromiso_aceptado',
             DB::raw('null::int as zona_id'), DB::raw('null::varchar as zona_siglas'), DB::raw('null::varchar as zona_descripcion'),

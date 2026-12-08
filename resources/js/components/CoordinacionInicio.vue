@@ -48,7 +48,7 @@ function maximo(filas) {
 }
 
 function estado(valor) {
-    return valor === 'enviado' ? 'Enviada' : 'Iniciada';
+    return valor === 'completado' ? 'Completada' : (valor === 'enviado' ? 'Enviada' : 'En borrador');
 }
 
 onMounted(cargar);
@@ -149,7 +149,7 @@ onMounted(cargar);
                                 <td>{{ r.tramite }}</td>
                                 <td>{{ r.certificacion || '—' }}</td>
                                 <td>{{ r.fecha || '—' }}</td>
-                                <td><span class="coord-insignia" :class="r.estado === 'enviado' ? 'enviado' : 'borrador'">{{ estado(r.estado) }}</span></td>
+                                <td><span class="coord-insignia" :class="r.estado === 'borrador' ? 'borrador' : 'enviado'">{{ estado(r.estado) }}</span></td>
                             </tr>
                         </tbody>
                     </table>
