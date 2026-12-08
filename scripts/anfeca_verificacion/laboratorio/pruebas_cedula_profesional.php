@@ -64,8 +64,9 @@ $crear = function (string $nombre, array $o = []) use ($P, $inst, $convocatoria,
 };
 function evento(int $sid, string $siglas): void
 {
-    $d = config("anfeca_8088.estados_solicitud.$siglas"); $h = now('America/Mexico_City');
-    DB::table('estado_solicitud')->insert(['esso_id_c_estado_solicitud' => DB::table('c_estado_solicitud')->where('ceso_estado_solicitud', $d)->value('ceso_id_c_estado_solicitud'),
+    // H-20: BO/EN/CO usan los estados generales 7/8/9; RF/FA/DP/CA (fixtures HISTÓRICOS) los IDs anteriores.
+    [$ide, $d] = App\Services\Anfeca\Catalogo::estadoSolicitud($siglas); $h = now('America/Mexico_City');
+    DB::table('estado_solicitud')->insert(['esso_id_c_estado_solicitud' => $ide,
         'esso_id_solicitud' => $sid, 'esso_descripcion' => $d, 'esso_siglas' => $siglas, 'esso_fecha' => $h->toDateString(), 'esso_hora' => $h->format('H:i:s')]);
 }
 /** Una instancia NUEVA de la aplicación por petición (sesión y guard limpios): lo que se lee después viene de PostgreSQL. */
@@ -85,7 +86,7 @@ $pdf = function (string $n) use ($PDF) { $ruta = sys_get_temp_dir()."/ced_$n.pdf
 $ruta = fn (string $n) => route($n, [], false);
 $estudios = fn (int $pid) => DB::table('persona_estudio_profesional as p')->join('estudio_profesional as e', 'e.espr_id_estudio_profesional', '=', 'p.pees_id_estuido_profesional')
     ->where('p.pees_id_persona', $pid)->orderBy('e.espr_id_nivel_profesional')->get(['p.*', 'e.espr_nombre', 'e.espr_id_nivel_profesional']);
-$tiene = fn (int $sid, string $s) => DB::table('estado_solicitud')->where('esso_id_solicitud', $sid)->where('esso_siglas', $s)->exists();
+$tiene = fn (int $sid, string $s) => app(App\Services\Anfeca\Tramites::class)->tieneEvento($sid, $s);   // H-20: histórico o JSON confirmado
 $datosVue = function (array $r): array { preg_match('/data-formacion="([^"]*)"/s', $r['cuerpo'], $m); return json_decode(html_entity_decode($m[1] ?? '{}'), true) ?: []; };
 $verifica = function (string $id, string $nombre, bool $ok, string $detalle = '') use (&$fallos, &$resultados) {
     $fallos += $ok ? 0 : 1; $resultados[] = [$id, $ok];
@@ -294,7 +295,7 @@ $flujo = function (string $nombre, array $o) use ($crear, $guardar, $autorizar, 
     $r1 = $guardar($x, $formulario($con, ['cedula_origen_numero' => '0100200', 'cedula_ultimo_grado_numero' => 'FL0300']), $subir($con, $nombre));
     $r2 = $autorizar($x);
     $docs = ['constancia_antiguedad_archivo' => $pdf("{$nombre}_ca"), 'comprobante_pago_archivo' => $pdf("{$nombre}_cp")];
-    $r3 = $llamar($x['cuenta'], 'POST', $ruta('registro.documentos.guardar'), ($o['tramite'] ?? 'inicial') === 'inicial' ? ['link' => 'https://ejemplo.invalid/evidencias'] : [], $docs);
+    $r3 = $llamar($x['cuenta'], 'POST', $ruta('registro.documentos.guardar'), ['link' => 'https://ejemplo.invalid/evidencias'], $docs);   // 1.0.7 institucional: liga HTTP(S) obligatoria en primera vez y refrendo normal (art. 13/14 exentos)
     $r4 = $llamar($x['cuenta'], 'POST', $ruta('registro.compromiso.guardar'), ['compromiso_aceptado' => '1']);
     $r5 = $llamar($x['cuenta'], 'POST', $ruta('registro.completado.confirmar'), ['confirmacion' => '1']);
     $f = $estudios($x['pid']);

@@ -116,6 +116,12 @@ final class Tramites
         return $solicitud;
     }
 
+    /** H-20: estado GENERAL (7 En borrador / 8 Enviado / 9 Completado), independiente de las etapas de captura. */
+    public function estadoGeneral(int $solicitud): array
+    {
+        return app(EstadoSolicitud::class)->deSolicitud($solicitud);
+    }
+
     /** Momento del primer evento con esas siglas, o null. */
     public function momentoEvento(int $solicitud, string $siglas): ?Carbon
     {

@@ -30,6 +30,16 @@ final class EvaluacionNumerica
     ) {
     }
 
+    /**
+     * Primera vez y refrendo NORMAL requieren puntuación; el refrendo por artículos 13/14 tiene su evaluación con puntuación NULL
+     * (sin aprobación ficticia). Un refrendo sin datos de refrendo no puede evaluarse.
+     */
+    public static function requierePuntuacion(\App\Services\Anfeca\SolicitudVista $modelo): bool
+    {
+        return $modelo->tipo_tramite === 'inicial'
+            || ($modelo->tipo_tramite === 'refrendo' && $modelo->datosRefrendo !== null && !\App\Services\Anfeca\RequisitosArticulo::marcado($modelo));
+    }
+
     public static function minimo(): int
     {
         return (int) config('anfeca_coordinacion.evaluacion.minimo', 2000);
@@ -76,20 +86,7 @@ final class EvaluacionNumerica
     /** ¿La documentación ELECTRÓNICA aplicable sigue completa? (no se asume por la sola recepción física). */
     public function documentacionElectronicaCompleta(int $solicitudId): bool
     {
-        $modelo = $this->tramites->porId($solicitudId);
-        if ($modelo === null) {
-            return false;
-        }
-        foreach (array_keys(DocumentosAplicables::DOCUMENTOS) as $campo) {
-            if (!$this->documentos->aplica($modelo, $campo)) {
-                continue;
-            }
-            if ($this->documentos->estadoDocumental($modelo, $campo) !== DocumentosAplicables::CARGADO) {
-                return false;
-            }
-        }
-
-        return \App\Services\Anfeca\RequisitosArticulo::linkCompleto($modelo);
+        return $this->documentos->integridadElectronica($solicitudId)['completa'];
     }
 
     /** Elegibilidad de UN expediente: enviado, entrega integral, sin inconsistencias y dentro del alcance. */
@@ -109,9 +106,8 @@ final class EvaluacionNumerica
     public function registrar(Cuenta $usuario, int $solicitudId, mixed $valor): array
     {
         $this->recepcion->autorizar($usuario);
-        $puntuacion = self::validar($valor);
 
-        DB::transaction(function () use ($usuario, $solicitudId, $puntuacion) {
+        DB::transaction(function () use ($usuario, $solicitudId, $valor) {
             // Bloquea la solicitud: evita evaluaciones duplicadas por concurrencia y cambios intermedios.
             $fila = DB::table('solicitud')->where('soli_id_solicitud', $solicitudId)->lockForUpdate()->first();
             abort_if($fila === null || !$this->consulta->permite($usuario, $solicitudId), 404);
@@ -120,10 +116,17 @@ final class EvaluacionNumerica
             abort_if(DB::table('evaluacion')->where('eval_id_solicitud', $solicitudId)->exists(), 409,
                 'La solicitud ya cuenta con una evaluación registrada. Su corrección requiere un procedimiento autorizado.');
 
+            $modelo = $this->tramites->porId($solicitudId);
+            abort_if($modelo === null || ($modelo->tipo_tramite === 'refrendo' && ($modelo->datosRefrendo === null
+                || \App\Services\Anfeca\RequisitosArticulo::incisoPendiente($modelo))), 409, 'Los datos de refrendo o artículo están incompletos.');
+            $requiere = self::requierePuntuacion($modelo);
+            abort_if(!$requiere && $valor !== null && $valor !== '', 422, 'El refrendo por artículo 13/14 no lleva puntuación.');
+            $puntuacion = $requiere ? self::validar($valor) : null;
+
             $ahora = now(Tramites::ZONA);
             DB::table('evaluacion')->insert([
                 'eval_id_solicitud' => $solicitudId,
-                'eval_puntuacion' => $puntuacion,
+                'eval_puntuacion' => $puntuacion,   // NULL en artículos 13/14 (evaluación sin puntuación)
                 'eval_fecha_evaluacion' => $ahora->toDateString(),
                 'eval_hora_evaluacion' => $ahora->format('H:i:s'),
             ]);
@@ -138,11 +141,14 @@ final class EvaluacionNumerica
         $e = DB::table('evaluacion')->where('eval_id_solicitud', $solicitudId)->orderBy('eval_id_evaluacion')->first();
         abort_if($e === null, 404);
 
+        $puntos = $e->eval_puntuacion === null ? null : (int) $e->eval_puntuacion;
+
         return [
             'id' => (int) $e->eval_id_evaluacion,
             'solicitud' => $solicitudId,
-            'puntuacion' => $e->eval_puntuacion === null ? null : (int) $e->eval_puntuacion,
-            'resultado' => self::resultado($e->eval_puntuacion === null ? null : (int) $e->eval_puntuacion),
+            'puntuacion' => $puntos,
+            // Sin puntuación (artículos 13/14) no se aprueba ni reprueba: queda pendiente de dictamen (que NO se genera aquí).
+            'resultado' => $puntos === null ? 'Pendiente de dictamen' : self::resultado($puntos),
             'fecha' => (string) $e->eval_fecha_evaluacion,
             'hora' => substr((string) $e->eval_hora_evaluacion, 0, 5),
         ];

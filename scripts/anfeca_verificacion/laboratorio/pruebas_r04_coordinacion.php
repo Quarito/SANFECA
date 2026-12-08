@@ -30,7 +30,7 @@ $token = function (array $g, string $form) use ($props) { return match ($form) {
     default => null }; };
 $catalogo = fn (array $g) => $props($g, 'ExpedienteFichaFormacion')['edicion']['estudios'] ?? [];
 $estudios = fn (int $p) => DB::table('persona_estudio_profesional')->where('pees_id_persona', $p)->orderBy('pees_id_persona_estudio_profesi')->get()->map(fn ($r) => (array) $r)->all();
-$fa = fn (int $s) => DB::table('estado_solicitud')->where('esso_id_solicitud', $s)->where('esso_siglas', 'FA')->first();
+$fa = fn (int $s) => app(App\Services\Anfeca\Tramites::class)->momentoEvento($s, 'FA');   // H-20: histórico o JSON confirmado
 $archivos = fn () => app(App\Services\Anfeca\DocumentosPdm::class)->disco()->allFiles('anfeca/expedientes');
 
 $pv = $sid('cedA_flujo_pv'); $rf = $sid('cedA_flujo_rf'); $pPv = $pid($pv);

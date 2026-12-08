@@ -458,8 +458,9 @@ final class RecepcionDocumental
             $completos = $resultado['documentos'][6]['entregado']
                 && $resultado['documentos'][7]['entregado'];
 
-            // REC-01: el expediente solo completa la etapa con ambos requisitos.
-            if ($completos) {
+            // REC-01 / H-20: el estado Completado (9) exige ambos requisitos físicos Y la integridad electrónica. Si la
+            // documentación electrónica quedó incompleta, la recepción física se conserva pero NO se completa el expediente.
+            if ($completos && app(DocumentosAplicables::class)->integridadElectronica($solicitud)['completa']) {
                 $this->tramites->registrarEvento($solicitud, 'CO');
                 $resultado = $this->estado($usuario, $solicitud);
                 abort_unless(

@@ -30,11 +30,13 @@ function errorDe(texto) {
 }
 const resultadoDe = (f) => {
     if (f.evaluada) return f.resultado;
+    if (f.requiere_puntuacion === false) return 'Pendiente de dictamen';
     if (f.captura === '' || errorDe(f.captura)) return 'Pendiente';
     return Number(f.captura) >= props.minimo ? 'Aprobado' : 'No aprobado';
 };
-const clase = (r) => ({ Aprobado: 'ev-aprobado', 'No aprobado': 'ev-no-aprobado', Pendiente: 'ev-pendiente' }[r]);
-const puedeGuardar = (f) => !f.evaluada && !f.inconsistente && f.captura !== '' && !errorDe(f.captura) && !ocupado.value;
+const clase = (r) => ({ Aprobado: 'ev-aprobado', 'No aprobado': 'ev-no-aprobado', Pendiente: 'ev-pendiente', 'Pendiente de dictamen': 'ev-pendiente' }[r]);
+const puedeGuardar = (f) => !f.evaluada && !f.inconsistente && !ocupado.value
+    && (f.requiere_puntuacion === false || (f.captura !== '' && !errorDe(f.captura)));
 
 function alEscribir(f) {
     f.error = errorDe(f.captura);   // se informa; no se altera lo escrito
@@ -48,10 +50,10 @@ function pedirConfirmacion(f) {
 async function guardar() {
     const f = confirmando.fila;
     if (!f) return;
-    const r = await enviar(f.urlGuardar, { puntuacion: f.captura, confirmacion: true });
+    const r = await enviar(f.urlGuardar, { puntuacion: f.requiere_puntuacion === false ? null : f.captura, confirmacion: true });
     if (r?.ok) {
         const e = r.datos.evaluacion;   // valores RECARGADOS desde PostgreSQL
-        Object.assign(f, { evaluada: true, puntuacion: e.puntuacion, captura: String(e.puntuacion), resultado: e.resultado, fecha: e.fecha, hora: e.hora, error: '', aviso: r.datos.mensaje });
+        Object.assign(f, { evaluada: true, puntuacion: e.puntuacion, captura: e.puntuacion === null ? '' : String(e.puntuacion), resultado: e.resultado, fecha: e.fecha, hora: e.hora, error: '', aviso: r.datos.mensaje });
     } else {
         f.error = mensaje.value;
     }
@@ -85,11 +87,14 @@ const total = computed(() => filas.length);
                     <td>{{ f.tramite }}<small>{{ f.area }}</small></td>
                     <td class="ev-celda-evaluacion">
                         <template v-if="f.evaluada">
-                            <strong class="ev-puntos">{{ formato(f.puntuacion) }}</strong>
+                            <strong class="ev-puntos">{{ f.puntuacion === null ? 'Sin puntuación' : formato(f.puntuacion) }}</strong>
                             <small>Registrada {{ f.fecha }} {{ f.hora }}</small>
                         </template>
                         <template v-else-if="f.inconsistente">
-                            <small class="ev-pendiente">Inconsistencia documental: no evaluable.</small>
+                            <small class="ev-pendiente">Inconsistencia documental o de datos de refrendo: no evaluable.</small>
+                        </template>
+                        <template v-else-if="f.requiere_puntuacion === false">
+                            <small class="ev-pendiente">Refrendo por artículo 13/14: evaluación sin puntuación.</small>
                         </template>
                         <template v-else>
                             <input
@@ -114,8 +119,9 @@ const total = computed(() => filas.length);
         <ModalDialogo :abierto="confirmando.fila !== null" titulo="Confirmar evaluación" :bloqueado="ocupado" @cerrar="confirmando.fila = null">
             <template v-if="confirmando.fila">
                 <p>
-                    Folio <strong>{{ confirmando.fila.folio }}</strong>: puntuación <strong>{{ formato(Number(confirmando.fila.captura)) }}</strong>
-                    ({{ resultadoDe(confirmando.fila) }}). Una vez registrada no podrá modificarse desde esta pantalla.
+                    Folio <strong>{{ confirmando.fila.folio }}</strong>:
+                    <template v-if="confirmando.fila.requiere_puntuacion === false">evaluación <strong>sin puntuación</strong> (artículo 13/14).</template>
+                    <template v-else>puntuación <strong>{{ formato(Number(confirmando.fila.captura)) }}</strong> ({{ resultadoDe(confirmando.fila) }}).</template>  Una vez registrada no podrá modificarse desde esta pantalla.
                 </p>
                 <div class="ev-acciones-modal">
                     <button type="button" class="ev-boton" :disabled="ocupado" @click="guardar">Confirmar y guardar</button>

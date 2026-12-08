@@ -74,6 +74,16 @@ final class EvaluacionesController extends Controller
         $primero = (int) ($solicitudes->firstItem() ?? 1);
 
         $filas = $solicitudes->getCollection()->values()->map(function ($s, int $i) use ($evaluacion, $primero, $usuario) {
+            $modelo = app(\App\Services\Anfeca\Tramites::class)->porId((int) $s->id);
+            $requiere = $modelo !== null && EvaluacionNumerica::requierePuntuacion($modelo);
+            $inciso = \App\Services\Anfeca\RequisitosArticulo::inciso($modelo);
+            $articuloPendiente = \App\Services\Anfeca\RequisitosArticulo::incisoPendiente($modelo);
+            $tramiteTexto = match (true) {
+                $s->tipo_tramite === 'inicial' => 'Primera vez',
+                $articuloPendiente => 'Refrendo por artículo',
+                $inciso !== null => 'Refrendo por artículo '.$inciso,
+                default => 'Refrendo',
+            };
             $registrada = $s->evaluada ? $evaluacion->cargar((int) $s->id) : null;
             $completa = $s->evaluada ? true : $evaluacion->documentacionElectronicaCompleta((int) $s->id);
 
@@ -82,14 +92,16 @@ final class EvaluacionesController extends Controller
                 'folio' => (int) $s->id,
                 'solicitante' => trim(implode(' ', array_filter([$s->nombres, $s->apellido_paterno, $s->apellido_materno]))),
                 'institucion' => $s->institucion,
-                'tramite' => $s->tipo_tramite === 'inicial' ? 'Primera vez' : 'Refrendo',
+                'tramite' => $tramiteTexto,
+                'requiere_puntuacion' => $requiere,
+                'articulo_pendiente' => $articuloPendiente,
                 'area' => $s->area_certificacion,
                 'evaluada' => (bool) $s->evaluada,
                 'puntuacion' => $registrada['puntuacion'] ?? null,
                 'resultado' => $registrada['resultado'] ?? EvaluacionNumerica::resultado(null),
                 'fecha' => $registrada['fecha'] ?? null,
                 'hora' => $registrada['hora'] ?? null,
-                'inconsistente' => !$completa,
+                'inconsistente' => !$completa || $articuloPendiente || ($modelo?->tipo_tramite === 'refrendo' && $modelo->datosRefrendo === null),
                 'urlExpediente' => route('coordinacion.solicitudes.ver', $s->id),
                 'urlGuardar' => route('coordinacion.evaluaciones.registrar', $s->id),
             ];

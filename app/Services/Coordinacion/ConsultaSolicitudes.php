@@ -124,6 +124,13 @@ class ConsultaSolicitudes
             $fila->{$campo} = $formacion?->{$campo};
         }
         $fila->formacion_completada_at = $formacion?->formacion_completada_at?->toIso8601String();
+        // H-20: el compromiso (etapa CA) puede estar en la evidencia JSON; el estado general sigue la regla 7/8/9 completa.
+        $ca = app(\App\Services\Anfeca\EtapasSolicitud::class)->momentoDe((int) $fila->folio, 'CA');
+        if ($ca !== null && !$fila->compromiso_aceptado) {
+            $fila->compromiso_aceptado = true;
+            $fila->compromiso_aceptado_en = $ca->toDateTimeString();
+        }
+        $fila->estado_admin = app(\App\Services\Anfeca\EstadoSolicitud::class)->deSolicitud((int) $fila->folio)['clave'];
 
         return $fila;
     }

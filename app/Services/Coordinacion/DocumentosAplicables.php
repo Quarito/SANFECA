@@ -43,6 +43,31 @@ class DocumentosAplicables
         return str_contains($campo, 'articulo_14');
     }
 
+    /**
+     * H-20: integridad ELECTRÓNICA de una solicitud (todos los documentos aplicables cargados y localizables y, si procede,
+     * la liga de evidencias). No se asume por la sola recepción física.
+     *
+     * @return array{completa:bool,pendientes:list<string>}
+     */
+    public function integridadElectronica(int $solicitud): array
+    {
+        $modelo = app(\App\Services\Anfeca\Tramites::class)->porId($solicitud);
+        if ($modelo === null) {
+            return ['completa' => false, 'pendientes' => ['solicitud']];
+        }
+        $pendientes = [];
+        foreach (array_keys(self::DOCUMENTOS) as $campo) {
+            if ($this->aplica($modelo, $campo) && $this->estadoDocumental($modelo, $campo) !== self::CARGADO) {
+                $pendientes[] = $campo;
+            }
+        }
+        if (!\App\Services\Anfeca\RequisitosArticulo::linkCompleto($modelo)) {
+            $pendientes[] = 'link';
+        }
+
+        return ['completa' => $pendientes === [], 'pendientes' => $pendientes];
+    }
+
     public function aplicaArticulo13o14(SolicitudCertificacion $solicitud): bool
     {
         return \App\Services\Anfeca\RequisitosArticulo::aplica($solicitud);

@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\Anfeca\EtapasSolicitud;
+use Illuminate\Console\Command;
+
+/**
+ * H-20 · Operación de la evidencia JSON de etapas (RF, FA, DP, CA). No crea ni altera estructuras.
+ *   recuperar          resuelve evidencias pendientes por el testigo de commit de PostgreSQL (--simular: solo cuenta).
+ *   tras-restauracion  marca como «ambigua» toda evidencia pendiente (ejecutar tras restaurar una copia de seguridad).
+ *   exportar-eventos   REVERSIÓN: escribe en ESTADO_SOLICITUD (IDs 1-6) las etapas solo-JSON con su fecha original (--aplicar).
+ */
+class EtapasAnfeca extends Command
+{
+    protected $signature = 'anfeca:etapas {accion : recuperar|tras-restauracion|exportar-eventos} {--simular : No escribe nada} {--aplicar : Aplica exportar-eventos}';
+
+    protected $description = 'Recupera, verifica o exporta la evidencia JSON de etapas de solicitud (H-20).';
+
+    public function handle(EtapasSolicitud $etapas): int
+    {
+        switch ($this->argument('accion')) {
+            case 'recuperar':
+                $r = $etapas->recuperar(!$this->option('simular'));
+                break;
+            case 'tras-restauracion':
+                $r = ['pendientes_marcadas_ambiguas' => $etapas->marcarPendientesAmbiguas(!$this->option('simular'))];
+                break;
+            case 'exportar-eventos':
+                $r = $etapas->exportarAEventos((bool) $this->option('aplicar'));
+                break;
+            default:
+                $this->error('Acción no válida.');
+
+                return self::FAILURE;
+        }
+        $this->line(json_encode($r, JSON_UNESCAPED_UNICODE));
+
+        return self::SUCCESS;
+    }
+}

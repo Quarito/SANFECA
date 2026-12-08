@@ -2,7 +2,7 @@
 
 namespace App\Services\Anfeca;
 
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -368,5 +368,71 @@ final class EtapasSolicitud
         }
 
         return $salida;
+    }
+
+    /** Tras restaurar una copia de seguridad: toda evidencia PENDIENTE pasa a «ambigua» (el testigo de commit ya no es fiable). */
+    public function marcarPendientesAmbiguas(bool $aplicar = true): int
+    {
+        $n = 0;
+        foreach ($this->almacen->listar(self::DIRECTORIO, 's*.json') as $ruta) {
+            try {
+                $archivo = $this->almacen->leer($ruta);
+            } catch (RuntimeException) {
+                continue;
+            }
+            foreach (($archivo['etapas'] ?? []) as $etapa => $e) {
+                if (is_array($e) && self::integra($e) && ($e['estado'] ?? '') === 'pendiente') {
+                    $n++;
+                    if ($aplicar) {
+                        $this->almacen->bloqueado($ruta, function () use ($ruta, $etapa, $e) {
+                            $archivo = $this->almacen->leer($ruta);
+                            if (($archivo['etapas'][$etapa]['operacion'] ?? null) === $e['operacion'] && ($archivo['etapas'][$etapa]['estado'] ?? '') === 'pendiente') {
+                                $e['estado'] = 'ambigua';
+                                $archivo['etapas'][$etapa] = $this->sellar($e);
+                                $this->almacen->escribir($ruta, $archivo);
+                            }
+                        });
+                    }
+                }
+            }
+        }
+
+        return $n;
+    }
+
+    /**
+     * REVERSIÓN a la 1.0.7: escribe en ESTADO_SOLICITUD (IDs 1-6, como la versión anterior) las etapas confirmadas solo en JSON,
+     * con su fecha y hora ORIGINALES. Solo inserta lo que falta; no modifica ni borra nada.
+     *
+     * @return array{candidatas:int,insertadas:int,existentes:int,sin_solicitud:int}
+     */
+    public function exportarAEventos(bool $aplicar = false): array
+    {
+        $r = ['candidatas' => 0, 'insertadas' => 0, 'existentes' => 0, 'sin_solicitud' => 0];
+        foreach ($this->confirmadasNuevas() as $c) {
+            $r['candidatas']++;
+            if (!DB::table('solicitud')->where('soli_id_solicitud', $c['solicitud'])->exists()) {
+                $r['sin_solicitud']++;
+                continue;
+            }
+            if (DB::table('estado_solicitud')->where('esso_id_solicitud', $c['solicitud'])->where('esso_siglas', $c['etapa'])->exists()) {
+                $r['existentes']++;
+                continue;
+            }
+            if ($aplicar) {
+                $descripcion = (string) config('anfeca_8088.estados_solicitud.'.$c['etapa']);
+                $id = DB::table('c_estado_solicitud')->where('ceso_estado_solicitud', $descripcion)->value('ceso_id_c_estado_solicitud');
+                if ($id === null) {
+                    throw new RuntimeException('El catálogo histórico no contiene «'.$descripcion.'»: no se crea.');
+                }
+                DB::table('estado_solicitud')->insert([
+                    'esso_id_c_estado_solicitud' => $id, 'esso_id_solicitud' => $c['solicitud'], 'esso_descripcion' => mb_substr($descripcion, 0, 55),
+                    'esso_siglas' => $c['etapa'], 'esso_fecha' => $c['fecha'], 'esso_hora' => $c['hora'],
+                ]);
+            }
+            $r['insertadas']++;
+        }
+
+        return $r;
     }
 }
