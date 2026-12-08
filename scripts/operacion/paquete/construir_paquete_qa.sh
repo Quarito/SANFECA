@@ -18,7 +18,21 @@ if [ "$COMPILAR" = "--compilar" ]; then
   if [ -n "${ANFECA_FUENTES_BASE:-}" ]; then cp "$ANFECA_FUENTES_BASE"/assets/fonts-*.css "$ANFECA_FUENTES_BASE"/assets/*.woff* public/build/assets/ && cp "$ANFECA_FUENTES_BASE/fonts-manifest.json" public/build/; fi
 fi
 [ -f public/build/manifest.json ] || { echo "No existe public/build/manifest.json (compile con Vite)" >&2; exit 3; }
-mkdir -p "$STAGE/public/build" && cp -a public/build/. "$STAGE/public/build/"
+# Solo los recursos REFERENCIADOS por el manifiesto (+ fuentes locales y fonts-manifest): no se arrastran compilados antiguos.
+python3 - "$STAGE" <<'PY'
+import json,sys,os,shutil,glob
+st=sys.argv[1]; b='public/build'; m=json.load(open(f'{b}/manifest.json')); usados=set()
+for v in m.values():
+    usados.add(v['file']); usados.update(v.get('css',[])); usados.update(v.get('assets',[]))
+for g in ('assets/fonts-*.css','assets/*.woff','assets/*.woff2'): usados.update(os.path.relpath(x,b) for x in glob.glob(f'{b}/{g}'))
+os.makedirs(f'{st}/{b}/assets',exist_ok=True)
+for f in sorted(usados):
+    if not os.path.isfile(f'{b}/{f}'): sys.exit(f'Falta el recurso del manifiesto: {f}')
+    shutil.copy2(f'{b}/{f}',f'{st}/{b}/{f}')
+for f in ('manifest.json','fonts-manifest.json'):
+    if os.path.isfile(f'{b}/{f}'): shutil.copy2(f'{b}/{f}',f'{st}/{b}/{f}')
+print('recursos Vite empaquetados:',len(usados))
+PY
 python3 - "$STAGE" "$SHA" "$RAMA" "$FECHA" > "$STAGE/VERSION_CANDIDATO.json" <<'PY'
 import json,sys,subprocess
 stage,sha,rama,fecha=sys.argv[1:5]
