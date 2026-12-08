@@ -29,15 +29,14 @@
         </div>
     </div>
     <div class="coord-documento-acciones">
-        @if ($doc['estado'] === 'cargado' && ($solicitudEnviada ?? false))
+        @if ($doc['estado'] === 'cargado')
             {{-- El visor modal intercepta el clic; el href se conserva como alternativa sin JavaScript. --}}
             <a href="{{ $urlVer }}" class="coord-boton secundario pequeno" target="_blank" rel="noopener"
                data-ver="{{ $doc['campo'] }}" data-etiqueta="{{ $doc['etiqueta'] }}"
-               data-descarga="{{ $urlVer }}{{ str_contains($urlVer, '?') ? '&' : '?' }}descargar=1"
                aria-label="Ver {{ $doc['etiqueta'] }}">Ver</a>
         @else
             <span class="coord-boton secundario pequeno" aria-disabled="true"
-                  title="{{ ($solicitudEnviada ?? false) ? ($doc['estado'] === 'no-localizado' ? 'El archivo registrado no puede recuperarse' : 'Sin archivo cargado') : 'Los documentos de solicitudes no enviadas no pueden consultarse' }}">Ver</span>
+                  title="{{ $doc['estado'] === 'no-localizado' ? 'El archivo registrado no puede recuperarse' : 'Sin archivo cargado' }}">Ver</span>
         @endif
         @if ($rev)
             @if ($rev['aplica'] && ($rev['editable'] ?? false) && ($solicitudEnviada ?? false))
@@ -51,7 +50,7 @@
 
 
         @if (
-            ($solicitudEnviada ?? false)
+            ($solicitudEditable ?? ($solicitudEnviada ?? false))
             && $doc['estado'] === 'cargado'
             && filled($doc['token_academico'] ?? null)
             && \App\Services\Coordinacion\SustitucionAcademica::admite($doc['campo'])
@@ -65,7 +64,7 @@
         @endif
 
         @if (($edicionAdministrativa ?? false)
-            && ($solicitudEnviada ?? false)
+            && ($solicitudEditable ?? ($solicitudEnviada ?? false))
             && $doc['estado'] === 'cargado'
             && ($rev['aplica'] ?? false)
             && ($rev['editable'] ?? false)

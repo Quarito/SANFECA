@@ -124,7 +124,7 @@
             ...\App\Services\Formacion\RequisitosFormacion::DOCUMENTOS_ULTIMO,
         ], true))->mapWithKeys(function ($doc) use ($detalle, $solicitudEnviada) {
             $url = null;
-            if (($solicitudEnviada ?? false) && $doc['estado'] === 'cargado') {
+            if ($doc['estado'] === 'cargado') {
                 $url = route('coordinacion.solicitudes.documento', [$detalle->folio, $doc['campo']]);
                 if ($doc['revision']['version']['token'] ?? null) {
                     $url .= '?v='.$doc['revision']['version']['token'];
@@ -132,7 +132,7 @@
             }
             return [$doc['campo'] => [
                 'campo' => $doc['campo'], 'etiqueta' => $doc['etiqueta'], 'url' => $url,
-                'descarga' => $url ? $url.(str_contains($url, '?') ? '&' : '?').'descargar=1' : null,
+                'descarga' => null,   // H-03: sin descarga desde el visor
             ]];
         })->all(),
         'edicion' => $edicionFormacion ? [
@@ -235,7 +235,7 @@
                 @foreach ($grupo as $columna)
                     <div class="coord-documentos-columna">
                         @foreach ($columna as $doc)
-                            @include('coordinacion.partials.documento', ['doc' => $doc, 'folio' => $detalle->folio, 'solicitudEnviada' => $solicitudEnviada ?? false,
+                            @include('coordinacion.partials.documento', ['doc' => $doc, 'folio' => $detalle->folio, 'solicitudEnviada' => $solicitudEnviada ?? false, 'solicitudEditable' => $solicitudEditable ?? false,
                                 'edicionAdministrativa' => $revision && !($revision['evaluada'] ?? true),
                                 'solicitudId' => $solicitudId])
                         @endforeach
@@ -258,7 +258,7 @@
             {{-- Distribución horizontal adaptable a la cantidad real (máximo 3 por fila). --}}
             <div class="coord-documentos-adicionales" style="--columnas: {{ min(count($adicionales), 3) }}">
                 @foreach ($adicionales as $doc)
-                    @include('coordinacion.partials.documento', ['doc' => $doc, 'folio' => $detalle->folio, 'solicitudEnviada' => $solicitudEnviada ?? false,
+                    @include('coordinacion.partials.documento', ['doc' => $doc, 'folio' => $detalle->folio, 'solicitudEnviada' => $solicitudEnviada ?? false, 'solicitudEditable' => $solicitudEditable ?? false,
                                 'edicionAdministrativa' => $revision && !($revision['evaluada'] ?? true),
                                 'solicitudId' => $solicitudId])
                 @endforeach

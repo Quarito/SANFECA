@@ -56,7 +56,8 @@ class ExpedienteController extends Controller
         // La autorizacion de escritura se comprueba nuevamente en el servicio.
         $revision = null;
 
-        $puedeRevisar = $modelo->estado === 'enviado'
+        // H-04: la edición administrativa está disponible también en borrador (la revisión documental formal no).
+        $puedeRevisar = in_array($modelo->estado, ['borrador', 'enviado'], true)
             && app(\App\Services\Coordinacion\AlcanceZona::class)
                 ->esNacional($request->user())
             && Gate::forUser($request->user())
@@ -278,6 +279,7 @@ class ExpedienteController extends Controller
             'revision' => $revision,
             'cargaDocumental' => $cargaDocumental,
             'solicitudEnviada' => $modelo->estado === 'enviado',
+            'solicitudEditable' => $revision !== null,
         ]);
     }
 
@@ -485,8 +487,9 @@ class ExpedienteController extends Controller
         abort_unless(DocumentosAplicables::existe($campo), 404);
         $modelo = $this->solicitudAutorizada($request, $solicitud, 'descargarDocumentoComoCoordinacion');
 
-        // Seguimiento previo al envío: la coordinación NO consulta ni descarga documentos de borradores.
-        abort_unless($modelo->estado === 'enviado', 403, 'Los documentos de solicitudes no enviadas no pueden consultarse.');
+        // H-03: los documentos efectivamente cargados pueden VISUALIZARSE también durante la captura (borrador). La
+        // autorización por rol y zona se resolvió arriba; la consulta previa al envío no equivale a revisión formal,
+        // recepción física ni evaluación (esas operaciones siguen exigiendo solicitud enviada).
 
         $ruta = $this->documentos->ruta($modelo, $campo);
         abort_if(
@@ -506,7 +509,8 @@ class ExpedienteController extends Controller
         // Visualización en línea (visor modal) o descarga opcional; nunca se expone la ruta física.
         $extension = strtolower(pathinfo($ruta, PATHINFO_EXTENSION)) ?: 'pdf';
         $nombre = "solicitud-{$modelo->id}-{$campo}.{$extension}";
-        $disposicion = $request->boolean('descargar') ? 'attachment' : 'inline';
+        // H-03: el visor no ofrece descarga; el parámetro «descargar» se ignora (siempre en línea, sin exponer la ruta física).
+        $disposicion = 'inline';
         $tipo = match ($extension) {
             'pdf' => 'application/pdf',
             'jpg', 'jpeg' => 'image/jpeg',

@@ -736,7 +736,7 @@ final class CorreccionModalidad
                 abort_unless(
                     $nuevo instanceof SolicitudVista
                     && $nuevo->tipo_tramite === $modalidad
-                    && $nuevo->estado === 'enviado',
+                    && $nuevo->estado === $modelo->estado,
                     409,
                     'No se pudo confirmar la nueva modalidad.'
                 );

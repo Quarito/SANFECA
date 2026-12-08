@@ -69,10 +69,11 @@ final class EdicionAdministrativa
             404
         );
 
+        // H-04: se corrige durante la captura (borrador), enviada o completada; nunca con evaluación.
         abort_unless(
-            $solicitud->estado === 'enviado',
+            in_array($solicitud->estado, ['borrador', 'enviado'], true),
             409,
-            'Solo pueden corregirse solicitudes enviadas.'
+            'La solicitud no admite correcciones administrativas en su estado actual.'
         );
 
         abort_if(
@@ -152,6 +153,11 @@ final class EdicionAdministrativa
             if (isset(
                 self::$correccionesAcuse[$solicitudId]
             )) {
+                return $operacion($solicitud);
+            }
+
+            // H-05: una solicitud en BORRADOR no tiene acuse: no se genera, no se versiona y no se registran pendientes.
+            if ($solicitud->estado === 'borrador') {
                 return $operacion($solicitud);
             }
 
