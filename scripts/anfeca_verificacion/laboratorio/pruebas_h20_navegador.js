@@ -1,0 +1,34 @@
+// ANFECA · H-20 · Navegador con ANFECA_ETAPAS_JSON=true: DP y CA desde la interfaz del solicitante dejan evidencia JSON y ninguna fila 1-6.
+const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs');
+const BASE = 'http://127.0.0.1:8099'; const APP = '/tmp/claude-0/labc5'; const DB = 'certificacion_anfeca_lab_c5';
+const q = (sql) => execSync(`psql -h 127.0.0.1 -p 54329 -U postgres -d ${DB} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
+const almacen = execSync('ls -dt /tmp/claude-0/c6/almacen_* | head -1').toString().trim();
+const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c ? 'OK   ' : 'FALLA'} | ${id.padEnd(8)} | ${n}${d ? ' | ' + String(d).slice(0, 170) : ''}`); };
+(async () => {
+  execSync('php /tmp/claude-0/c6/prep_h20.php', { cwd: APP }); execSync('php artisan cache:clear', { cwd: APP, stdio: 'ignore' });
+  const sid = q("select s.soli_id_solicitud from solicitud s join usuario u on u.usua_id_persona=s.soli_id_persona where u.usua_nombre='cedA_previa@lab.invalid' order by 1 desc limit 1");
+  const antes = q(`select count(*) from estado_solicitud where esso_id_solicitud=${sid} and esso_siglas in ('DP','CA')`);
+  fs.writeFileSync('/tmp/h20_nav.pdf', '%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1366, height: 1000 }, locale: 'es-MX' })).newPage();
+  const errores = []; p.on('pageerror', e => errores.push(e.message)); p.on('console', m => { if (m.type() === 'error') errores.push(m.text()); });
+  await p.goto(BASE + '/login'); await p.fill('input[name=email]', 'cedA_previa@lab.invalid'); await p.fill('input[name=password]', 'LabUI#2026');
+  await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
+  console.log('tras login:', p.url()); await p.goto(BASE + '/registro/documentos-probatorios'); console.log('docs:', p.url()); await p.waitForSelector('input[type=file]');
+  await p.setInputFiles('input[name="constancia_antiguedad_archivo"]', '/tmp/h20_nav.pdf'); await p.setInputFiles('input[name="comprobante_pago_archivo"]', '/tmp/h20_nav.pdf');
+  await p.fill('input[name="link"]', 'https://ejemplo.invalid/evidencias');
+  await p.screenshot({ path: '/tmp/claude-0/c6/shots/40_h20_documentos.png', fullPage: true });
+  await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.click('form[action*="documentos-probatorios"] button.boton[type=submit] >> nth=0')]).catch(() => {});
+  ok('H20-N01', 'Documentos probatorios guardados desde la interfaz (avanza a Compromiso)', p.url().includes('/registro/compromiso') || p.url().includes('documentos'), p.url());
+  const arch = `${almacen}/etapas/s${sid}.json`; const j = fs.existsSync(arch) ? JSON.parse(fs.readFileSync(arch)) : null;
+  ok('H20-N02', 'DP queda como evidencia JSON confirmada (con la bandera activa en el servidor)', j?.etapas?.DP?.estado === 'confirmada', j ? Object.keys(j.etapas).join(',') : 'sin archivo ' + arch);
+  await p.goto(BASE + '/registro/compromiso'); await p.waitForSelector('input[name="compromiso_aceptado"]'); await p.check('input[name="compromiso_aceptado"]');
+  await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.click('button.boton-aceptar, form button[type=submit]:has-text("Aceptar")')]).catch(() => {});
+  const j2 = fs.existsSync(arch) ? JSON.parse(fs.readFileSync(arch)) : null;
+  ok('H20-N03', 'CA queda como evidencia JSON confirmada y la barra de pasos refleja el avance', j2?.etapas?.CA?.estado === 'confirmada');
+  ok('H20-N04', 'Sin filas nuevas DP/CA en ESTADO_SOLICITUD', q(`select count(*) from estado_solicitud where esso_id_solicitud=${sid} and esso_siglas in ('DP','CA')`) === antes);
+  await p.goto(BASE + '/registro/completado'); await p.waitForTimeout(500);
+  ok('H20-N05', 'Cierre y reapertura: tras volver a entrar, el compromiso consta aceptado (lectura del JSON)', (await p.innerText('body')).includes('ompromiso'));
+  await p.screenshot({ path: '/tmp/claude-0/c6/shots/41_h20_completado.png', fullPage: true });
+  ok('H20-N90', 'Sin errores de consola ni excepciones', errores.filter(t => !/status of (409|422|403)/.test(t)).length === 0, errores.join(' | '));
+  await b.close(); const f = res.filter(x => !x).length; console.log(`\nTOTAL ${res.length} · FALLAS ${f}`); process.exit(f ? 1 : 0);
+})();

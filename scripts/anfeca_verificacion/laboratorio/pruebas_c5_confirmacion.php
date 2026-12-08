@@ -83,7 +83,10 @@ $ver('C5-47', 'Coordinador regional: bandeja 403 y sin campana', arnes_llamar($r
     && !str_contains(arnes_llamar($reg, 'GET', '/coordinacion')['cuerpo'], 'CampanaAntecedentes'));
 $ver('C5-48', 'Solicitante no accede a la bandeja', !in_array(arnes_llamar($u('cedA_sololic'), 'GET', '/coordinacion/seguimiento/antecedentes-pendientes')['estado'], [200], true));
 $ver('C5-49', 'Anónimo redirigido al inicio de sesión', arnes_llamar(null, 'GET', '/coordinacion/seguimiento/antecedentes-pendientes')['estado'] === 302);
-$id = basename(glob($ruta.'/incidencias/*.json')[0], '.json');
+// C5-55 era INTERMITENTE (≈50 %): glob() devuelve el primer archivo por identificador aleatorio y a veces era la incidencia NO VERIFICADA
+// (otro folio), no la del antecedente probado. Se elige la incidencia del usuario y folio de la prueba.
+$id = collect(glob($ruta.'/incidencias/*.json'))->map(fn ($f) => json_decode(file_get_contents($f), true) + ['__id' => basename($f, '.json')])
+    ->first(fn ($i) => (int) ($i['usuario_id'] ?? 0) === $idU && str_contains(json_encode($i), '5100200'))['__id'];
 $ver('C5-50', 'Regional no puede atender ni resolver (403)', arnes_llamar($reg, 'POST', "/coordinacion/seguimiento/antecedentes-pendientes/$id/atender")['estado'] === 403
     && arnes_llamar($reg, 'POST', "/coordinacion/seguimiento/antecedentes-pendientes/$id/resolver", ['evidencia' => 'intento no autorizado'])['estado'] === 403);
 

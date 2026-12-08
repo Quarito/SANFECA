@@ -31,8 +31,10 @@ class AuditarCatalogosAnfeca extends Command
         $cfg = fn (string $k) => array_values((array) config("anfeca_8088.$k"));
 
         return [
-            'c_estado_solicitud' => ['ceso_id_c_estado_solicitud', 'ceso_estado_solicitud', null, $cfg('estados_solicitud'),
-                [], ['En borrador', 'Enviado', 'Completado']],
+            // H-20: autorizados 7 «En borrador», 8 «Enviado», 9 «Completado». Los IDs 1-6 los incorporó el desarrollo (BO=«Borrador»,
+            // EN=«Enviada», RF, FA, DP, CA): se conservan como históricos (referenciados por FK) y NO se escriben con nuevos registros.
+            'c_estado_solicitud' => ['ceso_id_c_estado_solicitud', 'ceso_estado_solicitud', null, array_merge($cfg('estados_solicitud'), ['Borrador', 'Enviada']),
+                ['En borrador' => 7, 'Enviado' => 8, 'Completado' => 9], []],
             'documento' => ['docu_id_documento', 'docu_descripcion', 'docu_estatus', $cfg('documentos'),
                 ['Constancia de antigüedad' => 1, 'Carta solicitud de refrendo por Art. 14' => 2, 'Constancia de refrendo por Art. 14' => 3,
                     'Documento probatorio por Art. 14' => 4, 'Comprobante de pago' => 5, 'Fotografías físicas' => 6, 'Comprobante de pago original' => 7], []],
