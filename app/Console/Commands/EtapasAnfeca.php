@@ -32,7 +32,12 @@ class EtapasAnfeca extends Command
                 break;
             case 'ubicaciones':   // rutas de los datos PERSISTENTES que una actualización no debe tocar (para scripts de respaldo/validación)
                 $disco = config('filesystems.disks.'.config('anfeca_8088.disco').'.root');
-                $this->line(json_encode(['almacen_privado' => (string) config('anfeca_8088.almacen_privado'), 'documentos' => $disco ? (string) $disco : null], JSON_UNESCAPED_SLASHES));
+                $this->line(json_encode([
+                    'almacen_privado' => (string) config('anfeca_8088.almacen_privado'),
+                    'documentos' => $disco ? (string) $disco : null,
+                    // Acuses y correccion_pendiente.json: RUTA FIJA (no sigue ANFECA_ALMACEN_PRIVADO; DT-002 #7/#8). Solo se informa; no se modifica.
+                    'acuses' => storage_path('app/private/anfeca/acuses'),
+                ], JSON_UNESCAPED_SLASHES));
 
                 return self::SUCCESS;
             case 'diagnosticar':
