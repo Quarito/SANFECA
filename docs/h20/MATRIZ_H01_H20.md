@@ -9,7 +9,7 @@ Leyenda — **Impl.:** implementado en la rama. **Lab:** validación de laborato
 | H-03 | Visor en borrador sin descarga | Sí | F14-05..14 | Pendiente | — |
 | H-04 | Edición administrativa en borrador | Sí (servicio y fichas) | F14-15..19 | Pendiente | Recorrido campo por campo en borrador no automatizado |
 | H-05 | Acuse: sin generación anticipada | Sí | F14-20, R04, aceptación | Pendiente | — |
-| H-06 | Encabezados/pies homologados | **No** | — | — | Pendiente de diseño |
+| H-06 | Encabezados/pies homologados | Sí (CSS de Coordinación; marcado ya compartido con Solicitantes; 60→12 diferencias medidas) | Medición de estilos computados y capturas antes/después (`docs/h06/`), navegador coordinación 48/48 y solicitantes 15/15 | Pendiente | Resta la **variante del texto legal del pie** (el proceso de Solicitantes usa una frase más corta que el componente compartido): decisión institucional. No se tocó Solicitantes. OBS-01..04 no se reconstruyeron |
 | H-07 | Consecutivo en Evaluaciones | Sí | EV-23..27 | Pendiente | — |
 | H-08 | Evaluación numérica | Sí | EV-01..17, N09..N17 | Pendiente | — |
 | H-09 | Mínimo 2 000 | Sí | EV-01,16 | Pendiente | Máximo 5 000 por verificar con convocatoria |
@@ -19,9 +19,10 @@ Leyenda — **Impl.:** implementado en la rama. **Lab:** validación de laborato
 | H-13 | Integridad documental y recepción física | Sí: CO exige integridad electrónica y física | A13-A16 | Pendiente | Un CO histórico no se reevalúa |
 | H-14 | Elegibilidad de Evaluaciones | Sí | EV-05..07, A15 | Pendiente | — |
 | H-15 | Persistencia de evaluaciones | Sí en `evaluacion` | EV-13..15,30 | Pendiente | Dictamen y folio de evaluación: impedimento institucional (tipo_dictamen vacío, formato sin definir) |
-| H-16 | Auditoría de reglas de negocio | Parcial (`docs/fase14`, `docs/h20`) | — | — | Matriz funcional completa por operación pendiente |
-| H-17 | Depuración controlada | Parcial | Escaneo estático | — | Sin eliminaciones masivas (por regla) |
+| H-16 | Auditoría de reglas de negocio | Matriz de trazabilidad por operación (`MATRIZ_TRAZABILIDAD_H16.md`: 29 operaciones) | Pruebas citadas por operación (todas de laboratorio) | **No** | Fundamento normativo no disponible en el repositorio ([C]); no se inventaron criterios |
+| H-17 | Depuración controlada | Diagnóstico (`DIAGNOSTICO_H17.md`); sin eliminaciones | Escaneos estáticos | — | Hallazgo propio: el candidato 1.0.7 de Fase 14 incluyó 192 scripts heredados (36 destructivos); excluir en el próximo paquete |
 | H-18 | Pruebas obligatorias | Parcial | Ver `docs/h20/evidencias/` | **No** | PHP 8.3.37/8.5.12 y PG 18.6 sin probar |
-| H-19 | Paquete de entrega | **No generado** (instrucción) | Verificación de exclusiones en 1.0.7 | — | Pendiente tras aceptación |
+| H-19 | Paquete de entrega | **No generado** (instrucción) | Verificación de exclusiones en el candidato 1.0.7 de Fase 14: **incumplía** la exclusión de scripts destructivos (ver H-17) | — | Corregir exclusiones antes de cualquier TAR; el TAR institucional 1.0.7 no lleva `scripts/` |
 | H-20 | Estados 7/8/9 + etapas JSON | Sí (bandera apagada por omisión) | Matriz de fallos 26, aceptación 37, operación 22, navegador con bandera 6 | **No** | `despliega-app` sin comprobar; DT-001 |
+| DT-002 | Persistencia auxiliar heredada | Inventario (`docs/deuda_tecnica/DT-002-PERSISTENCIA-AUXILIAR.md`, 10 mecanismos); sin cambios | — | **No** | Acuses y `correccion_pendiente.json` usan ruta fija fuera de `ANFECA_ALMACEN_PRIVADO`; solo las etapas tienen diagnóstico |
 | Auditoría de catálogos | | Sí (`anfeca:auditar-catalogos`) | Salida de laboratorio | **No** | Contenido original autorizado solo parcialmente confirmado |
