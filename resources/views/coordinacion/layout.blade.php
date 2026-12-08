@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/anfeca-compacto-v4.css') }}?v=r04">
 
     {{-- Estilos propios del módulo administrativo. --}}
-    <link rel="stylesheet" href="{{ asset('css/coordinacion.css') }}?v=15">
+    <link rel="stylesheet" href="{{ asset('css/coordinacion.css') }}?v=16">
     @stack('estilos')
 </head>
 <body class="coord-body">

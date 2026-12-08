@@ -23,7 +23,17 @@
     --coord-sombra: 0 2px 8px rgba(150, 30, 45, 0.05);
 }
 
-.coord-body { color: var(--coord-texto); }
+/* H-06: el color de texto propio de Coordinación se limita al área de trabajo; encabezado, barra de usuario y pie conservan el color
+   institucional de Solicitantes (antes `.coord-body` lo sobrescribía en toda la página). */
+.coord-layout { color: var(--coord-texto); }
+
+/* H-06: dimensiones del encabezado institucional iguales a las de las pantallas del proceso de Solicitantes
+   (`.pagina-anfeca`, anfeca-compacto-v4.css, OBS-026). Mismo marcado compartido; solo se alinean las medidas en Coordinación. */
+@media screen and (min-width: 1024px) {
+    .coord-pagina > .encabezado { min-height: 46px !important; padding-top: 2px !important; padding-bottom: 2px !important; }
+    .coord-pagina > .encabezado h1 { font-size: 16px !important; line-height: 1.08 !important; }
+    .coord-pagina > .encabezado .logos img { max-height: 42px !important; }
+}
 .coord-pagina { display: flex; flex-direction: column; min-height: 100vh; }
 
 /* Barra de usuario: base institucional + rol y alcance */

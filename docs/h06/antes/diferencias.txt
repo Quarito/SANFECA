@@ -1,0 +1,60 @@
+inicio.encabezado.height: coord=52 · solicitantes=46
+inicio.encabezado.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+inicio.logo.height: coord=46 · solicitantes=42
+inicio.logo.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+inicio.titulo.height: coord=37 · solicitantes=35
+inicio.titulo.fontSize: coord=17px · solicitantes=16px
+inicio.titulo.lineHeight: coord=18.36px · solicitantes=17.28px
+inicio.barra.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+inicio.pie.height: coord=42 · solicitantes=41
+inicio.legal.height: coord=30 · solicitantes=15
+seguimiento.encabezado.height: coord=52 · solicitantes=46
+seguimiento.encabezado.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+seguimiento.logo.height: coord=46 · solicitantes=42
+seguimiento.logo.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+seguimiento.titulo.height: coord=37 · solicitantes=35
+seguimiento.titulo.fontSize: coord=17px · solicitantes=16px
+seguimiento.titulo.lineHeight: coord=18.36px · solicitantes=17.28px
+seguimiento.barra.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+seguimiento.pie.height: coord=42 · solicitantes=41
+seguimiento.legal.height: coord=30 · solicitantes=15
+solicitudes.encabezado.height: coord=52 · solicitantes=46
+solicitudes.encabezado.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+solicitudes.logo.height: coord=46 · solicitantes=42
+solicitudes.logo.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+solicitudes.titulo.height: coord=37 · solicitantes=35
+solicitudes.titulo.fontSize: coord=17px · solicitantes=16px
+solicitudes.titulo.lineHeight: coord=18.36px · solicitantes=17.28px
+solicitudes.barra.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+solicitudes.pie.height: coord=42 · solicitantes=41
+solicitudes.legal.height: coord=30 · solicitantes=15
+evaluaciones.encabezado.height: coord=52 · solicitantes=46
+evaluaciones.encabezado.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+evaluaciones.logo.height: coord=46 · solicitantes=42
+evaluaciones.logo.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+evaluaciones.titulo.height: coord=37 · solicitantes=35
+evaluaciones.titulo.fontSize: coord=17px · solicitantes=16px
+evaluaciones.titulo.lineHeight: coord=18.36px · solicitantes=17.28px
+evaluaciones.barra.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+evaluaciones.pie.height: coord=42 · solicitantes=41
+evaluaciones.legal.height: coord=30 · solicitantes=15
+certificados.encabezado.height: coord=52 · solicitantes=46
+certificados.encabezado.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+certificados.logo.height: coord=46 · solicitantes=42
+certificados.logo.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+certificados.titulo.height: coord=37 · solicitantes=35
+certificados.titulo.fontSize: coord=17px · solicitantes=16px
+certificados.titulo.lineHeight: coord=18.36px · solicitantes=17.28px
+certificados.barra.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+certificados.pie.height: coord=42 · solicitantes=41
+certificados.legal.height: coord=30 · solicitantes=15
+coordinadores.encabezado.height: coord=52 · solicitantes=46
+coordinadores.encabezado.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+coordinadores.logo.height: coord=46 · solicitantes=42
+coordinadores.logo.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+coordinadores.titulo.height: coord=37 · solicitantes=35
+coordinadores.titulo.fontSize: coord=17px · solicitantes=16px
+coordinadores.titulo.lineHeight: coord=18.36px · solicitantes=17.28px
+coordinadores.barra.color: coord=rgb(38, 49, 60) · solicitantes=rgb(23, 23, 23)
+coordinadores.pie.height: coord=42 · solicitantes=41
+coordinadores.legal.height: coord=30 · solicitantes=15
