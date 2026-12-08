@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
  */
 class EtapasAnfeca extends Command
 {
-    protected $signature = 'anfeca:etapas {accion : recuperar|tras-restauracion|exportar-eventos|diagnosticar} {--simular : No escribe nada} {--aplicar : Aplica exportar-eventos}';
+    protected $signature = 'anfeca:etapas {accion : recuperar|tras-restauracion|exportar-eventos|diagnosticar|ubicaciones} {--simular : No escribe nada} {--aplicar : Aplica exportar-eventos}';
 
     protected $description = 'Recupera, verifica o exporta la evidencia JSON de etapas de solicitud (H-20).';
 
@@ -30,6 +30,11 @@ class EtapasAnfeca extends Command
             case 'exportar-eventos':
                 $r = $etapas->exportarAEventos((bool) $this->option('aplicar'));
                 break;
+            case 'ubicaciones':   // rutas de los datos PERSISTENTES que una actualización no debe tocar (para scripts de respaldo/validación)
+                $disco = config('filesystems.disks.'.config('anfeca_8088.disco').'.root');
+                $this->line(json_encode(['almacen_privado' => (string) config('anfeca_8088.almacen_privado'), 'documentos' => $disco ? (string) $disco : null], JSON_UNESCAPED_SLASHES));
+
+                return self::SUCCESS;
             case 'diagnosticar':
                 $r = $etapas->diagnosticar();
                 $this->line(json_encode($r, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
