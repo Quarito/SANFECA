@@ -558,29 +558,29 @@ html.visor-abierto, html.visor-abierto body { overflow: hidden; }   /* la posici
     gap: 6px;
 }
 
-/* Distribucion adaptable */
+/* Distribucion adaptable (H-02: menú lateral ampliado, textos completos, sin desplazamiento horizontal) */
 @media (min-width: 861px) {
     .coord-layout {
-        grid-template-columns: 220px minmax(0, 1fr);
+        grid-template-columns: 280px minmax(0, 1fr);
     }
 
     .coord-menu {
-        padding: 12px 10px;
+        padding: 16px 14px;
     }
 
     .coord-menu-titulo {
-        margin-bottom: 8px;
+        margin-bottom: 10px;
         padding-bottom: 8px;
     }
 
     .coord-menu nav {
-        gap: 4px;
+        gap: 6px;
     }
 
     .coord-menu-item {
-        padding-top: 6px;
-        padding-bottom: 6px;
-        font-size: 13px;
+        padding-top: 9px;
+        padding-bottom: 9px;
+        font-size: 14px;
         white-space: normal;
     }
 }

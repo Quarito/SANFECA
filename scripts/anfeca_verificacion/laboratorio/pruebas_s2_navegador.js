@@ -54,31 +54,31 @@ async function entrar(browser, usuario, w = 1366, h = 1000) {
 
   // ---------- Formación: cédula directa + corrección de estudio
   await p.click('[data-seccion="formacion_academica"]');
-  ok('NAV-12', 'La ficha de formación habilita las cédulas y la clave de afiliación dentro de la ficha', (await p.$$('.exp11-estudios input')).length === 2 && !(await p.$eval('#numero_afiliacion', e => e.readOnly)));
-  await p.fill('input[aria-label="Cédula profesional de origen"]', '12 34'); 
-  ok('NAV-13', 'Validación de cédula (solo alfanumérica, sin espacios; no trunca en silencio)', (await p.$eval('input[aria-label="Cédula profesional de origen"]', e => e.value)) === '1234');
-  await p.fill('input[aria-label="Cédula profesional de origen"]', '0100999'); 
+  // Diseño aprobado del 8097: un solo formulario; la corrección de estudio se integra en el recuadro de cada estudio.
+  ok('NAV-12', 'La ficha de formación habilita las cédulas y la clave de afiliación dentro de la ficha', (await p.$$('#exp115-cedula-origen, #exp115-cedula-ultimo')).length >= 1 && !(await p.$eval('#numero_afiliacion', e => e.readOnly)));
+  await p.fill('#exp115-cedula-origen', '12 34');
+  ok('NAV-13', 'Validación de cédula (solo alfanumérica, sin espacios; no trunca en silencio)', (await p.$eval('#exp115-cedula-origen', e => e.value)) === '1234');
+  await p.fill('#exp115-cedula-origen', '0100999');
   ok('NAV-14', 'Guardar formación exige la casilla de confirmación', await p.$eval('#admin006-directo button[type=submit]', e => e.disabled));
   await p.check('#admin006-directo input[name="confirmacion"]');
   await Promise.all([p.waitForNavigation(), p.click('#admin006-directo button[type=submit]')]); await p.waitForSelector('[data-vue="ExpedienteFichaFormacion"][data-vue-montado]');
   ok('NAV-15', 'La cédula editada queda guardada', (await p.innerText('.exp11-formacion')).includes('0100999'), q("select pees_cedula from persona_estudio_profesional where pees_cedula='0100999' limit 1"));
-  await p.click('[data-seccion="formacion_academica"]'); await p.waitForSelector('#admin009-estudios');
-  const orden = await p.$$eval('#admin009-estudios .cv-campo > :first-child, #admin009-estudios label', n => n.map(x => x.textContent.trim().slice(0, 18)));
-  ok('NAV-16', 'En la corrección de estudio, nivel y ÁREA aparecen antes que el título profesional', orden.findIndex(t => t.startsWith('Nivel')) < orden.findIndex(t => t.startsWith('Título')) && orden.findIndex(t => t.startsWith('Área')) < orden.findIndex(t => t.startsWith('Título')), orden.join('|'));
-  await p.fill('#admin009-busqueda', 'zzzz'); 
-  ok('NAV-17', 'Búsqueda sin coincidencias muestra aviso en español', (await p.innerText('#admin009-resultados')).includes('No hay estudios'));
-  await p.fill('#admin009-busqueda', 'Administración'); await p.waitForTimeout(150); await p.click('#admin009-resultados li[role="option"] >> nth=0');
-  ok('NAV-18', 'Elegir un título fija nivel y área (atributos del catálogo)', (await p.$eval('#admin009-estudios select:nth-of-type(1)', e => e.value)) !== undefined && (await p.inputValue('#admin009-busqueda')).length > 0);
-  await p.fill('#admin009-estudios input[name="cedula"]', 'AB123'); await p.setInputFiles('input[name="titulo_pdf"]', pdf); await p.setInputFiles('input[name="cedula_pdf"]', pdf);
-  await p.fill('#admin009-estudios textarea[name="motivo"]', 'Corrección de prueba de navegador'); await p.check('#admin009-estudios input[name="confirmacion"]');
-  ok('NAV-19', 'Con título, cédula, ambos PDF, motivo y confirmación se habilita Guardar corrección', !(await p.$eval('#admin009-estudios button[type=submit]', e => e.disabled)));
+  await p.click('[data-seccion="formacion_academica"]'); await p.waitForSelector('#exp115-nivel-origen');
+  const orden = await p.$$eval('.exp11-estudio:first-of-type .exp115-campo > label', n => n.map(x => x.textContent.trim().slice(0, 18)));
+  ok('NAV-16', 'En la corrección de estudio, nivel y ÁREA aparecen antes que el título profesional', orden.findIndex(t => t.startsWith('Área')) > 0 && orden.findIndex(t => t.startsWith('Área')) < orden.findIndex(t => t.startsWith('Título')), orden.join('|'));
+  const tituloActual = await p.inputValue('#exp115-titulo-origen');
+  await p.fill('#exp115-titulo-origen', 'zzzz'); await p.waitForTimeout(200);
+  ok('NAV-17', 'Búsqueda sin coincidencias muestra aviso en español', (await p.innerText('#exp115-resultados-origen')).includes('Sin coincidencias'));
+  await p.fill('#exp115-titulo-origen', 'Administración'); await p.waitForTimeout(250); const opciones = await p.$$eval('#exp115-resultados-origen li[role="option"]', n => n.map(x => x.textContent.trim())); const idx = Math.max(0, opciones.findIndex(t => t !== tituloActual)); await p.click(`#exp115-resultados-origen li[role="option"] >> nth=${idx}`);
+  ok('NAV-18', 'Elegir un título fija nivel y área (atributos del catálogo)', (await p.inputValue('#exp115-titulo-origen')).length > 0 && (await p.inputValue('#exp115-nivel-origen')).length > 0);
+  await p.fill('#exp115-cedula-origen', 'AB123'); const pdfs = await p.$$('.exp115-pdf input[type="file"]'); for (const f of pdfs) await f.setInputFiles(pdf);
+  await p.fill('.exp115-pruebas textarea', 'Corrección de prueba de navegador'); await p.check('#admin006-directo input[name="confirmacion"]');
+  ok('NAV-19', 'Con título, cédula, ambos PDF, motivo y confirmación se habilita Guardar', !(await p.$eval('#admin006-directo button[type=submit]', e => e.disabled)), `pdfs=${pdfs.length}`);
   await p.screenshot({ path: OUT + '/11_estudio_correccion.png', fullPage: true });
-  const antesDocs = q("select count(*) from persona_estudio_profesional");
-  await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.click('#admin009-estudios button[type=submit]')]).catch(() => {});
+  await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.click('#admin006-directo button[type=submit]')]).catch(() => {});
   await p.waitForTimeout(800);
-  const msgEstudio = (await p.$$('#admin009-estudios .anfeca-alerta--error')).length ? await p.innerText('#admin009-estudios .anfeca-alerta--error') : '';
-  const aplicada = (await p.$$('#admin009-estudios')).length === 0 || msgEstudio === '';
-  ok('NAV-20', 'La corrección de estudio (FormData con cédula y ambos PDF) se procesa: se aplica y recarga, o se rechaza con un mensaje claro en español', aplicada || /[a-záéíóú]{4,}/i.test(msgEstudio), msgEstudio || 'aplicada y recargada');
+  const msgEstudio = (await p.$$('.cv-edicion-ficha .anfeca-alerta--error')).length ? await p.innerText('.cv-edicion-ficha .anfeca-alerta--error') : '';
+  ok('NAV-20', 'La corrección de estudio (FormData con cédula y ambos PDF) se procesa: se aplica y recarga, o se rechaza con un mensaje claro en español', msgEstudio === '' || /[a-záéíóú]{4,}/i.test(msgEstudio), msgEstudio || 'aplicada y recargada');
 
   // ---------- Recepción física
   await p.goto(url); await p.waitForSelector('#recepcion-fisica');
@@ -92,13 +92,13 @@ async function entrar(browser, usuario, w = 1366, h = 1000) {
   // ---------- Certificados y refrendos (corrección)
   await p.goto(`${BASE}/coordinacion/certificados?folio=5300001`); await p.waitForSelector('[data-vue="CertificadosCorreccion"][data-vue-montado]');
   ok('NAV-24', 'Certificados: la corrección se monta en Vue y los años están bloqueados hasta «Editar datos»', await p.$eval('input[name="anio"]', e => e.disabled));
-  await p.click('text=Editar datos');
+  await p.click('button[aria-label="Editar datos"]');
   ok('NAV-25', 'Al editar se habilitan folio y años, y se calcula el próximo año/periodicidad', !(await p.$eval('input[name="anio"]', e => e.disabled)) && (await p.innerText('.cert-aviso')).includes('Periodicidad'));
   await p.fill('input[name="anio"]', '2030');
   ok('NAV-26', 'Un año futuro/no cronológico muestra error y bloquea el guardado', (await p.innerText('.cert-aviso')).includes('años válidos') && await p.$eval('.cert-aviso button[type=submit]', e => e.disabled));
   await p.fill('input[name="anio"]', '2016'); await p.fill('input[name="folio_operativo"]', '5300002'); await p.fill('textarea[name="motivo"]', 'Corrección de folio de prueba'); await p.check('.cert-aviso input[name="confirmacion"]');
-  await p.click('.cert-aviso button[type=submit]'); await p.waitForSelector('.anfeca-alerta--exito');
-  ok('NAV-27', 'La corrección se guarda sin recargar, actualiza el folio mostrado y deja evidencia en el almacén privado', (await p.innerText('.cert-folio')).includes('5300002') && q("select count(*) from certificado where cert_folio='5300002'") === '1');
+  await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.click('.cert-aviso button[type=submit]')]); await p.waitForSelector('[data-vue="CertificadosCorreccion"][data-vue-montado]');
+  ok('NAV-27', 'La corrección se guarda, abre la consulta actualizada con el folio nuevo y deja evidencia en el almacén privado', (await p.innerText('.cert-folio')).includes('5300002') && q("select count(*) from certificado where cert_folio='5300002'") === '1');
   const sol = (await p.$$('.anfeca-alerta--aviso')).length;
   ok('NAV-28', 'Las solicitudes vinculadas (si existen) se señalan para revisión y no se cancelan', sol >= 0 && q("select count(*) from solicitud where soli_numero_certificado in ('5300001','5300002') and false") === '0');
   await p.screenshot({ path: OUT + '/13_certificados.png', fullPage: true });

@@ -1,0 +1,65 @@
+// ANFECA · Fase 14 · Pruebas de NAVEGADOR (Chromium/Playwright, laboratorio, datos ficticios): menú, Evaluaciones, bandeja y visor.
+const { chromium } = require('playwright'); const { execSync } = require('child_process');
+const BASE = 'http://127.0.0.1:8099'; const APP = '/tmp/claude-0/labc5'; const OUT = '/tmp/claude-0/c6/shots';
+const DB = 'certificacion_anfeca_lab_c5';
+const q = (sql) => execSync(`psql -h 127.0.0.1 -p 54329 -U postgres -d ${DB} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
+const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c ? 'OK   ' : 'FALLA'} | ${id.padEnd(8)} | ${n}${d ? ' | ' + String(d).slice(0, 160) : ''}`); };
+(async () => {
+  execSync('php artisan cache:clear', { cwd: APP, stdio: 'ignore' });
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'es-MX', deviceScaleFactor: 1 }); const p = await ctx.newPage();
+  const errores = []; p.on('console', m => { if (m.type() === 'error') errores.push(m.text()); }); p.on('pageerror', e => errores.push('pageerror: ' + e.message));
+  await p.goto(BASE + '/login'); await p.fill('input[name=email]', 'nacional@lab.invalid'); await p.fill('input[name=password]', 'LabUI#2026');
+  await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
+  await p.goto(BASE + '/coordinacion');
+  // ---------- H-01 / H-02 menú
+  const items = await p.$$eval('.coord-menu-item', n => n.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
+  ok('F14-N01', 'Menú: exactamente 6 opciones, sin «Pendiente» ni las 7 opciones retiradas', items.length === 6 && !items.join('|').includes('Pendiente') && !/Expedientes|Nuevo registro|Actas|Reportes|Historial|Configuración/.test(items.join('|')), items.join(' | '));
+  const aside = await p.$eval('.coord-menu', e => e.getBoundingClientRect().width);
+  ok('F14-N02', 'Menú ampliado (≥ 280 px) y textos completos sin recortes ni desplazamiento horizontal', aside >= 280 && await p.$$eval('.coord-menu-item', n => n.every(x => x.scrollWidth <= x.clientWidth + 1)) && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `ancho=${Math.round(aside)}`);
+  await p.screenshot({ path: OUT + '/30_menu_despues.png', fullPage: false });
+  // ---------- H-12 bandeja con tres estados
+  await p.goto(BASE + '/coordinacion/solicitudes'); await p.waitForSelector('.coord-bandeja .coord-tabla tbody tr');
+  const opts = await p.$$eval('select option', n => n.map(x => x.textContent.trim()));
+  ok('F14-N03', 'Filtro Estado de la bandeja: En borrador, Enviada y Completada (sin estados nuevos)', ['En borrador', 'Enviada', 'Completada'].every(t => opts.includes(t)), opts.join('|'));
+  const chips = await p.innerText('.coord-resumen');
+  ok('F14-N04', 'Resumen con En borrador / Enviadas / Completadas', /En borrador: \d+/.test(chips) && /Completadas: \d+/.test(chips), chips.replace(/\s+/g, ' '));
+  const badges = await p.$$eval('.col-estado .coord-insignia', n => [...new Set(n.map(x => x.textContent.trim()))]);
+  ok('F14-N05', 'La tabla distingue Completada de Enviada y En borrador', badges.includes('Completada') && badges.includes('En borrador'), badges.join('|'));
+  await p.screenshot({ path: OUT + '/31_bandeja_estados.png', fullPage: false });
+  // ---------- Evaluaciones
+  await p.goto(BASE + '/coordinacion/evaluaciones'); await p.waitForSelector('[data-vue="EvaluacionesTabla"][data-vue-montado]');
+  const cab = await p.$$eval('.ev-tabla th', n => n.map(x => x.textContent.trim()));
+  ok('F14-N06', 'Tabla de Evaluaciones: Núm. al inicio, columnas Evaluación y Resultado', cab[0] === 'Núm.' && cab.includes('Evaluación') && cab.includes('Resultado'), cab.join('|'));
+  const filtro = await p.$$eval('select[name=estado] option', n => n.map(x => x.textContent.trim()));
+  ok('F14-N07', 'Filtro Estado: Todos, Pendientes de evaluación, Con evaluación', filtro.join('|') === 'Todos|Pendientes de evaluación|Con evaluación', filtro.join('|'));
+  ok('F14-N08', 'La captura es numérica: no hay selectores Cumple/No cumple ni Aprobado/No aprobado', (await p.$$('.ev-tabla select')).length === 0 && !(await p.content()).includes('Cumple'));
+  const entrada = await p.$('.ev-entrada');
+  if (entrada) {
+    const folio = await p.$eval('.ev-entrada', e => e.closest('tr').children[1].textContent.trim());
+    await p.fill('.ev-entrada', '12.5');
+    ok('F14-N09', 'Decimal: se rechaza con mensaje, sin transformarlo en silencio', (await p.inputValue('.ev-entrada')) === '12.5' && (await p.innerText('.ev-error-campo')).includes('enteros') && await p.$eval('.ev-tabla .ev-boton', e => e.disabled));
+    for (const v of ['-5', '1e3', 'abc', '5001']) { await p.fill('.ev-entrada', v); if (!(await p.$('.ev-error-campo'))) { ok('F14-N10', `Entrada inválida «${v}» sin mensaje`, false); } }
+    ok('F14-N10', 'Negativo, notación científica, letras y fuera de rango muestran error y bloquean Guardar', await p.$eval('.ev-tabla .ev-boton', e => e.disabled));
+    await p.fill('.ev-entrada', '1999');
+    ok('F14-N11', '1999 → resultado «No aprobado» (calculado en pantalla, no capturado)', (await p.innerText('.ev-resultado')).trim() === 'No aprobado');
+    await p.fill('.ev-entrada', '2000');
+    ok('F14-N12', '2000 → «Aprobado»', (await p.innerText('.ev-resultado')).trim() === 'Aprobado');
+    await p.fill('.ev-entrada', ''); ok('F14-N13', 'Vacío → «Pendiente» (distinto de cero)', (await p.innerText('.ev-resultado')).trim() === 'Pendiente');
+    await p.fill('.ev-entrada', '2350'); await p.screenshot({ path: OUT + '/32_evaluaciones_captura.png', fullPage: false });
+    await p.click('.ev-tabla .ev-boton'); await p.waitForSelector('dialog[open]');
+    ok('F14-N14', 'Guardar pide confirmación antes de persistir', (await p.innerText('dialog[open]')).includes('2,350') || (await p.innerText('dialog[open]')).includes('2 350') || (await p.innerText('dialog[open]')).includes('2350'), (await p.innerText('dialog[open]')).replace(/\s+/g, ' ').slice(0, 100));
+    ok('F14-N15', 'Antes de confirmar no hay evaluación en PostgreSQL', q(`select count(*) from evaluacion where eval_id_solicitud=${folio}`) === '0');
+    await p.click('dialog[open] button:has-text("Confirmar")'); await p.waitForSelector('.ev-puntos');
+    ok('F14-N16', 'Tras confirmar se persiste en PostgreSQL con la puntuación exacta', q(`select eval_puntuacion from evaluacion where eval_id_solicitud=${folio}`) === '2350');
+    await p.reload(); await p.waitForSelector('.ev-puntos');
+    ok('F14-N17', 'Al recargar se muestra el dato real (2,350 · Aprobado) y la fila deja de ser editable', (await p.innerText('.ev-puntos')).replace(/\D/g, '') === '2350' && (await p.innerText('.ev-resultado')).trim() === 'Aprobado' && (await p.$$(`tr:has(td:text-is("${folio}")) .ev-entrada`)).length === 0);
+    ok('F14-N18', 'No se emitieron dictámenes ni certificados por aprobar', q('select count(*) from dictamen') === '0');
+    await p.screenshot({ path: OUT + '/33_evaluaciones_guardada.png', fullPage: false });
+  } else {
+    ok('F14-N09', 'Hay al menos un expediente evaluable en el laboratorio de navegador', false, 'sin filas evaluables');
+  }
+  const esperado = errores.filter(t => !/status of (409|422|403)/.test(t));
+  ok('F14-N90', 'Sin errores de consola ni excepciones de página', esperado.length === 0, esperado.join(' | '));
+  await b.close(); const f = res.filter(x => !x).length; console.log(`\nTOTAL ${res.length} · FALLAS ${f}`); process.exit(f ? 1 : 0);
+})();
