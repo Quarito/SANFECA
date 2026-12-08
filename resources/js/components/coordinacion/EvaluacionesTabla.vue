@@ -34,7 +34,7 @@ const resultadoDe = (f) => {
     if (f.captura === '' || errorDe(f.captura)) return 'Pendiente';
     return Number(f.captura) >= props.minimo ? 'Aprobado' : 'No aprobado';
 };
-const clase = (r) => ({ Aprobado: 'ev-aprobado', 'No aprobado': 'ev-no-aprobado', Pendiente: 'ev-pendiente', 'Pendiente de dictamen': 'ev-pendiente' }[r]);
+const clase = (r) => ({ Aprobado: 'ev-aprobado', 'No aprobado': 'ev-no-aprobado', Pendiente: 'ev-pendiente', 'Pendiente de dictamen': 'ev-dictamen' }[r]);
 const puedeGuardar = (f) => !f.evaluada && !f.inconsistente && !ocupado.value
     && (f.requiere_puntuacion === false || (f.captura !== '' && !errorDe(f.captura)));
 
@@ -63,8 +63,8 @@ const total = computed(() => filas.length);
 </script>
 
 <template>
-    <div class="ev-scroll">
-        <table class="ev-tabla" aria-describedby="ev-ayuda">
+    <div class="ev-scroll ev-homologada">
+        <table class="ev-tabla coord-tabla" aria-describedby="ev-ayuda">
             <caption id="ev-ayuda" class="ev-ayuda">
                 Evaluación numérica: entero de 0 a {{ formato(maximo) }}. Mínimo aprobatorio: {{ formato(minimo) }} puntos. El resultado se calcula automáticamente.
             </caption>
@@ -106,10 +106,12 @@ const total = computed(() => filas.length);
                         </template>
                         <small v-if="f.aviso" class="ev-verde" role="status">{{ f.aviso }}</small>
                     </td>
-                    <td><span class="ev-resultado" :class="clase(resultadoDe(f))" :data-resultado="resultadoDe(f)">{{ resultadoDe(f) }}</span></td>
-                    <td>
-                        <a :href="f.urlExpediente">Ver expediente</a>
-                        <button v-if="!f.evaluada && !f.inconsistente" type="button" class="ev-boton" :disabled="!puedeGuardar(f)" @click="pedirConfirmacion(f)">Guardar</button>
+                    <td><span class="coord-insignia ev-resultado" :class="clase(resultadoDe(f))" :data-resultado="resultadoDe(f)">{{ resultadoDe(f) }}</span></td>
+                    <td class="ev-acciones">
+                        <div class="ev-acciones-botones">
+                            <a :href="f.urlExpediente" class="coord-boton secundario pequeno">Ver expediente</a>
+                            <button v-if="!f.evaluada && !f.inconsistente" type="button" class="coord-boton pequeno ev-guardar" :disabled="!puedeGuardar(f)" @click="pedirConfirmacion(f)">Guardar</button>
+                        </div>
                     </td>
                 </tr>
                 <tr v-if="!total"><td colspan="7">No se encontraron expedientes completos.</td></tr>
@@ -131,3 +133,17 @@ const total = computed(() => filas.length);
         </ModalDialogo>
     </div>
 </template>
+
+<style scoped>
+/* OBS-04 (homologación visual con el 8097): encabezado, acciones, botones e insignias de resultado. Solo presentación. */
+.ev-homologada .ev-tabla thead th { background: #f8f1f2; color: #333; }
+.ev-acciones { min-width: 175px; }
+.ev-acciones-botones { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ev-acciones-botones .coord-boton { white-space: nowrap; text-decoration: none; min-height: 26px; box-sizing: border-box; font-size: 12px; }
+.ev-guardar:disabled { opacity: .45; cursor: not-allowed; }
+.ev-resultado { display: inline-block; white-space: nowrap; }
+.ev-resultado.ev-aprobado { background: #e8f5e9; color: #166534; }
+.ev-resultado.ev-no-aprobado { background: #fce8e8; color: #a51c30; }
+.ev-resultado.ev-pendiente { background: #fff3d6; color: #946200; }
+.ev-resultado.ev-dictamen { background: #eeeeee; color: #555555; }
+</style>

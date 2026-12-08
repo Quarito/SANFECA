@@ -121,6 +121,8 @@ class SeguimientoController extends Controller
                 'ultimo_avance' => $fecha($r['ultimo_avance']),
                 'clasificacion' => $r['clasificacion'],
                 'estado' => $r['clasificacion_etiqueta'],
+                // OBS-01: estado GENERAL (En borrador / Enviado / Completado) que consume la columna «Estado de solicitud».
+                'estado_general' => $r['estado_general'] ?? null,
             ]),
             'meta' => ['total' => $pagina->total(), 'pagina' => $pagina->currentPage(), 'ultima_pagina' => $pagina->lastPage(),
                 'por_pagina' => $porPagina, 'desde' => $pagina->firstItem(), 'hasta' => $pagina->lastItem()],

@@ -38,16 +38,16 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   if (entrada) {
     const folio = await p.$eval('.ev-entrada', e => e.closest('tr').children[1].textContent.trim());
     await p.fill('.ev-entrada', '12.5');
-    ok('F14-N09', 'Decimal: se rechaza con mensaje, sin transformarlo en silencio', (await p.inputValue('.ev-entrada')) === '12.5' && (await p.innerText('.ev-error-campo')).includes('enteros') && await p.$eval('.ev-tabla .ev-boton', e => e.disabled));
+    ok('F14-N09', 'Decimal: se rechaza con mensaje, sin transformarlo en silencio', (await p.inputValue('.ev-entrada')) === '12.5' && (await p.innerText('.ev-error-campo')).includes('enteros') && await p.$eval('.ev-tabla .ev-guardar', e => e.disabled));
     for (const v of ['-5', '1e3', 'abc', '5001']) { await p.fill('.ev-entrada', v); if (!(await p.$('.ev-error-campo'))) { ok('F14-N10', `Entrada inválida «${v}» sin mensaje`, false); } }
-    ok('F14-N10', 'Negativo, notación científica, letras y fuera de rango muestran error y bloquean Guardar', await p.$eval('.ev-tabla .ev-boton', e => e.disabled));
+    ok('F14-N10', 'Negativo, notación científica, letras y fuera de rango muestran error y bloquean Guardar', await p.$eval('.ev-tabla .ev-guardar', e => e.disabled));
     await p.fill('.ev-entrada', '1999');
     ok('F14-N11', '1999 → resultado «No aprobado» (calculado en pantalla, no capturado)', (await p.innerText('.ev-resultado')).trim() === 'No aprobado');
     await p.fill('.ev-entrada', '2000');
     ok('F14-N12', '2000 → «Aprobado»', (await p.innerText('.ev-resultado')).trim() === 'Aprobado');
     await p.fill('.ev-entrada', ''); ok('F14-N13', 'Vacío → «Pendiente» (distinto de cero)', (await p.innerText('.ev-resultado')).trim() === 'Pendiente');
     await p.fill('.ev-entrada', '2350'); await p.screenshot({ path: OUT + '/32_evaluaciones_captura.png', fullPage: false });
-    await p.click('.ev-tabla .ev-boton'); await p.waitForSelector('dialog[open]');
+    await p.click('.ev-tabla .ev-guardar'); await p.waitForSelector('dialog[open]');
     ok('F14-N14', 'Guardar pide confirmación antes de persistir', (await p.innerText('dialog[open]')).includes('2,350') || (await p.innerText('dialog[open]')).includes('2 350') || (await p.innerText('dialog[open]')).includes('2350'), (await p.innerText('dialog[open]')).replace(/\s+/g, ' ').slice(0, 100));
     ok('F14-N15', 'Antes de confirmar no hay evaluación en PostgreSQL', q(`select count(*) from evaluacion where eval_id_solicitud=${folio}`) === '0');
     await p.click('dialog[open] button:has-text("Confirmar")'); await p.waitForSelector('.ev-puntos');
@@ -59,6 +59,17 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   } else {
     ok('F14-N09', 'Hay al menos un expediente evaluable en el laboratorio de navegador', false, 'sin filas evaluables');
   }
+  // ---------- Fase 15.2 · OBS-01 (seguimiento) y OBS-04 (homologación visual de Evaluaciones)
+  await p.goto(BASE + '/coordinacion/seguimiento'); await p.waitForSelector('.coord-bandeja .coord-tabla tbody tr');
+  const cabSeg = await p.$$eval('.coord-tabla thead th', n => n.map(x => x.textContent.trim()));
+  ok('F152-O01a', 'OBS-01: columna «Estado de solicitud» y filtro «Situación del registro»', cabSeg.includes('Estado de solicitud') && !cabSeg.includes('Estado del trámite') && (await p.innerText('.coord-filtros')).includes('Situación del registro'), cabSeg.join('|'));
+  const insig = await p.$$eval('.coord-tabla tbody tr td:nth-child(8) .coord-insignia, .coord-tabla tbody .coord-insignia', n => [...new Set(n.map(x => x.textContent.trim()))]);
+  ok('F152-O01b', 'OBS-01: insignias solo del estado general (En borrador / Enviado / Completado / Sin solicitud)', insig.length > 0 && insig.every(t => ['En borrador', 'Enviado', 'Completado', 'Sin solicitud'].includes(t)), insig.join('|'));
+  await p.screenshot({ path: OUT + '/F152_obs01_seguimiento.png', fullPage: false });
+  await p.goto(BASE + '/coordinacion/evaluaciones'); await p.waitForSelector('.ev-tabla');
+  const estructura = await p.evaluate(() => ({ raiz: !!document.querySelector('.ev-homologada'), tabla: !!document.querySelector('table.ev-tabla.coord-tabla'), botones: document.querySelectorAll('.ev-acciones .coord-boton').length, insignia: !!document.querySelector('.coord-insignia.ev-resultado') }));
+  ok('F152-O04', 'OBS-04: encabezado/acciones/botones/insignias homologados (coord-tabla, coord-boton, coord-insignia)', estructura.raiz && estructura.tabla && estructura.botones > 0 && estructura.insignia, JSON.stringify(estructura));
+  await p.screenshot({ path: OUT + '/F152_obs04_evaluaciones.png', fullPage: false });
   const esperado = errores.filter(t => !/status of (409|422|403)/.test(t));
   ok('F14-N90', 'Sin errores de consola ni excepciones de página', esperado.length === 0, esperado.join(' | '));
   await b.close(); const f = res.filter(x => !x).length; console.log(`\nTOTAL ${res.length} · FALLAS ${f}`); process.exit(f ? 1 : 0);

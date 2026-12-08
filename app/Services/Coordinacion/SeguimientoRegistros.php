@@ -129,6 +129,7 @@ class SeguimientoRegistros
             $primera = $propias->sortBy('id')->first()?->created_at;
 
             $filas->push($fila + [
+                'estado_general' => $actual === null ? null : $tramites->estadoGeneral((int) $actual->id),
                 'usuario_id' => (int) $u->id,
                 'solicitante' => $nombre !== '' ? $nombre : $u->email,
                 'correo' => $u->email,

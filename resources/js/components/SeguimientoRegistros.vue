@@ -72,7 +72,7 @@ onMounted(cargar);
             <label class="coord-filtro-busqueda">Buscar
                 <input v-model.trim="filtros.q" type="search" maxlength="100" placeholder="Nombre, correo o folio">
             </label>
-            <label>Estado
+            <label>Situación del registro
                 <select v-model="filtros.estado"><option value="">Todos</option><option v-for="o in opciones.estados" :key="o.valor" :value="o.valor">{{ estadosBreves[o.valor] || o.etiqueta }}</option></select>
             </label>
             <label>Etapa actual
@@ -126,7 +126,7 @@ onMounted(cargar);
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('avance')">Avance <span aria-hidden="true">{{ indicador('avance') }}</span></button></th>
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('registro')">Fecha de registro <span aria-hidden="true">{{ indicador('registro') }}</span></button></th>
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('avance_registrado')">Último avance registrado <span aria-hidden="true">{{ indicador('avance_registrado') }}</span></button></th>
-                        <th scope="col">Estado del trámite</th>
+                        <th scope="col">Estado de solicitud</th>
                         <th scope="col">Acciones</th>
                     </tr>
                 </thead>
@@ -145,7 +145,16 @@ onMounted(cargar);
                         <td><div class="seg-avance" :title="`${f.completadas} de ${f.total} etapas`"><span class="seg-barra"><span :style="{ width: f.avance + '%' }"></span></span>{{ f.avance }} %</div><small>{{ f.completadas }}/{{ f.total }}</small></td>
                         <td>{{ f.fecha_registro }}</td>
                         <td>{{ f.ultimo_avance || '—' }}</td>
-                        <td><span class="coord-insignia" :class="`seg-${f.clasificacion}`">{{ estadosBreves[f.clasificacion] || f.estado }}</span></td>
+                        <td>
+                            <span
+                                v-if="f.estado_general"
+                                class="coord-insignia"
+                                :class="f.estado_general.clave"
+                            >
+                                {{ f.estado_general.etiqueta }}
+                            </span>
+                            <span v-else class="coord-insignia neutra">Sin solicitud</span>
+                        </td>
                         <td><a :href="`${urlDetalle}/${f.clave}`" class="coord-boton secundario pequeno">Consultar</a></td>
                     </tr>
                 </tbody>
@@ -166,4 +175,5 @@ onMounted(cargar);
 .coord-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .coord-rango { font-size: 12px; color: #555; }
 .coord-nota { font-size: 12px; color: #777; margin-left: auto; }
+.coord-insignia.completado { background: #e8f5e9; color: #166534; }
 </style>
