@@ -282,6 +282,7 @@ public function create(Request $request)
 	    try {
 	        $guardadoBloqueado = DB::transaction(function () use ($solicitud, $datos, $nuevosArchivos, $sinPosgrado, $conservarOrigen, $tituloOrigen, $tituloUltimoGrado, $manualOrigen, $manualPosgrado, &$rutasCreadas) {
                 $solicitudBloqueada = $this->tramites->bloquear($solicitud->id);
+                app(\App\Services\Anfeca\EtapasSolicitud::class)->exigirSinInconsistencias((int) $solicitud->id);
 
                 if (!$solicitudBloqueada || $solicitudBloqueada->estado !== 'borrador') {
                     return true;
@@ -396,6 +397,7 @@ public function create(Request $request)
 
         $respuesta = DB::transaction(function () use ($solicitud) {
             $this->tramites->bloquear($solicitud->id);
+            app(\App\Services\Anfeca\EtapasSolicitud::class)->exigirSinInconsistencias((int) $solicitud->id);
 
             $formacion = $this->formaciones->cargar($solicitud->persona_id, $solicitud->id);
 

@@ -120,5 +120,32 @@ $ver('H20-A23', 'Solicitud histórica (BO=5/EN=3, FA/DP/CA con IDs 1-6): se reco
 $ver('H20-A24', 'Ningún evento nuevo (de las solicitudes creadas en esta corrida) usa los IDs 1 al 6', DB::table('estado_solicitud')->whereIn('esso_id_solicitud', [$pv, $rf])->whereIn('esso_siglas', ['FA', 'DP', 'CA', 'BO', 'EN'])->whereIn('esso_id_c_estado_solicitud', [1, 2, 3, 4, 5, 6])->count() === 0);
 $ver('H20-A25', 'No se crearon registros de catálogo ni cambios estructurales (c_estado_solicitud sigue con 9 filas)', DB::table('c_estado_solicitud')->count() === 9);
 
+echo "== Diagnóstico, pérdida de archivos y fail-closed\n";
+$dg = $e->diagnosticar();
+$ver('H20-A28', 'Diagnóstico de un almacén sano: sin problemas graves y con la ubicación y los totales', $dg['graves'] === [] && $dg['resumen']['archivos'] >= 2 && $dg['resumen']['confirmadas'] >= 6, json_encode($dg['graves']).' '.json_encode($dg['resumen']));
+$dirE = "$ruta/etapas"; chmod($dirE, 0777); $dg2 = $e->diagnosticar(); chmod($dirE, 0750);
+$ver('H20-A29', 'Diagnóstico: permisos abiertos a «otros» se reportan como grave', collect($dg2['graves'])->contains(fn ($g) => str_contains($g, 'Permisos demasiado abiertos')));
+$ver('H20-A30', 'Los archivos de evidencia se crean con permisos restringidos (sin acceso de «otros»)', collect(glob("$ruta/etapas/s*.json"))->every(fn ($f) => (fileperms($f) & 0007) === 0) && (fileperms($dirE) & 0007) === 0);
+// Pérdida de un archivo de evidencia de una solicitud ENVIADA creada con la 1.0.8 (BO con estado 7)
+$copia = file_get_contents("$ruta/etapas/s$pv.json"); unlink("$ruta/etapas/s$pv.json");
+$dg3 = $e->diagnosticar(); $rec0 = $e->recuperar(true);
+$ver('H20-A31', 'Archivo perdido: el diagnóstico señala «pérdida probable» de la solicitud enviada y NO reconstruye autorizaciones ni fechas', collect($dg3['graves'])->contains(fn ($g) => str_contains($g, "Solicitud $pv ENVIADA sin evidencia")) && !is_file("$ruta/etapas/s$pv.json") && !$e->tiene($pv, 'FA'));
+$ver('H20-A32', 'La recuperación tras la pérdida no crea evidencia (no inventa fechas)', !is_file("$ruta/etapas/s$pv.json") && $rec0['confirmadas'] === 0);
+file_put_contents("$ruta/etapas/s$pv.json", $copia); chmod("$ruta/etapas/s$pv.json", 0640);   // restauración desde el respaldo
+$ver('H20-A33', 'Restablecido el archivo desde el respaldo, vuelve a reconocerse con sus fechas originales', $e->tiene($pv, 'FA') && $e->diagnosticar()['graves'] === []);
+// Fail-closed: evidencia corrupta NO desbloquea la formación ni permite una nueva autorización
+$urr = $px.'_refrendo'; $sr2 = $sid($urr); $copiaR = file_get_contents("$ruta/etapas/s$sr2.json");
+file_put_contents("$ruta/etapas/s$sr2.json", substr($copiaR, 0, 40));
+$f1 = arnes_llamar($u($urr), 'POST', '/registro/formacion-academica/autorizar', ['confirmacion_formacion' => '1']);
+$ver('H20-A34', 'Evidencia corrupta: NO avanza a Documentos, no se autoriza la formación y no se escribe nada (fail-closed)', in_array($f1['estado'], [302, 422], true) && !str_contains((string) $f1['ubicacion'], 'documentos') && !$e->tiene($sr2, 'FA') && file_get_contents("$ruta/etapas/s$sr2.json") === substr($copiaR, 0, 40), 'HTTP '.$f1['estado'].' '.$f1['ubicacion']);
+$d4 = $e->diagnosticar(); file_put_contents("$ruta/etapas/s$sr2.json", $copiaR);
+$ver('H20-A35', 'El diagnóstico reporta el archivo corrupto como grave', collect($d4['graves'])->contains(fn ($g) => str_contains($g, "solicitud $sr2") && str_contains($g, 'corrupto')));
+// Evidencia ambigua tampoco se sustituye
+$m = json_decode($copiaR, true); $m['etapas']['RF']['estado'] = 'ambigua'; $r2 = new ReflectionMethod($e, 'sellar'); $r2->setAccessible(true); $m['etapas']['RF'] = $r2->invoke($e, $m['etapas']['RF']);
+file_put_contents("$ruta/etapas/s$sr2.json", json_encode($m));
+$bloq = false; try { DB::transaction(fn () => $e->registrar($sr2, 'FA')); } catch (Illuminate\Validation\ValidationException) { $bloq = true; }
+$ver('H20-A36', 'Evidencia ambigua: no se crea una autorización nueva (fail-closed) y queda marcada como inconsistente', $bloq && $e->inconsistente($sr2) && !$e->tiene($sr2, 'RF'));
+file_put_contents("$ruta/etapas/s$sr2.json", $copiaR);
+
 printf("\nRESUMEN H20-ACEPTACION: %d verificaciones, %d fallas\n", $total, $fallos);
 exit($fallos ? 1 : 0);

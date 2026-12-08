@@ -349,6 +349,7 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
         try {
             DB::transaction(function () use ($solicitud, $datos, $camposDocumentos, $request, &$rutasCreadas) {
                 $solicitudBloqueada = $this->tramites->bloquear($solicitud->id);
+                app(\App\Services\Anfeca\EtapasSolicitud::class)->exigirSinInconsistencias((int) $solicitud->id);
 
                 if (!$solicitudBloqueada || $solicitudBloqueada->estado !== 'borrador') {
                     throw new \RuntimeException('La solicitud ya no admite modificaciones.');

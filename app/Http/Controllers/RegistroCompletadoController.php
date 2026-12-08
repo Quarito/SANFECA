@@ -348,6 +348,7 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             }
 
             $actual = $this->tramites->bloquear($solicitud->id);
+            app(\App\Services\Anfeca\EtapasSolicitud::class)->exigirSinInconsistencias((int) $solicitud->id);
 
             if (!$actual || $actual->estado !== 'borrador') {
                 return false;

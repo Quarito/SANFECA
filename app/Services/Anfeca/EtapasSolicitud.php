@@ -36,7 +36,7 @@ final class EtapasSolicitud
 
     private static ?bool $testigo = null;
 
-    public function __construct(private readonly AlmacenPrivado $almacen)
+    public function __construct(private readonly RepositorioEtapas $repositorio)
     {
     }
 
@@ -74,11 +74,6 @@ final class EtapasSolicitud
 
     // ------------------------------------------------------------------------------------------------ utilidades
 
-    private function ruta(int $solicitud): string
-    {
-        return self::DIRECTORIO.'/s'.$solicitud.'.json';
-    }
-
     private static function huella(array $e): string
     {
         return hash('sha256', json_encode([
@@ -107,7 +102,7 @@ final class EtapasSolicitud
     /** @return array{estado:string,etapas:array}|null */
     private function leerArchivo(int $solicitud): ?array
     {
-        return $this->almacen->leer($this->ruta($solicitud));
+        return $this->repositorio->leer($solicitud);
     }
 
     private function momento(?string $fecha, ?string $hora): ?Carbon
@@ -168,6 +163,41 @@ final class EtapasSolicitud
         return ['estado' => in_array($estado, ['en_curso', 'ambigua'], true) ? $estado : 'ausente', 'fecha' => null, 'hora' => null, 'origen' => null];
     }
 
+    /**
+     * ¿La evidencia de la solicitud es inconsistente (archivo corrupto, entrada alterada, evidencia ambigua)? Nunca se «arregla»
+     * ni se reconstruye: bloquea (fail-closed) cualquier nueva autorización hasta una revisión administrativa.
+     */
+    public function inconsistente(int $solicitud): bool
+    {
+        try {
+            $archivo = $this->repositorio->leer($solicitud);
+        } catch (RuntimeException) {
+            return true;
+        }
+        if ($archivo === null) {
+            return false;
+        }
+        if ((int) ($archivo['solicitud_id'] ?? 0) !== $solicitud) {
+            return true;
+        }
+        foreach (($archivo['etapas'] ?? []) as $etapa => $e) {
+            if (!is_array($e) || !self::integra($e) || ($e['estado'] ?? '') === 'ambigua' || (int) ($e['solicitud'] ?? 0) !== $solicitud) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @throws \Illuminate\Validation\ValidationException */
+    public function exigirSinInconsistencias(int $solicitud): void
+    {
+        if ($this->inconsistente($solicitud)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['solicitud' =>
+                'La evidencia de avance de esta solicitud requiere revisión administrativa. Comuníquese con la Coordinación; no se modificará su avance.']);
+        }
+    }
+
     public function tiene(int $solicitud, string $etapa): bool
     {
         return $this->estado($solicitud, $etapa)['estado'] === 'confirmada';
@@ -220,6 +250,9 @@ final class EtapasSolicitud
             return;
         }
 
+        // FAIL-CLOSED: una evidencia ambigua o corrupta NO se sustituye por una autorización nueva (desbloquearía el expediente).
+        $this->exigirSinInconsistencias($solicitud);
+
         $ahora = now(Tramites::ZONA);
         $xid = (string) DB::selectOne('select pg_current_xact_id()::text as x')->x;
         $operacion = bin2hex(random_bytes(8));
@@ -230,15 +263,14 @@ final class EtapasSolicitud
             'creada_en' => $ahora->toIso8601String(),
         ]);
 
-        $ruta = $this->ruta($solicitud);
-        $this->almacen->bloqueado($ruta, function () use ($ruta, $solicitud, $etapa, $entrada, $fila) {
-            $archivo = $this->almacen->leer($ruta) ?? ['version' => 1, 'solicitud_id' => $solicitud, 'persona_id' => (int) $fila->soli_id_persona, 'etapas' => []];
+        $this->repositorio->bloqueado($solicitud, function () use ($solicitud, $etapa, $entrada, $fila) {
+            $archivo = $this->repositorio->leer($solicitud) ?? ['version' => 1, 'solicitud_id' => $solicitud, 'persona_id' => (int) $fila->soli_id_persona, 'etapas' => []];
             $previa = $archivo['etapas'][$etapa] ?? null;
             if ($previa !== null && self::integra($previa) && ($previa['estado'] ?? '') === 'descartada') {
                 $archivo['descartes'][] = ['etapa' => $etapa, 'operacion' => $previa['operacion'] ?? null];
             }
             $archivo['etapas'][$etapa] = $entrada;
-            $this->almacen->escribir($ruta, $archivo);
+            $this->repositorio->escribir($solicitud, $archivo);
         });
 
         self::$propias[$solicitud.':'.$etapa] = $entrada;
@@ -256,10 +288,8 @@ final class EtapasSolicitud
     /** pendiente → confirmada | descartada (solo si la operación coincide y el estado sigue pendiente). */
     private function transitar(int $solicitud, string $etapa, string $operacion, string $nuevo): bool
     {
-        $ruta = $this->ruta($solicitud);
-
-        return (bool) $this->almacen->bloqueado($ruta, function () use ($ruta, $etapa, $operacion, $nuevo) {
-            $archivo = $this->almacen->leer($ruta);
+        return (bool) $this->repositorio->bloqueado($solicitud, function () use ($solicitud, $etapa, $operacion, $nuevo) {
+            $archivo = $this->repositorio->leer($solicitud);
             $e = $archivo['etapas'][$etapa] ?? null;
             if ($e === null || ($e['operacion'] ?? null) !== $operacion || ($e['estado'] ?? '') !== 'pendiente' || !self::integra($e)) {
                 return false;
@@ -267,7 +297,7 @@ final class EtapasSolicitud
             $e['estado'] = $nuevo;
             $e[$nuevo === 'confirmada' ? 'confirmada_en' : 'descartada_en'] = now(Tramites::ZONA)->toIso8601String();
             $archivo['etapas'][$etapa] = $this->sellar($e);
-            $this->almacen->escribir($ruta, $archivo);
+            $this->repositorio->escribir($solicitud, $archivo);
 
             return true;
         });
@@ -310,16 +340,19 @@ final class EtapasSolicitud
     public function recuperar(bool $aplicar = true): array
     {
         $r = ['revisadas' => 0, 'confirmadas' => 0, 'descartadas' => 0, 'en_curso' => 0, 'ambiguas' => 0, 'corruptas' => 0, 'huerfanas' => 0];
-        foreach ($this->almacen->listar(self::DIRECTORIO, 's*.json') as $ruta) {
+        foreach ($this->repositorio->solicitudes() as $solicitud) {
             $r['revisadas']++;
             try {
-                $archivo = $this->almacen->leer($ruta);
+                $archivo = $this->repositorio->leer($solicitud);
             } catch (RuntimeException) {
                 $r['corruptas']++;
                 continue;
             }
-            $solicitud = (int) ($archivo['solicitud_id'] ?? 0);
-            if ($solicitud === 0 || !DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->exists()) {
+            if ((int) ($archivo['solicitud_id'] ?? 0) !== $solicitud) {
+                $r['corruptas']++;   // el contenido no corresponde al archivo
+                continue;
+            }
+            if ( !DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->exists()) {
                 $r['huerfanas']++;   // evidencia sin solicitud (p. ej. base restaurada a un punto anterior)
                 continue;
             }
@@ -354,9 +387,9 @@ final class EtapasSolicitud
     public function confirmadasNuevas(): array
     {
         $salida = [];
-        foreach ($this->almacen->listar(self::DIRECTORIO, 's*.json') as $ruta) {
+        foreach ($this->repositorio->solicitudes() as $solicitud) {
             try {
-                $archivo = $this->almacen->leer($ruta);
+                $archivo = $this->repositorio->leer($solicitud);
             } catch (RuntimeException) {
                 continue;
             }
@@ -374,9 +407,9 @@ final class EtapasSolicitud
     public function marcarPendientesAmbiguas(bool $aplicar = true): int
     {
         $n = 0;
-        foreach ($this->almacen->listar(self::DIRECTORIO, 's*.json') as $ruta) {
+        foreach ($this->repositorio->solicitudes() as $solicitud) {
             try {
-                $archivo = $this->almacen->leer($ruta);
+                $archivo = $this->repositorio->leer($solicitud);
             } catch (RuntimeException) {
                 continue;
             }
@@ -384,12 +417,12 @@ final class EtapasSolicitud
                 if (is_array($e) && self::integra($e) && ($e['estado'] ?? '') === 'pendiente') {
                     $n++;
                     if ($aplicar) {
-                        $this->almacen->bloqueado($ruta, function () use ($ruta, $etapa, $e) {
-                            $archivo = $this->almacen->leer($ruta);
+                        $this->repositorio->bloqueado($solicitud, function () use ($solicitud, $etapa, $e) {
+                            $archivo = $this->repositorio->leer($solicitud);
                             if (($archivo['etapas'][$etapa]['operacion'] ?? null) === $e['operacion'] && ($archivo['etapas'][$etapa]['estado'] ?? '') === 'pendiente') {
                                 $e['estado'] = 'ambigua';
                                 $archivo['etapas'][$etapa] = $this->sellar($e);
-                                $this->almacen->escribir($ruta, $archivo);
+                                $this->repositorio->escribir($solicitud, $archivo);
                             }
                         });
                     }
@@ -434,5 +467,110 @@ final class EtapasSolicitud
         }
 
         return $r;
+    }
+
+    /**
+     * Diagnóstico de solo lectura del almacenamiento y de la consistencia de la evidencia. NO modifica ni reconstruye nada.
+     *
+     * @return array{graves:list<string>,avisos:list<string>,resumen:array<string,int>,ubicacion:string}
+     */
+    public function diagnosticar(int $minutosPendienteViejo = 15): array
+    {
+        $graves = []; $avisos = [];
+        $r = ['archivos' => 0, 'corruptos' => 0, 'huerfanos' => 0, 'pendientes' => 0, 'pendientes_viejas' => 0, 'ambiguas' => 0,
+            'descartadas' => 0, 'confirmadas' => 0, 'inconsistentes_relacionales' => 0, 'envios_sin_evidencia' => 0];
+
+        $base = (string) config('anfeca_8088.almacen_privado');
+        $real = $base !== '' ? realpath($base) : false;
+        if ($real === false) {
+            $graves[] = 'El almacén privado no existe o no es accesible: '.$base;
+        } else {
+            if (!is_writable($real)) {
+                $graves[] = 'El almacén privado no es escribible por el usuario de la aplicación.';
+            }
+            $publico = realpath(public_path());
+            if ($publico !== false && str_starts_with($real.'/', rtrim($publico, '/').'/')) {
+                $graves[] = 'El almacén privado está dentro de public/: los archivos podrían exponerse.';
+            }
+            $codigo = realpath(base_path());
+            if ($codigo !== false && str_starts_with($real.'/', rtrim($codigo, '/').'/') && !is_link($base) && !is_link(dirname($base))
+                && !is_link(storage_path()) && !is_link(storage_path('app'))) {
+                $avisos[] = 'El almacén está dentro del directorio de la versión del código y no es un enlace a un volumen compartido: una actualización que sustituya el directorio podría eliminarlo (ver POLITICA_PERSISTENCIA).';
+            }
+            foreach ([$real, $real.'/etapas'] as $dir) {
+                if (is_dir($dir) && (fileperms($dir) & 0007) !== 0) {
+                    $graves[] = 'Permisos demasiado abiertos (acceso a «otros») en '.$dir.'; use 0750.';
+                }
+            }
+        }
+
+        foreach ($this->repositorio->solicitudes() as $solicitud) {
+            $r['archivos']++;
+            try {
+                $archivo = $this->repositorio->leer($solicitud);
+            } catch (RuntimeException) {
+                $r['corruptos']++;
+                $graves[] = "Archivo de la solicitud {$solicitud}: corrupto o ilegible (no se interpreta ni se reconstruye).";
+                continue;
+            }
+            if ((int) ($archivo['solicitud_id'] ?? 0) !== $solicitud) {
+                $r['corruptos']++;
+                $graves[] = "Archivo de la solicitud {$solicitud}: el contenido no corresponde a la solicitud.";
+                continue;
+            }
+            $fila = DB::table('solicitud')->where('soli_id_solicitud', $solicitud)->first(['soli_numero_certificado']);
+            if ($fila === null) {
+                $r['huerfanos']++;
+                $graves[] = "Evidencia de la solicitud {$solicitud} sin solicitud en PostgreSQL (restauración desalineada o pérdida de la base).";
+                continue;
+            }
+            foreach (($archivo['etapas'] ?? []) as $etapa => $e) {
+                if (!is_array($e) || !self::integra($e) || (int) ($e['solicitud'] ?? 0) !== $solicitud) {
+                    $r['corruptos']++;
+                    $graves[] = "Solicitud {$solicitud}, etapa {$etapa}: entrada alterada (huella no coincide).";
+                    continue;
+                }
+                $estado = (string) ($e['estado'] ?? '');
+                if ($estado === 'pendiente') {
+                    $r['pendientes']++;
+                    $antes = Carbon::parse((string) ($e['creada_en'] ?? 'now'));
+                    if ($antes->lt(now()->subMinutes($minutosPendienteViejo))) {
+                        $r['pendientes_viejas']++;
+                        $avisos[] = "Solicitud {$solicitud}, etapa {$etapa}: pendiente desde hace más de {$minutosPendienteViejo} min (ejecute anfeca:etapas recuperar).";
+                    }
+                } elseif ($estado === 'ambigua') {
+                    $r['ambiguas']++;
+                    $graves[] = "Solicitud {$solicitud}, etapa {$etapa}: evidencia ambigua (requiere revisión administrativa; bloquea nuevas autorizaciones).";
+                } elseif ($estado === 'descartada') {
+                    $r['descartadas']++;
+                } elseif ($estado === 'confirmada') {
+                    $r['confirmadas']++;
+                    if ($etapa === 'RF' && blank($fila->soli_numero_certificado)) {
+                        $r['inconsistentes_relacionales']++;
+                        $graves[] = "Solicitud {$solicitud}: RF confirmada en una solicitud de primera vez.";
+                    }
+                }
+            }
+        }
+
+        // Pérdida probable: solicitud ENVIADA creada con la 1.0.8 (BO con el estado 7) sin evidencia de una etapa obligatoria.
+        $enviadas = DB::table('solicitud as s')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('estado_solicitud as b')->whereColumn('b.esso_id_solicitud', 's.soli_id_solicitud')->where('b.esso_siglas', 'BO')->where('b.esso_id_c_estado_solicitud', 7))
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('estado_solicitud as n')->whereColumn('n.esso_id_solicitud', 's.soli_id_solicitud')->where('n.esso_siglas', 'EN'))
+            ->get(['s.soli_id_solicitud', 's.soli_numero_certificado']);
+        foreach ($enviadas as $f) {
+            $faltan = [];
+            foreach (array_merge(['FA', 'DP', 'CA'], blank($f->soli_numero_certificado) ? [] : ['RF']) as $etapa) {
+                if (!$this->tiene((int) $f->soli_id_solicitud, $etapa)) {
+                    $faltan[] = $etapa;
+                }
+            }
+            if ($faltan !== []) {
+                $r['envios_sin_evidencia']++;
+                $graves[] = 'Solicitud '.$f->soli_id_solicitud.' ENVIADA sin evidencia de '.implode(', ', $faltan).' (pérdida probable de archivos). No se reconstruye ninguna autorización ni fecha.';
+            }
+        }
+
+        return ['graves' => $graves, 'avisos' => $avisos, 'resumen' => $r, 'ubicacion' => $this->repositorio->descripcion()];
     }
 }

@@ -54,6 +54,7 @@ class AceptacionCompromisoController extends Controller
 
         DB::transaction(function () use ($solicitud) {
             $actual = $this->tramites->bloquear($solicitud->id);
+            app(\App\Services\Anfeca\EtapasSolicitud::class)->exigirSinInconsistencias((int) $solicitud->id);
             if (!$actual || $actual->estado !== 'borrador') {
                 throw ValidationException::withMessages(['solicitud' => 'La solicitud ya no permite registrar la aceptación.']);
             }

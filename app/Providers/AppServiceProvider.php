@@ -22,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(\App\Services\Anfeca\Convocatorias::class);
         // Persistencia PROVISIONAL de incidencias de antecedentes (sustituible por otra implementación de la interfaz).
         $this->app->bind(\App\Services\Anfeca\RepositorioIncidencias::class, \App\Services\Anfeca\RepositorioIncidenciasArchivo::class);
+        // H-20 / DT-001: persistencia de etapas detrás de una interfaz (hoy JSON privado; sustituible por PostgreSQL con autorización).
+        $this->app->bind(\App\Services\Anfeca\RepositorioEtapas::class, \App\Services\Anfeca\RepositorioEtapasArchivo::class);
     }
 
     /**

@@ -257,6 +257,7 @@ class DatoRefrendoController extends Controller
             }
 
             $actual = $this->tramites->bloquear($solicitud->id);
+            app(\App\Services\Anfeca\EtapasSolicitud::class)->exigirSinInconsistencias((int) $solicitud->id);
             abort_unless($actual && $actual->estado === 'borrador', 409, 'La solicitud ya no admite modificaciones.');
             if ($operativo) {
 
