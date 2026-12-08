@@ -38,7 +38,7 @@ import json,sys,subprocess
 stage,sha,rama,fecha=sys.argv[1:5]
 print(json.dumps({"producto":"ANFECA","version":"1.0.8-rc1-qa","clasificacion":"CANDIDATO DE PRUEBAS QA — NO PRODUCCIÓN — NO DESPLEGAR SIN AUTORIZACIÓN","commit":sha,"rama":rama,"fecha_commit":fecha,"etapas_json_por_omision":False},ensure_ascii=False,indent=2))
 PY
-( cd "$STAGE" && find . -type f -printf '%P\0' | sort -z | tar --null -T - --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
+( cd "$STAGE" && find . -type f -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T - -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
 ( cd "$SALIDA" && sha256sum "$NOMBRE.tar.gz" > "$NOMBRE.tar.gz.sha256" )
 tar -tzf "$SALIDA/$NOMBRE.tar.gz" | sed 's|^\./||' | grep -v '/$' | sort > "$SALIDA/INVENTARIO_ARCHIVOS.txt"
 echo "Paquete: $SALIDA/$NOMBRE.tar.gz"; cat "$SALIDA/$NOMBRE.tar.gz.sha256"; echo "Archivos: $(wc -l < "$SALIDA/INVENTARIO_ARCHIVOS.txt")"; echo "$STAGE" > "$SALIDA/.stage_temporal"
