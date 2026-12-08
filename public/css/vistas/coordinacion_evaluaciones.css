@@ -136,3 +136,15 @@
         grid-template-columns: 1fr;
     }
 }
+
+.ev-num { width: 56px; text-align: right; color: #5a6b7d; }
+.ev-ayuda { text-align: left; font-size: 12px; color: #5a6b7d; padding: 0 0 8px; caption-side: top; }
+.ev-entrada { width: 110px; padding: 6px 8px; border: 1px solid #ccd5df; border-radius: 5px; text-align: right; font-variant-numeric: tabular-nums; }
+.ev-entrada[aria-invalid='true'] { border-color: #b3261e; }
+.ev-error-campo { color: #b3261e; }
+.ev-puntos { font-variant-numeric: tabular-nums; }
+.ev-resultado { display: inline-block; padding: 2px 10px; border-radius: 12px; font-weight: 600; border: 1px solid transparent; }
+.ev-aprobado { background: #e8f5ea; border-color: #9fd0a8; color: #1e5a26; }
+.ev-no-aprobado { background: #fdecee; border-color: #e3a3ab; color: #8a1c2b; }
+.ev-resultado.ev-pendiente { background: #f4f4f4; border-color: #d9d9d9; color: #4a4a4a; }
+.ev-acciones-modal { display: flex; gap: 8px; margin-top: 12px; }

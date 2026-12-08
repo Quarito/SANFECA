@@ -435,9 +435,11 @@ Route::middleware(['auth', 'coordinacion'])
             ->name('coordinadores.administrar');
 
 
-        // Evaluaciones: pantalla PRELIMINAR del 8097 (solicitudes con recepción física completa). Sin reglas de evaluación.
+        // Evaluaciones (H-07..H-15): expedientes completos, captura NUMÉRICA y resultado automático (mínimo 2 000).
         Route::get('/evaluaciones', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'index'])
             ->name('evaluaciones');
+        Route::post('/evaluaciones/{solicitud}', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'registrar'])
+            ->whereNumber('solicitud')->middleware('throttle:30,1')->name('evaluaciones.registrar');
 
         Route::get('/certificados', [\App\Http\Controllers\Coordinacion\CertificadosController::class, 'index'])
             ->name('certificados');

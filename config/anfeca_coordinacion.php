@@ -23,6 +23,16 @@ return [
     'revision_texto_maximo' => 1000,
     'revision_texto_minimo' => 10,
 
+    // Evaluación académica NUMÉRICA (H-08/H-09). Mínimo aprobatorio confirmado por la responsable del desarrollo: 2 000 puntos.
+    // Máximo: referencia documental ANFECA 2026 (5 000), pendiente de verificarse contra la convocatoria vigente
+    // (CONVOCATORIA.CONV_PUNTUACION_MAX no se usa: en laboratorio y en 8097 no refleja esta escala).
+    // «modalidades_sin_puntuacion»: vacío; no se inventan reglas (decisión institucional pendiente, H-10).
+    'evaluacion' => [
+        'minimo' => 2000,
+        'maximo' => 5000,
+        'modalidades_sin_puntuacion' => [],
+    ],
+
     // Orden de la barra lateral: Inicio / Seguimiento de registros / Solicitudes / Evaluaciones / Certificados y refrendos /
     // Coordinadores de zona. La consulta de expedientes continúa desde Solicitudes.
     'menu' => [

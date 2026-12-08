@@ -71,7 +71,6 @@
                     <option value="">Todos</option>
 
                     @foreach([
-                        'pendientes' => 'Pendientes de entrega',
                         'completadas' => 'Pendientes de evaluación',
                         'evaluadas' => 'Con evaluación'
                     ] as $valor => $etiqueta)
@@ -97,97 +96,8 @@
 
         </form>
 
-        <div class="ev-scroll">
-
-            <table class="ev-tabla">
-
-                <thead>
-                    <tr>
-                        <th>Folio</th>
-                        <th>Solicitante / Institución</th>
-                        <th>Trámite</th>
-                        
-                        
-                        <th>Estado</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                @forelse($solicitudes as $s)
-
-                    <tr>
-
-                        <td>{{ $s->id }}</td>
-
-                        <td>
-                            <strong>
-                                {{ $s->nombres }}
-                                {{ $s->apellido_paterno }}
-                                {{ $s->apellido_materno }}
-                            </strong>
-
-                            <small>{{ $s->institucion }}</small>
-                        </td>
-
-                        <td>
-                            {{ $s->tipo_tramite === 'inicial'
-                                ? 'Primera vez'
-                                : 'Refrendo' }}
-
-                            <small>
-                                {{ $s->area_certificacion }}
-                            </small>
-                        </td>
-
-
-
-                        <td>
-                            @if($s->evaluada)
-                                Con evaluación registrada
-                            @else
-                                <span class="ev-verde">
-                                    Pendiente de evaluación
-                                </span>
-                            @endif
-                        </td>
-
-                        <td>
-
-                            <a href="{{ route(
-                                'coordinacion.solicitudes.ver',
-                                $s->id
-                            ) }}">
-                                Ver expediente
-                            </a>
-
-                            @if(!$s->evaluada)
-                                <small>
-                                    Instrumento de evaluación
-                                    pendiente de integración.
-                                </small>
-                            @endif
-
-                        </td>
-
-                    </tr>
-
-                @empty
-
-                    <tr>
-                        <td colspan="5">
-                            No se encontraron expedientes completos.
-                        </td>
-                    </tr>
-
-                @endforelse
-
-                </tbody>
-
-            </table>
-
-        </div>
+        {{-- Tabla en Vue (H-07/H-08/H-09): consecutivo, evaluación numérica y resultado automático. --}}
+        <div data-vue="EvaluacionesTabla" data-props="{{ json_encode(['filas' => $filas, 'minimo' => $parametros['minimo'], 'maximo' => $parametros['maximo']], JSON_UNESCAPED_UNICODE) }}"></div>
 
         {{ $solicitudes->links() }}
 

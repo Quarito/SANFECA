@@ -3,30 +3,36 @@
 namespace App\Http\Controllers\Coordinacion;
 
 use App\Http\Controllers\Controller;
-use App\Services\Coordinacion\RecepcionDocumental;
 use App\Services\Coordinacion\ConsultaSolicitudes;
+use App\Services\Coordinacion\EvaluacionNumerica;
+use App\Services\Coordinacion\RecepcionDocumental;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Evaluaciones (Fase 14). Solo expedientes COMPLETOS dentro del alcance del usuario. La captura es exclusivamente
+ * numérica; el resultado se calcula (EvaluacionNumerica). Sin dictámenes, folios ni certificados (reglas pendientes).
+ */
 final class EvaluacionesController extends Controller
 {
+    private const POR_PAGINA = 20;
+
     public function index(
         Request $request,
         RecepcionDocumental $recepcion,
-        ConsultaSolicitudes $consulta
+        ConsultaSolicitudes $consulta,
+        EvaluacionNumerica $evaluacion
     ) {
-
         $usuario = $request->user();
 
         $recepcion->autorizar($usuario);
         $recepcion->comprobarCatalogos();
 
+        // H-11: «Pendientes de entrega» ya no es un filtro válido (la pantalla solo contiene expedientes completos).
         $datos = $request->validate([
             'folio' => ['nullable', 'integer', 'min:1'],
-            'estado' => [
-                'nullable',
-                'in:completadas,evaluadas'
-            ],
+            'estado' => ['nullable', 'in:completadas,evaluadas'],
         ]);
 
         $base = $consulta->base($usuario)
@@ -45,54 +51,66 @@ final class EvaluacionesController extends Controller
 
         $recepcion->filtrarCompletas($base);
 
-        $base->selectRaw("
-            EXISTS (
-                SELECT 1
-                FROM evaluacion ev
-                WHERE ev.eval_id_solicitud = s.id
-            ) AS evaluada
-        ");
+        $base->selectRaw('EXISTS (SELECT 1 FROM evaluacion ev WHERE ev.eval_id_solicitud = s.id) AS evaluada');
 
         $q = DB::query()->fromSub($base, 't');
 
         $resumen = (clone $q)
-            ->selectRaw("
-                COUNT(*) AS total,
-                COUNT(*) FILTER (
-                    WHERE NOT evaluada
-                ) AS completadas,
-                COUNT(*) FILTER (
-                    WHERE evaluada
-                ) AS evaluadas
-            ")
+            ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE NOT evaluada) AS completadas, COUNT(*) FILTER (WHERE evaluada) AS evaluadas')
             ->first();
 
         if (!empty($datos['folio'])) {
             $q->where('id', $datos['folio']);
         }
 
-        switch ($datos['estado'] ?? '') {
+        match ($datos['estado'] ?? '') {
+            'completadas' => $q->where('evaluada', false),
+            'evaluadas' => $q->where('evaluada', true),
+            default => null,
+        };
 
-            case 'completadas':
-                $q->where('evaluada', false);
-                break;
+        // Orden determinista (folio descendente) y consecutivo visual continuo entre páginas y filtros (H-07).
+        $solicitudes = $q->orderByDesc('id')->paginate(self::POR_PAGINA)->withQueryString();
+        $primero = (int) ($solicitudes->firstItem() ?? 1);
 
-            case 'evaluadas':
-                $q->where('evaluada', true);
-                break;
-        }
+        $filas = $solicitudes->getCollection()->values()->map(function ($s, int $i) use ($evaluacion, $primero, $usuario) {
+            $registrada = $s->evaluada ? $evaluacion->cargar((int) $s->id) : null;
+            $completa = $s->evaluada ? true : $evaluacion->documentacionElectronicaCompleta((int) $s->id);
 
-        $solicitudes = $q
-            ->orderByDesc('id')
-            ->paginate(20)
-            ->withQueryString();
+            return [
+                'num' => $primero + $i,                       // consecutivo visual: NO es folio ni identificador
+                'folio' => (int) $s->id,
+                'solicitante' => trim(implode(' ', array_filter([$s->nombres, $s->apellido_paterno, $s->apellido_materno]))),
+                'institucion' => $s->institucion,
+                'tramite' => $s->tipo_tramite === 'inicial' ? 'Primera vez' : 'Refrendo',
+                'area' => $s->area_certificacion,
+                'evaluada' => (bool) $s->evaluada,
+                'puntuacion' => $registrada['puntuacion'] ?? null,
+                'resultado' => $registrada['resultado'] ?? EvaluacionNumerica::resultado(null),
+                'fecha' => $registrada['fecha'] ?? null,
+                'hora' => $registrada['hora'] ?? null,
+                'inconsistente' => !$completa,
+                'urlExpediente' => route('coordinacion.solicitudes.ver', $s->id),
+                'urlGuardar' => route('coordinacion.evaluaciones.registrar', $s->id),
+            ];
+        })->all();
 
-        return response()->view(
-            'coordinacion.evaluaciones',
-            compact('solicitudes', 'resumen', 'datos')
-        )->header(
-            'Cache-Control',
-            'private, no-store, max-age=0'
-        );
+        return response()->view('coordinacion.evaluaciones', [
+            'solicitudes' => $solicitudes,
+            'resumen' => $resumen,
+            'datos' => $datos,
+            'filas' => $filas,
+            'parametros' => ['minimo' => EvaluacionNumerica::minimo(), 'maximo' => EvaluacionNumerica::maximo()],
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    /** Registra la evaluación numérica. Laravel valida, autoriza, bloquea y persiste; responde con la fila recargada de PostgreSQL. */
+    public function registrar(Request $request, int $solicitud, EvaluacionNumerica $evaluacion): JsonResponse
+    {
+        $request->validate(['confirmacion' => ['required', 'accepted']], ['confirmacion.accepted' => 'Debe confirmar el registro de la evaluación.']);
+
+        $fila = $evaluacion->registrar($request->user(), $solicitud, $request->input('puntuacion'));
+
+        return response()->json(['mensaje' => 'Evaluación registrada.', 'evaluacion' => $fila]);
     }
 }

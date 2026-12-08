@@ -17,6 +17,8 @@ nueva; $P -d "$BASE" -c "update solicitud set soli_numero_certificado=NULL where
 MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/r04" php scripts/anfeca_verificacion/laboratorio/pruebas_r04_coordinacion.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Fase 14 · menú, visor en borrador, edición en borrador, Completada, seguimiento JSON"
 nueva; MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f14" php scripts/anfeca_verificacion/laboratorio/pruebas_f14_coordinacion.php | grep -E "^FALLA|RESUMEN" || rc=1
+echo "######## Fase 14 · Evaluaciones numéricas (elegibilidad, validación, persistencia, concurrencia)"
+nueva; MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f14ev" php scripts/anfeca_verificacion/laboratorio/pruebas_f14_evaluaciones.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Cédula profesional · estructura estricta (la transferencia se omite en silencio)"
 nueva; ANFECA_ALMACEN_PRIVADO="$T/ced1" ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Cédula profesional · transferencia transparente por el flujo real"
