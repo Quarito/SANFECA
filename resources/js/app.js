@@ -129,6 +129,7 @@ if (contenedorDocumentos) {
             contenedorDocumentos.dataset.documentosBloqueados === '1',
         formatoArticulo14Url:
             contenedorDocumentos.dataset.formatoArticulo14Url || '',
+        soloLigaPendiente: contenedorDocumentos.dataset.soloLigaPendiente === '1',
         pideLink: contenedorDocumentos.dataset.pideLink === '1'
     }).mount(contenedorDocumentos);
 }

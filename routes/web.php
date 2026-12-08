@@ -346,6 +346,15 @@ Route::post('/registro/certificacion/antecedentes/incidencia', [
         'store'
     ])->middleware(\App\Http\Middleware\ConvocatoriaOperativa::class)->name('registro.documentos.guardar');
 
+    // Regularizacion de liga de evidencias en refrendos enviados.
+    // Conserva auth, solo.solicitantes y datos.autorizados
+    // del grupo de rutas de registro.
+    Route::post(
+        '/registro/documentos-probatorios/complementar-liga',
+        [DocumentoProbatorioController::class, 'complementarLiga']
+    )->middleware('throttle:10,1')
+     ->name('registro.documentos.complementar-liga');
+
     // Formato oficial de refrendo por artículo 14 (Word, solo trámites elegibles)
     Route::get('/registro/documentos-probatorios/formato-articulo-14', [
         DocumentoProbatorioController::class,

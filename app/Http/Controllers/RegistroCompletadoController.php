@@ -405,6 +405,16 @@ private function obtenerSolicitud(Request $request): ?SolicitudCertificacion
             }
 
             // Evento «Enviada»: a partir de aquí la solicitud queda bloqueada.
+            // Liga obligatoria antes de registrar el envio.
+            // No aplicar la excepcion historica a solicitudes nuevas.
+            if (!\App\Services\Anfeca\RequisitosArticulo::linkCompleto(
+                $actual, true
+            )) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'link' => 'Debes registrar una liga de evidencias valida antes de enviar tu solicitud.',
+                ]);
+            }
+
             $this->tramites->registrarEvento($actual->id, 'EN');
 
             return true;

@@ -217,11 +217,11 @@ final class CorreccionModalidad
         }
 
         if (!RequisitosArticulo::linkCompleto(
-            $solicitud
+            $solicitud, true
         )) {
             $this->rechazar(
                 'link',
-                'La certificación por primera vez requiere una liga de evidencias válida.'
+                'La modalidad requiere una liga de evidencias válida.'
             );
         }
     }
@@ -600,7 +600,11 @@ final class CorreccionModalidad
             );
         }
 
-        if ($modalidad === 'inicial') {
+        $requiereLiga = $modalidad === 'inicial'
+            || ($modalidad === 'refrendo'
+                && trim((string) $inciso) === '');
+
+        if ($requiereLiga) {
 
             if (
                 mb_strlen($liga) > 300
@@ -624,7 +628,7 @@ final class CorreccionModalidad
 
             $this->rechazar(
                 'link',
-                'La liga de evidencias no aplica al refrendo.'
+                'La liga de evidencias no aplica al refrendo por articulo.'
             );
         }
 
@@ -696,9 +700,11 @@ final class CorreccionModalidad
 
                 $ligaAnterior = $referencia->sodo_url;
 
-                $ligaNueva = $modalidad === 'inicial'
-                    ? $liga
-                    : null;
+                $ligaNueva = (
+                    $modalidad === 'inicial'
+                    || ($modalidad === 'refrendo'
+                        && trim((string) $inciso) === '')
+                ) ? $liga : null;
 
                 // No eliminar archivos ni crear otros documentos.
 

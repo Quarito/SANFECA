@@ -12,8 +12,8 @@ use App\Services\Anfeca\SolicitudVista as SolicitudCertificacion;
  *  - Documentos adicionales por inciso: config('anfeca_8088.documentos_articulo'). Sus nombres son las
  *    descripciones de DOCUMENTO.
  *  - Formato Word: solo los incisos del formato oficial D18 (14, 14.1, 14.2 y 14.3).
- *  - Link de evidencias: solo en certificación por primera vez (OBS-024). En todo refrendo, incluidos los
- *    artículos 13 y 14, no se pide, no se valida y SODO_URL queda en NULL.
+ *  - Link de evidencias: obligatorio en certificación inicial y refrendo normal.
+ *    En refrendo por artículo conserva las reglas específicas autorizadas.
  */
 final class RequisitosArticulo
 {
@@ -76,24 +76,42 @@ final class RequisitosArticulo
         return in_array(self::inciso($solicitud), self::INCISOS_FORMATO, true);
     }
 
-    /** OBS-024: el Link de evidencias solo aplica a la certificación por primera vez. */
+    /** Liga obligatoria en primera vez y refrendo normal. */
     public static function pideLink(?SolicitudCertificacion $solicitud): bool
     {
-        return $solicitud?->tipo_tramite === 'inicial';
+        if ($solicitud?->tipo_tramite === 'inicial') {
+            return true;
+        }
+
+        return $solicitud?->tipo_tramite === 'refrendo'
+            && $solicitud->datosRefrendo !== null
+            && !self::marcado($solicitud);
     }
 
     /**
      * EXP-23 / OBS-024:
-     * La liga solo es obligatoria en certificacion inicial.
+     * Liga obligatoria en certificacion inicial y refrendo normal.
      */
     public static function linkCompleto(
-        ?SolicitudCertificacion $solicitud
+        ?SolicitudCertificacion $solicitud,
+        bool $estricto = false
     ): bool {
         if (!self::pideLink($solicitud)) {
             return true;
         }
 
         $link = $solicitud->documentosProbatorios?->link;
+
+        // Preservar refrendos normales enviados bajo la regla anterior.
+        // Los borradores y correcciones de modalidad se validan estrictamente.
+        if (!$estricto
+            && $solicitud->estado === 'enviado'
+            && $solicitud->tipo_tramite === 'refrendo'
+            && !self::marcado($solicitud)
+            && ($link === null || trim((string) $link) === '')
+        ) {
+            return true;
+        }
 
         return is_string($link)
             && mb_strlen($link) <= 300

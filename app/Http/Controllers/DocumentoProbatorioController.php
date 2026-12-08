@@ -172,12 +172,131 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
             'nuevos' => $nuevos,
             'link' => $pideLink ? old('link', $documentos?->link ?? '') : '',
             'pideLink' => $pideLink,
+            'soloLigaPendiente' => $this->soloLigaPendiente($solicitud),
+            'ligaEnviadoPendiente' =>
+                $solicitud->estado === 'enviado'
+                && $this->soloLigaPendiente($solicitud),
             'esArticulo14' => $esArticulo14,
             'documentosBloqueados' => $solicitud->estado === 'enviado' || $documentos !== null,
             'formatoArticulo14Url' => $this->ofreceFormatoArticulo14($solicitud)
                 ? route('registro.documentos.formato-articulo-14')
                 : null,
         ]);
+    }
+
+
+    /**
+     * Permite completar exclusivamente la liga omitida
+     * en un refrendo normal que permanece en borrador.
+     * No desbloquea documentos previamente guardados.
+     */
+    private function soloLigaPendiente(
+        SolicitudCertificacion $solicitud
+    ): bool {
+        $documentos = $solicitud->documentosProbatorios;
+
+        return in_array(
+                $solicitud->estado,
+                ['borrador', 'enviado'],
+                true
+            )
+            && $solicitud->tipo_tramite === 'refrendo'
+            && RequisitosArticulo::pideLink($solicitud)
+            && $documentos !== null
+            && trim((string) ($documentos->link ?? '')) === '';
+    }
+
+    private function guardarLigaPendiente(
+        Request $request,
+        SolicitudCertificacion $solicitud
+    ) {
+        $datos = $request->validate([
+            'link' => ['required', 'url:http,https', 'max:300'],
+        ]);
+
+        DB::transaction(function () use ($solicitud, $datos, $request) {
+
+            $actual = $this->tramites->bloquear($solicitud->id);
+
+            abort_unless(
+                $actual
+                && (int) $actual->persona_id
+                    === (int) $request->user()->usua_id_persona
+                && $actual->estado === $solicitud->estado
+                && $this->soloLigaPendiente($actual),
+                409,
+                'La solicitud ya no admite esta modificacion.'
+            );
+
+            $constancia = $this->documentosPdm
+                ->vigentes($actual->id)['constancia_antiguedad_archivo']
+                ?? null;
+
+            abort_unless(
+                $constancia
+                && $this->documentosPdm->rutaDe(
+                    $actual->id,
+                    (int) $constancia->socu
+                ),
+                409,
+                'No existe una constancia de antiguedad vigente.'
+            );
+
+            $referencia = DB::table('solicitud_documento')
+                ->where('socu_id_solicitud', $actual->id)
+                ->where('socu_id_documentacion', (int) $constancia->socu)
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless(
+                $referencia
+                && trim((string) $referencia->sodo_url) === '',
+                409,
+                'La liga ya fue registrada.'
+            );
+
+            $afectadas = DB::table('solicitud_documento')
+                ->where('socu_id_solicitud', $actual->id)
+                ->where('socu_id_documentacion', (int) $constancia->socu)
+                ->update(['sodo_url' => $datos['link']]);
+
+            abort_unless($afectadas === 1, 409);
+        });
+
+        return redirect()
+            ->route(
+                $solicitud->estado === 'enviado'
+                    ? 'registro.documentos'
+                    : 'registro.compromiso'
+            )
+            ->with('success', 'La liga de evidencias fue guardada.');
+    }
+
+
+    /**
+     * Regularizacion exclusiva de una liga pendiente.
+     * No modifica estado, folio, fechas, acuse ni evaluacion.
+     */
+    public function complementarLiga(Request $request)
+    {
+        $solicitud = $this->activa->paraConsulta(
+            $request->user()
+        );
+
+        abort_unless(
+            $solicitud
+            && $solicitud->estado === 'enviado'
+            && (int) $solicitud->persona_id
+                === (int) $request->user()->usua_id_persona
+            && $this->soloLigaPendiente($solicitud),
+            409,
+            'No existe una liga pendiente que pueda complementar.'
+        );
+
+        return $this->guardarLigaPendiente(
+            $request,
+            $solicitud
+        );
     }
 
     public function store(Request $request)
@@ -191,6 +310,10 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
         $solicitud = $resultado;
         $actual = $solicitud->documentosProbatorios;
 
+        if ($this->soloLigaPendiente($solicitud)) {
+            return $this->guardarLigaPendiente($request, $solicitud);
+        }
+
         if ($actual !== null) {
             return redirect()
                 ->route('registro.documentos')
@@ -202,8 +325,8 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
 
         $camposDocumentos = $this->camposDocumentos($solicitud);
 
-        // OBS-024: el Link solo se pide y se valida en primera vez. En refrendo se descarta lo que llegue y
-        // SODO_URL queda en NULL.
+        // Liga obligatoria en primera vez y refrendo normal.
+        // En refrendo por articulo no aplica.
         $reglas = [
             'link' => RequisitosArticulo::pideLink($solicitud)
                 ? ['required', 'url:http,https', 'max:300']
@@ -235,6 +358,15 @@ private function solicitudActiva(Request $request): ?SolicitudCertificacion
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'documentos' =>
                             'Los documentos ya están guardados y no pueden modificarse.',
+                    ]);
+                }
+
+                if (
+                    RequisitosArticulo::pideLink($solicitudBloqueada)
+                    !== RequisitosArticulo::pideLink($solicitud)
+                ) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'link' => 'La modalidad cambio. Actualice la pagina.',
                     ]);
                 }
 

@@ -29,7 +29,11 @@ const props = defineProps({
         type: String,
         default: ''
     },
-    // OBS-024: el Link de evidencias solo aplica a la certificación por primera vez (lo decide el servidor).
+    // OBS-024: el Link aplica a primera vez y refrendo normal (lo decide el servidor).
+    soloLigaPendiente: {
+        type: Boolean,
+        default: false
+    },
     pideLink: {
         type: Boolean,
         default: false
@@ -156,7 +160,7 @@ function seleccionarArchivo(event, campo) {
 
                 </div>
 
-                <!-- COLUMNA DERECHA: LINK (solo primera vez, OBS-024) -->
+                <!-- COLUMNA DERECHA: LINK (primera vez y refrendo normal) -->
                 <div v-if="pideLink" class="grupo-link">
                     <label for="link_probatorio">Link</label>
 
@@ -166,9 +170,9 @@ function seleccionarArchivo(event, campo) {
                         name="link"
                         type="url"
                         placeholder="https://ejemplo.com"
-                        maxlength="2048"
-                        :readonly="documentosBloqueados"
-                        :required="!documentosBloqueados"
+                        maxlength="300"
+                        :readonly="documentosBloqueados && !soloLigaPendiente"
+                        :required="!documentosBloqueados || soloLigaPendiente"
                     >
                 </div>
 

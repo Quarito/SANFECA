@@ -109,7 +109,7 @@ return [
     // que corresponde al supuesto:
     //   13.1 y 14.1: titulares en el cargo, constancia con aval de la Secretaría Académica (ART-01, ART-03);
     //   14, 14.2 y 14.3: nombramiento de emérito u honoris causa, PRODEP vigente o SNII vigente (ART-02, ART-04, ART-05).
-    // Los documentos académicos siguen siendo obligatorios en todo refrendo. El Link no aplica a ningún refrendo.
+    // Los documentos académicos siguen siendo obligatorios en todo refrendo. El Link aplica a primera vez y refrendo normal; no aplica al refrendo por articulo.
     'documentos_articulo' => [
         '13.1' => ['solicitud_articulo_14_archivo', 'constancia_articulo_14_archivo'],
         '14' => ['solicitud_articulo_14_archivo', 'probatorio_articulo_14_archivo'],

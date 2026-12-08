@@ -89,7 +89,21 @@
             </div>
         @endif
 
-        @if($documentosBloqueados)
+        @if($soloLigaPendiente ?? false)
+            <div class="mensaje-exito" role="status">
+                Tus documentos permanecen guardados.
+
+                @if($ligaEnviadoPendiente ?? false)
+                    Para complementar tu expediente, registra la
+                    liga de acceso a tus evidencias documentales.
+                    Esta actualización no modifica tu folio,
+                    fecha de envío ni estado de solicitud.
+                @else
+                    Completa únicamente la liga de evidencias
+                    para continuar.
+                @endif
+            </div>
+        @elseif($documentosBloqueados)
             <div class="mensaje-exito" role="status">
                 Tus documentos probatorios han sido guardados.
                 Ahora solo puedes consultarlos.
@@ -104,7 +118,11 @@
 
         <form
             method="POST"
-            action="{{ route('registro.documentos.guardar') }}"
+            action="{{ route(
+                ($ligaEnviadoPendiente ?? false)
+                    ? 'registro.documentos.complementar-liga'
+                    : 'registro.documentos.guardar'
+            ) }}"
             enctype="multipart/form-data"
             class="formulario"
         
@@ -123,6 +141,7 @@
                 data-es-articulo-14="{{ $esArticulo14 ? '1' : '0' }}"
                 data-documentos-bloqueados="{{ $documentosBloqueados ? '1' : '0' }}"
                 data-formato-articulo14-url="{{ $formatoArticulo14Url ?? '' }}"
+                data-solo-liga-pendiente="{{ ($soloLigaPendiente ?? false) ? '1' : '0' }}"
                 data-pide-link="{{ ($pideLink ?? false) ? '1' : '0' }}"
             ></div>
 
@@ -132,7 +151,11 @@
                     Anterior
                 </a>
 
-                @if($documentosBloqueados)
+                @if($soloLigaPendiente ?? false)
+                    <button type="submit" class="boton">
+                        Guardar liga
+                    </button>
+                @elseif($documentosBloqueados)
                     <a href="{{ route('registro.compromiso') }}"
                        class="boton">
                         Siguiente

@@ -50,7 +50,11 @@ const puedeGuardar = computed(() => {
     if (!editando.value || ocupado.value || conflicto.value) return false;
     if (operacion.value === 'modalidad') {
         return motivoOk.value && aux.confirmacion
-            && (tipoNuevo.value === 'refrendo' ? numeroOk.value : /^https?:\/\/\S+$/i.test(aux.liga) && aux.liga.length <= 300);
+            && (tipoNuevo.value !== 'refrendo' || numeroOk.value)
+            && (
+                (tipoNuevo.value === 'refrendo' && String(aux.inciso ?? '').trim() !== '')
+                || (/^https?:\/\/\S+$/i.test(aux.liga) && aux.liga.length <= 300)
+            );
     }
     if (operacion.value === 'antecedente') return motivoOk.value && aux.confirmacion && numeroOk.value;
     return cambiosDirectos.value.length > 0;
@@ -67,7 +71,12 @@ async function guardar() {
     if (operacion.value === 'modalidad') {
         url = props.edicion.modalidad.url;
         cuerpo = { token: props.edicion.modalidad.token, modalidad: tipoNuevo.value, motivo: aux.motivo.trim(), confirmacion: true,
-            ...(tipoNuevo.value === 'refrendo' ? { numero_certificado: campoNumero.valor.value, inciso: aux.inciso } : { liga: aux.liga.trim() }) };
+            ...(tipoNuevo.value === 'refrendo'
+                ? { numero_certificado: campoNumero.valor.value, inciso: aux.inciso }
+                : {}),
+            ...((tipoNuevo.value === 'inicial'
+                || (tipoNuevo.value === 'refrendo' && String(aux.inciso ?? '').trim() === ''))
+                ? { liga: aux.liga.trim() } : {}) };
     } else if (operacion.value === 'antecedente') {
         url = props.edicion.antecedente.url;
         cuerpo = { numero_anterior: props.edicion.antecedente.numero_anterior,
@@ -168,7 +177,7 @@ async function guardar() {
                             <option v-for="i in edicion.modalidad.incisos" :key="i" :value="i">Inciso {{ i }}</option>
                         </select>
                     </label>
-                    <label v-if="operacion === 'modalidad' && tipoNuevo === 'inicial'" class="cv-campo cv-completo">Liga de evidencias *
+                    <label v-if="operacion === 'modalidad' && (tipoNuevo === 'inicial' || (tipoNuevo === 'refrendo' && String(aux.inciso ?? '').trim() === ''))" class="cv-campo cv-completo">Liga de evidencias *
                         <input v-model="aux.liga" type="url" name="liga" maxlength="300" placeholder="https://" required>
                     </label>
                     <label class="cv-campo cv-completo">Motivo de la corrección *
