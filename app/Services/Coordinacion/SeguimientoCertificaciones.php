@@ -103,11 +103,10 @@ final class SeguimientoCertificaciones
             (array) $r
         );
 
-        $resumen['certificados_operativos'] =
-            DB::table('certificado')->count();
-
-        $resumen['refrendos_operativos'] =
-            DB::table('refrendo_certificado')->count();
+        // SEG-05: indicadores de solicitudes.
+        $resumen['enviadas'] =
+            $resumen['iniciales_enviadas']
+            + $resumen['refrendos_enviados'];
 
         return $resumen;
     }

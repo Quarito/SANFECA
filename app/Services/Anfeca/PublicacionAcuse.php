@@ -364,6 +364,8 @@ final class PublicacionAcuse
                         $ultima['version'] ?? null,
                     'actualizado' =>
                         $ultima !== null
+                        && ($ultima['formato_pdf'] ?? null)
+                            === VersionesAcuse::FORMATO_VIGENTE
                         && hash_equals(
                             $ultima['huella_expediente'],
                             $expediente['huella']
@@ -441,6 +443,8 @@ final class PublicacionAcuse
                     'versiones' => $versiones,
                     'vigente' => $ultima !== null
                         && $pendiente === null
+                        && ($ultima['formato_pdf'] ?? null)
+                            === VersionesAcuse::FORMATO_VIGENTE
                         && hash_equals(
                             $ultima['huella_expediente'],
                             $expediente['huella']

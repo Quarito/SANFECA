@@ -18,7 +18,7 @@
         .($rev && ($rev['version']['token'] ?? null) ? '?v='.$rev['version']['token'] : '');
 @endphp
 <article class="coord-documento {{ $doc['estado'] }}{{ $rev ? ' con-revision' : '' }}" data-documento="{{ $doc['campo'] }}">
-    <span class="coord-documento-icono" aria-hidden="true">📄</span>
+    <span class="coord-documento-icono" aria-hidden="true"><svg width="18" height="22" viewBox="0 0 24 28" fill="none" stroke="#a51c30" stroke-width="1.5"><path d="M4 1h10l6 6v20H4zM14 1v7h6M7 13h10M7 17h10M7 21h7"/></svg></span>
     <div class="coord-documento-texto">
         <div class="coord-documento-nombre">{{ $doc['etiqueta'] }}</div>
         <div class="coord-documento-insignias">
@@ -27,22 +27,6 @@
                 <span class="coord-insignia rev rev-{{ $rev['estado'] }}" title="Resultado de revisión" data-resultado="{{ $rev['estado'] }}">{{ $etiquetasRevision[$rev['estado']] }}</span>
             @endif
         </div>
-        @if ($doc['liga_aplica'] ?? false)
-            <div style="font-size:12px; margin-top:5px; overflow-wrap:anywhere">
-                <strong>Liga de evidencias:</strong>
-                @if (empty($doc['liga_evidencias']))
-                    <span>Pendiente o no disponible</span>
-                @elseif ($solicitudEnviada ?? false)
-                    <a href="{{ $doc['liga_evidencias'] }}"
-                       target="_blank"
-                       rel="noopener noreferrer">
-                        Consultar evidencias
-                    </a>
-                @else
-                    <span>Registrada</span>
-                @endif
-            </div>
-        @endif
     </div>
     <div class="coord-documento-acciones">
         @if ($doc['estado'] === 'cargado' && ($solicitudEnviada ?? false))

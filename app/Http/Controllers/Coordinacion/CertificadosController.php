@@ -44,6 +44,7 @@ final class CertificadosController extends Controller
                 'nullable',
                 'in:inicial,refrendo',
             ],
+            'nombre' => ['nullable', 'string', 'max:150'],
             'folio' => [
                 'nullable',
                 'string',
@@ -54,6 +55,29 @@ final class CertificadosController extends Controller
         ]);
 
         $folio = trim($datos['folio'] ?? '');
+
+        $nombreBusqueda = trim($datos['nombre'] ?? '');
+        $coincidencias = collect();
+        if (mb_strlen($nombreBusqueda) >= 3) {
+            // Consulta de candidatos, nunca acredita identidad ni modifica datos.
+            $historicos = DB::table('historico_certificado')->select([
+                'hice_folio_certificado as folio', 'hice_nombre as nombre',
+                'hice_apaterno as paterno', 'hice_amaterno as materno',
+            ])->whereRaw("hice_folio_certificado ~ '^[0-9]{1,7}$'");
+            $operativosNombre = DB::table('certificado as ce')
+                ->join('evaluacion as e', 'ce.cert_id_evaluacion', '=', 'e.eval_id_evaluacion')
+                ->join('solicitud as s', 'e.eval_id_solicitud', '=', 's.soli_id_solicitud')
+                ->join('persona as p', 's.soli_id_persona', '=', 'p.pers_id_persona')
+                ->select(['ce.cert_folio as folio', 'p.pers_nombre as nombre',
+                    'p.pers_apellido_paterno as paterno', 'p.pers_apellido_materno as materno'])
+                ->whereRaw("ce.cert_folio ~ '^[0-9]{1,7}$'");
+            $candidatos = DB::query()->fromSub($historicos->union($operativosNombre), 'titulares');
+            foreach (preg_split('/\s+/u', $nombreBusqueda, -1, PREG_SPLIT_NO_EMPTY) as $palabra) {
+                $candidatos->whereRaw("strpos(translate(lower(concat_ws(' ', nombre, paterno, materno)), 'áéíóúü', 'aeiouu'), translate(lower(?), 'áéíóúü', 'aeiouu')) > 0", [$palabra]);
+            }
+            $coincidencias = $candidatos->orderBy('paterno')->orderBy('materno')
+                ->orderBy('nombre')->orderBy('folio')->limit(101)->get();
+        }
 
         $folios = $procedencia->resolverFolio($folio);
         $folioHistorico = $folios['historico'];
@@ -165,6 +189,8 @@ final class CertificadosController extends Controller
         return response()
             ->view('coordinacion.certificados', [
                 'folio' => $folio,
+                'nombreBusqueda' => $nombreBusqueda,
+                'coincidenciasNombre' => $coincidencias,
                 'folioHistorico' => $folioHistorico,
                 'folioOperativo' => $folioOperativo,
                 'resumenTramites' => $seguimiento->resumen(),
@@ -252,19 +278,20 @@ final class CertificadosController extends Controller
             report($e);
 
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'correccion' => 'No fue posible aplicar la corrección; los datos no cambiaron. Consulte el registro e inténtelo de nuevo.',
+                'correccion' => 'No fue posible confirmar la corrección. Consulte el estado actual del registro y su historial antes de repetirla.',
             ]);
         }
 
         if ($request->expectsJson()) {
-            // Versión nueva del registro corregido, para encadenar otra corrección sin recargar la página.
-            $origen = app(ProcedenciaCertificados::class)->consultar($certificado);
+            // CERT-04: volver a consultar el folio canónico para actualizar todas las fichas.
+            $request->session()->flash('correccion_exitosa', 'Los datos fueron actualizados correctamente.');
+            $request->session()->flash('solicitudes_revision', $resultado['solicitudes_para_revision']);
 
             return response()->json([
                 'mensaje' => 'Los datos fueron actualizados correctamente.',
                 'folio' => $resultado['folio'],
                 'solicitudes_revision' => $resultado['solicitudes_para_revision'],
-                'version' => $origen ? $correcciones->version($origen) : null,
+                'url_consulta' => route('coordinacion.certificados', ['folio' => $resultado['folio']]),
             ]);
         }
 

@@ -13,6 +13,9 @@ use DateTimeZone;
  */
 final class VersionesAcuse
 {
+    // ACU-04: revision independiente del formato PDF.
+    public const FORMATO_VIGENTE = 'ANFECA-ACU-2027-R02';
+
     private string $raiz;
 
     public function __construct(?string $raiz = null)
@@ -679,6 +682,7 @@ final class VersionesAcuse
                 : $historial[count($historial) - 1];
 
             if ($ultima !== null
+                && ($ultima['formato_pdf'] ?? null) === self::FORMATO_VIGENTE
                 && hash_equals(
                     $ultima['huella_expediente'],
                     $huellaExpediente
@@ -728,6 +732,7 @@ final class VersionesAcuse
                 'actor' => $actor,
                 'motivo' => $motivo,
                 'huella_expediente' => $huellaExpediente,
+                'formato_pdf' => self::FORMATO_VIGENTE,
                 'huella_pdf' => hash('sha256', $pdf),
                 'bytes' => strlen($pdf),
                 'version_anterior' =>

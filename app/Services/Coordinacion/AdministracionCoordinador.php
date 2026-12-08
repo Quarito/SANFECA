@@ -118,7 +118,6 @@ final class AdministracionCoordinador
                             'inst_id_institucion',
                             $datos['institucion']
                         )
-                        ->lockForUpdate()
                         ->first();
 
                     abort_unless($institucion, 422);

@@ -343,7 +343,8 @@ final class SustitucionAcademica
                 $auditoria
             );
 
-            $resultado['auditoria_registrada'] = true;
+            // AUD-005.13: emitir un notice no acredita persistencia institucional.
+            $resultado['auditoria_registrada'] = false;
         } catch (Throwable $e) {
             $resultado['auditoria_registrada'] = false;
         }

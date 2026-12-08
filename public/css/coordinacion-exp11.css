@@ -394,3 +394,220 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+
+/* EXP-11.4: compactacion integral R06 */
+
+.exp113-fichas {
+    gap: 8px;
+    margin-bottom: 7px;
+}
+
+.exp113-fichas > div {
+    min-width: 0;
+}
+
+.exp113-fichas .coord-ficha {
+    box-sizing: border-box;
+    height: 100%;
+    padding: 8px 11px 7px;
+}
+
+.exp113-fichas .coord-ficha h2 {
+    margin-bottom: 3px;
+    font-size: 15px;
+}
+
+.exp113-fichas .coord-datos {
+    column-gap: 9px;
+}
+
+.exp113-fichas .coord-datos > div {
+    padding: 4px 0;
+}
+
+.exp113-fichas .coord-datos dt {
+    margin-bottom: 1px;
+    line-height: 1.15;
+}
+
+.exp113-fichas .coord-datos dd {
+    line-height: 1.25;
+}
+
+/* Formacion academica */
+
+.coord-body .exp11-formacion {
+    padding: 8px 11px !important;
+    margin: 7px 0;
+}
+
+.exp11-formacion > h2 {
+    margin-bottom: 5px;
+    font-size: 15px;
+}
+
+.exp11-estudios {
+    gap: 7px;
+}
+
+.exp11-estudio > h3 {
+    padding: 4px 8px;
+}
+
+.exp11-estudio .exp11-datos {
+    padding: 3px 8px;
+}
+
+.exp11-estudio .exp11-datos > div {
+    padding: 2px 0;
+    line-height: 1.3;
+}
+
+.exp11-autorizacion {
+    margin-top: 3px;
+    padding-top: 2px;
+}
+
+/* Adscripcion institucional */
+
+.exp11-formacion .procedencia {
+    width: 100%;
+    max-width: none;
+    margin-top: 6px;
+    padding: 6px 10px;
+}
+
+.exp11-formacion .procedencia h2 {
+    margin-bottom: 3px;
+    font-size: 14px;
+}
+
+.exp11-formacion .procedencia-col {
+    gap: 2px;
+}
+
+.exp11-formacion .procedencia input {
+    padding: 3px 6px;
+}
+
+.exp11-formacion .procedencia-ficha {
+    margin-top: 4px;
+    padding-top: 4px;
+}
+
+.exp11-formacion .procedencia-zona {
+    font-size: 20px;
+}
+
+/* Documentos */
+
+.coord-body .coord-panel-documentos {
+    padding: 8px 11px;
+    margin-bottom: 7px;
+}
+
+.coord-panel-documentos .coord-documentos-encabezado {
+    margin-bottom: 5px;
+}
+
+.coord-body .coord-panel-documentos .coord-documentos-grupo,
+.coord-body .coord-panel-documentos .coord-documentos-adicionales {
+    gap: 5px 7px;
+}
+
+.coord-body .coord-panel-documentos .coord-documentos-columna {
+    gap: 5px;
+}
+
+.coord-body .coord-panel-documentos .coord-documento {
+    min-height: 49px;
+    padding: 4px 7px;
+    gap: 2px 6px;
+}
+
+.coord-panel-documentos .coord-documento-nombre {
+    font-size: 13px;
+    line-height: 1.2;
+}
+
+.coord-panel-documentos .coord-documento-texto {
+    gap: 2px;
+}
+
+.coord-panel-documentos .coord-documento-acciones {
+    gap: 2px;
+}
+
+.coord-panel-documentos .coord-documento-acciones .coord-boton {
+    padding: 2px 8px;
+    font-size: 11.5px;
+    line-height: 1.3;
+}
+
+.coord-panel-documentos .coord-insignia {
+    padding: 0 6px;
+}
+
+.coord-body .coord-panel-documentos .coord-documentos-subtitulo {
+    margin: 6px 0 4px;
+}
+
+/* Recepcion fisica: misma logica, menor altura */
+
+#recepcion-fisica {
+    padding: 8px 11px;
+    margin-top: 7px;
+}
+
+#recepcion-fisica h2 {
+    margin-bottom: 4px;
+    font-size: 15px;
+}
+
+#recepcion-fisica .rf-documentos {
+    gap: 6px;
+    margin: 4px 0 6px;
+}
+
+#recepcion-fisica .rf-documento {
+    padding: 5px 8px;
+}
+
+#recepcion-fisica .rf-formulario {
+    max-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 5px 10px;
+}
+
+#recepcion-fisica .cv-confirmacion {
+    margin: 0;
+    align-items: center;
+}
+
+#recepcion-fisica .cv-campo,
+#recepcion-fisica .anfeca-alerta {
+    grid-column: 1 / -1;
+}
+
+#recepcion-fisica .cv-campo input {
+    min-height: 26px;
+}
+
+#recepcion-fisica .cv-acciones {
+    margin-top: 0;
+    justify-content: flex-end;
+}
+
+@container contenido (max-width: 640px) {
+    #recepcion-fisica .rf-formulario {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #recepcion-fisica .cv-acciones {
+        justify-content: flex-start;
+    }
+}
+
+/* FIN EXP-11.4 */

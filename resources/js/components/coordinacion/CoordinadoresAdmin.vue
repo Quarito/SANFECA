@@ -23,6 +23,16 @@ const props = defineProps({
     estadoInactivo: { type: String, default: '' },
 });
 
+// COORD-08: solo presentación; los códigos de autorización permanecen intactos.
+function etiquetaEstado(c) {
+    if (c.estado === props.estadoActivo) return 'Activa';
+    if (c.estado === props.estadoInactivo) return 'Inactiva';
+    const texto = String(c.estado_texto ?? c.estado ?? '').trim().toLocaleLowerCase('es-MX');
+    if (texto === 'autorizado') return 'Autorizada';
+    if (texto === 'bloqueado') return 'Bloqueada';
+    return texto ? texto[0].toLocaleUpperCase('es-MX') + texto.slice(1) : 'Sin información';
+}
+
 /* ---------- alta ---------- */
 const ETIQUETAS = [['nombre', 'Nombre(s)'], ['paterno', 'Apellido paterno'], ['materno', 'Apellido materno'], ['curp', 'CURP'], ['rfc', 'RFC'], ['telefono', 'Teléfono celular'], ['correo', 'Correo electrónico']];
 const OPCIONALES = new Set(['materno', 'telefono']);
@@ -117,7 +127,7 @@ async function aplicar() {
                         <td>{{ c.numero }}</td>
                         <td>{{ c.nombre_completo }}</td>
                         <td>{{ c.correo }}</td>
-                        <td>{{ c.estado_texto }}</td>
+                        <td>{{ etiquetaEstado(c) }}</td>
                         <td>{{ c.alcance }}</td>
                         <td><button type="button" class="coord-boton secundario" data-coord-administrar @click="abrirAdmin(c)">Administrar</button></td>
                     </tr>
@@ -148,7 +158,7 @@ async function aplicar() {
                         <AdscripcionInstitucional id-base="coord028-alta" titulo="Institución de adscripción" :url="urlInstitucion" form-id="coord028-formulario" @encontrada="proponerZona" />
                     </div>
                     <label class="cv-campo">Rol <input value="Coordinador" readonly></label>
-                    <label class="cv-campo">Acceso <input value="Liga por correo (24 h, un solo uso)" readonly></label>
+                    <div class="cv-campo cv-completo">Acceso <div class="coord028-acceso">Liga por correo (24 h, un solo uso)</div></div>
                 </div>
                 <p>La cuenta tendrá acceso regional únicamente cuando disponga de los privilegios autorizados.</p>
                 <label class="cv-confirmacion"><input v-model="alta.formulario.confirmacion" type="checkbox" name="confirmacion" value="1" :disabled="alta.registrado"> Confirmo la identidad y adscripción institucional del coordinador.</label>
@@ -204,7 +214,8 @@ async function aplicar() {
 
 <style>
 .coord028 { font-size: 13px; }
-.coord028-titulo { color: #a51c30; }
+.coord028-titulo, .coord028 .cv-dialogo-cuerpo > h3 { color: #a51c30; }
+.coord028-acceso { margin-top:2px; padding:5px 8px; border:1px solid #a5a5a5; border-radius:4px; background:#f8f8f8; overflow-wrap:anywhere; }
 .coord028-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .coord028-tarjeta { border: 1px solid #ddd; border-radius: 6px; padding: 12px; background: #fff; }
 .coord028-numero { font-size: 25px; color: #315b7d; font-weight: 600; }
@@ -212,7 +223,7 @@ async function aplicar() {
 .coord028-tabla th, .coord028-tabla td { border-bottom: 1px solid #ddd; padding: 9px; text-align: left; }
 .coord028-tabla th { background: #edf3f9; }
 .coord028-busqueda { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.coord028-busqueda input { min-width: 180px; padding: 6px 8px; font-size: 13px; }
+.coord028-busqueda input { width: min(100%, 300px); min-width: 0; padding: 6px 8px; font-size: 13px; box-sizing: border-box; }
 .coord028-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .coord028-datos { border: 0; padding: 10px 0; }
 @media (max-width: 650px) { .coord028-campos { grid-template-columns: 1fr; } }

@@ -6,7 +6,7 @@
 import { ref, computed } from 'vue';
 import ModalDialogo from '../compartidos/ModalDialogo.vue';
 
-const props = defineProps({ url: { type: String, required: true }, folio: { type: [String, Number], required: true } });
+const props = defineProps({ url: { type: String, required: true }, folio: { type: [String, Number], required: true }, urlAcuse: { type: String, required: true } });
 const abierto = ref(false);
 const estado = ref('');
 const versiones = ref([]);
@@ -39,8 +39,10 @@ function cerrar() { consulta?.abort(); visorUrl.value = ''; abierto.value = fals
 </script>
 
 <template>
+    <a v-if="mismoOrigen(urlAcuse)" :href="urlAcuse" target="_blank" rel="noopener noreferrer" class="coord-boton secundario" data-acuse>Acuse actualizado</a>
     <button type="button" class="coord-boton secundario" id="anfeca-historial-acuse" @click="abrir">Historial de acuses</button>
     <ModalDialogo :abierto="abierto" titulo="Historial de acuses" @cerrar="cerrar">
+        <div class="ha-cierre"><button type="button" class="coord-boton secundario" aria-label="Cerrar historial de acuses" @click="cerrar">Cerrar ×</button></div>
         <p class="ha-sub">Solicitud {{ folio }}. Las versiones anteriores se conservan sin modificaciones.</p>
         <div role="status" aria-live="polite">{{ estado }}</div>
         <div class="ha-listado">
@@ -50,11 +52,14 @@ function cerrar() { consulta?.abort(); visorUrl.value = ''; abierto.value = fals
             </div>
         </div>
         <iframe v-if="visorUrl" class="ha-visor" title="Visor del acuse de recepción" :src="visorUrl"></iframe>
-        <div class="cv-acciones"><button type="button" class="coord-boton secundario" data-cerrar-acuses @click="cerrar">Cerrar</button></div>
+        <div class="ha-acciones"><button type="button" class="coord-boton secundario" data-cerrar-acuses @click="cerrar">Cerrar</button></div>
     </ModalDialogo>
 </template>
 
 <style>
+.ha-cierre { display:flex; justify-content:flex-end; position:sticky; top:0; background:#fff; z-index:2; padding:4px 0; }
+.ha-acciones { display:flex; justify-content:flex-end; position:sticky; bottom:0; background:#fff; z-index:2; padding:8px 0 2px; }
+.ha-cierre button, .ha-acciones button { display:inline-flex; visibility:visible; opacity:1; align-items:center; }
 .ha-sub { color: #64748b; }
 .ha-listado { overflow: auto; max-height: 240px; }
 .ha-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #e2e8f0; }

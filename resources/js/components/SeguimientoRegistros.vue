@@ -9,6 +9,7 @@ const props = defineProps({
     filtrosIniciales: { type: Object, default: () => ({}) }
 });
 
+const estadosBreves = { sin_iniciar: 'Sin iniciar', en_proceso_sin_solicitud: 'Registro inicial', borrador: 'En captura', listo_para_envio: 'Listo para envío', enviada: 'Solicitud enviada' };
 const filtros = reactive({
     q: '', zona: '', institucion: '', tipo_tramite: '', certificacion: '', estado: '', etapa: '',
     registro_desde: '', registro_hasta: '', avance_desde: '', avance_hasta: '', sin_avance: '',
@@ -72,7 +73,7 @@ onMounted(cargar);
                 <input v-model.trim="filtros.q" type="search" maxlength="100" placeholder="Nombre, correo o folio">
             </label>
             <label>Estado
-                <select v-model="filtros.estado"><option value="">Todos</option><option v-for="o in opciones.estados" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option></select>
+                <select v-model="filtros.estado"><option value="">Todos</option><option v-for="o in opciones.estados" :key="o.valor" :value="o.valor">{{ estadosBreves[o.valor] || o.etiqueta }}</option></select>
             </label>
             <label>Etapa actual
                 <select v-model="filtros.etapa"><option value="">Todas</option><option v-for="o in opciones.etapas" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option></select>
@@ -121,16 +122,16 @@ onMounted(cargar);
                         <th scope="col">Zona</th>
                         <th scope="col">Tipo de trámite</th>
                         <th scope="col">Organismo de certificación</th>
-                        <th scope="col">Etapa actual</th>
+                        
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('avance')">Avance <span aria-hidden="true">{{ indicador('avance') }}</span></button></th>
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('registro')">Fecha de registro <span aria-hidden="true">{{ indicador('registro') }}</span></button></th>
                         <th scope="col"><button type="button" class="coord-th-boton" @click="ordenar('avance_registrado')">Último avance registrado <span aria-hidden="true">{{ indicador('avance_registrado') }}</span></button></th>
-                        <th scope="col">Estado</th>
+                        <th scope="col">Estado del trámite</th>
                         <th scope="col">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-if="!cargando && !filas.length"><td colspan="14" class="coord-cargando">No hay registros con los criterios seleccionados.</td></tr>
+                    <tr v-if="!cargando && !filas.length"><td colspan="13" class="coord-cargando">No hay registros con los criterios seleccionados.</td></tr>
                     <tr v-for="f in filas" :key="f.clave">
                         <td class="col-num">{{ f.num }}</td>
                         <td class="numero">{{ f.folio ?? 'Sin folio' }}</td>
@@ -140,11 +141,11 @@ onMounted(cargar);
                         <td><span v-if="f.zona_clasificada">{{ f.zona }}</span><span v-else class="coord-insignia sin-zona">Sin clasificar</span></td>
                         <td>{{ f.tipo_tramite || '—' }}</td>
                         <td>{{ f.certificacion || '—' }}</td>
-                        <td>{{ f.etapa }}</td>
+                        
                         <td><div class="seg-avance" :title="`${f.completadas} de ${f.total} etapas`"><span class="seg-barra"><span :style="{ width: f.avance + '%' }"></span></span>{{ f.avance }} %</div><small>{{ f.completadas }}/{{ f.total }}</small></td>
                         <td>{{ f.fecha_registro }}</td>
                         <td>{{ f.ultimo_avance || '—' }}</td>
-                        <td><span class="coord-insignia" :class="`seg-${f.clasificacion}`">{{ f.estado }}</span></td>
+                        <td><span class="coord-insignia" :class="`seg-${f.clasificacion}`">{{ estadosBreves[f.clasificacion] || f.estado }}</span></td>
                         <td><a :href="`${urlDetalle}/${f.clave}`" class="coord-boton secundario pequeno">Consultar</a></td>
                     </tr>
                 </tbody>

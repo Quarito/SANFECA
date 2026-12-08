@@ -4,6 +4,7 @@ namespace App\Services\Anfeca;
 
 use App\Services\Formacion\RequisitosFormacion;
 use RuntimeException;
+use OverflowException;
 
 /**
  * ACUSE-004.3
@@ -22,7 +23,36 @@ final class GeneradorAcuse
 
     private string $folio = '';
 
-    private ?int $version = null;
+    // ACU-01: la sangría, los márgenes y las fuentes institucionales son fijos.
+    private const MARGEN = 34;
+    private const ANCHO_UTIL = 544;
+    private const CANAL = 10;
+    private const LIMITE_CUERPO = 733;
+    private int $separacionFila = 5;
+    private int $avanceSeccion = 18;
+    private int $separacionParrafo = 3;
+    private bool $camposEnLinea = false;
+
+    // Anchos de los glifos WinAnsi de Helvetica, máximo de regular y negrita.
+    // Unidades por mil; permite aprovechar las columnas sin invadir la siguiente.
+    private const ANCHOS = [
+        761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761,
+        761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761, 761,
+        278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+        556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+        1015, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+        667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+        333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+        611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 761,
+        556, 1000, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 1000, 611, 1000,
+        1000, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 1000, 500, 667,
+        278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333,
+        400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611,
+        722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278,
+        722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611,
+        556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278,
+        611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556,
+    ];
 
     private const ROJO = [214, 0, 0];
 
@@ -42,8 +72,8 @@ final class GeneradorAcuse
 
     private function nuevaPagina(): void
     {
-        if ($this->pagina > 0) {
-            $this->pie();
+        if ($this->pagina !== 0) {
+            throw new OverflowException('ACU-01: no se permite una segunda página.');
         }
 
         $this->pdf->pagina();
@@ -100,24 +130,21 @@ final class GeneradorAcuse
 
         $this->pdf->texto(
             380, 762,
-            ($this->version !== null
-                ? 'Versión '.$this->version.' · '
-                : '')
-            .'Página '.$this->pagina,
+            'Página '.$this->pagina,
             8, false, self::GRIS
         );
     }
 
     private function espacio(float $alto): void
     {
-        if ($this->y + $alto > 733) {
-            $this->nuevaPagina();
+        if ($this->y + $alto > self::LIMITE_CUERPO) {
+            throw new OverflowException('ACU-01: el contenido rebasa la página institucional.');
         }
     }
 
     private function seccion(string $titulo): void
     {
-        $this->espacio(55);
+        $this->espacio($this->avanceSeccion + 2);
 
         $this->pdf->texto(
             34, $this->y,
@@ -130,7 +157,7 @@ final class GeneradorAcuse
             578, $this->y + 5
         );
 
-        $this->y += 20;
+        $this->y += $this->avanceSeccion;
     }
 
     /**
@@ -146,46 +173,59 @@ final class GeneradorAcuse
             );
         }
 
-        $ancho = 544 / $cantidad;
+        $ancho = self::ANCHO_UTIL / $cantidad;
 
         $bloques = [];
         $maximo = 0;
 
         foreach ($campos as [$etiqueta, $valor]) {
 
-            $etiquetas = $this->pdf->envolver(
+            $etiquetas = $this->envolver(
                 (string) $etiqueta,
-                $ancho - 10,
+                $ancho - self::CANAL,
                 8
             );
 
-            $lineas = $this->pdf->envolver(
+            $lineas = $this->envolver(
                 (string) $valor,
-                $ancho - 10,
+                $ancho - self::CANAL,
                 9
             );
 
-            $alto = count($etiquetas) * 10
-                + count($lineas) * 11
-                + 7;
+            // Solo el perfil de reserva coloca datos breves en la misma línea.
+            // El comienzo de cada columna y sus sangrías no cambian.
+            $enLinea = $this->camposEnLinea
+                && count($etiquetas) === 1 && count($lineas) === 1
+                && $this->anchoTexto($etiquetas[0].':', 8) + 5
+                    + $this->anchoTexto($lineas[0], 9) <= $ancho - self::CANAL - 1.5;
+
+            $alto = ($enLinea ? 11 : count($etiquetas) * 10 + count($lineas) * 11)
+                + $this->separacionFila;
 
             $maximo = max($maximo, $alto);
 
-            $bloques[] = [$etiquetas, $lineas];
+            $bloques[] = [$etiquetas, $lineas, $enLinea];
         }
 
         if ($maximo > 580) {
-            throw new RuntimeException(
-                'Un campo excede el espacio permitido.'
+            throw new OverflowException(
+                'ACU-01: un campo excede el espacio permitido.'
             );
         }
 
         $this->espacio($maximo);
 
-        foreach ($bloques as $i => [$etiquetas, $lineas]) {
+        foreach ($bloques as $i => [$etiquetas, $lineas, $enLinea]) {
 
-            $x = 34 + $i * $ancho;
+            $x = self::MARGEN + $i * $ancho;
             $pos = $this->y;
+
+            if ($enLinea) {
+                $etiqueta = $etiquetas[0].':';
+                $this->pdf->texto($x, $pos, $etiqueta, 8, false, self::GRIS);
+                $this->pdf->texto($x + $this->anchoTexto($etiqueta, 8) + 5, $pos, $lineas[0], 9, true, self::OSCURO);
+                continue;
+            }
 
             foreach ($etiquetas as $etiqueta) {
 
@@ -220,12 +260,12 @@ final class GeneradorAcuse
     ): void {
 
         foreach (
-            $this->pdf->envolver(
-                $texto, 534, $tamano
+            $this->envolver(
+                $texto, self::ANCHO_UTIL - self::CANAL, $tamano
             ) as $linea
         ) {
 
-            $this->espacio(14);
+            $this->espacio($tamano + 2);
 
             $this->pdf->texto(
                 34, $this->y,
@@ -233,10 +273,90 @@ final class GeneradorAcuse
                 $tamano, $negrita
             );
 
-            $this->y += $tamano + 3;
+            $this->y += $tamano + 2;
         }
 
-        $this->y += 4;
+        $this->y += $this->separacionParrafo;
+    }
+
+    /** Mide antes de dibujar: respeta ambas sangrías y el canal entre columnas. */
+    private function anchoTexto(string $texto, float $tamano): float
+    {
+        $bytes = @iconv('UTF-8', 'Windows-1252', $texto);
+        if ($bytes === false) {
+            throw new RuntimeException('El texto contiene caracteres no compatibles.');
+        }
+        $unidades = 0;
+        for ($i = 0, $n = strlen($bytes); $i < $n; $i++) {
+            $unidades += self::ANCHOS[ord($bytes[$i])];
+        }
+        return $unidades * $tamano / 1000;
+    }
+
+    private function envolver(string $texto, float $ancho, float $tamano): array
+    {
+        $texto = trim(preg_replace('/\s+/u', ' ', $texto));
+        if ($texto === '') {
+            return [''];
+        }
+        $limite = $ancho - 1.5;
+        $lineas = [];
+        $actual = '';
+        foreach (explode(' ', $texto) as $palabra) {
+            if ($this->anchoTexto($palabra, $tamano) > $limite) {
+                if ($actual !== '') {
+                    $lineas[] = $actual;
+                    $actual = '';
+                }
+                foreach (preg_split('//u', $palabra, -1, PREG_SPLIT_NO_EMPTY) as $letra) {
+                    if ($actual !== '' && $this->anchoTexto($actual.$letra, $tamano) > $limite) {
+                        $lineas[] = $actual;
+                        $actual = '';
+                    }
+                    $actual .= $letra;
+                }
+                continue;
+            }
+            $candidato = $actual === '' ? $palabra : $actual.' '.$palabra;
+            if ($this->anchoTexto($candidato, $tamano) > $limite) {
+                $lineas[] = $actual;
+                $actual = $palabra;
+            } else {
+                $actual = $candidato;
+            }
+        }
+        if ($actual !== '') {
+            $lineas[] = $actual;
+        }
+        return $lineas;
+    }
+
+    /** Documentos en su cuadrícula original 3/3/2, sin repetir «Recibido». */
+    private function filaDocumentos(array $campos): void
+    {
+        $ancho = self::ANCHO_UTIL / count($campos);
+        $bloques = [];
+        $alto = 0;
+        foreach ($campos as [$nombre, $estado]) {
+            $lineas = $this->envolver($nombre, $ancho - self::CANAL, 9);
+            $estadoLineas = $estado === '' ? [] : $this->envolver($estado, $ancho - self::CANAL, 8);
+            $alto = max($alto, count($lineas) * 11 + count($estadoLineas) * 10 + $this->separacionFila);
+            $bloques[] = [$lineas, $estadoLineas];
+        }
+        $this->espacio($alto);
+        foreach ($bloques as $i => [$lineas, $estadoLineas]) {
+            $x = self::MARGEN + $i * $ancho;
+            $pos = $this->y;
+            foreach ($lineas as $linea) {
+                $this->pdf->texto($x, $pos, $linea, 9, true, self::OSCURO);
+                $pos += 11;
+            }
+            foreach ($estadoLineas as $linea) {
+                $this->pdf->texto($x, $pos, $linea, 8, false, self::GRIS);
+                $pos += 10;
+            }
+        }
+        $this->y += $alto;
     }
 
     private function tituloEstudio(
@@ -269,7 +389,22 @@ final class GeneradorAcuse
         ?int $version = null,
         ?string $fechaActualizacion = null
     ): string {
+        // Los metadatos de versión se conservan en el historial, no ocupan otra fila del acuse.
+        // Primero se ajustan espacios verticales; como último recurso se alinean campos breves.
+        // Nunca se modifican márgenes, inicio de columnas, tamaño de fuente ni datos.
+        foreach ([[5, 18, 3, false], [3, 16, 2, false], [2, 15, 1, false], [4, 17, 2, true], [2, 15, 1, true]] as $perfil) {
+            [$this->separacionFila, $this->avanceSeccion, $this->separacionParrafo, $this->camposEnLinea] = $perfil;
+            try {
+                return $this->generarUnaPagina($d);
+            } catch (OverflowException $e) {
+                // Se descarta el PDF en memoria; no se publica ni se corta contenido.
+            }
+        }
+        throw new RuntimeException('ACU-01: el acuse no cabe en una página sin alterar el formato. Requiere revisión técnica.');
+    }
 
+    private function generarUnaPagina(array $d): string
+    {
         $solicitud = $d['solicitud'];
 
         $datos = $d['datos'];
@@ -283,8 +418,6 @@ final class GeneradorAcuse
         $this->pdf = new PdfNativo();
 
         $this->pagina = 0;
-
-        $this->version = $version;
 
         $this->folio = $this->valor(
             $solicitud->folio ?? $solicitud->id
@@ -335,17 +468,6 @@ final class GeneradorAcuse
                     $this->valor(
                         $solicitud->numero_certificado
                     )
-                ],
-            ]);
-        }
-
-        if ($version !== null) {
-
-            $this->fila([
-                ['Versión del acuse', (string) $version],
-                [
-                    'Fecha de generación de esta versión',
-                    $this->valor($fechaActualizacion)
                 ],
             ]);
         }
@@ -536,19 +658,18 @@ final class GeneradorAcuse
                             $recibidos,
                             true
                         )
-                            ? 'Recibido'
+                            ? ''
                             : 'No disponible')
                 ];
             }
 
             if ($campos !== []) {
-                $this->fila($campos);
+                $this->filaDocumentos($campos);
             }
         }
 
         $this->parrafo(
-            'La lista refleja los archivos disponibles '
-            .'al generar esta versión del acuse. '
+            'La lista refleja los archivos disponibles al generar el acuse. '
             .'No representa validación de su contenido.',
             8
         );
@@ -599,8 +720,12 @@ final class GeneradorAcuse
             'Conserve el folio para consultar su solicitud.'
         );
 
+        $this->espacio(0);
         $this->pie();
-
-        return $this->pdf->salida();
+        $contenido = $this->pdf->salida();
+        if ($this->pagina !== 1 || !preg_match('/(?:^|\n)2 0 obj\n<< \/Type \/Pages \/Count 1 \/Kids \[/', $contenido)) {
+            throw new RuntimeException('ACU-01: el PDF generado no tiene exactamente una página.');
+        }
+        return $contenido;
     }
 }

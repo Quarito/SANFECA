@@ -610,7 +610,8 @@ final class EdicionFormacionController extends Controller
             throw $e;
         }
 
-        $auditada = true;
+        // AUD-005.13: el log no acredita una auditoría institucional persistente.
+        $auditada = false;
 
         try {
             \Illuminate\Support\Facades\Log::notice(

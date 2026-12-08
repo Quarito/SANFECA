@@ -8,6 +8,7 @@ import { ref, reactive, computed } from 'vue';
 import { useEnvioAdministrativo } from '../../composables/useEnvioAdministrativo.js';
 import { useCampoValidado } from '../../composables/useCampoValidado.js';
 import AlertaMensaje from '../compartidos/AlertaMensaje.vue';
+import IconoLapiz from './IconoLapiz.vue';
 
 const props = defineProps({
     url: { type: String, required: true },
@@ -60,13 +61,13 @@ async function guardar() {
         motivo: motivo.value.trim(), version: versionActual.value, confirmacion: true,
     });
     if (r?.ok) {
-        base.folio = campoFolio.valor.value; base.anio = anioCert.value;
-        props.refrendos.forEach((x) => { base.refrendos[x.id] = aniosRef[x.id]; });
-        folioActual.value = base.folio;
-        versionActual.value = r.datos.version ?? versionActual.value;
-        solicitudes.value = r.datos.solicitudes_revision ?? [];
-        aviso.value = r.datos.mensaje;
-        motivo.value = ''; confirmado.value = false; editando.value = false;
+        // No mostrar una ficha parcial con indicadores anteriores al guardado.
+        if (r.datos.url_consulta) {
+            window.location.assign(r.datos.url_consulta);
+            return;
+        }
+        aviso.value = 'Actualice la consulta para verificar la corrección.';
+        editando.value = false;
     }
 }
 </script>
@@ -75,11 +76,11 @@ async function guardar() {
     <form class="cert-edicion" novalidate @submit.prevent="guardar">
         <div class="cert-acciones">
             <strong class="cert-folio">Folio {{ folioActual }}</strong>
-            <button v-if="!editando" type="button" class="cert-boton" @click="editando = true">Editar datos</button>
+            <button v-if="!editando" type="button" class="cert-boton" title="Editar datos" aria-label="Editar datos" @click="editando = true"><IconoLapiz /></button>
         </div>
 
         <AlertaMensaje v-if="aviso" tipo="exito" :texto="aviso" />
-        <AlertaMensaje v-if="solicitudes.length" tipo="aviso" :texto="`Solicitudes relacionadas para revisión: ${solicitudes.join(', ')}. No se cancelaron ni modificaron automáticamente.`" />
+        <AlertaMensaje v-if="solicitudes.length" tipo="aviso" :texto="`Solicitudes relacionadas para revisión (ID): ${solicitudes.join(', ')}. No se cancelaron ni modificaron automáticamente.`" />
 
         <label v-if="editando" class="cv-campo cert-campo-folio" :class="{ 'cv-invalido': campoFolio.error.value }">Folio
             <input v-model="campoFolio.valor.value" name="folio_operativo" type="text" inputmode="numeric"

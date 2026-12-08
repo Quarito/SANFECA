@@ -4,7 +4,7 @@ import { ref } from 'vue';
 export function mensajeDeErrores(datos, estado) {
     const detalle = Object.values(datos?.errors || {}).flat().join(' ');
     if (estado >= 500) {
-        return 'No fue posible completar la operación; los cambios no se aplicaron. Actualice la página e inténtelo de nuevo; si persiste, informe a la administración del sistema.';
+        return 'No fue posible confirmar el resultado de la operación. Actualice la página y compruebe el estado del registro antes de repetirla. Si persiste, informe a la administración del sistema.';
     }
     return detalle || datos?.message
         || (estado === 409 ? 'El registro cambió o no admite esta operación. Actualice la página e inténtelo de nuevo.'
@@ -57,7 +57,7 @@ export function useEnvioAdministrativo() {
             return { ok: true, estado: respuesta.status, datos };
         } catch (e) {
             estado.value = 'error';
-            mensaje.value = 'No fue posible comunicarse con el servidor. Verifique su conexión e inténtelo de nuevo.';
+            mensaje.value = 'No fue posible confirmar la respuesta del servidor. Verifique su conexión y el estado del registro antes de repetir la operación.';
             return { ok: false, estado: 0, datos: {} };
         } finally {
             ocupado.value = false;

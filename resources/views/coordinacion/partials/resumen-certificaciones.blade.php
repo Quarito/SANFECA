@@ -1,17 +1,17 @@
 <section class="coord-panel"
          style="padding:16px;margin-bottom:16px;font-size:13px;">
 
-    <h2 style="font-size:16px;margin:0 0 12px;">
+    <h2 style="font-size:16px;margin:0 0 12px;color:#a51c30;">
         Registro y seguimiento de certificaciones
     </h2>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
 
         @foreach ([
-            ['Primera vez', 'iniciales', 'iniciales_enviadas'],
-            ['Refrendos', 'refrendos', 'refrendos_enviados'],
-            ['Certificados operativos', 'certificados_operativos', null],
-            ['Refrendos operativos', 'refrendos_operativos', null],
+            ['Primera vez enviadas', 'iniciales_enviadas', null],
+            ['Refrendos enviados', 'refrendos_enviados', null],
+            ['Total de solicitudes enviadas', 'enviadas', null],
+            ['Solicitudes en borrador', 'borradores', null],
         ] as [$etiqueta, $clave, $enviadas])
 
             <div style="background:#f8fafc;border:1px solid #dbe4ef;border-radius:6px;padding:12px;">
@@ -36,10 +36,7 @@
 
     </div>
 
-    <p style="color:#64748b;font-size:12px;margin:12px 0;">
-        Los registros operativos no equivalen necesariamente
-        a certificaciones otorgadas.
-    </p>
+
 
     <form method="GET"
           action="{{ route('coordinacion.certificados') }}"
@@ -47,6 +44,10 @@
 
         @if ($folio !== '')
             <input type="hidden" name="folio" value="{{ $folio }}">
+        @endif
+
+        @if (!empty($nombreBusqueda))
+            <input type="hidden" name="nombre" value="{{ $nombreBusqueda }}">
         @endif
 
         <label for="filtro-modalidad-certificacion">
@@ -143,7 +144,7 @@
                         </td>
 
                         <td style="padding:9px;">
-                            <a href="{{ route('coordinacion.solicitudes.ver', $tramite->id) }}">
+                            <a href="{{ route('coordinacion.solicitudes.ver', $tramite->id) }}" class="coord-boton secundario pequeno">
                                 Consultar
                             </a>
                         </td>

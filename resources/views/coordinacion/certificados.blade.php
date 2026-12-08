@@ -21,7 +21,7 @@
 
     @if(session('solicitudes_revision'))
         <div class="coord-panel" role="alert">
-            <strong>Solicitudes relacionadas para revisión:</strong>
+            <strong>Solicitudes relacionadas para revisión (identificadores):</strong>
             {{ implode(', ', session('solicitudes_revision')) }}
             <p>No se cancelaron ni modificaron automáticamente.</p>
         </div>
@@ -54,15 +54,22 @@
                        pattern="[0-9]{1,7}"
                        maxlength="7"
                        value="{{ $folio }}"
-                       placeholder="Ej. 392"
-                       required>
+                       placeholder="Ej. 392">
             </div>
 
+            <div class="cert-campo">
+                <label for="nombre-certificado">Nombre o apellidos</label>
+                <input id="nombre-certificado" name="nombre" type="search"
+                       maxlength="150" value="{{ $nombreBusqueda }}" placeholder="Nombre o apellidos">
+            </div>
+            @if ($modalidadSeleccionada)
+                <input type="hidden" name="modalidad" value="{{ $modalidadSeleccionada }}">
+            @endif
             <button class="cert-boton" type="submit">
                 Consultar
             </button>
 
-            @if ($folio !== '')
+            @if ($folio !== '' || $nombreBusqueda !== '')
                 <a href="{{ route('coordinacion.certificados') }}">
                     Limpiar
                 </a>
@@ -74,9 +81,37 @@
         @enderror
     </section>
 
+    @if ($nombreBusqueda !== '')
+        <section class="coord-panel">
+            <h2 style="color:#a51c30;">Coincidencias por nombre</h2>
+            @if (mb_strlen($nombreBusqueda) < 3)
+                <p>Capture al menos tres caracteres.</p>
+            @elseif ($coincidenciasNombre->isEmpty())
+                <p>No se encontraron titulares con ese nombre.</p>
+            @else
+                <p>Seleccione el folio correspondiente. Una coincidencia de nombre no acredita titularidad.</p>
+                @if ($coincidenciasNombre->count() > 100)
+                    <p>Se muestran las primeras 100 coincidencias; precise la búsqueda.</p>
+                @endif
+                <div style="overflow-x:auto;">
+                    <table style="width:100%;border-collapse:collapse;">
+                        <thead><tr><th scope="col">Nombre</th><th scope="col">Folio</th><th scope="col">Acción</th></tr></thead>
+                        <tbody>
+                        @foreach ($coincidenciasNombre->take(100) as $candidato)
+                            <tr><td style="padding:6px;">{{ trim($candidato->nombre.' '.$candidato->paterno.' '.$candidato->materno) }}</td>
+                                <td>{{ $candidato->folio }}</td>
+                                <td><a class="coord-boton secundario pequeno" href="{{ route('coordinacion.certificados', ['folio' => $candidato->folio, 'nombre' => $nombreBusqueda, 'modalidad' => $modalidadSeleccionada]) }}">Consultar</a></td></tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+    @endif
+
     @if ($folio === '')
         <section class="coord-panel cert-nota">
-            Capture el folio para consultar los antecedentes.
+            Capture el folio o busque por nombre para consultar los antecedentes.
         </section>
     @else
 
@@ -86,7 +121,7 @@
             </section>
         @endif
 
-        @if ($eventos->isNotEmpty() && $certificados->isNotEmpty())
+        @if ($eventos->isNotEmpty())
             @php
                 $titular = $eventos->first(
                     fn ($e) => filled($e->hice_nombre)
@@ -100,7 +135,7 @@
                     <div>
                         <span>Folio</span>
 
-                        <strong>{{ $folioOperativo }}</strong>
+                        <strong>{{ $certificados->isEmpty() ? $folioHistorico : $folioOperativo }}</strong>
                     </div>
 
                     <div>
@@ -119,7 +154,7 @@
                 </div>
             </section>
 
-            @if(config('anfeca_8088.mostrar_historico_certificados', false))
+            @if($certificados->isEmpty() || config('anfeca_8088.mostrar_historico_certificados', false))
             <div class="cert-indicadores">
                 <div class="coord-panel">
                     <span>Certificación inicial</span>
@@ -308,7 +343,12 @@
                 @endif
             @empty
                 <p class="cert-nota">
-                    Sin certificaciones registradas.
+                    @if($eventos->isNotEmpty())
+                        Antecedente histórico localizado.
+                        Sin certificado operativo registrado.
+                    @else
+                        Sin certificaciones registradas.
+                    @endif
                 </p>
             @endforelse
 

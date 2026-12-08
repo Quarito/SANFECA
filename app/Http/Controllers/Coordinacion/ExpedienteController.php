@@ -538,17 +538,17 @@ class ExpedienteController extends Controller
         $recepcion->autorizar($request->user());
 
         $datos = $request->validate([
-            'fotografias' => ['required','accepted'],
-            'pago_original' => ['required','accepted'],
+            'fotografias' => ['sometimes','boolean'],
+            'pago_original' => ['sometimes','boolean'],
             'observacion' => [
                 'nullable','string','max:220'
             ],
             'confirmacion' => ['required','accepted'],
         ], [
-            'fotografias.accepted' =>
-                'Debe confirmar las fotografías físicas.',
-            'pago_original.accepted' =>
-                'Debe confirmar el comprobante original.',
+            'fotografias.boolean' =>
+                'La selección de fotografías no es válida.',
+            'pago_original.boolean' =>
+                'La selección de comprobante no es válida.',
             'confirmacion.accepted' =>
                 'Debe confirmar la recepción documental.',
         ]);
@@ -556,15 +556,19 @@ class ExpedienteController extends Controller
         $resultado = $recepcion->confirmar(
             $request->user(),
             $solicitud,
-            true,
-            true,
+            $request->boolean('fotografias'),
+            $request->boolean('pago_original'),
             $datos['observacion'] ?? ''
         );
+
+        $mensaje = $resultado['habilitada_evaluacion']
+            ? 'Recepción confirmada. El expediente está completo.'
+            : 'Recepción parcial guardada. Aún faltan requisitos físicos.';
 
         // Interfaz Vue: respuesta JSON con el estado actualizado (la redirección con mensaje flash se conserva sin JS).
         if ($request->expectsJson()) {
             return response()->json([
-                'mensaje' => 'Recepción confirmada. El expediente está completo.',
+                'mensaje' => $mensaje,
                 'estado' => $resultado,
             ]);
         }
@@ -574,7 +578,7 @@ class ExpedienteController extends Controller
             ->withFragment('recepcion-fisica')
             ->with(
                 'recepcion_correcta',
-                'Recepción confirmada. El expediente está completo.'
+                $mensaje
             );
     }
 

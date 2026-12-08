@@ -48,7 +48,6 @@ final class RegistroCoordinador
                     'inst_id_institucion',
                     $datos['institucion']
                 )
-                ->lockForUpdate()
                 ->first();
 
             abort_unless(

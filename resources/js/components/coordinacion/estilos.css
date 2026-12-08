@@ -1,4 +1,10 @@
 /* Estilos compartidos de los componentes Vue de Coordinación (sustituyen estilos incrustados en Blade). */
+/* EXP-11.9: la clase de edición es controlada por ExpedienteDocumentos.vue. */
+.coord-panel-documentos:not(.admin002-editando) .admin008-academico { display:none; }
+.coord-body .coord-contenido .coord-panel-documentos #titulo-documentos,
+.coord-body .coord-contenido .coord-certificados > .coord-panel > h2,
+.coord-body .coord-contenido .rf-encabezado > h2 { color:#a51c30; }
+
 .anfeca-alerta { margin: 6px 0; padding: 7px 10px; border-radius: 5px; font-size: 13px; border-left: 4px solid #666; background: #f6f6f6; }
 .anfeca-alerta--exito { border-left-color: #27804c; color: #245c38; background: #eef8f1; }
 .anfeca-alerta--error { border-left-color: #a51c30; color: #8a1426; background: #fdf0f2; }

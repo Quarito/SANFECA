@@ -260,9 +260,9 @@ final class RecepcionDocumental
         $this->autorizar($usuario);
 
         abort_unless(
-            $fotografias && $pago,
+            $fotografias || $pago,
             422,
-            'Debe confirmar ambos documentos físicos.'
+            'Seleccione al menos un documento físico recibido.'
         );
 
         $observacion = trim($observacion);
@@ -283,7 +283,9 @@ final class RecepcionDocumental
         return DB::transaction(function () use (
             $usuario,
             $solicitud,
-            $nota
+            $nota,
+            $fotografias,
+            $pago
         ) {
 
             abort_unless(
@@ -388,11 +390,16 @@ final class RecepcionDocumental
                 'Existe una evaluación previa.'
             );
 
+            $seleccionados = [6 => $fotografias, 7 => $pago];
             $ahora = now(Tramites::ZONA);
 
             foreach (
                 self::DOCUMENTOS as $tipo => $descripcion
             ) {
+
+                if (!$seleccionados[$tipo]) {
+                    continue;
+                }
 
                 $d = $this->documento(
                     $solicitud,
@@ -447,21 +454,20 @@ final class RecepcionDocumental
                 }
             }
 
-            $this->tramites->registrarEvento(
-                $solicitud,
-                'CO'
-            );
+            $resultado = $this->estado($usuario, $solicitud);
+            $completos = $resultado['documentos'][6]['entregado']
+                && $resultado['documentos'][7]['entregado'];
 
-            $resultado = $this->estado(
-                $usuario,
-                $solicitud
-            );
-
-            abort_unless(
-                $resultado['habilitada_evaluacion'],
-                409,
-                'No fue posible completar la recepción.'
-            );
+            // REC-01: el expediente solo completa la etapa con ambos requisitos.
+            if ($completos) {
+                $this->tramites->registrarEvento($solicitud, 'CO');
+                $resultado = $this->estado($usuario, $solicitud);
+                abort_unless(
+                    $resultado['habilitada_evaluacion'],
+                    409,
+                    'No fue posible completar la recepción.'
+                );
+            }
 
             return $resultado;
         });

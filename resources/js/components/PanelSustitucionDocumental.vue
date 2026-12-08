@@ -1,4 +1,5 @@
 <script setup>
+import SelectorPdfAdministrativo from './compartidos/SelectorPdfAdministrativo.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
@@ -233,14 +234,7 @@ function recargar() {
 
             <fieldset :disabled="ocupado || conflicto">
 
-                <label class="admin002-campo">
-                    <span>Nuevo documento PDF *</span>
-                    <input type="file"
-                           accept=".pdf,application/pdf"
-                           required
-                           @change="seleccionar">
-                    <small>PDF exclusivamente. Máximo 5 MB.</small>
-                </label>
+                <SelectorPdfAdministrativo etiqueta="Nuevo documento PDF *" :archivo="archivo" :disabled="ocupado || conflicto" @change="seleccionar" />
 
                 <label class="admin002-campo">
                     <span>Motivo de sustitución *</span>

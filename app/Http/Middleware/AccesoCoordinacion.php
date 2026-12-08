@@ -70,11 +70,24 @@ class AccesoCoordinacion
             }
         }
 
-        abort_unless(
-            $request->user() !== null && Gate::forUser($request->user())->allows('acceder-coordinacion'),
-            403,
-            'Acceso restringido a la coordinación de certificación académica.'
-        );
+        // COORD-07: salida controlada ante acceso no autorizado.
+        if (!$request->user()
+            || !Gate::forUser($request->user())->allows('acceder-coordinacion')) {
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'La cuenta no dispone de acceso autorizado a Coordinación.',
+                ], 403);
+            }
+
+            return redirect()->route('login')->withErrors([
+                'acceso' => 'La cuenta no dispone de acceso autorizado a Coordinación. Contacte al administrador.',
+            ]);
+        }
 
         return $next($request);
     }

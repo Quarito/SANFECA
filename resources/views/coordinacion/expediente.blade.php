@@ -17,12 +17,12 @@
     foreach ([['rfc', 'RFC', 'exp113-col-3'], ['genero', 'Género', 'exp113-col-3']] as [$c, $e, $w]) {
         if (filled($contacto?->{$c})) { $lectura[] = ['etiqueta' => $e, 'valor' => $contacto->{$c}, 'ancho' => $w]; }
     }
-    $lectura[] = ['etiqueta' => 'Correo electrónico', 'valor' => $detalle->correo_electronico ?? '—', 'ancho' => 'exp113-col-6'];
+    $lectura[] = ['etiqueta' => 'Correo electrónico', 'valor' => $detalle->correo_electronico ?? '—', 'ancho' => 'exp113-col-3'];
     foreach ([['telefono_particular', 'Teléfono particular', 'exp113-col-3'], ['telefono_celular', 'Teléfono celular', 'exp113-col-3']] as [$c, $e, $w]) {
         if (filled($contacto?->{$c})) { $lectura[] = ['etiqueta' => $e, 'valor' => $contacto->{$c}, 'ancho' => $w]; }
     }
     if (filled($contacto?->calle)) {
-        $lectura[] = ['etiqueta' => 'Domicilio', 'ancho' => 'exp113-col-6',
+        $lectura[] = ['etiqueta' => 'Domicilio', 'ancho' => 'exp113-col-3',
             'valor' => $contacto->calle.(filled($contacto->numero_exterior) ? ' '.$contacto->numero_exterior : '').(filled($contacto->numero_interior) ? ' int. '.$contacto->numero_interior : '')];
     }
     if (filled($contacto?->entidad_federativa)) { $lectura[] = ['etiqueta' => 'Entidad federativa', 'valor' => $contacto->entidad_federativa, 'ancho' => 'exp113-col-3']; }
@@ -118,6 +118,22 @@
         'institucion' => $institucionExpediente,
         'afiliacion' => (string) ($institucionExpediente->numero_afiliacion ?? ''),
         'urlInstitucion' => route('coordinacion.api.institucion'),
+        'documentos' => collect($principales)->filter(fn ($doc) => in_array($doc['campo'], [
+            ...\App\Services\Formacion\RequisitosFormacion::DOCUMENTOS_ORIGEN,
+            ...\App\Services\Formacion\RequisitosFormacion::DOCUMENTOS_ULTIMO,
+        ], true))->mapWithKeys(function ($doc) use ($detalle, $solicitudEnviada) {
+            $url = null;
+            if (($solicitudEnviada ?? false) && $doc['estado'] === 'cargado') {
+                $url = route('coordinacion.solicitudes.documento', [$detalle->folio, $doc['campo']]);
+                if ($doc['revision']['version']['token'] ?? null) {
+                    $url .= '?v='.$doc['revision']['version']['token'];
+                }
+            }
+            return [$doc['campo'] => [
+                'campo' => $doc['campo'], 'etiqueta' => $doc['etiqueta'], 'url' => $url,
+                'descarga' => $url ? $url.(str_contains($url, '?') ? '&' : '?').'descargar=1' : null,
+            ]];
+        })->all(),
         'edicion' => $edicionFormacion ? [
             'url' => route('coordinacion.solicitudes.formacion.actualizar', $solicitudId),
             'token' => $edicionFormacion['token'],
@@ -131,7 +147,7 @@
 
 
 @push('estilos')
-    <link rel="stylesheet" href="{{ asset('css/coordinacion-exp11.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('css/coordinacion-exp11.css') }}?v=7">
 @endpush
 
 @section('contenido')
@@ -143,7 +159,6 @@
         <div>
             @if ($solicitudEnviada && app(\App\Services\Coordinacion\AlcanceZona::class)->esNacional(auth()->user()))
                 {{-- Acuse actualizado e historial: exclusivos del superusuario (el solicitante conserva su acuse original). --}}
-                <a href="{{ route('coordinacion.solicitudes.acuse', $solicitudId) }}" class="coord-boton secundario" data-acuse>Acuse actualizado</a>
                 @include('coordinacion.partials.historial-acuse')
             @endif
             <a href="{{ route('coordinacion.solicitudes') }}" class="coord-boton secundario">← Volver a Solicitudes</a>
@@ -227,6 +242,15 @@
                 @endforeach
             </div>
         @endforeach
+
+        @php
+            $ligasExp117 = collect($principales)->concat($adicionales)->filter(fn ($d) => $d['liga_aplica'] ?? false)->map(fn ($d) => [
+                'etiqueta' => $d['etiqueta'],
+                'estado' => empty($d['liga_evidencias']) ? 'pendiente' : (($solicitudEnviada ?? false) ? 'disponible' : 'registrada'),
+                'url' => ($solicitudEnviada ?? false) ? ($d['liga_evidencias'] ?? null) : null,
+            ])->values()->all();
+        @endphp
+        <div data-vue="ExpedienteLigasEvidencias" data-props="{{ json_encode(['ligas' => $ligasExp117], JSON_UNESCAPED_UNICODE) }}"></div>
 
         <h3 class="coord-documentos-subtitulo">Documentos del artículo 13/14</h3>
         @if ($adicionales !== [])

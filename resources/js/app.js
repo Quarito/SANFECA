@@ -325,5 +325,7 @@ import ExpedienteFichaSolicitante from './components/coordinacion/ExpedienteFich
 import HistorialAcuses from './components/coordinacion/HistorialAcuses.vue';
 import SustitucionAcademica from './components/coordinacion/SustitucionAcademica.vue';
 
-montarComponentes({ RecepcionFisica, CertificadosCorreccion, BandejaAntecedentes, CampanaAntecedentes, CoordinadoresAdmin,
+import ExpedienteLigasEvidencias from './components/coordinacion/ExpedienteLigasEvidencias.vue';
+
+montarComponentes({ ExpedienteLigasEvidencias, RecepcionFisica, CertificadosCorreccion, BandejaAntecedentes, CampanaAntecedentes, CoordinadoresAdmin,
     ExpedienteFichaSolicitud, ExpedienteFichaFormacion, ExpedienteFichaSolicitante, HistorialAcuses, SustitucionAcademica });
