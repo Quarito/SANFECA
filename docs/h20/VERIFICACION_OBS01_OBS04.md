@@ -1,0 +1,12 @@
+# Verificación de OBS-01 a OBS-04
+
+Las observaciones se aplicaron **en el servidor 8097** (archivos que no están completos en GitHub). Aquí solo puede verificarse lo reproducible desde el repositorio; el resto queda como **validación institucional pendiente**, con comandos reproducibles.
+
+| Obs. | Contenido | Implementación en esta rama | Validación de laboratorio | Validación institucional (pendiente) |
+|---|---|---|---|---|
+| OBS-01 | Seguimiento: sin leyenda redundante junto al badge; badges verde (completado), ámbar (borrador), neutro (sin solicitud) | **No portada**: el Vue final del servidor no se recuperó; esta rama conserva su propio `SeguimientoRegistros.vue` (clases `seg-*`). No se reescribió para no contradecir el diseño aprobado | Navegador de coordinación 48/48 (sin evaluar OBS-01 específicamente) | Cotejar `resources/js/components/SeguimientoRegistros.vue` y `public/css/coordinacion.css` del 8097 contra la rama y portar el diff |
+| OBS-02 | Registro de `EvaluacionesTabla` en el montaje Vue central; GET/POST; bandeja de completos; captura según modalidad | Hecho: `resources/js/app.js` registra el componente; rutas `coordinacion.evaluaciones` (GET) y `coordinacion.evaluaciones.registrar` (POST); captura según modalidad (arts. 13/14 sin puntuación) | `pruebas_f14_evaluaciones.php` 30/30, `pruebas_h20_aceptacion.php` A17-A22, navegador Fase 14 19/19 | Confirmar contra el servidor que el registro final de `app.js` coincide |
+| OBS-03 | Publicación de recursos Vite (403) conservando propietario/grupo y contexto SELinux | Hecho en lo de repositorio: `scripts/operacion/verificar_recursos_vite.sh` (existencia, permisos, huellas y HTTP 200 por recurso). El build se regenera con `npx vite build` y se verifica el manifiesto | Manifiesto completo y legible (7 recursos); build reproducible | En el servidor: `bash scripts/operacion/verificar_recursos_vite.sh http://127.0.0.1:8097`, `ls -lZ public/build`, comparar `sha256sum` con el candidato |
+| OBS-04 | Homologación visual de `EvaluacionesTabla` (encabezado, acciones, botones, badges) | **No portada**: el Vue final OBS04 no se recuperó; esta rama conserva su `EvaluacionesTabla.vue` (reglas de evaluación íntegras) | Captura `docs/fase14/capturas/32_*` y navegador | Cotejar el componente final del servidor y portar solo la capa visual |
+
+**Regla:** no se reemplaza el Vue final del servidor por la versión PRE-OBS04 recuperada ni se declara equivalencia no probada.
