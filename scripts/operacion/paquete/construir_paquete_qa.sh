@@ -9,7 +9,7 @@ SALIDA="${1:?Indique el directorio de salida (se crea; no se sobrescribe)}"; COM
 [ -e "$SALIDA" ] && { echo "El directorio de salida ya existe: $SALIDA" >&2; exit 2; }
 SHA=$(git rev-parse "$COMMIT"); RAMA=$(git rev-parse --abbrev-ref HEAD); FECHA=$(git show -s --format=%cI "$SHA"); EPOCH=$(git show -s --format=%ct "$SHA")
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "El árbol de trabajo tiene cambios sin confirmar: no se empaqueta algo distinto del commit." >&2; exit 2; }
-NOMBRE="certificacion_anfeca-1.0.8-rc1-qa"; mkdir -p "$SALIDA"; STAGE="$(mktemp -d)"
+VERSION_QA="${ANFECA_VERSION_CANDIDATO:-1.0.8-rc1-qa}"; NOMBRE="certificacion_anfeca-$VERSION_QA"; mkdir -p "$SALIDA"; STAGE="$(mktemp -d)"
 INC=(); EXC=()
 while IFS= read -r l; do case "$l" in "+ "*) INC+=("${l#+ }");; "- "*) EXC+=(":(exclude,glob)${l#- }");; esac; done < <(grep -E '^[+-] ' scripts/operacion/paquete/LISTA_PERMITIDA.txt)
 git archive --format=tar "$SHA" -- "${INC[@]}" "${EXC[@]}" | tar -x -C "$STAGE"
@@ -33,10 +33,10 @@ for f in ('manifest.json','fonts-manifest.json'):
     if os.path.isfile(f'{b}/{f}'): shutil.copy2(f'{b}/{f}',f'{st}/{b}/{f}')
 print('recursos Vite empaquetados:',len(usados))
 PY
-python3 - "$STAGE" "$SHA" "$RAMA" "$FECHA" > "$STAGE/VERSION_CANDIDATO.json" <<'PY'
+python3 - "$STAGE" "$SHA" "$RAMA" "$FECHA" "$VERSION_QA" > "$STAGE/VERSION_CANDIDATO.json" <<'PY'
 import json,sys,subprocess
 stage,sha,rama,fecha=sys.argv[1:5]
-print(json.dumps({"producto":"ANFECA","version":"1.0.8-rc1-qa","clasificacion":"CANDIDATO DE PRUEBAS QA — NO PRODUCCIÓN — NO DESPLEGAR SIN AUTORIZACIÓN","commit":sha,"rama":rama,"fecha_commit":fecha,"etapas_json_por_omision":False},ensure_ascii=False,indent=2))
+print(json.dumps({"producto":"ANFECA","version":sys.argv[5],"clasificacion":"CANDIDATO DE PRUEBAS QA — NO PRODUCCIÓN — NO DESPLEGAR SIN AUTORIZACIÓN","commit":sha,"rama":rama,"fecha_commit":fecha,"etapas_json_por_omision":False},ensure_ascii=False,indent=2))
 PY
 ( cd "$STAGE" && find . -type f -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T - -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
 ( cd "$SALIDA" && sha256sum "$NOMBRE.tar.gz" > "$NOMBRE.tar.gz.sha256" )
