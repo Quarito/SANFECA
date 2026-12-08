@@ -77,16 +77,30 @@ return [
         'TEL_PARTICULAR' => ['Teléfono particular'],
     ],
 
-    // C_ESTADO_SOLICITUD (VARCHAR 50) y siglas de ESTADO_SOLICITUD.ESSO_SIGLAS (VARCHAR 2)
+    // H-20 · ESTADOS GENERALES de la solicitud (C_ESTADO_SOLICITUD IDs 7, 8 y 9 del catálogo institucional). La aplicación
+    // NO los crea: si falta alguno o su descripción no coincide, la operación se detiene. Las siglas (VARCHAR 2) se
+    // conservan en ESTADO_SOLICITUD.ESSO_SIGLAS por compatibilidad (BO, EN, CO).
+    'estados_generales' => [
+        'BO' => [7, 'En borrador'],
+        'EN' => [8, 'Enviado'],
+        'CO' => [9, 'Completado'],
+    ],
+
+    // Registros HISTÓRICOS (solo lectura/compatibilidad): BO=5 «Borrador», EN=3 «Enviada», RF=1, FA=2, DP=4, CA=6.
+    // Las lecturas se hacen por SIGLA; estos textos solo se usan si la persistencia JSON de etapas está desactivada
+    // (modo de compatibilidad / reversión) para registrar RF, FA, DP y CA como en la 1.0.7.
     'estados_solicitud' => [
-        'BO' => 'Borrador',
         'RF' => 'Datos de refrendo registrados',
         'FA' => 'Formación académica autorizada',
         'DP' => 'Documentos probatorios registrados',
         'CA' => 'Compromiso de entrega aceptado',
-        'EN' => 'Enviada',
-        // Estado del catálogo institucional (ID 9). La aplicación no lo crea: si falta, la recepción física se detiene.
-        'CO' => 'Completado',
+    ],
+
+    // H-20 · Etapas RF/FA/DP/CA como evidencia JSON privada (EtapasSolicitud) con testigo de commit de PostgreSQL.
+    // Desactivada por omisión: se activa con ANFECA_ETAPAS_JSON=true tras la aceptación y la comprobación del despliegue
+    // institucional (conservación del almacenamiento privado). Si el testigo no está disponible se desactiva sola.
+    'etapas_json' => [
+        'activa' => (bool) env('ANFECA_ETAPAS_JSON', false),
     ],
 
     // DOCUMENTO.DOCU_DESCRIPCION (VARCHAR 150): campo de la aplicación => descripción

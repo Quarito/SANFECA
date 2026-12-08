@@ -327,9 +327,28 @@ final class Catalogo
         return app(Convocatorias::class)->aplicable($certificacion, $tipoPersonal, $refrendo);
     }
 
-    /** Siglas (BO, RF, FA, DP, CA, EN) → [id de C_ESTADO_SOLICITUD, descripción]. */
+    /**
+     * Siglas → [id de C_ESTADO_SOLICITUD, descripción]. BO/EN/CO resuelven a los estados generales 7/8/9 (H-20), verificando
+     * que el catálogo institucional los contenga; RF/FA/DP/CA solo en modo de compatibilidad (etapas JSON desactivadas).
+     */
     public static function estadoSolicitud(string $siglas): array
     {
+        $general = config("anfeca_8088.estados_generales.{$siglas}");
+        if (is_array($general)) {
+            [$id, $texto] = $general;
+
+            return self::recordar("ceso:{$siglas}", function () use ($id, $texto) {
+                $existe = DB::table('c_estado_solicitud')->where('ceso_id_c_estado_solicitud', $id)->where('ceso_estado_solicitud', $texto)->exists();
+
+                if (!$existe) {
+                    // H-20: nunca se inserta; el catálogo institucional debe contener el estado general.
+                    throw new RuntimeException("Catálogo C_ESTADO_SOLICITUD sin el estado general {$id} «{$texto}». La aplicación no crea registros de catálogo.");
+                }
+
+                return [$id, $texto];
+            });
+        }
+
         $descripcion = (string) config("anfeca_8088.estados_solicitud.{$siglas}");
 
         return self::recordar("ceso:{$siglas}", fn () => [self::obligatorio(

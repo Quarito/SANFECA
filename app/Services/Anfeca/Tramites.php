@@ -82,6 +82,9 @@ final class Tramites
     private function vista(object $f): Fluent
     {
         $esRefrendo = filled($f->numero_certificado);
+        $etapas = app(EtapasSolicitud::class);
+        $compromiso = $this->momento($f->compromiso_en) ?? $etapas->momentoDe((int) $f->id, 'CA');
+        $refrendoEn = $f->refrendo_en !== null ? $f->refrendo_en : $etapas->momentoDe((int) $f->id, 'RF');
         $solicitud = new SolicitudVista([
             'id' => (int) $f->id,
             'user_id' => (int) $f->user_id,
@@ -95,12 +98,13 @@ final class Tramites
             'created_at' => $this->momento($f->creada_en) ?? $this->momento($f->fecha_registro),
             'tipo_personal' => $f->tipo_personal,
             'area_certificacion' => Catalogo::areaInterna($f->area_certificacion),   // nombre interno de las reglas
-            'compromiso_aceptado' => $f->compromiso_en !== null,
-            'compromiso_aceptado_en' => $this->momento($f->compromiso_en),
+            // H-20: la etapa CA se lee de PostgreSQL (histórica) o de la evidencia JSON confirmada (EtapasSolicitud).
+            'compromiso_aceptado' => $compromiso !== null,
+            'compromiso_aceptado_en' => $compromiso,
             'numero_certificado' => $f->numero_certificado,
             'certificado_historico_id' => $esRefrendo ? ((int) ltrim((string) $f->numero_certificado, '0') ?: 0) : null,
         ]);
-        $solicitud->refrendoRegistrado = $f->refrendo_en !== null;
+        $solicitud->refrendoRegistrado = $refrendoEn !== null;
         // OBS-023: el supuesto se reconstruye de SOLI_ART13, SOLI_ART14 y SOLI_ID_ARTICULO, y el inciso se expresa
         // con la clave aprobada aunque el catálogo lo registre con otra grafía. Un expediente marcado sin inciso
         // reconocible conserva el supuesto con inciso null y se devuelve a Datos de refrendo para completarlo.
@@ -115,12 +119,23 @@ final class Tramites
     /** Momento del primer evento con esas siglas, o null. */
     public function momentoEvento(int $solicitud, string $siglas): ?Carbon
     {
+        if (in_array($siglas, EtapasSolicitud::ETAPAS, true)) {
+            return app(EtapasSolicitud::class)->momentoDe($solicitud, $siglas);   // histórica (PostgreSQL) o JSON confirmada
+        }
+
         return $this->momento(DB::table('estado_solicitud')->where('esso_id_solicitud', $solicitud)->where('esso_siglas', $siglas)
             ->selectRaw('min(esso_fecha + esso_hora) as m')->value('m'));
     }
 
     public function registrarEvento(int $solicitud, string $siglas, ?string $motivo = null): void
     {
+        // H-20: RF, FA, DP y CA ya no generan filas con los IDs 1-6 cuando la persistencia JSON de etapas está activa.
+        if (in_array($siglas, EtapasSolicitud::ETAPAS, true) && EtapasSolicitud::activa()) {
+            app(EtapasSolicitud::class)->registrar($solicitud, $siglas);
+
+            return;
+        }
+
         [$id, $descripcion] = Catalogo::estadoSolicitud($siglas);
         $ahora = now(self::ZONA);
         DB::table('estado_solicitud')->insert([
@@ -137,12 +152,19 @@ final class Tramites
     /** @return list<string> */
     public function eventos(int $solicitud): array
     {
-        return DB::table('estado_solicitud')->where('esso_id_solicitud', $solicitud)
+        $historicas = DB::table('estado_solicitud')->where('esso_id_solicitud', $solicitud)
             ->distinct()->pluck('esso_siglas')->all();
+
+        // H-20: se suman las etapas con evidencia JSON confirmada (las históricas ya vienen de PostgreSQL).
+        return array_values(array_unique(array_merge($historicas, app(EtapasSolicitud::class)->confirmadas($solicitud))));
     }
 
     public function tieneEvento(int $solicitud, string $siglas): bool
     {
+        if (in_array($siglas, EtapasSolicitud::ETAPAS, true)) {
+            return app(EtapasSolicitud::class)->tiene($solicitud, $siglas);
+        }
+
         return DB::table('estado_solicitud')->where('esso_id_solicitud', $solicitud)->where('esso_siglas', $siglas)->exists();
     }
 

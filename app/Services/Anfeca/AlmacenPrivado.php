@@ -92,8 +92,9 @@ final class AlmacenPrivado
                 throw new RuntimeException('ESCRITURA PRIVADA INCOMPLETA');
             }
 
-            if (function_exists('fsync')) {
-                @fsync($f);
+            // H-20: la durabilidad se VERIFICA (antes el resultado de fsync se ignoraba). Sin fsync exitoso no se publica el archivo.
+            if (!function_exists('fsync') || !fsync($f)) {
+                throw new RuntimeException('NO SE PUDO GARANTIZAR LA DURABILIDAD DE LA ESCRITURA PRIVADA');
             }
         } catch (\Throwable $e) {
             fclose($f);
@@ -107,6 +108,21 @@ final class AlmacenPrivado
         if (!@rename($temporal, $ruta)) {
             @unlink($temporal);
             throw new RuntimeException('NO SE PUDO CONFIRMAR LA ESCRITURA PRIVADA');
+        }
+
+        $this->sincronizarDirectorio(dirname($ruta));
+    }
+
+    /** fsync del directorio para que el rename sea durable ante un corte de energía (si el sistema lo permite). */
+    private function sincronizarDirectorio(string $directorio): void
+    {
+        $d = @fopen($directorio, 'rb');
+
+        if ($d !== false) {
+            if (function_exists('fsync')) {
+                @fsync($d);
+            }
+            fclose($d);
         }
     }
 

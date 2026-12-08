@@ -64,8 +64,12 @@ class CargarCatalogosAnfeca extends Command
                     $this->asegurar('tipo_comunicacion', ['tico_tipo_comunicacion' => $descripcion], ['tico_estado' => 'ACT']);
                 }
             }
-            foreach ((array) config('anfeca_8088.estados_solicitud') as $descripcion) {
-                $this->asegurar('c_estado_solicitud', ['ceso_estado_solicitud' => $descripcion]);
+            // H-20: C_ESTADO_SOLICITUD es del catálogo institucional (IDs 7, 8 y 9 para los estados generales). Ya no se
+            // inserta nada; solo se advierte si falta alguno de los estados generales.
+            foreach ((array) config('anfeca_8088.estados_generales') as $siglas => [$id, $texto]) {
+                if (!DB::table('c_estado_solicitud')->where('ceso_id_c_estado_solicitud', $id)->where('ceso_estado_solicitud', $texto)->exists()) {
+                    $this->warn("C_ESTADO_SOLICITUD no contiene el estado general {$id} «{$texto}» ({$siglas}). No se crea: corresponde al catálogo institucional.");
+                }
             }
             $this->documentales();
             foreach ((array) config('anfeca_8088.niveles_profesionales') as $nivel) {
