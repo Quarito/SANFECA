@@ -1,0 +1,144 @@
+[
+  {
+    "path": "app/Services/Anfeca/Tramites.php",
+    "source": "Texto pegado(20261208-203744).txt",
+    "lines": [
+      140,
+      385
+    ],
+    "scope": "Vigente en lectura del 8097",
+    "sha256": "6e070a67d15c3ec5a47924176cb18609ac5ff412ee515bd45ac5487dbfe32665",
+    "git_blob": "b46cb122a9eee12e6378d2299cb0702bbe66ce5f",
+    "fase14_git_blob": "db557f8563fe1b55576e8c0ed4d149715b7c87dc",
+    "comparison": "Diferente con LF normalizado"
+  },
+  {
+    "path": "app/Services/Anfeca/EstadoSolicitud.php",
+    "source": "Texto pegado(20261208-203744).txt",
+    "lines": [
+      387,
+      536
+    ],
+    "scope": "Vigente en lectura del 8097",
+    "sha256": "32e4523fe0982f94460f7eb559fb8c7276d15b4dab9ca7d1fefd4631e56ee78c",
+    "git_blob": "87742f54f125d514fb3d35730084c9117fc59282",
+    "comparison": "No recuperado de Fase 14; ausencia no confirmada"
+  },
+  {
+    "path": "app/Services/Anfeca/AlmacenPrivado.php",
+    "source": "Texto pegado(20261208-204541).txt",
+    "lines": [
+      48,
+      218
+    ],
+    "scope": "Vigente en lectura del 8097",
+    "sha256": "98e692e9854ab47bbf28fadf637ef70bb0006ccd232f492b5d7e224a2da1d207",
+    "git_blob": "220c2c25bdd2f43ded556e48f8301d1da9a37edf",
+    "fase14_git_blob": "220c2c25bdd2f43ded556e48f8301d1da9a37edf",
+    "comparison": "Igual con LF normalizado"
+  },
+  {
+    "path": "app/Services/Anfeca/PendienteAcuse.php",
+    "source": "Texto pegado(20261208-204541).txt",
+    "lines": [
+      220,
+      415
+    ],
+    "scope": "Vigente en lectura del 8097",
+    "sha256": "0ef5b233ea7d671b4f7a978d75d353f5a1887fc34a84e9d60444ea1188930152",
+    "git_blob": "d7fcafff5567eb0a2a89ee6e164bc4127088467c",
+    "fase14_git_blob": "d7fcafff5567eb0a2a89ee6e164bc4127088467c",
+    "comparison": "Igual con LF normalizado"
+  },
+  {
+    "path": "app/Services/Coordinacion/EvaluacionNumerica.php",
+    "source": "Texto pegado(20261208-204249).txt",
+    "lines": [
+      48,
+      232
+    ],
+    "scope": "Vigente en lectura del 8097",
+    "sha256": "c7f562ad989d1323baa2f27d627761f8793dc18de3b3493467ac8f68082dcfec",
+    "git_blob": "2acfa57764de9e6023d03ee56070ca7e9909d0e2",
+    "fase14_git_blob": "550327233350cc00fc0f2310f53d26588dab2a7b",
+    "comparison": "Diferente con LF normalizado"
+  },
+  {
+    "path": "app/Services/Anfeca/SolicitudVista.php",
+    "source": "Texto pegado(20261208-204249).txt",
+    "lines": [
+      1464,
+      1519
+    ],
+    "scope": "Vigente en lectura del 8097",
+    "sha256": "55eefdd5e6bc5502711c8373b4927290b1c6b8776182b528bb4661031dd72595",
+    "git_blob": "1054d2fdb359e6589e25f607b80e934e6a9d109b",
+    "fase14_git_blob": "1054d2fdb359e6589e25f607b80e934e6a9d109b",
+    "comparison": "Igual con LF normalizado"
+  },
+  {
+    "path": "app/Http/Controllers/AceptacionCompromisoController.php",
+    "source": "Texto pegado(20261208-204249).txt",
+    "lines": [
+      1094,
+      1160
+    ],
+    "scope": "Vigente en lectura del 8097",
+    "sha256": "7f5bce5c62650e9afa32202b2979a28fe89d89050a7caa6c440d7798cfa6ff1a",
+    "git_blob": "412f6f71fa4bf87f5511c57c89923c40cf196d9a",
+    "fase14_git_blob": "412f6f71fa4bf87f5511c57c89923c40cf196d9a",
+    "comparison": "Igual con LF normalizado"
+  },
+  {
+    "path": "app/Http/Controllers/Coordinacion/EvaluacionesController.php",
+    "source": "Texto pegado(20261208-201707).txt",
+    "lines": [
+      355,
+      545
+    ],
+    "scope": "Captura anterior a OBS04; sin cambio posterior de backend documentado",
+    "sha256": "503f1b19f828c94323ed6a50806ffcfb1d97561355c968e07b4c77f85c652988",
+    "git_blob": "12626c2b0ab08e70e34daf301d8cb97dfba59e35",
+    "fase14_git_blob": "4256e97a9509e9daf4a26da9539ac80404baba31",
+    "comparison": "Diferente con LF normalizado"
+  },
+  {
+    "path": "resources/views/coordinacion/evaluaciones.blade.php",
+    "source": "Texto pegado(20261208-201707).txt",
+    "lines": [
+      548,
+      663
+    ],
+    "scope": "Captura anterior a OBS04",
+    "sha256": "87a2642bc06cc15ea343b8274b6aa06a52c2f3e7ce0790b46a17346fe9c4c76b",
+    "git_blob": "d6b160665d3ab0d1e0b989d135528ca5e20edb97",
+    "fase14_git_blob": "aafda9732499a719aaea4fa60470143116bd207f",
+    "comparison": "Diferente con LF normalizado"
+  },
+  {
+    "path": "resources/js/components/coordinacion/EvaluacionesTabla.vue",
+    "source": "Texto pegado(20261208-201707).txt",
+    "lines": [
+      56,
+      352
+    ],
+    "scope": "PRE-OBS04; NO sobrescribir el archivo final",
+    "sha256": "7dd81f22faf1c528bf5a3c25bce540dad8a6133741e97e473bf31b1b0cad4e61",
+    "git_blob": "73fdde76a8e4b944a63a832d4f7fba8f3fcc5ba8",
+    "fase14_git_blob": "5bd8ceeaf286fd6ca08a271d9fecf1b4abd5ceeb",
+    "comparison": "Diferente con LF normalizado"
+  },
+  {
+    "path": "resources/js/app.js",
+    "source": "Texto pegado(20261208-201849).txt",
+    "lines": [
+      37,
+      368
+    ],
+    "scope": "PRE-OBS01/02; conservar montaje final y registro EvaluacionesTabla",
+    "sha256": "07b3189b9b74049186731ec2062be5995666f4ce3e172951980bce82fdcc3e4d",
+    "git_blob": "53ae6d1632d6c05b231f54d2bc1347fd9b7ae994",
+    "fase14_git_blob": "ffd1a47bf3882ddad6b1af7dbeeda24309c0e1cb",
+    "comparison": "Diferente con LF normalizado"
+  }
+]
