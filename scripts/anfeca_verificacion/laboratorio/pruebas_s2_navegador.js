@@ -85,6 +85,7 @@ async function entrar(browser, usuario, w = 1366, h = 1000) {
   ok('NAV-21', 'Recepción física: dos tarjetas y contador «de 2 requisitos»', (await p.$$('.rf-documento')).length === 2 && (await p.innerText('#recepcion-fisica')).includes('de 2 requisitos'));
   ok('NAV-22', 'Confirmar está deshabilitado hasta marcar ambos documentos y la confirmación', await p.$eval('#recepcion-fisica button[type=submit]', e => e.disabled));
   await p.check('#recepcion-fisica input[name="fotografias"]'); await p.check('#recepcion-fisica input[name="pago_original"]'); await p.check('#recepcion-fisica input[name="confirmacion"]'); await p.fill('#recepcion-fisica input[name="observacion"]', 'Entrega en ventanilla');
+  p.on('response', async (r) => { if (/\/recepcion$/.test(r.url()) && r.request().method() === 'POST') console.log('# POST recepcion →', r.status(), (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); });
   await p.click('#recepcion-fisica button[type=submit]'); await p.waitForSelector('.rf-completa');
   ok('NAV-23', 'La recepción se confirma sin recargar: «completada», 2 de 2 y se registra el estado Completado (ID 9) sin crear evaluación', (await p.innerText('#recepcion-fisica')).includes('2 de 2') && q(`select count(*) from estado_solicitud where esso_id_solicitud=${sid} and esso_siglas='CO' and esso_id_c_estado_solicitud=9`) === '1' && q('select count(*) from evaluacion') === '0');
   await p.screenshot({ path: OUT + '/12_recepcion.png', fullPage: false });

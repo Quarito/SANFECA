@@ -12,4 +12,17 @@ $s=app(App\Services\Anfeca\IncidenciasAntecedentes::class);
 $s->registrar($u->id,'ANFECA',null,'5300001','El año del refrendo parece incorrecto',str_repeat('b',64),true);
 echo $s->contarAbiertas(),"\n";
 
-// (Fase 17.2) Sin fixture de catálogos: las plantillas de laboratorio ya contienen los documentos 1-10 y los estados 1-9; este preparado NO escribe en catálogos protegidos.
+// FIXTURE DE LABORATORIO (BASE DESECHABLE; NO es código de la aplicación): RecepcionDocumental espera los documentos 6/7 «Fotografías físicas» y «Comprobante de pago original» (el catálogo del
+// laboratorio trae otras descripciones). Se reproduce SOLO aquí para ejercer la pantalla de recepción física y se REPORTA como hallazgo institucional (docs/fase17_2/01_MATRIZ_HALLAZGOS.md).
+// Las operaciones del NAVEGADOR no alteran catálogos: el ejecutor toma la huella de los 15 catálogos DESPUÉS de este preparado y la compara al terminar.
+if (!DB::table('documento')->where('docu_id_documento', 6)->where('docu_descripcion', 'Fotografías físicas')->exists()) {
+    foreach ([6 => 106, 7 => 107] as $viejo => $nuevo) {
+        $fila = (array) DB::table('documento')->where('docu_id_documento', $viejo)->first();
+        DB::table('documento')->insert(['docu_id_documento' => $nuevo] + $fila);
+        DB::table('solicitud_documento')->where('socu_id_documento', $viejo)->update(['socu_id_documento' => $nuevo]);
+        DB::table('documento')->where('docu_id_documento', $viejo)->delete();
+    }
+    DB::table('documento')->insert([['docu_id_documento' => 6, 'docu_descripcion' => 'Fotografías físicas', 'docu_estatus' => 'ACT'], ['docu_id_documento' => 7, 'docu_descripcion' => 'Comprobante de pago original', 'docu_estatus' => 'ACT']]);
+}
+if (!DB::table('c_estado_solicitud')->where('ceso_id_c_estado_solicitud', 9)->exists()) { DB::table('c_estado_solicitud')->insert(['ceso_id_c_estado_solicitud' => 9, 'ceso_estado_solicitud' => 'Completado']); }
+echo "fixture documental ok\n";

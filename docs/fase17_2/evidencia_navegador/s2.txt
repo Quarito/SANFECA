@@ -1,0 +1,41 @@
+OK    | NAV-01   | El expediente monta sus componentes Vue (solicitud, formación, recepción, campana)
+OK    | NAV-02   | Sin controles de edición visibles antes de pulsar el lápiz
+OK    | NAV-03   | El lápiz habilita los campos DENTRO de la ficha (tipo, organismo, área, núm. certificado, tipo de personal)
+OK    | NAV-04   | Guardar está deshabilitado sin cambios
+OK    | NAV-05   | Un cambio directo marca el campo y habilita Guardar
+OK    | NAV-06   | Mezclar un cambio directo con una corrección de certificado se bloquea con aviso en español
+OK    | NAV-07   | Guardar el cambio directo persiste en PostgreSQL y muestra el aviso del servidor | 1→2
+OK    | NAV-08   | Cambiar el tipo de trámite pide liga de evidencias, motivo y confirmación (y oculta el número de certificado)
+OK    | NAV-09   | Sin motivo/liga/confirmación el guardado está bloqueado
+OK    | NAV-10   | El rechazo del servidor se muestra dentro de la ficha y no cambia la solicitud (el botón se recupera)
+OK    | NAV-11   | Cancelar restaura todos los campos y cierra la edición
+OK    | NAV-12   | La ficha de formación habilita las cédulas y la clave de afiliación dentro de la ficha
+OK    | NAV-13   | Validación de cédula (solo alfanumérica, sin espacios; no trunca en silencio)
+OK    | NAV-14   | Guardar formación exige la casilla de confirmación
+OK    | NAV-15   | La cédula editada queda guardada | 0100999
+OK    | NAV-16   | En la corrección de estudio, nivel y ÁREA aparecen antes que el título profesional | Nivel de origen:|Área académica:|Título profesional|Número de cédula p
+OK    | NAV-17   | Búsqueda sin coincidencias muestra aviso en español
+OK    | NAV-18   | Elegir un título fija nivel y área (atributos del catálogo)
+OK    | NAV-19   | Con título, cédula, ambos PDF, motivo y confirmación se habilita Guardar | pdfs=2
+OK    | NAV-20   | La corrección de estudio (FormData con cédula y ambos PDF) se procesa: se aplica y recarga, o se rechaza con un mensaje claro en español | aplicada y recargada
+OK    | NAV-21   | Recepción física: dos tarjetas y contador «de 2 requisitos»
+OK    | NAV-22   | Confirmar está deshabilitado hasta marcar ambos documentos y la confirmación
+# POST recepcion → 200 {"mensaje":"Recepci\u00f3n confirmada. El expediente est\u00e1 completo.","estado":{"solicitud_id":397,"enviada":true,"completada":true,"documentos":{"6":{"descripcion":"Fotograf\u00edas f\u00edsicas","entregado":true,"fecha":"2026-12-
+OK    | NAV-23   | La recepción se confirma sin recargar: «completada», 2 de 2 y se registra el estado Completado (ID 9) sin crear evaluación
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForSelector: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-vue="CertificadosCorreccion"][data-vue-montado]') to be visible[22m
+
+    at /tmp/claude-0/f17/s2.cjs:94:76 {
+  log: [
+    `  - waiting for locator('[data-vue="CertificadosCorreccion"][data-vue-montado]') to be visible`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5
+CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS

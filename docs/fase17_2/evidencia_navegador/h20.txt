@@ -1,0 +1,11 @@
+tras login: http://127.0.0.1:8099/registro/documentos-probatorios
+docs: http://127.0.0.1:8099/registro/documentos-probatorios
+OK    | H20-N01  | Documentos probatorios guardados desde la interfaz (avanza a Compromiso) | http://127.0.0.1:8099/registro/compromiso
+OK    | H20-N02  | DP queda como evidencia JSON confirmada (con la bandera activa en el servidor) | DP
+OK    | H20-N03  | CA queda como evidencia JSON confirmada y la barra de pasos refleja el avance
+OK    | H20-N04  | Sin filas nuevas DP/CA en ESTADO_SOLICITUD
+OK    | H20-N05  | Cierre y reapertura: tras volver a entrar, el compromiso consta aceptado (lectura del JSON)
+OK    | H20-N90  | Sin errores de consola ni excepciones
+
+TOTAL 6 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS

@@ -1,0 +1,19 @@
+OK    | F17D-01  | [json=true] Solicitante ACTIVO sin autorización: tras iniciar sesión llega a «Mis datos» | http://127.0.0.1:8099/mis-datos
+OK    | F17D-02  | [json=true] Mis datos ofrece la confirmación y la autorización (aún no autorizada; no se infiere de campos completos)
+OK    | F17D-03  | [json=true] Bloqueo previo: sin autorizar no se accede a la certificación (redirige a Mis datos) | http://127.0.0.1:8099/mis-datos
+OK    | F17D-03b | [json=true] Al autorizar, el trámite continúa hacia la certificación | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-04  | [json=true] Tras autorizar se muestra «Tus datos personales se encuentran autorizados»
+OK    | F17D-05  | [json=true] En la base el estatus de la CUENTA permanece ACTIVO (la autorización ya no se mezcla con el estatus) | ACTIVO
+OK    | F17D-06  | [json=true] Con ANFECA_AUTORIZACION_JSON=true existe la evidencia privada de la persona (JSON con testigo) sin datos personales
+OK    | F17D-07  | [json=true] Bloqueo de edición: «Modificar datos» ya no está disponible para datos autorizados
+OK    | F17D-08  | [json=true] Un intento directo de modificar los datos autorizados no los modifica (se rechaza o se ignora) | estado 0
+OK    | F17D-09  | [json=true] Continuación del trámite: «Siguiente» lleva al paso de certificación (ya no regresa a Mis datos) | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-10  | [json=true] Cierre de sesión: regresa al acceso y /mis-datos exige autenticación
+OK    | F17D-11  | [json=true] Nuevo ingreso: la autorización se CONSERVA y no se vuelve a pedir
+OK    | F17D-12  | [json=true] Nuevo ingreso: el trámite continúa (certificación accesible sin pasar por Mis datos) | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-13  | [json=true] Seguimiento (coordinación): el solicitante aparece y su etapa «Autorización de datos» figura completa | api=200 url=http://127.0.0.1:8099/coordinacion {"num":1,"folio":null,"clave":398,"solicitante":"F17DN Solicitante","corre
+OK    | F17D-14  | [json=true] T3 NO se ejecutó: los registros históricos DATOS_AUTORIZADOS de cuentas administrativas/regionales no cambiaron (mismo conjunto y estatus) | 4 cuentas
+OK    | F17D-15  | [json=true] Sin errores de consola ni de página
+
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=true]: 16 verificaciones, 0 fallas
+CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS

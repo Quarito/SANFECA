@@ -1,0 +1,17 @@
+OK    | F16-N01  | Sin sesión se redirige al acceso (no se muestra Dictámenes) | http://127.0.0.1:8099/login
+OK    | F16-N02  | Menú: «Dictámenes» inmediatamente después de Evaluaciones, una sola vez | Inicio|Seguimiento de registros|Solicitudes|Evaluaciones|Dictámenes|Certificados y refrendos|Coordinadores de zona
+OK    | F16-N03  | La interfaz Vue de Dictámenes se monta (sin «Cargando…»)
+OK    | F16-N04  | Aviso de datos ficticios y emisión bloqueada visibles
+OK    | F16-N05  | Tarjetas: Favorable 3, No favorable 2, Improcedencia 1 | Favorable 3|No favorable 2|Improcedencia 1
+OK    | F16-N06  | Seis formatos en la tabla
+OK    | F16-N07  | El filtro por tarjeta deja DIC-02 y DIC-05
+OK    | F16-N08  | El selector «Todos» restablece los seis formatos
+OK    | F16-N09  | Las seis vistas previas apuntan a un PDF válido | 6/6
+OK    | F16-N10  | La vista previa se cierra
+OK    | F16-N11  | Regresión: Evaluaciones sigue montando con la capa homologada (OBS-04)
+OK    | F16-N12  | Regresión: Seguimiento muestra «Estado de solicitud» (OBS-01)
+OK    | F16-N13  | Recursos de public/build sin respuestas ≥ 400
+OK    | F16-N90  | Sin errores de consola ni excepciones de página
+
+TOTAL 14 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
