@@ -1,0 +1,10 @@
+#!/bin/bash
+# ANFECA · Fase 17.1 final · Prepara el DESPLIEGUE SIMULADO del paquete (sin .env/SQL/Artisan), arranca el servidor de laboratorio en :8099 y ejecuta el navegador. $1 = activacion | ventana
+MODO=${1:-activacion}; LAB=${LAB:-/tmp/claude-0/labc5}; SIM=${SIM:-/tmp/claude-0/despliegue_sim}; cd "$(dirname "$0")/../../.." || exit 1; REPO=$(pwd)
+export PGPASSWORD=$(grep ^DB_PASSWORD "$LAB/.env" | cut -d= -f2); BD=$(grep ^DB_DATABASE= "$LAB/.env" | cut -d= -f2); case "$BD" in *lab*) ;; *) echo "DETENIDO"; exit 1;; esac
+P="psql -h 127.0.0.1 -p 54329 -U postgres -q"; $P -c "DROP DATABASE IF EXISTS $BD" -c "CREATE DATABASE $BD TEMPLATE certificacion_anfeca_lab"
+$P -d $BD -c "select setval(pg_get_serial_sequence('rol','rol_id_rol'),(select max(rol_id_rol) from rol))" -c "select setval(pg_get_serial_sequence('privilegio','priv_id_privilegio'),(select max(priv_id_privilegio) from privilegio))" -c "select setval(pg_get_serial_sequence('rol_privilegio','ropr_id_rol_privilegio'),(select max(ropr_id_rol_privilegio) from rol_privilegio))" -c "select setval(pg_get_serial_sequence('persona','pers_id_persona'),(select max(pers_id_persona) from persona))" -c "select setval(pg_get_serial_sequence('usuario','usua_id_usuario'),(select max(usua_id_usuario) from usuario))" -c "select setval(pg_get_serial_sequence('comunicacion','comu_id_comunicacion'),(select max(comu_id_comunicacion) from comunicacion))" >/dev/null
+bash scripts/anfeca_verificacion/laboratorio/preparar_despliegue_simulado.sh "$SIM" "$LAB" | tail -1
+pkill -f "php -S 127.0.0.1:8099"; sleep 1; rm -f "$SIM/storage/logs/laravel.log"; (cd "$SIM" && nohup php -S 127.0.0.1:8099 -t public > "$SIM/../srv_sim.log" 2>&1 &); sleep 2
+cp scripts/anfeca_verificacion/laboratorio/pruebas_f17_activacion_navegador.js /tmp/claude-0/f17/act.cjs
+cd /tmp/claude-0/f17 && MODO=$MODO SIM=$SIM NODE_PATH=$(dirname $(find / -type d -name playwright -path "*node_modules/playwright" 2>/dev/null | head -1)) node act.cjs 2>&1 | cut -c1-260; rc=${PIPESTATUS[0]}; pkill -f "php -S 127.0.0.1:8099"; exit $rc

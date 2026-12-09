@@ -22,7 +22,7 @@ code=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/activacion-admin"); chk $([
 V="$SIM/storage/app/private/anfeca/admin_inicializacion/ventana.json"
 chk $([ -f "$V" ] && echo 0 || echo 1) F17X-02 "La ventana quedó registrada en el almacén privado (sin comando alguno): $(php -r '$v=json_decode(file_get_contents($argv[1]),true); echo ($v["expira"]-$v["inicio"])/3600," h";' "$V" 2>/dev/null)"
 T=$(tok /activacion-admin); curl -s -o /dev/null -b $J -c $J -d "_token=$T" --data-urlencode "email=otra.persona@lab.invalid" "$BASE/activacion-admin/solicitar"; sleep 1
-n0=$(grep -c "activacion-admin/completar#" "$SIM/storage/logs/laravel.log" 2>/dev/null || echo 0)
+n0=$(grep -c "activacion-admin/completar#" "$SIM/storage/logs/laravel.log" 2>/dev/null || true); n0=${n0:-0}
 T=$(tok /activacion-admin); curl -s -o /dev/null -b $J -c $J -d "_token=$T" --data-urlencode "email=$AUT" "$BASE/activacion-admin/solicitar"; sleep 2
 LOG=$(sed -e ':a;N;$!ba;s/=\r\?\n//g' -e 's/=3D/=/g' "$SIM/storage/logs/laravel.log" 2>/dev/null)
 ENL=$(echo "$LOG" | grep -o 'activacion-admin/completar#t=[A-Za-z0-9_-]*&e=[^ "<&]*' | head -1); TOKEN=$(echo "$ENL" | sed 's/.*#t=//;s/&e=.*//')
