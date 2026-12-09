@@ -1,0 +1,17 @@
+OK    | F17N-01  | Sin sesión, /admin redirige al acceso | http://127.0.0.1:8099/login
+OK    | F17N-02  | El admin inicia sesión y llega a su módulo (Usuarios; sin dashboard propio; no a Coordinación ni a Solicitantes) | http://127.0.0.1:8099/admin/usuarios
+OK    | F17N-03  | Menú propio con EXACTAMENTE cuatro secciones: Usuarios, Seguimiento, Diagnóstico y Auditoría | Usuarios|Seguimiento|Diagnóstico|Auditoría
+OK    | F17N-05  | Usuarios: tabla de cuentas con filtros y acción «Nueva cuenta» | filas=25
+OK    | F17N-06  | Privilegios efectivos y diagnóstico de acceso de una cuenta
+OK    | F17N-07  | La operación sensible pide reautenticación (contraseña propia) antes de ejecutarse
+OK    | F17N-08  | Contraseña de reautenticación incorrecta: mensaje visible y sin ejecutar la operación
+OK    | F17N-09  | Tras confirmar la contraseña, la cuenta se crea y se informa el resultado
+OK    | F17N-10  | Seguimiento: estados BO/EN/CO, zonas, once etapas e incidencias operativas (solo lectura)
+OK    | F17N-11  | Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, Vue/Vite, almacenamiento privado, documentos y acuses
+OK    | F17N-12  | Auditoría: modelo, integridad, estados de usuario y solicitud, H-20 efectivo, autorización de datos y JSON
+OK    | F17N-13  | No hay botones de escritura en Diagnóstico ni Auditoría (solo lectura)
+OK    | F17N-14  | El admin no accede a Coordinación por URL directa | http://127.0.0.1:8099/login
+OK    | F17N-90  | Recursos de /build sin respuestas ≥ 400
+OK    | F17N-91  | Sin errores de consola ni excepciones de página
+
+TOTAL 15 · FALLAS 0

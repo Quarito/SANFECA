@@ -1,0 +1,84 @@
+OK    | NAV-01   | El expediente monta sus componentes Vue (solicitud, formación, recepción, campana)
+OK    | NAV-02   | Sin controles de edición visibles antes de pulsar el lápiz
+OK    | NAV-03   | El lápiz habilita los campos DENTRO de la ficha (tipo, organismo, área, núm. certificado, tipo de personal)
+OK    | NAV-04   | Guardar está deshabilitado sin cambios
+OK    | NAV-05   | Un cambio directo marca el campo y habilita Guardar
+OK    | NAV-06   | Mezclar un cambio directo con una corrección de certificado se bloquea con aviso en español
+OK    | NAV-07   | Guardar el cambio directo persiste en PostgreSQL y muestra el aviso del servidor | 1→2
+OK    | NAV-08   | Cambiar el tipo de trámite pide liga de evidencias, motivo y confirmación (y oculta el número de certificado)
+OK    | NAV-09   | Sin motivo/liga/confirmación el guardado está bloqueado
+OK    | NAV-10   | El rechazo del servidor se muestra dentro de la ficha y no cambia la solicitud (el botón se recupera)
+OK    | NAV-11   | Cancelar restaura todos los campos y cierra la edición
+OK    | NAV-12   | La ficha de formación habilita las cédulas y la clave de afiliación dentro de la ficha
+OK    | NAV-13   | Validación de cédula (solo alfanumérica, sin espacios; no trunca en silencio)
+OK    | NAV-14   | Guardar formación exige la casilla de confirmación
+OK    | NAV-15   | La cédula editada queda guardada | 0100999
+OK    | NAV-16   | En la corrección de estudio, nivel y ÁREA aparecen antes que el título profesional | Nivel de origen:|Área académica:|Título profesional|Número de cédula p
+OK    | NAV-17   | Búsqueda sin coincidencias muestra aviso en español
+OK    | NAV-18   | Elegir un título fija nivel y área (atributos del catálogo)
+OK    | NAV-19   | Con título, cédula, ambos PDF, motivo y confirmación se habilita Guardar | pdfs=2
+OK    | NAV-20   | La corrección de estudio (FormData con cédula y ambos PDF) se procesa: se aplica y recarga, o se rechaza con un mensaje claro en español | aplicada y recargada
+OK    | NAV-21   | Recepción física: dos tarjetas y contador «de 2 requisitos»
+OK    | NAV-22   | Confirmar está deshabilitado hasta marcar ambos documentos y la confirmación
+OK    | NAV-23   | La recepción se confirma sin recargar: «completada», 2 de 2 y se registra el estado Completado (ID 9) sin crear evaluación
+OK    | NAV-24   | Certificados: la corrección se monta en Vue y los años están bloqueados hasta «Editar datos»
+OK    | NAV-25   | Al editar se habilitan folio y años, y se calcula el próximo año/periodicidad
+OK    | NAV-26   | Un año futuro/no cronológico muestra error y bloquea el guardado
+OK    | NAV-27   | La corrección se guarda, abre la consulta actualizada con el folio nuevo y deja evidencia en el almacén privado
+OK    | NAV-28   | Las solicitudes vinculadas (si existen) se señalan para revisión y no se cancelan
+OK    | NAV-29   | La bandeja muestra la incidencia con enlace al certificado y la campana indica 1
+OK    | NAV-30   | Atender cambia a «En atención» sin recargar y pide evidencia para resolver
+OK    | NAV-31   | Al resolver con evidencia la bandeja se vacía y, al recargar, la campana indica 0
+OK    | NAV-32   | Coordinadores: lista, tarjetas y botón de alta montados en Vue
+OK    | NAV-33   | El diálogo de alta se abre centrado (modal homologado) | {"dx":0,"dy":0}
+OK    | NAV-34   | El nombre se normaliza a nombre propio y la CURP inválida muestra error en español | Maria de los Angeles
+OK    | NAV-35   | Con datos incompletos o inválidos NO se envía: aparecen errores en español y no se crea ninguna cuenta
+OK    | NAV-36   | La clave de afiliación propone la zona de la institución | 7
+OK    | NAV-37   | El alta informa la liga de activación (24 h, un solo uso) y NUNCA muestra una contraseña | Coordinador registrado. Se envió una liga de activación a su correo (vigente 24 horas,
+OK    | NAV-38   | Se creó la cuenta ACTIVA con rol coordinador
+OK    | NAV-39   | La ficha del solicitante habilita 13 campos de captura con las reglas de Coordinación
+OK    | NAV-40   | El teléfono se filtra a dígitos mientras se escribe y no se trunca en silencio
+OK    | NAV-41   | Una CURP inválida muestra el error en español y bloquea Guardar
+OK    | NAV-42   | Cambiar el domicilio exige validarlo con SEPOMEX (código postal, municipio y colonia)
+OK    | NAV-43   | El historial de acuses se abre en un modal Vue y lista las versiones | Historial de acuses Cerrar × Solicitud 397. Las versiones anteriores se conservan sin modificaciones
+OK    | NAV-44   | Ver PDF carga el acuse en un visor del mismo origen
+Could not open input file: /tmp/claude-0/f17/liga_activacion.php
+node:internal/errors:983
+  const err = new Error(message);
+              ^
+
+Error: Command failed: php /tmp/claude-0/f17/liga_activacion.php
+Could not open input file: /tmp/claude-0/f17/liga_activacion.php
+
+    at genericNodeError (node:internal/errors:983:15)
+    at wrappedFn (node:internal/errors:537:14)
+    at checkExecSyncError (node:child_process:916:11)
+    at execSync (node:child_process:988:15)
+    at /tmp/claude-0/f17/pruebas_s2_navegador.cjs:164:16 {
+  status: 1,
+  signal: null,
+  output: [
+    null,
+    Buffer(0) [Uint8Array] [],
+    Buffer(65) [Uint8Array] [
+       67, 111, 117, 108, 100,  32, 110, 111, 116,  32, 111,
+      112, 101, 110,  32, 105, 110, 112, 117, 116,  32, 102,
+      105, 108, 101,  58,  32,  47, 116, 109, 112,  47,  99,
+      108,  97, 117, 100, 101,  45,  48,  47, 102,  49,  55,
+       47, 108, 105, 103,  97,  95,  97,  99, 116, 105, 118,
+       97,  99, 105, 111, 110,  46, 112, 104, 112,  10
+    ]
+  ],
+  pid: 10104,
+  stdout: Buffer(0) [Uint8Array] [],
+  stderr: Buffer(65) [Uint8Array] [
+     67, 111, 117, 108, 100,  32, 110, 111, 116,  32, 111,
+    112, 101, 110,  32, 105, 110, 112, 117, 116,  32, 102,
+    105, 108, 101,  58,  32,  47, 116, 109, 112,  47,  99,
+    108,  97, 117, 100, 101,  45,  48,  47, 102,  49,  55,
+     47, 108, 105, 103,  97,  95,  97,  99, 116, 105, 118,
+     97,  99, 105, 111, 110,  46, 112, 104, 112,  10
+  ]
+}
+
+Node.js v22.23.5

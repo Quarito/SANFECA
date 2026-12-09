@@ -1,0 +1,18 @@
+despliegue simulado en /tmp/claude-0/despliegue_sim (autorización firmada incluida; .env intacto: 808d52ca1a2a)
+INFO  | ESTADO    | catálogo inicial (rol/privilegio/rol_privilegio): 10/14/34 — SIN filas del perfil admin
+OK    | F17X-01   | Primera solicitud web tras el despliegue (inicia la ventana de 24 h): HTTP 200
+OK    | F17X-02   | La ventana quedó registrada en el almacén privado (sin comando alguno): 24 h
+OK    | F17X-03   | Solo la identidad autorizada recibe el enlace (correo de LABORATORIO leído del registro; el ajeno no recibió nada)
+OK    | F17X-04   | Titularidad del buzón: el enlace recibido es válido ({"valido":true})
+OK    | F17X-05   | Captura de datos y contraseña personal → alta administrativa transaccional y redirección al login (302 http://127.0.0.1:8099/login)
+OK    | F17X-06   | Catálogo del perfil admin registrado por la activación (autorizado en la firma): 10/14/34 → 11/16/36 (+1 rol, +2 privilegios, +2 asignaciones)
+OK    | F17X-07   | Inicio de sesión mediante el login habitual → dashboard Admin (302 http://127.0.0.1:8099/admin)
+OK    | F17X-08   | El Admin accede a su módulo (HTTP 200) y no a Coordinación (HTTP 302)
+OK    | F17X-09   | Cierre persistente escrito; la activación queda cerrada
+OK    | F17X-10   | El mismo enlace ya no sirve ({"valido":false})
+OK    | F17X-11   | El .env NO se modificó durante todo el procedimiento (misma huella SHA-256) y no se definió ninguna variable nueva
+OK    | F17X-12   | El .env no contiene variables de activación (la autorización viene firmada en el paquete)
+OK    | F17X-13   | El paquete no contiene la identidad en claro (ni en la autorización, ni en el código)
+
+RESUMEN F17-DESPLIEGUE-SIN-OPERACIONES: 13 verificaciones, 0 fallas
+Terminated

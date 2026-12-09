@@ -1,0 +1,10 @@
+despliegue simulado en /tmp/claude-0/despliegue_sim (autorización firmada incluida; .env intacto: 808d52ca1a2a)
+OK    | F17A-01  | [ventana] Tras el despliegue la pantalla ofrece la solicitud de enlace y muestra el vencimiento de la ventana de 24 h | La ventana de activación vence el 10/12/2026 08:31 (hora del centro de México).
+OK    | F17A-02  | [ventana] Dentro de la ventana se recibe el enlace
+OK    | F17A-03  | [ventana] Vencidas las 24 h la pantalla informa que la ventana concluyó y ya no ofrece el formulario | La ventana de activación inicial concluyó. Si necesita acceso técnico, solicite una nueva autorización institucional.
+OK    | F17A-04  | [ventana] El enlace emitido dentro de la ventana ya no activa tras el vencimiento
+OK    | F17A-05  | [ventana] No se creó ninguna cuenta ni catálogo y no hay marca de cierre por activación
+OK    | F17A-99  | [ventana] Sin errores de consola ni de página
+
+RESUMEN F17-ACTIVACION-NAVEGADOR[ventana]: 6 verificaciones, 0 fallas
+Terminated
