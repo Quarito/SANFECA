@@ -289,7 +289,8 @@
       "estado": "NO_DISPONIBLE",
       "campos": [
         "tidi_id_tipo_dictamen",
-        "tidi_tipo_dictamen"
+        "tidi_descripcion",
+        "tidi_tipo_dictamen_estado"
       ],
       "conteo_historico_29_11": 0
     },
@@ -300,6 +301,15 @@
         "tipa_descripcion"
       ],
       "conteo_historico_29_11": 3
+    },
+    "convocatoria": {
+      "estado": "NO_DISPONIBLE",
+      "completa": false,
+      "nota": "Sin referencia consolidada integrada todavía. La institución entregará CATALOGOS_CONSOLIDADOS_06c8b43.json (REFERENCIA_HISTORICA: 10 catálogos, 37 registros); no se reconstruye ni se inventan sus valores.",
+      "campos": [
+        "conv_id_convocatoria",
+        "conv_nombre"
+      ]
     }
   }
 }

@@ -36,6 +36,9 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   }
   ok('F16-N09', 'Las seis vistas previas apuntan a un PDF válido', vistas === 6, vistas + '/6');
   await p.screenshot({ path: OUT + '/F16_dictamenes.png' });
+  await p.waitForTimeout(900);   // hallazgo 02: el visor queda a la vista inmediatamente (sobre la tabla), con altura útil y botón Cerrar
+  const g = await p.evaluate(() => { const i = document.querySelector('.dic-visor iframe'), t = document.querySelector('.dic-tabla'), c = document.querySelector('.dic-barra button'); const r = i.getBoundingClientRect(); return { top: r.top, h: r.height, vh: innerHeight, antes: !!(i.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING), cerrar: c && c.textContent.trim() === 'Cerrar' && c.getBoundingClientRect().top >= 0 && c.getBoundingClientRect().bottom <= innerHeight }; });
+  ok('F16-N09b', 'Ver PDF: el visor aparece sobre la tabla, dentro de la ventana (sin desplazarse hasta el final), con altura útil ≥ 520 px y botón Cerrar visible', g.antes && g.top >= 0 && g.top < g.vh * 0.5 && g.h >= 520 && g.cerrar, JSON.stringify(g));
   await p.click('.dic-barra button'); ok('F16-N10', 'La vista previa se cierra', (await p.$$('iframe')).length === 0);
   await p.goto(BASE + '/coordinacion/evaluaciones'); await p.waitForSelector('.ev-tabla');
   ok('F16-N11', 'Regresión: Evaluaciones sigue montando con la capa homologada (OBS-04)', await p.$('table.ev-tabla.coord-tabla') !== null);

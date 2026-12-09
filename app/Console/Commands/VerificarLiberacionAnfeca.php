@@ -66,7 +66,7 @@ class VerificarLiberacionAnfeca extends Command
         $cat = json_decode(Artisan::output(), true) ?: [];
         $anota('L2', 'Catálogos: contenido completo frente a la referencia institucional'.($this->option('antes') ? ' y frente al estado ANTERIOR' : ''),
             $codigo === 0 ? 'OK' : ($codigo === 4 ? 'NO_VERIFICABLE' : 'FALLA'),
-            $codigo === 4 ? ['no_verificables' => $cat['resumen']['no_verificables'] ?? []] : array_merge(
+            $codigo === 4 ? ['no_verificables' => $cat['resumen']['no_verificables'] ?? [], 'coincidencia_historica_pendiente_de_aprobacion' => $cat['resumen']['coincidencia_historica_pendiente_de_aprobacion'] ?? [], 'pendientes_de_definicion' => collect($cat['tablas'] ?? [])->map(fn ($t) => $t['pendientes_de_definicion'] ?? [])->filter()->all()] : array_merge(
                 collect($cat['tablas'] ?? [])->map(fn ($t) => $t['hallazgos'])->filter()->map(fn ($h) => array_slice($h, 0, 6))->all(),
                 ['cambios' => $cat['cambios_frente_a_exportacion_previa'] ?? []]));
         if (!$this->option('antes')) {

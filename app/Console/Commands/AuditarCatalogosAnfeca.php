@@ -31,8 +31,9 @@ class AuditarCatalogosAnfeca extends Command
         'documento' => ['docu_id_documento', 'docu_descripcion'], 'estado_documento' => ['esdo_id_estado_documento', 'esdo_estado_documento'],
         'nivel_profesional' => ['nipr_id_nivel_profesional', 'nipr_nivel_profesional'], 'area_certificacion' => ['area_id_area_certificacion', 'area_descripcion'],
         'articulo_subindice' => ['arce_id_articulo', 'arce_subindice'], 'tipo_convocatoria' => ['tico_id_tipo_convocatoria', 'tico_siglas'],
-        'tipo_comunicacion' => ['tico_id_tipo_comunicacion', 'tico_tipo_comunicacion'], 'tipo_dictamen' => ['tidi_id_tipo_dictamen', 'tidi_tipo_dictamen'],
+        'tipo_comunicacion' => ['tico_id_tipo_comunicacion', 'tico_tipo_comunicacion'], 'tipo_dictamen' => ['tidi_id_tipo_dictamen', 'tidi_descripcion'],
         'tipo_personal_academico' => ['tipa_id_tipo_personal_academico', 'tipa_descripcion'],
+        'convocatoria' => ['conv_id_convocatoria', 'conv_nombre'],
     ];
 
     public function handle(): int
@@ -82,16 +83,20 @@ class AuditarCatalogosAnfeca extends Command
         }
         $hallazgos = collect($informe['tablas'])->sum(fn ($t) => count($t['hallazgos'])) + collect($cambios)->sum(fn ($c) => count($c));
         $noVerificables = array_keys(array_filter($informe['tablas'], fn ($t) => $t['resultado'] === 'NO_VERIFICABLE'));
-        $informe['resumen'] = ['hallazgos' => $hallazgos, 'no_verificables' => $noVerificables, 'solo_lectura' => true,
-            'resultado' => $hallazgos > 0 ? 'HALLAZGOS' : ($noVerificables !== [] ? 'NO_VERIFICABLE' : 'VERIFICADO')];
+        $pendientesAprobacion = array_keys(array_filter($informe['tablas'], fn ($t) => $t['resultado'] === 'REFERENCIA_HISTORICA_COINCIDE'));
+        $informe['resumen'] = ['hallazgos' => $hallazgos, 'no_verificables' => $noVerificables, 'coincidencia_historica_pendiente_de_aprobacion' => $pendientesAprobacion, 'solo_lectura' => true,
+            'resultado' => $hallazgos > 0 ? 'HALLAZGOS' : ($noVerificables !== [] ? 'NO_VERIFICABLE' : ($pendientesAprobacion !== [] ? 'PENDIENTE_DE_APROBACION' : 'VERIFICADO'))];
         $this->option('json') ? $this->line(json_encode($informe, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)) : $this->imprimir($informe);
 
-        return $hallazgos > 0 ? 1 : ($noVerificables !== [] ? 4 : 0);
+        return $hallazgos > 0 ? 1 : (($noVerificables !== [] || $pendientesAprobacion !== []) ? 4 : 0);
     }
 
     private function auditarTabla(string $tabla, string $pk, ?string $desc, array $filas, array $ref, string $huella): array
     {
         $r = ['filas' => count($filas), 'sha256' => $huella, 'estado_referencia' => $ref['estado'] ?? 'NO_DISPONIBLE', 'clasificacion' => [], 'hallazgos' => [], 'dependencias' => []];
+        if (($ref['estado'] ?? '') === 'REFERENCIA_HISTORICA') {
+            return $this->auditarHistorica($tabla, $pk, $desc, $filas, $ref, $r);
+        }
         $campos = $ref['campos'] ?? [$pk, $desc];
         $clasificar = function (array $f, string $clase, ?string $detalle = null) use (&$r, $pk, $tabla) {
             $r['clasificacion'][$clase] = ($r['clasificacion'][$clase] ?? 0) + 1;
@@ -209,6 +214,94 @@ class AuditarCatalogosAnfeca extends Command
         }
 
         return $r;
+    }
+
+
+    /**
+     * REFERENCIA_HISTORICA (respaldo institucional verificado, p. ej. 29/11): se comparan TODOS los atributos declarados en `campos` (también catálogos legítimamente vacíos, `filas: []`).
+     * La coincidencia es COINCIDENCIA_HISTORICA: informativa, NO es aprobación institucional definitiva (el resultado queda «REFERENCIA_HISTORICA_COINCIDE», pendiente de aprobación,
+     * y el comando termina en 4, nunca en 0). Toda diferencia, faltante o fila fuera de la referencia sigue siendo hallazgo visible. Solo lectura.
+     */
+    private function auditarHistorica(string $tabla, string $pk, ?string $desc, array $filas, array $ref, array $r): array
+    {
+        $campos = array_values($ref['campos'] ?? []);
+        $r['estado_referencia'] = 'REFERENCIA_HISTORICA';
+        $r['aprobacion_institucional'] = false;
+        $hallazgo = function (mixed $id, string $clase, string $detalle) use (&$r, $tabla) {
+            $r['clasificacion'][$clase] = ($r['clasificacion'][$clase] ?? 0) + 1;
+            $r['hallazgos'][] = ['id' => $id, 'clase' => $clase, 'detalle' => $detalle, 'referencias_entrantes' => $this->dependencias($tabla, is_numeric($id) ? $id : null)];
+        };
+        $existentes = $filas === [] ? [] : array_keys($filas[0]);
+        $ausentes = array_values(array_diff($campos, $existentes));
+        if ($campos === [] || ($filas !== [] && $ausentes !== [])) {
+            $hallazgo('*', 'ATRIBUTO_INEXISTENTE', 'atributos declarados en la referencia que no existen en la tabla: '.implode(', ', $ausentes ?: ['(sin campos declarados)']));
+        } elseif ($filas === [] && $campos !== []) {
+            $columnas = collect(DB::select('select column_name from information_schema.columns where table_schema = ? and table_name = ?', ['public', $tabla]))->pluck('column_name')->all();
+            if (array_diff($campos, $columnas) !== []) {
+                $hallazgo('*', 'ATRIBUTO_INEXISTENTE', 'atributos declarados en la referencia que no existen en la tabla: '.implode(', ', array_diff($campos, $columnas)));
+            }
+        }
+        $esperadas = [];
+        foreach ($ref['filas'] ?? [] as $x) {
+            $fila = array_is_list($x) ? array_combine($campos, $x) : $x;
+            $esperadas[(string) $fila[$pk]] = $fila;
+        }
+        $dev = $ref['incorporado_por_desarrollo'] ?? [];
+        $vistas = [];
+        foreach ($filas as $f) {
+            $id = (string) $f[$pk];
+            $vistas[$id] = true;
+            if (!isset($esperadas[$id])) {
+                $conocido = $desc !== null && in_array((string) ($f[$desc] ?? ''), $dev[$desc] ?? [], true);
+                $hallazgo($f[$pk], $conocido ? 'INCORPORADO_POR_DESARROLLO' : 'NO_CLASIFICABLE', 'fila fuera de la referencia histórica');
+                continue;
+            }
+            $dif = [];
+            foreach ($campos as $c) {
+                if ($this->normalizar($f[$c] ?? null) !== $this->normalizar($esperadas[$id][$c] ?? null)) {
+                    $dif[] = $c;
+                }
+            }
+            if ($dif === []) {
+                $r['clasificacion']['COINCIDENCIA_HISTORICA'] = ($r['clasificacion']['COINCIDENCIA_HISTORICA'] ?? 0) + 1;
+            } else {
+                $hallazgo($f[$pk], 'DIFERENCIA_DE_CONTENIDO', 'atributos distintos de la referencia histórica: '.implode(', ', $dif));
+            }
+        }
+        foreach ($esperadas as $id => $fila) {
+            if (!isset($vistas[$id])) {
+                $hallazgo($id, 'FALTANTE', 'fila de la referencia histórica ausente en la base: '.json_encode($fila, JSON_UNESCAPED_UNICODE));
+            }
+        }
+        $r['coincidencias_historicas'] = $r['clasificacion']['COINCIDENCIA_HISTORICA'] ?? 0;
+        $r['resultado'] = $r['hallazgos'] === [] ? 'REFERENCIA_HISTORICA_COINCIDE' : 'HALLAZGOS';
+        $r['nota'] = 'Referencia HISTÓRICA'.(isset($ref['fuente']) ? " ({$ref['fuente']})" : '').': la coincidencia ('.count($filas).' fila(s)'.($filas === [] ? ', catálogo vacío legítimo' : '').') NO constituye aprobación institucional definitiva.';
+
+        return $r;
+    }
+
+    /** Valor comparable: booleanos, numéricos, dinero (sin $ ni comas), fechas y texto recortado. */
+    private function normalizar(mixed $v): ?string
+    {
+        if ($v === null) {
+            return null;
+        }
+        if (is_bool($v)) {
+            return $v ? 'true' : 'false';
+        }
+        $t = trim((string) $v);
+        if (in_array(strtolower($t), ['t', 'true'], true)) {
+            return 'true';
+        }
+        if (in_array(strtolower($t), ['f', 'false'], true)) {
+            return 'false';
+        }
+        $n = str_replace([',', '$'], '', $t);
+        if ($n !== '' && is_numeric($n)) {
+            return rtrim(rtrim(number_format((float) $n, 4, '.', ''), '0'), '.');
+        }
+
+        return $t;
     }
 
     /** Roles cuyas ASIGNACIONES a privilegios no están autorizadas (el rol admin SÍ está autorizado como rol; sus asignaciones y privilegios no). */
