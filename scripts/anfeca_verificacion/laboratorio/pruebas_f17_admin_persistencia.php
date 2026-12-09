@@ -24,7 +24,8 @@ $limpiar();
 $tablasAcademicas = ['solicitud', 'estado_solicitud', 'evaluacion', 'certificado', 'refrendo_certificado', 'historico_certificado', 'solicitud_documento', 'estado_solicitud_documento', 'pago', 'estudio_profesional', 'persona_estudio_profesional', 'domicilio', 'dictamen', 'acta', 'c_estado_solicitud', 'documento', 'estado_documento', 'area_certificacion', 'tipo_personal_academico', 'convocatoria', 'institucion'];
 $conteo = fn () => collect($tablasAcademicas)->mapWithKeys(fn ($t) => [$t => DB::table($t)->count()])->all();
 $sup = Cuenta::where('usua_nombre', 'nacional@lab.invalid')->firstOrFail();
-$JSON = fn (string $uri) => json_decode(arnes_llamar($sup, 'GET', $uri)['cuerpo'], true);
+$sinHora = function ($x) use (&$sinHora) { if (!is_array($x)) { return $x; } unset($x['generado_en']); return array_map($sinHora, $x); };   // «generado_en» es la hora (minuto) de la consulta: no es un indicador y hacía intermitente la comparación
+$JSON = fn (string $uri) => $sinHora(json_decode(arnes_llamar($sup, 'GET', $uri)['cuerpo'], true));
 $antes = ['conteo' => $conteo(), 'indicadores' => $JSON('/coordinacion/api/indicadores'), 'seguimiento' => app(App\Services\Coordinacion\SeguimientoRegistros::class)->filas($sup)->pluck('usuario_id')->sort()->values()->all(),
     'bandeja' => preg_replace('/\b[A-Za-z0-9]{40}\b/', 'T', arnes_llamar($sup, 'GET', '/coordinacion/solicitudes')['cuerpo'])];
 $urlsOrd = ['/coordinacion', '/coordinacion/seguimiento', '/coordinacion/solicitudes', '/coordinacion/evaluaciones', '/coordinacion/coordinadores', '/coordinacion/certificados'];
