@@ -669,3 +669,6 @@ if (app()->environment('local')) {
             })->name('completado');
         });
 }
+
+// Dictámenes (prototipo con datos ficticios; solo accesible con ANFECA_DICTAMENES_DEMO=true).
+require __DIR__.'/dictamenes-demo.php';

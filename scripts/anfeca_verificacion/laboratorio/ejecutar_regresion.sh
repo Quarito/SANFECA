@@ -19,6 +19,8 @@ echo "######## Fase 14 · menú, visor en borrador, edición en borrador, Comple
 nueva; MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f14" php scripts/anfeca_verificacion/laboratorio/pruebas_f14_coordinacion.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Fase 14 · Evaluaciones numéricas (elegibilidad, validación, persistencia, concurrencia)"
 nueva; MAIL_MAILER=log APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f14ev" php scripts/anfeca_verificacion/laboratorio/pruebas_f14_evaluaciones.php | grep -E "^FALLA|RESUMEN" || rc=1
+echo "######## Fase 16 · Dictámenes (prototipo): bandera apagada y activa; acceso, roles, seis formatos, emisión bloqueada, sin persistencia"
+for dic in false true; do nueva; ANFECA_DICTAMENES_DEMO=$dic APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f16$dic" php scripts/anfeca_verificacion/laboratorio/pruebas_f16_dictamenes.php | grep -E "^FALLA|RESUMEN" || rc=1; done
 echo "######## H-20 · matriz de fallos y recuperación (kill -9, concurrencia, restauración)"
 nueva; ANFECA_ETAPAS_JSON=true APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/h20f" php scripts/anfeca_verificacion/laboratorio/pruebas_h20_fallos.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## H-20 · aceptación sobre el flujo HTTP real con etapas JSON activas"

@@ -331,3 +331,10 @@ import EvaluacionesTabla from './components/coordinacion/EvaluacionesTabla.vue';
 
 montarComponentes({ EvaluacionesTabla, ExpedienteLigasEvidencias, RecepcionFisica, CertificadosCorreccion, BandejaAntecedentes, CampanaAntecedentes, CoordinadoresAdmin,
     ExpedienteFichaSolicitud, ExpedienteFichaFormacion, ExpedienteFichaSolicitante, HistorialAcuses, SustitucionAcademica });
+
+// Dictámenes: montaje exclusivo del prototipo.
+import DictamenesDemo from './components/coordinacion/DictamenesDemo.vue';
+const contenedorDictamenesDemo = document.getElementById('vue-dictamenes-demo');
+if (contenedorDictamenesDemo) {
+    createApp(DictamenesDemo, { filas: JSON.parse(contenedorDictamenesDemo.dataset.filas) }).mount(contenedorDictamenesDemo);
+}

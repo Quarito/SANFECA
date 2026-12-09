@@ -40,6 +40,9 @@ return [
         ['clave' => 'seguimiento', 'etiqueta' => 'Seguimiento de registros', 'ruta' => 'coordinacion.seguimiento', 'icono' => '◔'],
         ['clave' => 'solicitudes', 'etiqueta' => 'Solicitudes', 'ruta' => 'coordinacion.solicitudes', 'icono' => '☰'],
         ['clave' => 'evaluaciones', 'etiqueta' => 'Evaluaciones', 'ruta' => 'coordinacion.evaluaciones', 'icono' => '✎'],
+        // Dictámenes: posición institucional inmediatamente después de Evaluaciones. Sin ruta (oculto, H-01) hasta que
+        // ANFECA_DICTAMENES_DEMO=true; entonces el menú le asigna la ruta del prototipo (no se crea una segunda opción).
+        ['clave' => 'dictamen', 'etiqueta' => 'Dictamen', 'ruta' => null, 'icono' => '✓'],
         [
             'etiqueta' => 'Certificados y refrendos',
             'ruta' => 'coordinacion.certificados',
