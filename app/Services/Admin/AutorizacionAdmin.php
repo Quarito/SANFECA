@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Services\Admin;
+
+use App\Models\Cuenta;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * F17-02 · Autorización del perfil técnico `admin` (backend). El perfil se reconoce SOLO por el rol de USUARIO → ROL y por privilegios de
+ * ROL_PRIVILEGIO; nunca por correos escritos en el código. No concede facultades académicas: ninguna ruta de Coordinación ni de Solicitantes
+ * reconoce este rol.
+ *   admin_tecnico  → acceso al módulo y a las consultas técnicas (solo lectura).
+ *   admin_usuarios → gestión de cuentas administrativas (superusuario y coordinador regional).
+ * Los registros de ROL/PRIVILEGIO/ROL_PRIVILEGIO NO los crea la aplicación: ver docs/fase17/PROPUESTA_ROL_ADMIN_Y_PRIVILEGIOS.md.
+ */
+final class AutorizacionAdmin
+{
+    public const PRIVILEGIO_TECNICO = 'admin_tecnico';
+
+    public const PRIVILEGIO_USUARIOS = 'admin_usuarios';
+
+    /** Minutos de validez de la reautenticación para operaciones sensibles. */
+    public const MINUTOS_REAUTENTICACION = 10;
+
+    public const SESION_REAUTENTICACION = 'anfeca_admin_reautenticado_hasta';
+
+    public const SESION_CREDENCIAL = 'anfeca_admin_credencial';
+
+    public static function puedeAcceder(?Cuenta $u): bool
+    {
+        return $u !== null && $u->esAdminTecnico() && $u->cuentaHabilitada() && $u->tienePrivilegio(self::PRIVILEGIO_TECNICO)
+            && DB::table('persona')->where('pers_id_persona', $u->usua_id_persona)->where('pers_activo', true)->exists();
+    }
+
+    public static function administraUsuarios(?Cuenta $u): bool
+    {
+        return self::puedeAcceder($u) && $u->tienePrivilegio(self::PRIVILEGIO_USUARIOS);
+    }
+
+    public static function exigir(?Cuenta $u, string $privilegio = self::PRIVILEGIO_TECNICO): void
+    {
+        abort_unless(
+            $privilegio === self::PRIVILEGIO_USUARIOS ? self::administraUsuarios($u) : self::puedeAcceder($u),
+            403,
+            'Esta operación es exclusiva del perfil técnico autorizado.'
+        );
+    }
+
+    public static function huellaCredencial(Cuenta $u): string
+    {
+        return hash_hmac('sha256', (string) $u->getAuthPassword(), (string) config('app.key'));
+    }
+
+    // ------------------------------------------------------------------------------------------------ reautenticación
+
+    public static function reautenticado(Request $r): bool
+    {
+        return (int) $r->session()->get(self::SESION_REAUTENTICACION, 0) >= time();
+    }
+
+    /** Verifica la contraseña vigente del propio administrador y abre una ventana corta de operaciones sensibles. */
+    public static function reautenticar(Request $r, #[\SensitiveParameter] string $contrasena): bool
+    {
+        $u = $r->user();
+        $hash = (string) $u?->getAuthPassword();
+        $ok = $u !== null && $contrasena !== '' && ($hash !== '') && (\App\Services\Anfeca\Autenticacion\ProveedorCuentas::esBcryptCompatible($hash)
+            ? password_verify($contrasena, $hash) : false);
+        if ($ok) {
+            $r->session()->put(self::SESION_REAUTENTICACION, time() + self::MINUTOS_REAUTENTICACION * 60);
+        }
+        self::auditar($r, 'reautenticacion', null, $ok ? 'correcta' : 'rechazada');
+
+        return $ok;
+    }
+
+    // ------------------------------------------------------------------------------------------------ trazabilidad
+
+    /** Registro de auditoría estructurado y SIN secretos (ni contraseñas, ni hashes, ni tokens, ni datos personales). */
+    public static function auditar(Request $r, string $accion, ?int $objetivo, string $resultado, array $extra = []): void
+    {
+        $permitidos = array_intersect_key($extra, array_flip(['rol', 'perfil', 'zona', 'operacion', 'estatus_anterior', 'estatus_nuevo', 'motivo']));
+        Log::info('admin.auditoria', ['actor' => (int) ($r->user()?->usua_id_usuario ?? 0), 'accion' => $accion, 'objetivo' => $objetivo,
+            'resultado' => $resultado, 'ip' => $r->ip(), 'momento' => now()->toIso8601String()] + $permitidos);
+    }
+}

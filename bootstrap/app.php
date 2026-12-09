@@ -16,8 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
         'datos.autorizados' => \App\Http\Middleware\VerificarDatosAutorizados::class,
         // Módulo de coordinación: separación estricta de perfiles.
         'coordinacion' => \App\Http\Middleware\AccesoCoordinacion::class,
+        // F17-02: módulo técnico independiente.
+        'admin' => \App\Http\Middleware\AccesoAdmin::class,
+        'admin.reauth' => \App\Http\Middleware\ReautenticacionAdmin::class,
         'solo.solicitantes' => \App\Http\Middleware\SoloSolicitantes::class,
     ]);
+        // F17-06: identificadores numéricos de ruta acotados (404 en lugar de error de tipo).
+        $middleware->appendToGroup('web', \App\Http\Middleware\ParametrosNumericosAcotados::class);
         // Control de inactividad (usa la sesión existente; sin tablas ni servicios).
         $middleware->appendToGroup('web', \App\Http\Middleware\ControlInactividad::class);
         // Tras restablecer la contraseña, las sesiones abiertas con la contraseña anterior se cierran (sesiones en archivos).

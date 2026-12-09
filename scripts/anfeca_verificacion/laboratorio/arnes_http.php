@@ -37,6 +37,8 @@ function arnes_llamar(?Cuenta $usuario, string $metodo, string $uri, array $dato
         $sesion->setId(Str::random(40));
         $sesion->start();
         $sesion->put('anfeca_coordinacion_credencial', hash_hmac('sha256', (string) $usuario->getAuthPassword(), (string) config('app.key')));
+        // F17-02: huella de credencial del módulo técnico (mismo cálculo; solo la usa el middleware `admin`).
+        $sesion->put(\App\Services\Admin\AutorizacionAdmin::SESION_CREDENCIAL, hash_hmac('sha256', (string) $usuario->getAuthPassword(), (string) config('app.key')));
         $sesion->put(\App\Http\Middleware\ControlInactividad::CLAVE, time());
         $sesion->save();
         $nombre = $sesion->getName();
@@ -61,8 +63,11 @@ function arnes_llamar(?Cuenta $usuario, string $metodo, string $uri, array $dato
         }
     }
 
+    $flash = $a['session.store']->all();
+    try { $a['db']->purge(); } catch (\Throwable) {}   // laboratorio: libera la conexión de esta instancia (recorridos con cientos de peticiones)
+
     return ['estado' => $respuesta->getStatusCode(), 'ubicacion' => $respuesta->headers->get('Location'), 'cuerpo' => (string) $respuesta->getContent(),
-        'errores' => $errores, 'excepcion' => $excepcion ? get_class($excepcion).': '.$excepcion->getMessage() : null, 'flash' => $a['session.store']->all(), 'respuesta' => $respuesta];
+        'errores' => $errores, 'excepcion' => $excepcion ? get_class($excepcion).': '.$excepcion->getMessage() : null, 'flash' => $flash, 'respuesta' => $respuesta];
 }
 
 function arnes_texto(string $html): string

@@ -18,6 +18,10 @@ class SoloSolicitantes
         if ($request->user()?->esCoordinador()) {
             return redirect()->route('coordinacion.inicio');
         }
+        // F17-02: el perfil técnico tampoco utiliza el flujo de solicitantes.
+        if ($request->user()?->esAdminTecnico()) {
+            return redirect()->route('admin.inicio');
+        }
 
         return $next($request);
     }

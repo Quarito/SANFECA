@@ -21,7 +21,10 @@ final class AdministracionCoordinador
         int $id,
         array $datos
     ): array {
-        $this->edicion->autorizarUsuario($actor);
+        // F17-02: el perfil técnico con el privilegio `admin_usuarios` también puede administrar coordinadores regionales.
+        if (!\App\Services\Admin\AutorizacionAdmin::administraUsuarios($actor)) {
+            $this->edicion->autorizarUsuario($actor);
+        }
 
         abort_if(
             (int) $actor->usua_id_usuario === $id,

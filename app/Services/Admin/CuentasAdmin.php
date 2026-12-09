@@ -1,0 +1,228 @@
+<?php
+
+namespace App\Services\Admin;
+
+use App\Models\Cuenta;
+use App\Services\Anfeca\Autenticacion\DiagnosticoAcceso;
+use App\Services\Anfeca\Catalogo;
+use App\Services\Coordinacion\AdministracionCoordinador;
+use App\Services\Zonas\ZonasAnfeca;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * F17-02 · Gestión de CUENTAS ADMINISTRATIVAS por el perfil técnico. Solo administra los perfiles `superusuario` y `coordinador` (regional);
+ * las cuentas `admin` y de solicitantes son de consulta/diagnóstico. Reutiliza ZonasAnfeca, Catalogo, DiagnosticoAcceso y, para las operaciones
+ * del coordinador regional (editar, activar, desactivar, nueva liga), AdministracionCoordinador. Nunca guarda ni registra contraseñas en claro.
+ * Garantías: no se desactiva ni se degrada la última cuenta superusuario ACTIVA; no se modifica la propia cuenta; los restablecimientos cambian
+ * el hash (las sesiones abiertas de esa cuenta dejan de ser válidas).
+ */
+final class CuentasAdmin
+{
+    /** Motivo registrado por AdministracionCoordinador cuando la operación proviene del perfil técnico. */
+    private const MOTIVO = 'Operación del perfil técnico (administración técnica)';
+
+    public const PERFILES_GESTIONADOS = [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL];
+
+    public function __construct(private readonly ZonasAnfeca $zonas, private readonly AdministracionCoordinador $coordinadores)
+    {
+    }
+
+    /** a***@dominio: el perfil técnico diagnostica por identificador sin ver el correo completo de un solicitante. */
+    public static function enmascarar(string $correo): string
+    {
+        [$local, $dominio] = array_pad(explode('@', $correo, 2), 2, '');
+
+        return mb_substr($local, 0, 1).'***'.($dominio !== '' ? '@'.$dominio : '');
+    }
+
+    // ------------------------------------------------------------------------------------------------ consulta
+
+    /** @return array{datos:list<array>,meta:array} */
+    public function listar(array $f): array
+    {
+        $q = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->join('persona as p', 'p.pers_id_persona', '=', 'u.usua_id_persona')
+            ->leftJoin('institucion as i', 'i.inst_id_institucion', '=', 'p.pers_id_institucion');
+        if (filled($f['rol'] ?? null)) {
+            $q->where('r.rol_nombre', $f['rol']);
+        }
+        if (filled($f['estatus'] ?? null)) {
+            $q->where('u.usua_estatus', $f['estatus']);
+        }
+        if (filled($f['q'] ?? null)) {
+            $t = '%'.mb_strtolower(trim((string) $f['q'])).'%';
+            $q->where(fn ($w) => $w->whereRaw('lower(u.usua_nombre) like ?', [$t])->orWhereRaw("lower(coalesce(p.pers_nombre,'')||' '||coalesce(p.pers_apellido_paterno,'')) like ?", [$t]));
+        }
+        $porPagina = in_array((int) ($f['por_pagina'] ?? 25), [10, 25, 50], true) ? (int) ($f['por_pagina'] ?? 25) : 25;
+        $pagina = max(1, (int) ($f['pagina'] ?? 1));
+        $total = (clone $q)->count();
+        $filas = $q->orderBy('u.usua_id_usuario')->forPage($pagina, $porPagina)->get(['u.usua_id_usuario as id', 'u.usua_nombre as correo', 'u.usua_estatus as estatus',
+            'r.rol_nombre as rol', 'p.pers_nombre as nombre', 'p.pers_apellido_paterno as paterno', 'p.pers_activo as persona_activa', 'i.inst_zona as zona', 'i.inst_nombre as institucion']);
+        $datos = $filas->map(fn ($x) => [
+            // Privacidad: de las cuentas de solicitantes solo se muestra el correo enmascarado y ningún nombre.
+            'id' => (int) $x->id, 'correo' => $x->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar((string) $x->correo) : $x->correo, 'estatus' => $x->estatus, 'rol' => $x->rol,
+            'nombre' => $x->rol === Cuenta::ROL_SOLICITANTE ? '(solicitante)' : trim($x->nombre.' '.$x->paterno), 'persona_activa' => $x->persona_activa, 'habilitada' => Cuenta::estatusHabilitado((string) $x->estatus),
+            'zona' => $x->zona, 'institucion' => $x->institucion,
+            'gestionable' => in_array($x->rol, self::PERFILES_GESTIONADOS, true),
+        ])->all();
+
+        return ['datos' => $datos, 'meta' => ['total' => $total, 'pagina' => $pagina, 'por_pagina' => $porPagina, 'ultima_pagina' => (int) max(1, ceil($total / $porPagina))]];
+    }
+
+    /** Privilegios efectivos y diagnóstico de acceso de UNA cuenta (sin secretos). */
+    public function detalle(int $id): array
+    {
+        $c = Cuenta::findOrFail($id);
+
+        return ['id' => $id, 'correo' => $c->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar($c->usua_nombre) : $c->usua_nombre, 'rol' => (string) $c->rol, 'estatus' => (string) $c->usua_estatus, 'privilegios' => $c->privilegios(),
+            'diagnostico' => (new DiagnosticoAcceso)->de($c->usua_nombre)];
+    }
+
+    // ------------------------------------------------------------------------------------------------ alta
+
+    /** Alta directa de una cuenta administrativa con contraseña elegida (ya validada por el controlador). */
+    public function alta(Request $r, array $d, #[\SensitiveParameter] string $contrasena): array
+    {
+        abort_unless(in_array($d['perfil'], self::PERFILES_GESTIONADOS, true), 422, 'Perfil no permitido.');
+        $correo = mb_strtolower(trim($d['correo'])); $curp = mb_strtoupper(trim($d['curp'])); $rfc = mb_strtoupper(trim($d['rfc']));
+        $esRegional = $d['perfil'] === Cuenta::ROL_COORDINADOR_REGIONAL;
+
+        $id = DB::transaction(function () use ($d, $correo, $curp, $rfc, $contrasena, $esRegional) {
+            DB::statement('LOCK TABLE persona IN SHARE ROW EXCLUSIVE MODE');
+            DB::statement('LOCK TABLE usuario IN SHARE ROW EXCLUSIVE MODE');
+            DB::statement('LOCK TABLE comunicacion IN SHARE ROW EXCLUSIVE MODE');
+            $institucion = null;
+            if ($esRegional) {
+                $institucion = DB::table('institucion')->where('inst_id_institucion', (int) ($d['institucion'] ?? 0))->first();
+                abort_unless($institucion, 422, 'Institución no encontrada.');
+                $zona = $this->zonas->resolver(null, null, null, $institucion->inst_zona);
+                abort_unless($zona->clasificada() && $zona->numero === (int) ($d['zona'] ?? 0) && empty($zona->advertencias), 422, 'La institución no corresponde a la zona seleccionada.');
+            }
+            if (DB::table('usuario')->whereRaw('lower(usua_nombre) = ?', [$correo])->exists()
+                || DB::table('comunicacion')->whereIn('comu_id_tipo_comunicacion', Catalogo::tiposComunicacion('CORREO'))->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
+                throw ValidationException::withMessages(['correo' => 'El correo ya está registrado.']);
+            }
+            if (DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->exists()) {
+                throw ValidationException::withMessages(['curp' => 'La CURP ya está registrada.']);
+            }
+            if (DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists()) {
+                throw ValidationException::withMessages(['rfc' => 'El RFC ya está registrado.']);
+            }
+            $rol = Catalogo::rol($d['perfil']);
+            $persona = DB::table('persona')->insertGetId([
+                'pers_nombre' => trim($d['nombre']), 'pers_apellido_paterno' => trim($d['paterno']), 'pers_apellido_materno' => filled($d['materno'] ?? null) ? trim($d['materno']) : null,
+                'pers_curp' => $curp, 'pers_rfc' => $rfc, 'pers_id_institucion' => $institucion ? (int) $institucion->inst_id_institucion : null, 'pers_activo' => true,
+            ], 'pers_id_persona');
+            $usuario = DB::table('usuario')->insertGetId([
+                'usua_id_persona' => $persona, 'usua_id_rol' => $rol, 'usua_nombre' => $correo,
+                'usua_contrasenia' => Hash::make($contrasena), 'usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO'),
+            ], 'usua_id_usuario');
+            DB::table('comunicacion')->insert(['comu_id_persona' => $persona, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => $correo, 'comu_visible' => true]);
+
+            return $usuario;
+        });
+        AutorizacionAdmin::auditar($r, 'alta_cuenta', $id, 'correcta', ['perfil' => $d['perfil'], 'zona' => $d['zona'] ?? null]);
+
+        return ['id' => $id, 'correo' => $correo, 'perfil' => $d['perfil']];
+    }
+
+    // ------------------------------------------------------------------------------------------------ operaciones
+
+    private function objetivo(Request $r, int $id): Cuenta
+    {
+        abort_if((int) $r->user()->usua_id_usuario === $id, 403, 'No puede modificar su propia cuenta desde este módulo.');
+        $c = Cuenta::findOrFail($id);
+        abort_unless(in_array($c->rol, self::PERFILES_GESTIONADOS, true), 403, 'Solo se gestionan cuentas de superusuario y de coordinador regional.');
+
+        return $c;
+    }
+
+    private function esUltimoSuperusuarioActivo(Cuenta $c): bool
+    {
+        return $c->rol === Cuenta::ROL_COORDINADOR_NACIONAL && $c->cuentaHabilitada()
+            && DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->join('persona as p', 'p.pers_id_persona', '=', 'u.usua_id_persona')
+                ->where('r.rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->whereIn('u.usua_estatus', ['ACTIVO', config('anfeca_8088.estatus_usuario.AUTORIZADO')])
+                ->where('p.pers_activo', true)->where('u.usua_id_usuario', '<>', $c->usua_id_usuario)->doesntExist();
+    }
+
+    public function desactivar(Request $r, int $id): array
+    {
+        $c = $this->objetivo($r, $id);
+        abort_if($this->esUltimoSuperusuarioActivo($c), 409, 'No puede desactivarse la última cuenta de superusuario activa: el sistema quedaría sin administración nacional.');
+        if ($c->rol === Cuenta::ROL_COORDINADOR_REGIONAL) {
+            $res = $this->coordinadores->ejecutar($r->user(), $id, ['operacion' => 'desactivar', 'motivo' => self::MOTIVO]);
+        } else {
+            DB::transaction(function () use ($id) {
+                $u = DB::table('usuario')->where('usua_id_usuario', $id)->lockForUpdate()->first();
+                abort_unless($u && Cuenta::estatusHabilitado((string) $u->usua_estatus), 409, 'La cuenta no se encuentra activa.');
+                DB::table('usuario')->where('usua_id_usuario', $id)->update(['usua_estatus' => config('anfeca_8088.estatus_usuario.INACTIVO'), 'usua_contrasenia' => Hash::make(\Illuminate\Support\Str::password(32))]);
+            });
+            $res = ['id' => $id, 'estatus' => 'INACTIVO'];
+        }
+        AutorizacionAdmin::auditar($r, 'desactivar_cuenta', $id, 'correcta', ['rol' => $c->rol, 'estatus_anterior' => (string) $c->usua_estatus, 'estatus_nuevo' => 'INACTIVO']);
+
+        return $res;
+    }
+
+    public function activar(Request $r, int $id, ?string $contrasena = null): array
+    {
+        $c = $this->objetivo($r, $id);
+        if ($c->rol === Cuenta::ROL_COORDINADOR_REGIONAL) {
+            $res = $this->coordinadores->ejecutar($r->user(), $id, ['operacion' => 'activar', 'motivo' => self::MOTIVO]);
+        } else {
+            abort_unless(filled($contrasena), 422, 'Indique una contraseña para reactivar la cuenta.');
+            DB::transaction(function () use ($id, $contrasena) {
+                $u = DB::table('usuario')->where('usua_id_usuario', $id)->lockForUpdate()->first();
+                abort_unless($u && $u->usua_estatus === config('anfeca_8088.estatus_usuario.INACTIVO'), 409, 'La cuenta no se encuentra inactiva.');
+                DB::table('usuario')->where('usua_id_usuario', $id)->update(['usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO'), 'usua_contrasenia' => Hash::make($contrasena)]);
+            });
+            $res = ['id' => $id, 'estatus' => 'ACTIVO'];
+        }
+        AutorizacionAdmin::auditar($r, 'activar_cuenta', $id, 'correcta', ['rol' => $c->rol, 'estatus_anterior' => (string) $c->usua_estatus, 'estatus_nuevo' => 'ACTIVO']);
+
+        return $res;
+    }
+
+    /** Restablecimiento con contraseña elegida por la responsable técnica; invalida las sesiones abiertas de la cuenta (cambia el hash). */
+    public function restablecer(Request $r, int $id, #[\SensitiveParameter] string $contrasena): array
+    {
+        $c = $this->objetivo($r, $id);
+        DB::transaction(function () use ($id, $contrasena) {
+            $u = DB::table('usuario')->where('usua_id_usuario', $id)->lockForUpdate()->first();
+            abort_unless($u && Cuenta::estatusHabilitado((string) $u->usua_estatus), 409, 'La cuenta debe estar activa.');
+            DB::table('usuario')->where('usua_id_usuario', $id)->update(['usua_contrasenia' => Hash::make($contrasena)]);
+        });
+        AutorizacionAdmin::auditar($r, 'restablecer_contrasena', $id, 'correcta', ['rol' => $c->rol]);
+
+        return ['id' => $id, 'restablecida' => true];
+    }
+
+    /** Edición de datos administrativos (nombre y apellidos; en el regional, institución y zona vía el servicio existente). */
+    public function editar(Request $r, int $id, array $d): array
+    {
+        $c = $this->objetivo($r, $id);
+        if ($c->rol === Cuenta::ROL_COORDINADOR_REGIONAL) {
+            $res = $this->coordinadores->ejecutar($r->user(), $id, ['operacion' => 'editar', 'motivo' => self::MOTIVO, 'nombre' => $d['nombre'], 'paterno' => $d['paterno'], 'materno' => $d['materno'] ?? null,
+                'institucion' => $d['institucion'] ?? 0, 'zona' => $d['zona'] ?? 0]);
+        } else {
+            DB::table('persona')->where('pers_id_persona', $c->usua_id_persona)->update(['pers_nombre' => trim($d['nombre']), 'pers_apellido_paterno' => trim($d['paterno']),
+                'pers_apellido_materno' => filled($d['materno'] ?? null) ? trim($d['materno']) : null]);
+            $res = ['id' => $id];
+        }
+        AutorizacionAdmin::auditar($r, 'editar_cuenta', $id, 'correcta', ['rol' => $c->rol]);
+
+        return $res;
+    }
+
+    public function nuevaLiga(Request $r, int $id): array
+    {
+        $c = $this->objetivo($r, $id);
+        abort_unless($c->rol === Cuenta::ROL_COORDINADOR_REGIONAL, 409, 'La liga de activación aplica al coordinador regional.');
+        $res = $this->coordinadores->ejecutar($r->user(), $id, ['operacion' => 'nueva_liga', 'motivo' => self::MOTIVO]);
+        AutorizacionAdmin::auditar($r, 'nueva_liga', $id, 'correcta', ['rol' => $c->rol]);
+
+        return $res;
+    }
+}

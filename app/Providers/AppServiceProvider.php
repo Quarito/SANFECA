@@ -97,6 +97,12 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(\App\Services\Anfeca\SolicitudVista::class, \App\Policies\SolicitudCertificacionPolicy::class);
 
+        // F17-02: reautenticación del perfil técnico (contraseña propia): intentos limitados por usuario e IP.
+        RateLimiter::for('reautenticacion', fn (Request $r) => [
+            Limit::perMinute(5)->by('reauth-usuario:'.(int) $r->user()?->usua_id_usuario),
+            Limit::perMinute(20)->by('reauth-ip:'.$r->ip()),
+        ]);
+
         RateLimiter::for('restablecer', fn (Request $r) => [
             Limit::perMinute(5)->by('restablecer-ip:'.$r->ip()),
             Limit::perHour(10)->by('restablecer-correo:'.$correo($r)),

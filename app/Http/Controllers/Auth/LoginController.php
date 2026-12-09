@@ -75,6 +75,22 @@ class LoginController extends Controller
             return redirect()->route('coordinacion.inicio');
         }
 
+        // F17-02: perfil técnico independiente (rol `admin`): su propio módulo; nunca el flujo de solicitantes ni Coordinación.
+        if ($request->user()->esAdminTecnico()) {
+            $usuario = $request->user();
+            if (!$usuario->cuentaHabilitada() || !\App\Services\Admin\AutorizacionAdmin::puedeAcceder($usuario)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                throw ValidationException::withMessages(['email' => 'La cuenta no dispone de acceso al módulo técnico. Contacte a la responsable técnica.']);
+            }
+            $request->session()->put(\App\Services\Admin\AutorizacionAdmin::SESION_CREDENCIAL, \App\Services\Admin\AutorizacionAdmin::huellaCredencial($usuario));
+            \App\Services\Admin\AutorizacionAdmin::auditar($request, 'inicio_sesion', null, 'correcta');
+
+            return redirect()->route('admin.inicio');
+        }
+
         return redirect()->route(app(\App\Services\Anfeca\SolicitudActiva::class)
             ->rutaInicio($request->user()));
     }

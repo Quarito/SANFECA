@@ -100,6 +100,24 @@ class SeguimientoRegistros
         // Solicitudes visibles: las mismas que la bandeja (zona_id + coordinador_zona para regionales).
         $visibles = $this->consulta->base($usuario)->pluck('s.id')->map(fn ($id) => (int) $id)->flip();
 
+        return $this->construir($nacional, $visibles);
+    }
+
+    /**
+     * F17-02: lectura TÉCNICA nacional para el perfil `admin` (solo lectura; no otorga alcance académico: AlcanceZona::esNacional no cambia).
+     * Exige el privilegio `admin_tecnico` y reutiliza exactamente el mismo cálculo del seguimiento.
+     */
+    public function filasTecnicas(User $admin): Collection
+    {
+        \App\Services\Admin\AutorizacionAdmin::exigir($admin);
+
+        return $this->construir(true, collect());
+    }
+
+    private function construir(bool $nacional, Collection $visibles): Collection
+    {
+        $usuario = null;
+
         // Cuentas de solicitante (USUARIO con ROL «solicitante») y sus solicitudes en las 36 tablas oficiales.
         $usuarios = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')
             ->where('r.rol_nombre', User::ROL_SOLICITANTE)->orderBy('u.usua_id_usuario')

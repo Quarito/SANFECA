@@ -672,3 +672,20 @@ if (app()->environment('local')) {
 
 // Dictámenes (prototipo con datos ficticios; solo accesible con ANFECA_DICTAMENES_DEMO=true).
 require __DIR__.'/dictamenes-demo.php';
+
+// F17-02 · Módulo técnico independiente (perfil `admin`): rutas propias, autorización en el backend y reautenticación en operaciones sensibles.
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PanelAdminController::class, 'inicio'])->name('inicio');
+    Route::get('/usuarios', [\App\Http\Controllers\Admin\PanelAdminController::class, 'usuarios'])->name('usuarios');
+    Route::get('/usuarios/datos', [\App\Http\Controllers\Admin\PanelAdminController::class, 'usuariosDatos'])->name('usuarios.datos');
+    Route::get('/usuarios/{id}/detalle', [\App\Http\Controllers\Admin\PanelAdminController::class, 'usuarioDetalle'])->whereNumber('id')->name('usuarios.detalle');
+    Route::get('/seguimiento', [\App\Http\Controllers\Admin\PanelAdminController::class, 'seguimiento'])->name('seguimiento');
+    Route::get('/diagnostico', [\App\Http\Controllers\Admin\PanelAdminController::class, 'diagnostico'])->name('diagnostico');
+    Route::get('/sistema', [\App\Http\Controllers\Admin\PanelAdminController::class, 'sistema'])->name('sistema');
+    Route::get('/incidencias', [\App\Http\Controllers\Admin\PanelAdminController::class, 'incidencias'])->name('incidencias');
+    Route::post('/reautenticar', [\App\Http\Controllers\Admin\PanelAdminController::class, 'reautenticar'])->middleware('throttle:reautenticacion')->name('reautenticar');
+    Route::middleware(['admin.reauth', 'throttle:30,1'])->group(function () {
+        Route::post('/usuarios', [\App\Http\Controllers\Admin\UsuariosAdminController::class, 'alta'])->name('usuarios.alta');
+        Route::post('/usuarios/{id}/{op}', [\App\Http\Controllers\Admin\UsuariosAdminController::class, 'operacion'])->whereNumber('id')->name('usuarios.operacion');
+    });
+});
