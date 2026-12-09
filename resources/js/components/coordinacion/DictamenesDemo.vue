@@ -2,7 +2,7 @@
 import {computed,nextTick,ref} from 'vue';
 const props=defineProps({filas:{type:Array,required:true}});
 const filtro=ref(''); const seleccionado=ref(null); const visor=ref(null);
-function ver(f){seleccionado.value=f;nextTick(()=>{visor.value?.scrollIntoView?.({behavior:'smooth',block:'start'});visor.value?.focus?.({preventScroll:true});});}
+function ver(f){seleccionado.value=f;nextTick(()=>{visor.value?.scrollIntoView?.({block:'start'});visor.value?.focus?.({preventScroll:true});});}
 const visibles=computed(()=>props.filas.filter(f=>!filtro.value||f.resultado===filtro.value));
 const estados=['Favorable','No favorable','Improcedencia'];
 function filtrar(valor){filtro.value=valor;seleccionado.value=null;}

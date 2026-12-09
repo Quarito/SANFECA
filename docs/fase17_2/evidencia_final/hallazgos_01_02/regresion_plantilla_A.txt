@@ -1,0 +1,117 @@
+######## C5 (antecedentes, confirmación, correcciones, recepción, coordinadores, dashboard, solicitantes, concurrencia)
+######## pruebas_c5_antecedentes.php
+NA    | C5-02  | Copia de laboratorio con nulabilidad relajada (solo para probar el camino de transferencia)          | 
+NA    | C5-03  | Titular autorizado: folio propio transferido; anomalía sin apto                                     | []
+NA    | C5-04  | certificado:1, refrendo_certificado:1 con rece_id_evaluacion NULL; art13=false y art14=NULL (no acreditado) | 
+######## pruebas_c5_confirmacion.php
+NA    | C5-58  | Cambió el antecedente ⇒ huella distinta ⇒ la confirmación anterior ya no vale (huella obsoleta) | 
+TOTAL 32 · FALLAS 1
+######## pruebas_c5_correcciones.php
+NA    | C5-70  | Antecedentes ficticios transferidos con procedencia acreditada                                   | 
+NA    | C5-71  | Superusuario ve el formulario de corrección con motivo, confirmación y versión                | 
+NA    | C5-73  | Sin motivo: rechazado y sin cambios                                                              | 
+NA    | C5-74  | Sin confirmación: rechazado y sin cambios                                                       | 
+NA    | C5-75  | Versión obsoleta: rechazado                                                                     | 
+NA    | C5-76  | Folio ya asociado a otro certificado: rechazado                                                  | 
+NA    | C5-77  | Sin cambios: rechazado                                                                           | 
+######## pruebas_c5_recepcion.php
+TOTAL 14 · FALLAS 0
+######## pruebas_c5_coordinadores.php
+TOTAL 21 · FALLAS 0
+######## pruebas_c5_dashboard.php
+TOTAL 13 · FALLAS 0
+######## pruebas_c5_solicitantes.php
+TOTAL 23 · FALLAS 0
+######## pruebas_c5_concurrencia.sh
+NA    | concurrencia (requiere estructura no institucional)
+######## AUD-01..11 y transferencia transparente
+NA    | AUD06-4  | Reintento en simulación: cuenta pendientes y no escribe                                                 | {"reintentadas":0,"resueltas":0,"siguen_pendientes":1}
+NA    | AUD06-5  | Reintento seguro: transfiere solo el folio pendiente del titular y deja la traza «resuelta»            | {"reintentadas":0,"resueltas":0,"siguen_pendientes":1}
+NA    | AUD06-6  | Idempotente: repetir no duplica certificados ni refrendos y no sobrescribe (existente_no_modificado)     | 
+NA    | AUD06-8  | Tras transferir, la consulta transparente ya usa el operativo (misma pantalla, mismo resultado)          | 
+NA    | AUD06-9  | Folio de OTRA persona: no se transfiere (no autorizado) y no se revela nada                              | 
+NA    | AUD06-12 | Concurrencia con consulta operativa y confirmación APAGADAS: dos autorizaciones simultáneas producen UN certificado | impedimento_estructural
+NA    | AUD06-13 | Si la transferencia falla (evidencia de procedencia no escribible) NO lanza excepciones, no escribe en PostgreSQL y queda como pendiente técnico | impedimento_estructural
+NA    | AUD06-14 | Evidencia pendiente (recuperación en curso): la consulta de ESE titular se detiene (requiere revisión), sin inferir identidad | {"encontrado":true,"mensaje":"Certificado verificado correctamente.","historial":{"area":"A
+NA    | AUD06-15 | conciliarPendientes en simulación no escribe; aplicado confirma sin borrar                              | 
+NA    | AUD06-16 | El reintento posterior resuelve el pendiente técnico del folio que falló                               | {"reintentadas":0,"resueltas":0,"siguen_pendientes":4} {"usuario_id":392,"folio":"5200004","estado":"omitida_estru
+######## R04 coordinación (incluye acuses original/actualizado)
+RESUMEN R04: 70 verificaciones, 0 fallas
+######## Fase 14 · menú, visor en borrador, edición en borrador, Completada, seguimiento JSON
+RESUMEN F14: 31 verificaciones, 0 fallas
+######## Fase 14 · Evaluaciones numéricas (elegibilidad, validación, persistencia, concurrencia)
+RESUMEN F14-EVAL: 30 verificaciones, 0 fallas
+######## Fase 16 · Dictámenes (prototipo): bandera apagada y activa; acceso, roles, seis formatos, emisión bloqueada, sin persistencia
+RESUMEN F16 (bandera INACTIVA): 10 verificaciones, 0 fallas
+RESUMEN F16 (bandera ACTIVA): 18 verificaciones, 0 fallas
+######## Fase 17 · autorización de datos personales independiente del estatus de la cuenta (bandera apagada y activa)
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+######## Fase 17 · acceso de cuentas administrativas (altas por SQL, Artisan; mensajes visibles), módulo Admin técnico, seguridad de rutas × perfiles y recuperación de contraseñas
+RESUMEN F17-ACCESO: 19 verificaciones, 0 fallas
+RESUMEN F17-ADMIN: 56 verificaciones, 0 fallas
+RESUMEN F17-ADMIN-PERSISTENCIA: 15 verificaciones, 0 fallas
+RESUMEN F17-SEGURIDAD: 21 verificaciones, 0 fallas
+RESUMEN F17-RECUPERACION: 19 verificaciones, 0 fallas
+RESUMEN F17-REGIONALES: 33 verificaciones, 0 fallas
+######## Fase 17.2 · A autenticación (identificador local, ambigüedad, multicuenta, recuperación) · F auditoría operativa, revocación y versión verificable
+RESUMEN F172-AUTENTICACION: 16 verificaciones, 0 fallas
+RESUMEN F172-SEGURIDAD-FINAL: 24 verificaciones, 0 fallas
+RESUMEN F172-AUDITORIA: 11 verificaciones, 0 fallas
+RESUMEN F172-ROL-ADMIN: 22 verificaciones, 0 fallas
+RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 0 fallas
+RESUMEN F172-REFERENCIA-HISTORICA: 14 verificaciones, 0 fallas
+######## H-20 · evidencia de no regresión frente a f88fa54 (diff de componentes protegidos)
+######## Fase 17.2 · H protección de catálogos (rol PostgreSQL de solo lectura sobre catálogos; el control de liberación falla ante alteraciones)
+RESUMEN F172-PROTECCION-CATALOGOS: 34 verificaciones, 0 fallas
+RESUMEN F17-INICIALIZACION: 37 verificaciones, 0 fallas
+RESUMEN F17-ACCESO-AMPLIADO: 14 verificaciones, 0 fallas
+######## Fase 17.1 · C06 · las cuatro combinaciones ANFECA_ETAPAS_JSON × ANFECA_AUTORIZACION_JSON
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=false
+RESUMEN F17-JSON-EFECTIVO[E=false A=false]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=true
+RESUMEN F17-JSON-EFECTIVO[E=false A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=false
+RESUMEN F17-JSON-EFECTIVO[E=true A=false]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=true
+RESUMEN F17-JSON-EFECTIVO[E=true A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas
+######## H-20 · matriz de fallos y recuperación (kill -9, concurrencia, restauración)
+RESUMEN H20-FALLOS: 26 verificaciones, 0 fallas
+######## H-20 · aceptación sobre el flujo HTTP real con etapas JSON activas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas
+######## Cédula profesional · estructura estricta (la transferencia se omite en silencio)
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+######## Cédula profesional · transferencia transparente por el flujo real
+NA    | TT-1  | Refrendo autorizado por el flujo real: el antecedente se transfirió a «certificado» (sin evaluación) sin avisos ni pasos extra | cert=no
+NA    | TT-3  | historico_certificado intacto; sin evaluaciones nuevas; la primera vez NO transfiere nada | 
+NA    | TT-4  | Repetir la transferencia es idempotente (no duplica ni sobrescribe)            | impedimento_estructural
+RESUMEN (bandera INACTIVA): 67 verificaciones, 3 fallas
+######## VARIANTE DE LABORATORIO (NO es el modelo institucional): nulabilidad de certificado.cert_id_evaluacion relajada SOLO en la base desechable, para ejercer el camino de transferencia
+######## pruebas_c5_antecedentes.php
+TOTAL 22 · FALLAS 0
+######## pruebas_c5_confirmacion.php
+TOTAL 32 · FALLAS 0
+######## pruebas_c5_correcciones.php
+TOTAL 23 · FALLAS 0
+######## pruebas_c5_recepcion.php
+TOTAL 14 · FALLAS 0
+######## pruebas_c5_coordinadores.php
+TOTAL 21 · FALLAS 0
+######## pruebas_c5_dashboard.php
+TOTAL 13 · FALLAS 0
+######## pruebas_c5_solicitantes.php
+TOTAL 23 · FALLAS 0
+######## pruebas_c5_concurrencia.sh
+TOTAL 58 · FALLAS 0
+RESUMEN (bandera INACTIVA): 67 verificaciones, 0 fallas
+FIN rc=0

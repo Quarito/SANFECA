@@ -18,6 +18,15 @@
 ## Clases de la auditoría de contenido (cierre diferencial)
 `AUTORIZADO` · `PENDIENTE_DE_DEFINICION` (informativa: observado, ni autorizado ni retirado; p. ej. privilegio `admin_usuarios`, asignaciones del solicitante) · `INCORPORADO_POR_DESARROLLO` · `DUPLICADO` · `HISTORICO` (informativa) · `NO_CLASIFICABLE` · `FALTANTE` (asignación/valor autorizado ausente: la aplicación no lo crea, deniega por defecto). Las asignaciones de `rol_privilegio` se comparan por **nombre** de rol y privilegio.
 
+## Estado `REFERENCIA_HISTORICA` (hallazgo 01 del cierre diferencial)
+La auditoría independiente en 8097 confirmó coincidencia completa con el respaldo del 29/11/2026 en 10 catálogos (37 registros: documento 7, estado_documento 3, nivel_profesional 4, area_certificacion 5, articulo_subindice 5, tipo_convocatoria 4, tipo_comunicacion 3, tipo_dictamen 0, tipo_personal_academico 3, convocatoria 3). La institución entregará `CATALOGOS_CONSOLIDADOS_06c8b43.json` (integridad SHA-256 verificada); **no se reconstruyó ni se inventaron sus valores**.
+`anfeca:auditar-catalogos` reconoce el estado `REFERENCIA_HISTORICA` en `catalogos.<tabla>` (`campos`: todos los atributos; `filas`: lista de listas alineadas con `campos` o de objetos; `filas: []` = catálogo legítimamente vacío):
+- compara **todos** los atributos declarados (booleanos, números, dinero y fechas normalizados); atributo inexistente → `ATRIBUTO_INEXISTENTE`;
+- coincidencia → `COINCIDENCIA_HISTORICA` (informativa); resultado de la tabla `REFERENCIA_HISTORICA_COINCIDE`, `aprobacion_institucional = false`; **no es aprobación institucional definitiva**: sin otros hallazgos el resumen es `PENDIENTE_DE_APROBACION` y el código de salida **4**, nunca 0;
+- diferencias (`DIFERENCIA_DE_CONTENIDO`), `FALTANTE` y filas fuera de la referencia (`NO_CLASIFICABLE`/`INCORPORADO_POR_DESARROLLO`) siguen siendo hallazgos (código 1); los pendientes de conciliación y de definición permanecen visibles;
+- `convocatoria` pasa al universo de auditoría (15 catálogos + ROL_PRIVILEGIO); `tipo_dictamen` se audita con `tidi_id_tipo_dictamen`, `tidi_descripcion` y `tidi_tipo_dictamen_estado`.
+Integración del archivo consolidado (por la institución): sustituir/fusionar los 10 bloques en `database/referencia_institucional/catalogos_referencia.json` con la estructura anterior, o pasarlo con `--referencia=<ruta>`; si su estructura difiere, se adapta el cargador sin tocar la base. Solo lectura sobre PostgreSQL.
+
 ## Comandos relacionados (todos de solo lectura)
 - `anfeca:auditar-catalogos [--exportar=… | --comparar=…]` — cobertura total de los catálogos; marca NO VERIFICABLE si falta referencia.
 - `anfeca:catalogos` — antes cargaba valores; ahora **solo verifica** (AUD005-04).

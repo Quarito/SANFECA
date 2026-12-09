@@ -1,0 +1,16 @@
+TOTAL 44 · FALLAS 0
+TOTAL 22 · FALLAS 0
+FALLA | F16-N09b | Ver PDF: el visor aparece sobre la tabla, dentro de la ventana (sin desplazarse hasta el final), con altura útil ≥ 520 px y botón Cerrar visible | {"top":-538.21875,"h":730,"vh":900,"antes":true,"cerrar":false}
+TOTAL 15 · FALLAS 1
+TOTAL 6 · FALLAS 0
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+TOTAL 48 · FALLAS 0
+TOTAL 15 · FALLAS 0
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=false]: 6 verificaciones, 0 fallas
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=true]: 16 verificaciones, 0 fallas
+RESUMEN F17-ACTIVACION-NAVEGADOR[activacion]: 17 verificaciones, 0 fallas
+FIN rc=1
+--- repetición de F16 tras pasar el scroll a instantáneo (2 corridas) ---
+corrida 1: TOTAL 15 · FALLAS 0 · F16-N09b OK · catálogos SIN_CAMBIOS
+corrida 2: TOTAL 15 · FALLAS 0 · F16-N09b OK · catálogos SIN_CAMBIOS
