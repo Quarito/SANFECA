@@ -67,7 +67,11 @@ HASH0=$(sha256sum database/referencia_institucional/catalogos_referencia.json | 
 rm -f "$T/antes.json"; art anfeca:auditar-catalogos --exportar="$T/antes.json" >/dev/null
 sal=$(art anfeca:verificar-liberacion --antes="$T/antes.json"); rc=$?
 # L1, L4, L5, L6 verificados; L2 NO VERIFICABLE por la referencia institucional pendiente → código 0 o 4, nunca 1
-[ "$rc" -eq 0 ] || [ "$rc" -eq 4 ] && ! echo "$sal" | grep -q "FALLA" && ok "P3-sin-cambios" "código $rc y sin FALLA" || mal "P3-sin-cambios" "falso positivo (código $rc)" "$sal"
+if [[ "$PLANTILLA" == *_inst ]]; then   # Escenario A: catálogos institucionales sin valores artificiales
+  { [ "$rc" -eq 0 ] || [ "$rc" -eq 4 ]; } && ! echo "$sal" | grep -q "FALLA" && ok "P3-sin-cambios" "escenario A: código $rc y sin FALLA" || mal "P3-sin-cambios" "falso positivo (código $rc)" "$sal"
+else   # Escenario B: la plantilla CONTIENE valores históricos/no institucionales: el control debe REPORTARLOS (L2) sin que el código ni la estructura fallen
+  [ "$rc" -eq 1 ] && echo "$sal" | grep -q "L1  OK" && echo "$sal" | grep -q "L4  OK" && echo "$sal" | grep -q "L5  OK" && echo "$sal" | grep -q "L2  FALLA" && ok "P3-sin-cambios" "escenario B: se reportan los valores históricos (L2) y estructura, integridad y código quedan OK" || mal "P3-sin-cambios" "resultado inesperado (código $rc)" "$sal"
+fi
 [ "$HASH0" = "$(sha256sum database/referencia_institucional/catalogos_referencia.json | cut -d' ' -f1)" ] && ok "P3-referencia" "la referencia institucional no fue regenerada" || mal "P3-referencia" "la referencia cambió"
 
 echo "== P2 · El control FALLA ante cada alteración (cada caso en una base nueva; exportación «antes» tomada antes de la alteración)"
