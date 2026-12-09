@@ -39,7 +39,7 @@ $nulo = DB::selectOne("select is_nullable n from information_schema.columns wher
 if ($nulo === 'NO') {
     $r = $per->transferirIndividual($cuenta('cedA_valida')->id);
     $ver('C5-01', 'Base estricta: impedimento_estructural y NO se escribe nada', $r['estado'] === 'impedimento_estructural' && $cert() === 0 && !is_dir($ruta), $r['motivo'] ?? '');
-    DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL');   // SOLO copia de laboratorio
+    if (getenv('ANFECA_LAB_RELAJAR_NULABILIDAD') === '1') { DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL'); }   // VARIANTE de laboratorio (apagada por omisión): el modelo institucional es NOT NULL
 }
 $ver('C5-02', 'Copia de laboratorio con nulabilidad relajada (solo para probar el camino de transferencia)', $per->estructuraAptaParaTransferencia()['apta']);
 

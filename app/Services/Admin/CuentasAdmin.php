@@ -95,7 +95,46 @@ final class CuentasAdmin
         $c = Cuenta::findOrFail($id);
 
         return ['id' => $id, 'correo' => $c->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar($c->usua_nombre) : $c->usua_nombre, 'rol' => (string) $c->rol, 'estatus' => (string) $c->usua_estatus, 'privilegios' => $c->privilegios(), 'privilegios_nota' => 'Registros de PRIVILEGIO del rol (solo informativo): la autorización se decide por rol institucional y, en el perfil técnico, por la autorización firmada.', 'tecnica' => AutorizacionTecnica::evaluar($c),
-            'diagnostico' => (new DiagnosticoAcceso)->de($c->usua_nombre)];
+            'diagnostico' => $diag = (new DiagnosticoAcceso)->de($c->usua_nombre), 'permisos' => $this->permisos($c, $diag)];
+    }
+
+    /**
+     * PERMISOS Y FACULTADES EFECTIVAS de una cuenta (Fase 17.2). Son permisos FUNCIONALES de la aplicación derivados del rol institucional y, en el perfil técnico, de la
+     * autorización firmada: NO son registros del catálogo PRIVILEGIO. Separa: rol institucional, estado de la cuenta, estado de la persona, alcance, autorización técnica,
+     * facultades funcionales y causas de bloqueo.
+     *
+     * @return array<string, mixed>
+     */
+    private function permisos(Cuenta $c, array $diag): array
+    {
+        $persona = DB::table('persona')->where('pers_id_persona', $c->usua_id_persona)->first();
+        $rol = (string) $c->rol;
+        $tec = $rol === Cuenta::ROL_COORDINADOR_NACIONAL ? AutorizacionTecnica::evaluar($c) : null;
+        $registrada = $rol === Cuenta::ROL_COORDINADOR_NACIONAL && AutorizacionTecnica::registrada($c);
+        $facTec = $tec['ok'] ?? false ? $tec['facultades'] : [];
+        $alcance = match (true) {
+            $c->esAdminTecnico() => 'Sin alcance académico (perfil técnico: solo consulta técnica y gestión de cuentas según sus facultades)',
+            $c->tieneAlcanceNacional() => 'Nacional',
+            $c->esCoordinadorZona() => ($z = app(\App\Services\Coordinacion\AlcanceZona::class)->zonasAutorizadas($c)) && count($z) === 1 ? 'Regional · zona '.reset($z) : 'Regional · zona NO resuelta',
+            default => 'Sin alcance de coordinación',
+        };
+        $causas = collect($diag['causas'] ?? [])->whereIn('gravedad', ['alta', 'media'])->map(fn ($x) => ['codigo' => $x['codigo'], 'gravedad' => $x['gravedad'], 'mensaje' => $x['mensaje']])->values()->all();
+
+        return [
+            'rol_institucional' => $rol,
+            'estado_cuenta' => ['valor' => (string) $c->usua_estatus, 'habilitada' => $c->cuentaHabilitada()],
+            'estado_persona' => $persona === null ? 'Sin persona asociada' : ($persona->pers_activo ? 'Activa' : 'Inactiva'),
+            'alcance' => $alcance,
+            'autorizacion_tecnica' => ['aplica' => $rol === Cuenta::ROL_COORDINADOR_NACIONAL, 'registrada' => $registrada, 'vigente' => (bool) ($tec['ok'] ?? false), 'motivo' => $tec['motivo'] ?? null, 'facultades' => array_values($facTec)],
+            'facultades' => [
+                ['clave' => 'consulta_academica', 'etiqueta' => 'Consultar solicitudes y expedientes', 'concedida' => $c->puedeConsultarSolicitudes(), 'origen' => 'Rol institucional y alcance'],
+                ['clave' => 'acciones_nacionales', 'etiqueta' => 'Acciones administrativas nacionales (académicas)', 'concedida' => $c->tieneAlcanceNacional(), 'origen' => 'Rol institucional superusuario sin autorización técnica'],
+                ['clave' => 'tecnico', 'etiqueta' => 'Módulo técnico: consulta (Seguimiento, Diagnóstico, Auditoría)', 'concedida' => in_array('tecnico', $facTec, true), 'origen' => 'Autorización técnica firmada'],
+                ['clave' => 'usuarios', 'etiqueta' => 'Gestión de cuentas administrativas', 'concedida' => in_array('usuarios', $facTec, true), 'origen' => 'Autorización técnica firmada'],
+            ],
+            'causas_bloqueo' => $causas,
+            'nota' => 'Permisos funcionales de la aplicación. No son registros del catálogo PRIVILEGIO: la autorización se decide por rol institucional y, en el perfil técnico, por la autorización firmada.',
+        ];
     }
 
     // ------------------------------------------------------------------------------------------------ alta

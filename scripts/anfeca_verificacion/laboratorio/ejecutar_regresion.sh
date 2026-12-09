@@ -47,6 +47,6 @@ ANFECA_ETAPAS_JSON=true ANFECA_ALMACEN_PRIVADO="$T/h20a" APP_ENV=testing php scr
 echo "######## Cédula profesional · estructura estricta (la transferencia se omite en silencio)"
 nueva; ANFECA_ALMACEN_PRIVADO="$T/ced1" ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Cédula profesional · transferencia transparente por el flujo real"
-nueva; $P -d "$BASE" -c "ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL"
+nueva; [ "${ANFECA_LAB_RELAJAR_NULABILIDAD:-0}" = 1 ] && $P -d "$BASE" -c "ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL"
 ANFECA_ALMACEN_PRIVADO="$T/ced2" ANFECA_VERIFICAR_TRANSFERENCIA=1 ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN|TT-" || rc=1
 exit $rc

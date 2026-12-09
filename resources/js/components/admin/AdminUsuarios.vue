@@ -60,7 +60,7 @@ async function verDetalle(c) {
         );
         if (consulta !== consultaDetalle) return;
 
-        if (r.ok && r.datos && r.datos.diagnostico) {
+        if (r.ok && r.datos && r.datos.diagnostico && r.datos.permisos) {
             detalle.value = r.datos;
         } else {
             detalleError.value =
@@ -138,7 +138,7 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
                     <td>{{ c.id }}</td><td>{{ c.correo }}</td><td>{{ c.nombre }}</td><td>{{ c.rol }}</td>
                     <td><span class="coord-insignia" :class="c.habilitada ? 'adm-ok' : 'adm-error'">{{ c.estatus }}</span></td><td>{{ c.zona ?? '—' }}</td>
                     <td class="adm-acciones">
-                        <button type="button" class="coord-boton secundario pequeno" @click="verDetalle(c)">Privilegios y diagnóstico</button>
+                        <button type="button" class="coord-boton secundario pequeno" @click="verDetalle(c)">Permisos y diagnóstico</button>
                         <template v-if="puedeGestionar && c.gestionable">
                             <button type="button" class="coord-boton secundario pequeno" @click="abrir('editar', c)">Editar</button>
                             <button v-if="c.habilitada" type="button" class="coord-boton secundario pequeno" @click="abrir('restablecer', c)">Restablecer contraseña</button>
@@ -158,7 +158,7 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
 
         <ModalDialogo
             :abierto="detalleAbierto"
-            titulo="Privilegios y diagnóstico"
+            titulo="Permisos y diagnóstico"
             @cerrar="cerrarDetalle">
 
             <div class="adm-detalle-modal">
@@ -192,15 +192,48 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
                         </div>
                     </div>
 
-                    <div class="adm-seccion">
-                        <h4>Privilegios efectivos</h4>
-                        <ul class="adm-privilegios">
-                            <li v-for="p in detalle.privilegios"
-                                :key="p">{{ p }}</li>
+                    <div class="adm-seccion" data-seccion="permisos">
+                        <h4>Permisos y facultades efectivas</h4>
+                        <div class="adm-resumen">
+                            <div>
+                                <small>Rol institucional</small>
+                                <strong>{{ detalle.permisos.rol_institucional }}</strong>
+                            </div>
+                            <div>
+                                <small>Estado de cuenta</small>
+                                <strong>{{ detalle.permisos.estado_cuenta.valor }}</strong>
+                            </div>
+                            <div>
+                                <small>Estado de persona</small>
+                                <strong>{{ detalle.permisos.estado_persona }}</strong>
+                            </div>
+                            <div>
+                                <small>Alcance</small>
+                                <strong>{{ detalle.permisos.alcance }}</strong>
+                            </div>
+                            <div v-if="detalle.permisos.autorizacion_tecnica.aplica">
+                                <small>Autorización técnica</small>
+                                <strong>{{ detalle.permisos.autorizacion_tecnica.vigente ? 'Vigente (' + detalle.permisos.autorizacion_tecnica.facultades.join(', ') + ')' : (detalle.permisos.autorizacion_tecnica.registrada ? 'No vigente (' + detalle.permisos.autorizacion_tecnica.motivo + ')' : 'Sin autorización técnica') }}</strong>
+                            </div>
+                        </div>
+                        <h5>Facultades funcionales</h5>
+                        <ul class="adm-privilegios" data-lista="facultades">
+                            <li v-for="f in detalle.permisos.facultades"
+                                :key="f.clave">
+                                <strong>{{ f.concedida ? 'Concedida' : 'No concedida' }}:</strong>
+                                {{ f.etiqueta }} <small>({{ f.origen }})</small>
+                            </li>
                         </ul>
-                        <p v-if="!detalle.privilegios?.length">
-                            Sin privilegios adicionales.
-                        </p>
+                        <h5>Causas de bloqueo</h5>
+                        <ul v-if="detalle.permisos.causas_bloqueo.length"
+                            class="adm-privilegios" data-lista="bloqueo">
+                            <li v-for="c in detalle.permisos.causas_bloqueo"
+                                :key="c.codigo">
+                                <strong>{{ c.gravedad }}:</strong> {{ c.mensaje }}
+                            </li>
+                        </ul>
+                        <p v-else>Sin causas de bloqueo.</p>
+                        <p class="adm-ayuda">{{ detalle.permisos.nota }}</p>
                     </div>
 
                     <div class="adm-seccion">
@@ -441,6 +474,7 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
     margin: 0 0 10px;
 }
 
+.adm .adm-seccion h5 { margin: 10px 0 4px; font-size: .9rem; }
 .adm .adm-resumen {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

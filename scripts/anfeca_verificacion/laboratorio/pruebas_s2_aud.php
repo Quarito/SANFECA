@@ -46,7 +46,7 @@ $ver('AUD06-1', 'La CONSULTA no transfiere ni escribe: con la consulta operativa
 $e = $tt->despuesDeAutorizacion($uidS, '5200001');
 $ver('AUD06-2', 'Estructura estricta (NOT NULL): tras la autorización se OMITE sin excepción, sin escribir y con traza «omitida_estructura»', $nulo() === 'NO' && $e === 'impedimento_estructural' && $cert('5200001') === 0 && ($traza($uidS, '5200001')['estado'] ?? '') === 'omitida_estructura', $e);
 $ver('AUD06-3', 'La traza no contiene datos personales (solo ids, folio, estado e intentos)', !str_contains(json_encode($traza($uidS, '5200001')), $curp('cedA_sololic')) && ($traza($uidS, '5200001')['intentos'] ?? 0) === 1);
-DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL');   // SOLO copia de laboratorio
+if (getenv('ANFECA_LAB_RELAJAR_NULABILIDAD') === '1') { DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL'); }   // VARIANTE de laboratorio (apagada por omisión)
 $rp = $tt->reintentarPendientes(false);
 $ver('AUD06-4', 'Reintento en simulación: cuenta pendientes y no escribe', $rp['reintentadas'] === 1 && $cert('5200001') === 0, je($rp));
 $t1 = hrtime(true); $rp = $tt->reintentarPendientes(true); $msTr = (hrtime(true) - $t1) / 1e6;
