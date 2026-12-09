@@ -16,4 +16,4 @@ OK    | F17D-14  | [json=false] T3 NO se ejecutó: los registros históricos DAT
 OK    | F17D-15  | [json=false] Sin errores de consola ni de página
 
 RESUMEN F17-AUTORIZACION-NAVEGADOR[json=false]: 16 verificaciones, 0 fallas
-CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=b1f469299fe412af despues=b1f469299fe412af SIN_CAMBIOS

@@ -49,4 +49,4 @@ OK    | NAV-47   | Una liga inválida muestra el mensaje y el enlace para solici
 OK    | NAV-90   | Sin errores de consola ni excepciones de página (salvo los rechazos HTTP esperados de las pruebas)
 
 TOTAL 48 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=eb0e649be8c80565 despues=eb0e649be8c80565 SIN_CAMBIOS

@@ -20,7 +20,7 @@ $ver = function (string $id, string $nombre, bool $ok, string $detalle = '') use
     $total++; $fallos += $ok ? 0 : 1;
     printf("%-5s | %-8s | %-124s | %s\n", $ok ? 'OK' : 'FALLA', $id, $nombre, $detalle);
 };
-$cat = fn () => [DB::table('rol')->count(), DB::table('privilegio')->count(), DB::table('rol_privilegio')->count()]; $cat0 = $cat();
+$cat = fn () => [DB::table('rol')->count(), DB::table('privilegio')->count(), DB::table('rol_privilegio')->count()]; $cat0 = $cat(); $roles0 = DB::table('rol')->pluck('rol_nombre')->sort()->values()->all();
 $fin = function () { $p = DB::table('usuario')->where('usua_nombre', 'like', 'f172r.%')->pluck('usua_id_persona')->all(); DB::table('comunicacion')->whereIn('comu_id_persona', $p)->delete(); DB::table('usuario')->whereIn('usua_id_persona', $p)->delete(); DB::table('persona')->whereIn('pers_id_persona', $p)->delete(); lab_limpiar_tecnicos(); };
 $fin();
 $a = app(AlmacenPrivado::class);
@@ -104,7 +104,7 @@ $ver('F172R-21', 'Auditoría operativa: las operaciones sensibles del admin con 
 
     return $e === 503 && AuditoriaAdmin::verificar()['ok'] === true;
 })());
-$ver('F172R-22', 'Ninguna operación de esta suite escribió en rol, privilegio ni rol_privilegio (los 4 roles institucionales se conservan)', $cat() === $cat0 && DB::table('rol')->pluck('rol_nombre')->sort()->values()->all() === ['admin', 'coordinador', 'solicitante', 'superusuario'], json_encode($cat()));
+$ver('F172R-22', 'Ninguna operación de esta suite escribió en rol, privilegio ni rol_privilegio (los 4 roles institucionales existen y el conjunto de roles no cambia)', $cat() === $cat0 && DB::table('rol')->pluck('rol_nombre')->sort()->values()->all() === $roles0 && count(array_diff(['admin', 'coordinador', 'solicitante', 'superusuario'], $roles0)) === 0, json_encode($cat()));
 $fin();
 echo "\nRESUMEN F172-ROL-ADMIN: $total verificaciones, $fallos fallas\n";
 exit($fallos ? 1 : 0);

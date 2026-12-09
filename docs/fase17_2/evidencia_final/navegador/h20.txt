@@ -8,4 +8,4 @@ OK    | H20-N05  | Cierre y reapertura: tras volver a entrar, el compromiso cons
 OK    | H20-N90  | Sin errores de consola ni excepciones
 
 TOTAL 6 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=b1f469299fe412af despues=b1f469299fe412af SIN_CAMBIOS

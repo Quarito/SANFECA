@@ -1,28 +1,23 @@
-# ANFECA · Fase 17.2 integral · Informe ejecutivo de cumplimiento (cierre de validación)
+# ANFECA · Fase 17.2 · Informe ejecutivo — adecuación por autorización institucional del rol `admin`
 
-Rama `integracion/anfeca-fase17-2-integral` · partida `fe0d31495c311f6456e8eb5549bcd75499688577` + incorporación de `501fe0d02d876cd76e4a1c278097f311a6da869d`. **Sin TAR, sin PR, sin merge, sin tocar 8097 ni producción.** Código validado: `028b6b36d3ee4de56b21b5e9a36a4143d543f880`.
+Rama `integracion/anfeca-fase17-2-integral` · referencia previa `f88fa54c5da17062101e9adfe17194bb8ee597b8`. **Sin TAR, sin PR, sin merge; sin tocar 8097 ni producción; sin correcciones sobre PostgreSQL institucional.**
 
-## Regla principal
-El desarrollo se adaptó al modelo y a los catálogos institucionales. La aplicación **no escribe** en los 15 catálogos protegidos (matriz de las 38 tablas; control de liberación; pruebas preventivas con rol de solo lectura → `42501`; huella de catálogos idéntica antes/después de la regresión y de cada suite de navegador). No se crearon tablas, atributos, llaves, índices, secuencias, roles, privilegios ni asignaciones; no se ejecutaron migraciones ni seeders; no se modificaron permisos PostgreSQL.
+## Regla institucional definitiva
+Se autoriza el rol `admin` (ID 4) **exclusivamente** para Administración técnica. Catálogo ROL: **1 solicitante, 2 coordinador, 3 superusuario, 4 admin**; ningún rol adicional. La aplicación **nunca inserta** el rol admin (si falta, la activación se niega). Todos los demás catálogos (incluidos `privilegio` y `rol_privilegio`) conservan exactamente los valores del responsable técnico; los privilegios y asignaciones existentes **no** se consideran autorizados. El desarrollo se adapta a PostgreSQL, nunca al contrario.
 
-## Cierre de validación
-1. **Navegador:** módulo Admin sobre la interfaz de 8097 44/44; F14, F16, H-20, S2 (variante 48/48), solicitantes, autorización de datos (×2) y activación en verde, con huella de catálogos por suite.
-2. **Semántica del Admin:** «Permisos y facultades efectivas» (rol institucional, estado de cuenta y persona, alcance, autorización técnica, facultades, causas de bloqueo). Nueva huella de `AdminUsuarios.vue`: `94b2f87644f6816638aae8ea0636cd52b4eefc0f` (+45/−11 respecto de `91f07eeb…`; documento 08).
-3. **Seguridad final:** 24/24 — superusuario nacional sin facultades técnicas automáticas; técnico sin facultades académicas; sin escalamiento ni autoasignación; revocación efectiva; llave inexistente/inválida/sustituida y firmas ajenas no habilitan; paquete sin llaves privadas, secretos ni autorizaciones de laboratorio; coexistencia no destructiva; altas concurrentes sin duplicados.
-4. **Conciliación 8097:** propuesta revisada por origen (histórico / incorporado por desarrollo / pendiente) y ampliada a los **privilegios 1–5** (documento 04). No se ejecutó ninguna corrección de datos.
-5. **Verificación final:** `php -l` 354/0; Vite correcto; regresión A y B rc=0; esquema 38/38 sin diferencias; despliegue simulado 13/13.
+## Qué cambió
+- **Separación explícita de facultades:** superusuario = Coordinación nacional · coordinador = regional · **admin = Administración técnica** · solicitante = trámites.
+- El admin **nunca adquiere facultades académicas** (autorización ausente, revocada, archivo eliminado/alterado/corrupto, firma inválida, sin llave pública, almacén no disponible) y **no se convierte en superusuario**; el superusuario **no adquiere facultades técnicas**.
+- Se **conservan** los mecanismos: autorizaciones firmadas, llave pública institucional, identidad, revocación, facultades explícitas, reautenticación, auditoría operativa, denegación por defecto, coexistencia, identificadores administrativos sin dominio (ahora también para el rol admin). **Sin** `consultar_solicitudes`, `consultar_expedientes`, `alcance_nacional`, `admin_tecnico`, `admin_usuarios`.
+- Referencia institucional del catálogo `rol` actualizada (IDs 1–4); control de liberación solo de lectura: acepta el ID 4 y falla ante cualquier otro rol no autorizado.
+- Corrección de seguridad: un admin sin autorización ya no puede alcanzar el flujo de solicitantes.
+- Documentación actualizada: AGENTS.md, CLAUDE.md, referencia de roles (10), matriz de hallazgos (01), auditoría de las 38 tablas, conciliación de 8097 (04), matriz de autenticación (02), **matriz de autorización (17)**, resultados (15) y procedimientos (03, 16).
 
-## Hallazgos del cierre (véase 01)
-- Las suites de laboratorio relajaban `certificado.cert_id_evaluacion`: ahora es una **variante opcional etiquetada**; la corrida estricta marca 25 pruebas «NA» (el camino de transferencia no existe con la estructura institucional).
-- Fixtures de laboratorio escriben documentos 6/7 y estado 9 **en la base desechable**; `RecepcionDocumental` depende de esas descripciones → **pendiente institucional** confirmar el catálogo documental real.
-- Defectos corregidos: `F17P-04` intermitente, `rc` de la regresión.
+## Resultados (laboratorio; detalle en `15_RESULTADOS_PRUEBAS.md`)
+`php -l` 355/0 · Vite correcto · regresión PHP A rc=0 y B sin fallas reales · esquema 38/38 sin diferencias · **rol admin 22/22 en A y B** · seguridad final 24/24 · navegador completo verde (Admin 44) · control de liberación: contenido de catálogos **sin cambios** antes/después (A y B) y huella idéntica por suite de navegador.
 
-## Clasificación
-| Clase | Elementos |
-|---|---|
-| CORREGIDO Y VALIDADO (laboratorio) | B, C, E, F, G (código), H; navegador Admin y suites; seguridad final; control de catálogos; semántica del Admin |
-| CORREGIDO, PENDIENTE DE VALIDACIÓN INSTITUCIONAL | A (la **causa real del incidente del superusuario NO está confirmada**); PHP 8.5.12 / 8.3.37 y PostgreSQL 18.6; instalación sobre 8097 |
-| PENDIENTE | Conciliación de datos de 8097 (propuesta 04); confirmación del catálogo documental real (docs 6/7); decisión sobre estructura de certificados históricos |
-| NO VERIFICABLE | Evidencias AUD005 del servidor; respaldo completo del 29/11; 4 certificados históricos sin evaluación |
+## Conciliación de 8097 (propuesta, sin ejecutar)
+**El rol 4 deja de ser hallazgo.** Siguen sujetos a conciliación institucional: **5 privilegios, 7 asignaciones y 3 organismos duplicados**.
 
-Procedimientos (instalación, reversión, llave pública, diagnóstico de solo lectura): `16_ENTREGA_FINAL_PROCEDIMIENTOS.md`. Resultados: `15_RESULTADOS_PRUEBAS.md`. Evidencias: `evidencia_final/`.
+## Pendientes reales
+Validación institucional en PHP 8.5.12 → 8.3.37 y PostgreSQL 18.6 · autorizar (o no) las cuentas admin existentes en 8097 con autorización firmada · conciliación de privilegios/asignaciones/organismos · catálogo documental real (docs 6/7) · decisión sobre certificados históricos sin evaluación · la **causa real del incidente del superusuario no está confirmada**.

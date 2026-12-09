@@ -7,7 +7,7 @@ OK    | F17N-06  | Superusuario nacional: «Permisos y facultades efectivas» (n
 OK    | F17N-07  | El modal distingue facultades funcionales, causas de bloqueo y diagnóstico de acceso, y aclara que NO son registros del catálogo PRIVILEGIO
 OK    | F17N-08  | El botón «Cerrar» cierra el modal de permisos
 OK    | F17N-09  | La tecla Esc también cierra el modal
-OK    | F17N-10  | Cuenta técnica: autorización técnica VIGENTE con sus facultades, facultades técnicas concedidas y NINGUNA facultad académica (sin escalamiento) | Identificación de la cuenta Cuenta #398 Perfil superusuario Estatus ACTIVO Permisos y fac
+OK    | F17N-10  | Cuenta técnica: autorización técnica VIGENTE con sus facultades, facultades técnicas concedidas y NINGUNA facultad académica (sin escalamiento) | Identificación de la cuenta Cuenta #398 Perfil admin Estatus ACTIVO Permisos y facultades
 OK    | F17N-11  | Autoasignación imposible: en la fila de la propia cuenta técnica no hay Editar, Desactivar ni Restablecer
 OK    | F17N-12  | Alta vacía: el navegador bloquea el envío (campos obligatorios) y el modal sigue abierto sin ninguna petición
 OK    | F17N-13  | La operación sensible pide reautenticación (contraseña propia) antes de ejecutarse y no crea nada
@@ -40,11 +40,11 @@ OK    | F17N-39  | Coordinador regional NO accede al módulo Admin | http://127.
 OK    | F17N-40  | Solicitante NO accede al módulo Admin | http://127.0.0.1:8099/login
 OK    | F17N-41  | Revocación efectiva: tras anfeca:admin-revocar la sesión ya abierta pierde el acceso al módulo Admin de inmediato | 0 http://127.0.0.1:8099/login
 OK    | F17N-42  | La cuenta con autorización revocada NO adquiere facultades académicas | http://127.0.0.1:8099/login
-OK    | F17N-43  | NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después) | rol/privilegio/rol_privilegio: 3/0/0
+OK    | F17N-43  | NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después) | rol/privilegio/rol_privilegio: 4/0/0
 OK    | F17N-90  | Recursos de /build sin respuestas ≥ 400
 OK    | F17N-91  | Sin errores de consola ni excepciones de página (salvo las respuestas HTTP de rechazo esperadas) |  http://127.0.0.1:8099/solicitante/inicio
 TOTAL 44 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=b1f469299fe412af despues=b1f469299fe412af SIN_CAMBIOS
 ######## NAVEGADOR · f14
 evaluable=397 completado=396 evaluacion="No aprobado"
 OK    | F14-N01  | Menú: exactamente 6 opciones, sin «Pendiente» ni las 7 opciones retiradas | ⌂ Inicio | ◔ Seguimiento de registros | ☰ Solicitudes | ✎ Evaluaciones | ▤ Certificados y refrendos | ♙ Coordinadores de zona
@@ -70,7 +70,7 @@ OK    | F152-O01b | OBS-01: insignias solo del estado general (En borrador / Env
 OK    | F152-O04 | OBS-04: encabezado/acciones/botones/insignias homologados (coord-tabla, coord-boton, coord-insignia) | {"raiz":true,"tabla":true,"botones":2,"insignia":true}
 OK    | F14-N90  | Sin errores de consola ni excepciones de página
 TOTAL 22 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=eb0e649be8c80565 despues=eb0e649be8c80565 SIN_CAMBIOS
 ######## NAVEGADOR · f16
 evaluable=397 completado=396 evaluacion="No aprobado"
 OK    | F16-N01  | Sin sesión se redirige al acceso (no se muestra Dictámenes) | http://127.0.0.1:8099/login
@@ -88,7 +88,7 @@ OK    | F16-N12  | Regresión: Seguimiento muestra «Estado de solicitud» (OBS-
 OK    | F16-N13  | Recursos de public/build sin respuestas ≥ 400
 OK    | F16-N90  | Sin errores de consola ni excepciones de página
 TOTAL 14 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=eb0e649be8c80565 despues=eb0e649be8c80565 SIN_CAMBIOS
 ######## NAVEGADOR · h20
 OK    | H20-N01  | Documentos probatorios guardados desde la interfaz (avanza a Compromiso) | http://127.0.0.1:8099/registro/compromiso
 OK    | H20-N02  | DP queda como evidencia JSON confirmada (con la bandera activa en el servidor) | DP
@@ -97,7 +97,7 @@ OK    | H20-N04  | Sin filas nuevas DP/CA en ESTADO_SOLICITUD
 OK    | H20-N05  | Cierre y reapertura: tras volver a entrar, el compromiso consta aceptado (lectura del JSON)
 OK    | H20-N90  | Sin errores de consola ni excepciones
 TOTAL 6 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=b1f469299fe412af despues=b1f469299fe412af SIN_CAMBIOS
 ######## NAVEGADOR · s2
 RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
 1
@@ -127,7 +127,7 @@ OK    | NAV-21   | Recepción física: dos tarjetas y contador «de 2 requisitos
 OK    | NAV-22   | Confirmar está deshabilitado hasta marcar ambos documentos y la confirmación
 OK    | NAV-23   | La recepción se confirma sin recargar: «completada», 2 de 2 y se registra el estado Completado (ID 9) sin crear evaluación
   name: 'TimeoutError'
-CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=eb0e649be8c80565 despues=eb0e649be8c80565 SIN_CAMBIOS
 PARCIAL (estructura institucional): NAV-01..23 verdes; NAV-24+ (corrección de certificados transferidos) requieren una estructura NO institucional y se ejercen en la suite s2var
 ######## NAVEGADOR · s2var
 (VARIANTE DE LABORATORIO: nulabilidad de certificado.cert_id_evaluacion relajada en la base desechable; NO es el modelo institucional)
@@ -184,7 +184,7 @@ OK    | NAV-46   | Contraseñas distintas muestran el aviso «no coinciden»
 OK    | NAV-47   | Una liga inválida muestra el mensaje y el enlace para solicitar otra
 OK    | NAV-90   | Sin errores de consola ni excepciones de página (salvo los rechazos HTTP esperados de las pruebas)
 TOTAL 48 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=eb0e649be8c80565 despues=eb0e649be8c80565 SIN_CAMBIOS
 ######## NAVEGADOR · s2sol
 OK    | SOL-01   | Un folio no verificado muestra un mensaje genérico (sin revelar existencia ni titularidad)
 OK    | SOL-02   | El flujo real Vue ofrece «Notificar a Coordinación» aunque no haya verificación ni solicitud
@@ -202,7 +202,7 @@ OK    | SOL-10   | Navegación de solicitud enviada: /registro/compromiso (HTTP 
 OK    | SOL-10   | Navegación de solicitud enviada: /registro/completado (HTTP 200, sin redirección automática)
 OK    | SOL-90   | Sin errores de consola ni excepciones de página
 TOTAL 15 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=eb0e649be8c80565 despues=eb0e649be8c80565 SIN_CAMBIOS
 ######## NAVEGADOR · autdatos
 OK    | F17D-01  | [json=false] Solicitante ACTIVO sin autorización: tras iniciar sesión llega a «Mis datos» | http://127.0.0.1:8099/mis-datos
 OK    | F17D-02  | [json=false] Mis datos ofrece la confirmación y la autorización (aún no autorizada; no se infiere de campos completos)
@@ -221,7 +221,7 @@ OK    | F17D-13  | [json=false] Seguimiento (coordinación): el solicitante apar
 OK    | F17D-14  | [json=false] T3 NO se ejecutó: los registros históricos DATOS_AUTORIZADOS de cuentas administrativas/regionales no cambiaron (mismo conjunto y estatus) | 4 cuentas
 OK    | F17D-15  | [json=false] Sin errores de consola ni de página
 RESUMEN F17-AUTORIZACION-NAVEGADOR[json=false]: 16 verificaciones, 0 fallas
-CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=b1f469299fe412af despues=b1f469299fe412af SIN_CAMBIOS
 OK    | F17D-01  | [json=true] Solicitante ACTIVO sin autorización: tras iniciar sesión llega a «Mis datos» | http://127.0.0.1:8099/mis-datos
 OK    | F17D-02  | [json=true] Mis datos ofrece la confirmación y la autorización (aún no autorizada; no se infiere de campos completos)
 OK    | F17D-03  | [json=true] Bloqueo previo: sin autorizar no se accede a la certificación (redirige a Mis datos) | http://127.0.0.1:8099/mis-datos
@@ -239,9 +239,9 @@ OK    | F17D-13  | [json=true] Seguimiento (coordinación): el solicitante apare
 OK    | F17D-14  | [json=true] T3 NO se ejecutó: los registros históricos DATOS_AUTORIZADOS de cuentas administrativas/regionales no cambiaron (mismo conjunto y estatus) | 4 cuentas
 OK    | F17D-15  | [json=true] Sin errores de consola ni de página
 RESUMEN F17-AUTORIZACION-NAVEGADOR[json=true]: 16 verificaciones, 0 fallas
-CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=b1f469299fe412af despues=b1f469299fe412af SIN_CAMBIOS
 ######## NAVEGADOR · activacion
-OK    | F17A-01  | [activacion] Tras el despliegue la pantalla ofrece la solicitud de enlace y muestra el vencimiento de la ventana de 24 h | La ventana de activación vence el 10/12/2026 13:55 (hora 
+OK    | F17A-01  | [activacion] Tras el despliegue la pantalla ofrece la solicitud de enlace y muestra el vencimiento de la ventana de 24 h | La ventana de activación vence el 10/12/2026 15:16 (hora 
 OK    | F17A-02  | [activacion] Un correo no autorizado recibe la MISMA pantalla de confirmación y no se emite ningún enlace
 OK    | F17A-03  | [activacion] El correo autorizado recibe la misma pantalla y UN enlace (titularidad del buzón por correo)
 OK    | F17A-04  | [activacion] Reenvío inmediato: se limita la frecuencia (no se emite un segundo enlace en menos de 1 minuto) con la misma pantalla
@@ -251,7 +251,7 @@ OK    | F17A-07  | [activacion] Contraseñas distintas: aviso visible y botón d
 OK    | F17A-08  | [activacion] Intento fallido: mensaje claro con indicación de reintentar; no se creó el Admin ni se consumió la activación | La CURP, el RFC o el correo ya están registrados. V
 OK    | F17A-09  | [activacion] Reintento: el MISMO enlace sigue vigente tras el fallo (no se consumió)
 OK    | F17A-10  | [activacion] La activación redirige al inicio de sesión habitual con el mensaje de éxito | http://127.0.0.1:8099/login
-OK    | F17A-11  | [activacion] En la base: una cuenta con rol institucional superusuario y correo registrado; sin solicitudes; NINGUNA escritura en catálogos (rol 3, privilegio 0, rol_privilegio 0);
+OK    | F17A-11  | [activacion] En la base: una cuenta con rol institucional admin (ID 4) y correo registrado; sin solicitudes; NINGUNA escritura en catálogos (rol 4, privilegio 0, rol_privilegio 0);
 OK    | F17A-12  | [activacion] Login habitual → dashboard Admin con las CUATRO secciones | Usuarios|Seguimiento|Diagnóstico|Auditoría
 OK    | F17A-13  | [activacion] Admin → Diagnóstico muestra el estado de la activación inicial sin la identidad
 OK    | F17A-14  | [activacion] El mismo enlace ya no sirve (uso único tras activar)

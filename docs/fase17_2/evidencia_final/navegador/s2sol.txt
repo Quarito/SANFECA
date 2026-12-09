@@ -15,4 +15,4 @@ OK    | SOL-10   | Navegación de solicitud enviada: /registro/completado (HTTP 
 OK    | SOL-90   | Sin errores de consola ni excepciones de página
 
 TOTAL 15 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=eb0e649be8c80565 despues=eb0e649be8c80565 SIN_CAMBIOS

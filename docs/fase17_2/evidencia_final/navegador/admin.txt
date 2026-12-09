@@ -6,7 +6,7 @@ OK    | F17N-06  | Superusuario nacional: «Permisos y facultades efectivas» (n
 OK    | F17N-07  | El modal distingue facultades funcionales, causas de bloqueo y diagnóstico de acceso, y aclara que NO son registros del catálogo PRIVILEGIO
 OK    | F17N-08  | El botón «Cerrar» cierra el modal de permisos
 OK    | F17N-09  | La tecla Esc también cierra el modal
-OK    | F17N-10  | Cuenta técnica: autorización técnica VIGENTE con sus facultades, facultades técnicas concedidas y NINGUNA facultad académica (sin escalamiento) | Identificación de la cuenta Cuenta #398 Perfil superusuario Estatus ACTIVO Permisos y fac
+OK    | F17N-10  | Cuenta técnica: autorización técnica VIGENTE con sus facultades, facultades técnicas concedidas y NINGUNA facultad académica (sin escalamiento) | Identificación de la cuenta Cuenta #398 Perfil admin Estatus ACTIVO Permisos y facultades
 OK    | F17N-11  | Autoasignación imposible: en la fila de la propia cuenta técnica no hay Editar, Desactivar ni Restablecer
 OK    | F17N-12  | Alta vacía: el navegador bloquea el envío (campos obligatorios) y el modal sigue abierto sin ninguna petición
 OK    | F17N-13  | La operación sensible pide reautenticación (contraseña propia) antes de ejecutarse y no crea nada
@@ -24,7 +24,7 @@ OK    | F17N-24  | Restablecimiento válido: contraseña distinta (bcrypt $2y$) 
 OK    | F17N-25  | Cancelar la desactivación cierra el modal y la cuenta sigue ACTIVA
 OK    | F17N-26  | Desactivación: la cuenta queda INACTIVA y la fila ofrece «Activar»
 OK    | F17N-27  | Reactivación (con nueva contraseña): la cuenta vuelve a ACTIVO
-# fila reg: 403 f17nav.reg@lab.invalid Nav Cuenta23226 coordinador ACTIVO Zona 5 - Centro Sur Permisos y diagnóstico Editar Restablecer contraseña Desactivar Nueva liga
+# fila reg: 403 f17nav.reg@lab.invalid Nav Cuenta73318 coordinador ACTIVO Zona 5 - Centro Sur Permisos y diagnóstico Editar Restablecer contraseña Desactivar Nueva liga
 OK    | F17N-28  | Coordinador regional: «Nueva liga» responde con aviso visible (éxito o error claro), sin cerrar sesión
 OK    | F17N-29  | Seguimiento: estados BO/EN/CO, zonas, once etapas e incidencias operativas (solo lectura)
 OK    | F17N-30  | Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, Vue/Vite, almacenamiento privado, documentos y acuses
@@ -40,9 +40,9 @@ OK    | F17N-39  | Coordinador regional NO accede al módulo Admin | http://127.
 OK    | F17N-40  | Solicitante NO accede al módulo Admin | http://127.0.0.1:8099/login
 OK    | F17N-41  | Revocación efectiva: tras anfeca:admin-revocar la sesión ya abierta pierde el acceso al módulo Admin de inmediato | 0 http://127.0.0.1:8099/login
 OK    | F17N-42  | La cuenta con autorización revocada NO adquiere facultades académicas | http://127.0.0.1:8099/login
-OK    | F17N-43  | NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después) | rol/privilegio/rol_privilegio: 3/0/0
+OK    | F17N-43  | NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después) | rol/privilegio/rol_privilegio: 4/0/0
 OK    | F17N-90  | Recursos de /build sin respuestas ≥ 400
 OK    | F17N-91  | Sin errores de consola ni excepciones de página (salvo las respuestas HTTP de rechazo esperadas) |  http://127.0.0.1:8099/solicitante/inicio
 
 TOTAL 44 · FALLAS 0
-CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+CATALOGOS_PROTEGIDOS antes=b1f469299fe412af despues=b1f469299fe412af SIN_CAMBIOS
