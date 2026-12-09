@@ -1,0 +1,22 @@
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=false
+RESUMEN F17-JSON-EFECTIVO[E=false A=false]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 20 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=true
+RESUMEN F17-JSON-EFECTIVO[E=false A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=false
+RESUMEN F17-JSON-EFECTIVO[E=true A=false]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 20 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas
+######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=true
+RESUMEN F17-JSON-EFECTIVO[E=true A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas
