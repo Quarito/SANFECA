@@ -2,6 +2,9 @@
 
 **Regla principal:** el desarrollo se adapta al modelo y a los catálogos institucionales, nunca al contrario. Este plan **no crea roles, privilegios, asignaciones ni valores de catálogo**, no ejecuta migraciones ni seeders institucionales y no modifica permisos PostgreSQL. **No se generó TAR**: la institución construye `certificacion_anfeca-1.0.9.tar.gz` con su procedimiento.
 
+## Prerrequisito institucional: el rol `admin` (ID 4)
+La aplicación **no crea** el rol admin. En 8097 el rol 4 ya existe. En cualquier otro ambiente, la institución lo registra (operación autorizada) **antes** de activar el perfil técnico; sin él la activación se niega (`rol_admin_no_existe`). Ninguna otra fila de catálogo se agrega.
+
 ## 0. Antes de instalar (solo lectura; sin `DELETE/UPDATE/TRUNCATE/ALTER` ni reinicio de secuencias)
 1. Respaldo coordinado de archivos y metadatos, `.env` (no se sobrescribe; `APP_KEY` no cambia), almacén privado y PostgreSQL.
 2. `php artisan anfeca:version` → versión verificable del código instalado.
@@ -19,9 +22,9 @@
 6. `php artisan anfeca:verificar-liberacion --antes=<archivo exportado en 0.3>` → debe terminar en **0** (sin escrituras a catálogos, sin objetos nuevos, integridad referencial y permisos sin cambios). En 8097 se espera código **1** mientras existan los valores no institucionales (rol 4, privilegios 4/5, organismos duplicados): son **hallazgos de datos**, no de código, y se resuelven con la propuesta separada (documento 04), nunca con el instalador.
 
 ## 2. Activación del perfil técnico (opcional, firmada)
-- **Admin técnico = superusuario con autorización explícita, diferenciada y firmada, validada en backend en cada operación.** No existe rol `admin` ni privilegios.
+- **Admin técnico = rol institucional `admin` (ID 4) con autorización explícita, diferenciada y firmada, validada en backend en cada operación.** Sin privilegios artificiales; el superusuario nacional no obtiene facultades técnicas y el admin no obtiene facultades académicas.
 - Autorización inicial (ventana ≤ 24 h, origen = `APP_URL`, facultades `tecnico`/`usuarios`): la emite la institución con `scripts/operacion/autorizacion_admin/emitir_autorizacion.php firmar …` y se coloca en `autorizacion_admin/`. La activación vincula la cuenta en el **almacén privado** (`admin_tecnico/cuenta_<id>.json`); no escribe en catálogos.
-- Autorización para una cuenta superusuario ya existente: `emitir_autorizacion.php autorizar-cuenta …`.
+- Autorización para una cuenta con rol admin ya existente: `emitir_autorizacion.php autorizar-cuenta …`.
 - Revocación: `php artisan anfeca:admin-revocar <usuario> --motivo=…` (solo quita facultades; sin firma).
 
 ## 3. Validación posterior

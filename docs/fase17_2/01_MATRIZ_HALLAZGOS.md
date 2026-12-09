@@ -7,7 +7,7 @@ Clasificaciones: **CV** = CORREGIDO Y VALIDADO (en laboratorio, con prueba deter
 | Id | Hallazgo | Corrección 17.2 | Evidencia | Clase |
 |---|---|---|---|---|
 | AUD005-01 | Estados históricos 1–6 en `c_estado_solicitud` | Lectura compatible; H-20 consolida en JSON privado; no se crean estados; el control de liberación falla ante un estado no autorizado. | `pruebas_h20_*`, `pruebas_f172_proteccion_catalogos` P2-est | CV (código) · CP (equivalencias con 8097) |
-| AUD005-02 | Rol 4 `admin` y privilegios 4/5; `InicializacionAdmin` insertaba catálogo | Eliminadas las inserciones; la activación usa el rol `superusuario`; sin privilegios en la autorización. Los valores de 8097 no se tocan. | `pruebas_f17_inicializacion` F17I-19/27/28; matriz de 38 tablas | CV (código) · P (conciliación de datos: documento 04) |
+| AUD005-02 | ~~Rol 4 `admin`~~ **AUTORIZADO por el responsable técnico (deja de ser hallazgo)**; privilegios 1–5 y 7 asignaciones siguen sin autorizar; `InicializacionAdmin` insertaba catálogo | Eliminadas las inserciones (la aplicación **nunca** crea el rol admin); la activación **usa** el rol admin existente y se niega si falta; sin privilegios en la autorización. Los valores de 8097 no se tocan. | `pruebas_f17_inicializacion` F17I-19/27/28; `pruebas_f172_rol_admin`; matriz de 38 tablas | CV (código) · P (privilegios, asignaciones y organismos duplicados: documento 04) |
 | AUD005-03 | Organismos duplicados 4–6 | Investigados en solo lectura por la auditoría de catálogos; **no se eliminan**; propuesta separada. | `anfeca:auditar-catalogos`, P2-org | CP · P (decisión institucional) |
 | AUD005-04 | `anfeca:catalogos` cargaba valores | Solo lectura (verifica los 3 estados documentales requeridos). | `CargarCatalogosAnfeca` | CV |
 | AUD005-05 | Auditoría de catálogos | Cobertura de los 15 catálogos; NO VERIFICABLE si falta referencia; códigos 0/1/2/3/4. | `AuditarCatalogosAnfeca`, P3 | CV · NV (referencia institucional) |
@@ -45,3 +45,13 @@ Clasificaciones: **CV** = CORREGIDO Y VALIDADO (en laboratorio, con prueba deter
 | **Fixtures de laboratorio escriben en catálogos de la base desechable**: documentos 6/7 «Fotografías físicas» / «Comprobante de pago original» y estado 9 (suites C5 recepción, F14 evaluaciones, H-20 aceptación y preparados de navegador) y un rol heredado `coordinador_zona_3` en la prueba de compatibilidad regional | **No es código de la aplicación** y no llega al paquete, pero se declara: `RecepcionDocumental` exige los documentos 6/7 con esas descripciones y el catálogo institucional de laboratorio trae otras (p. ej. 6 = «Comprobante de pago»). **Pendiente institucional**: confirmar los documentos 6/7 reales de 8097 (si difieren, la recepción física devolverá 409 «Catálogo documental inconsistente» en vez de adaptar el catálogo) | NV · P |
 | Seguridad final (24 verificaciones): separación superusuario nacional/técnico, sin escalamiento ni autoasignación, revocación, llave inexistente/inválida/sustituida, firmas ajenas, copia entre cuentas, HMAC, paquete sin secretos, coexistencia no destructiva, altas concurrentes | Todas verdes (`pruebas_f172_seguridad_final.php`) | CV |
 | Límite de acceso por IP (5/min) afectaba a las pruebas de navegador con varios perfiles | Se limpia la caché del laboratorio entre inicios de sesión de prueba; **la defensa no se modificó** | CV |
+
+## Adecuación por autorización institucional del rol `admin` (ID 4)
+| Hallazgo / requisito | Resultado | Clase |
+|---|---|---|
+| Rol `admin` autorizado exclusivamente para Administración técnica; catálogo ROL = 1–4 | Referencia institucional de `rol` actualizada (IDs 1–4); el control de liberación reconoce el ID 4 y falla ante cualquier otro rol (id 5+, duplicado, `coordinador_zona_N`) | CV |
+| El admin nunca adquiere facultades académicas (archivo eliminado/alterado/corrupto, revocación, sin llave, llave inválida, almacén no disponible) | `pruebas_f172_rol_admin` F172R-03…12 | CV |
+| El superusuario nacional no adquiere facultades técnicas (ni copiando una autorización) | F172R-13/14, F172S-02 | CV |
+| La aplicación no inserta el rol admin; si falta, la activación se niega | `rol_admin_no_existe`; P4 de la protección de catálogos | CV |
+| Privilegios (5), asignaciones (7) y organismos duplicados (3) | **Siguen sujetos a conciliación institucional**; no se consideran autorizados | P |
+| SoloSolicitantes: un admin sin autorización podía pasar al flujo de solicitantes | **Corregido** (403) | CV |

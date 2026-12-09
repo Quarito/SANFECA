@@ -5,8 +5,8 @@
 ## 1. El despliegue NO necesita modificar catálogos
 - Sin migraciones, sin seeders institucionales, sin DDL, sin reinicio de secuencias, sin cambios de permisos PostgreSQL, sin `composer update` ni dependencias nuevas.
 - La aplicación no inserta, actualiza ni elimina filas de los 15 catálogos protegidos (matriz de 38 tablas, control de liberación L5 y pruebas preventivas con rol PostgreSQL de solo lectura sobre catálogos: `42501` en los 15).
-- La activación del Admin técnico usa el rol `superusuario` **existente**; si no existiera, se niega (`rol_superusuario_no_existe`) en lugar de crearlo.
-- Los valores no institucionales que ya existan en 8097 (rol 4, privilegios 1–5, asignaciones, organismos duplicados) son **hallazgos de datos** con propuesta separada (documento 04); no bloquean la instalación.
+- La activación del Admin técnico usa el rol institucional **`admin` (ID 4) existente** (en 8097 ya existe; en otros ambientes lo registra la institución); si no existiera, se niega (`rol_admin_no_existe`) en lugar de crearlo.
+- Los valores no autorizados que ya existan en 8097 (privilegios 1–5, 7 asignaciones, 3 organismos duplicados; el rol 4 admin SÍ está autorizado) son **hallazgos de datos** con propuesta separada (documento 04); no bloquean la instalación.
 
 ## 2. Requisitos exactos de la llave pública institucional
 | Requisito | Valor |

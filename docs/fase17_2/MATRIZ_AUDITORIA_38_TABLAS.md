@@ -314,10 +314,10 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 
 - **FK salientes:** —
 - **Referenciada por:** rol_privilegio.ropr_id_rol, usuario.usua_id_rol
-- **Riesgos:** Catálogo institucional protegido (3 roles: solicitante, coordinador, superusuario). Riesgo histórico: InicializacionAdmin y altas insertaban roles (admin, coordinador_zona_N).
-- **Correcciones 17.2:** Sin inserciones desde la aplicación; lectura únicamente; anfeca:verificar-liberacion y la auditoría de catálogos fallan ante un rol nuevo; alta de regional usa el rol «coordinador».
-- **Evidencia:** pruebas_f17_regionales, pruebas_f17_inicializacion F17I-27/28, anfeca:verificar-liberacion
-- **Pendientes:** 8097 contiene rol 4 (admin): conciliación institucional separada (propuesta, no ejecutada).
+- **Riesgos:** Catálogo institucional protegido: 1 solicitante, 2 coordinador, 3 superusuario y **4 admin** (autorizado por el responsable técnico exclusivamente para Administración técnica). Riesgo histórico: altas insertaban roles (admin dev, coordinador_zona_N).
+- **Correcciones 17.2:** Sin inserciones desde la aplicación (el rol admin lo crea la institución; si falta, la activación se niega); lectura únicamente; el control de liberación falla ante cualquier rol NO autorizado (id 5+, duplicados, coordinador_zona_N); alta de regional usa el rol «coordinador».
+- **Evidencia:** pruebas_f172_rol_admin, pruebas_f17_regionales, pruebas_f172_proteccion_catalogos (P2/P4), anfeca:verificar-liberacion
+- **Pendientes:** Rol 4 de 8097: conforme a la referencia; conciliar solo roles no autorizados (si existen).
 
 ### `rol_privilegio` · catálogo protegido
 
@@ -410,7 +410,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 
 ## Consultas con tabla dinámica (no resolubles estáticamente)
 
-- `app/Console/Commands/AuditarCatalogosAnfeca.php` líneas 57, 203
+- `app/Console/Commands/AuditarCatalogosAnfeca.php` líneas 57, 204
 - `app/Console/Commands/VerificarLiberacionAnfeca.php` líneas 30, 89
 - `app/Http/Controllers/Coordinacion/EdicionFormacionController.php` líneas 392, 408, 502
 - `app/Services/Anfeca/Catalogo.php` líneas 374
