@@ -1,54 +1,154 @@
-// ANFECA · F17-02 · Navegador (Chromium/Playwright, laboratorio, datos ficticios): módulo técnico independiente. Capturas en OUT.
+// ANFECA · F17-02 · Fase 17.2 · Navegador (Chromium/Playwright, laboratorio, datos ficticios): módulo técnico independiente sobre la INTERFAZ incorporada desde el commit institucional 501fe0d
+// (modales de permisos/diagnóstico, alta, edición, restablecimiento, desactivación/activación, reautenticación). Cubre validaciones, mensajes de error, cierre de modales, restricciones
+// por perfil (técnico con una sola facultad, superusuario nacional, regional, solicitante), revocación efectiva y que NINGUNA operación altere los 15 catálogos protegidos.
+// Requiere: servidor de laboratorio en :8099 con ANFECA_LLAVE_PUBLICA_LAB (ver prep_f17_admin_navegador.php), ANFECA_ALMACEN_PRIVADO=ALM y la base preparada.
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
-const BASE = 'http://127.0.0.1:8099'; const APP = '/tmp/claude-0/labc5'; const OUT = process.env.OUT || '/tmp/claude-0/f17/shots'; const DB = 'certificacion_anfeca_lab_c5';
+const BASE = 'http://127.0.0.1:8099'; const APP = process.env.APP_DIR || '/tmp/claude-0/labc5'; const OUT = process.env.OUT || '/tmp/claude-0/f17/shots'; const DB = process.env.DB || 'certificacion_anfeca_lab_c5';
+const ALM = process.env.ALM || '/tmp/claude-0/alm_admin'; const LLAVE = process.env.ANFECA_LLAVE_PUBLICA_LAB || '/tmp/anfeca_lab_llaves_0/publica.pem';
+const CLAVE = 'Secreta#2026-Lab';
 const q = (sql) => execSync(`psql -h 127.0.0.1 -p 54329 -U postgres -d ${DB} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
-const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c ? 'OK   ' : 'FALLA'} | ${id.padEnd(8)} | ${n}${d ? ' | ' + String(d).slice(0, 160) : ''}`); };
+const PROT = ['rol', 'privilegio', 'rol_privilegio', 'organismo_accede_certificacion', 'c_estado_solicitud', 'documento', 'estado_documento', 'nivel_profesional', 'area_certificacion', 'articulo_subindice', 'tipo_convocatoria', 'tipo_comunicacion', 'tipo_dictamen', 'tipo_personal_academico', 'convocatoria'];
+const huellaCatalogos = () => PROT.map((t) => q(`select '${t}:'||count(*)||':'||coalesce(md5(string_agg(x::text, '|' order by x::text)),'') from ${t} x`)).join(';');
+const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c ? 'OK   ' : 'FALLA'} | ${id.padEnd(8)} | ${n}${d ? ' | ' + String(d).slice(0, 170) : ''}`); };
 (async () => {
   execSync('mkdir -p ' + OUT); execSync('php artisan cache:clear', { cwd: APP, stdio: 'ignore' });
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'es-MX' }); const p = await ctx.newPage();
-  const errores = []; const recursos = [];
-  p.on('console', m => { if (m.type() === 'error') errores.push(m.text()); }); p.on('pageerror', e => errores.push('pageerror: ' + e.message));
-  p.on('response', r => { if (r.status() >= 400 && /\/build\//.test(r.url())) recursos.push(r.status() + ' ' + r.url()); });
-  await p.goto(BASE + '/admin'); ok('F17N-01', 'Sin sesión, /admin redirige al acceso', /login/.test(p.url()), p.url());
-  await p.goto(BASE + '/login'); await p.fill('input[name=email]', 'f17nav.admin@lab.invalid'); await p.fill('input[name=password]', 'Secreta#2026-Lab');
-  await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
+  const catAntes = huellaCatalogos();
+  const b = await chromium.launch(); const errores = []; const recursos = [];
+  const abrir = async (correo) => {   // contexto y página nuevos por perfil
+    const ctx = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'es-MX' }); const p = await ctx.newPage();
+    p.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); }); p.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
+    p.on('response', (r) => { if (r.status() >= 400 && /\/build\//.test(r.url())) recursos.push(r.status() + ' ' + r.url()); });
+    await p.goto(BASE + '/login'); await p.fill('input[name=email]', correo); await p.fill('input[name=password]', CLAVE);
+    await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
+    return p;
+  };
+  const fila = (p, correo) => p.locator('.adm .coord-tabla tbody tr', { hasText: correo });
+  const d = 'dialog[open] ';
+  const cerrarTodo = async (p) => { for (let i = 0; i < 3; i++) { if (await p.locator('dialog[open]').count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); } } };
+  const filtrar = async (p, texto) => { await p.fill('.adm-filtros input[type=search]', texto); await p.waitForTimeout(900); };
+
+  // ---------------------------------------------------------------- acceso y estructura general (técnico completo)
+  const anon = await (await b.newContext()).newPage(); await anon.goto(BASE + '/admin'); ok('F17N-01', 'Sin sesión, /admin redirige al acceso', /login/.test(anon.url()), anon.url());
+  const p = await abrir('f17nav.admin@lab.invalid');
   ok('F17N-02', 'El admin inicia sesión y llega a su módulo (Usuarios; sin dashboard propio; no a Coordinación ni a Solicitantes)', /\/admin\/usuarios$/.test(p.url()), p.url());
   await p.waitForSelector('.adm .coord-tabla tbody tr');
-  const menu = await p.$$eval('.coord-menu-item span:last-child', n => n.map(x => x.textContent.trim()));
+  const menu = await p.$$eval('.coord-menu-item span:last-child', (n) => n.map((x) => x.textContent.trim()));
   ok('F17N-03', 'Menú propio con EXACTAMENTE cuatro secciones: Usuarios, Seguimiento, Diagnóstico y Auditoría', menu.join('|') === 'Usuarios|Seguimiento|Diagnóstico|Auditoría', menu.join('|'));
   await p.screenshot({ path: OUT + '/01_usuarios_inicio.png' });
-  await p.waitForFunction(() => document.querySelectorAll('.adm .coord-tabla tbody tr').length >= 2, null, { timeout: 15000 }).catch(() => null); const filasU = (await p.$$('.adm .coord-tabla tbody tr')).length; ok('F17N-05', 'Usuarios: tabla de cuentas con filtros y acción «Nueva cuenta»', filasU >= 2 && await p.$('[data-accion="alta"]') !== null, 'filas=' + filasU);
+  await p.waitForFunction(() => document.querySelectorAll('.adm .coord-tabla tbody tr').length >= 2, null, { timeout: 15000 }).catch(() => null);
+  ok('F17N-05', 'Usuarios: tabla de cuentas con filtros y acción «Nueva cuenta»', (await p.$$('.adm .coord-tabla tbody tr')).length >= 2 && await p.$('[data-accion="alta"]') !== null);
   await p.screenshot({ path: OUT + '/02_usuarios.png' });
-  await p.click('button:has-text("Privilegios y diagnóstico") >> nth=0'); await p.waitForSelector('.adm-detalle-modal');
-  ok('F17N-06', 'Privilegios efectivos y diagnóstico de acceso de una cuenta', (await p.innerText('.adm-detalle-modal')).includes('Privilegios efectivos'));
-  await p.click('[data-accion="alta"]'); await p.waitForSelector('dialog[open] form');
-  await p.fill('dialog[open] input[maxlength="150"] >> nth=0', 'Prueba'); const f = 'dialog[open] ';
-  const campos = await p.$$eval(f + 'input', n => n.map(x => x.type + ':' + (x.maxLength > 0 ? x.maxLength : '')));
-  await p.fill(f + 'label:has-text("Nombre(s)") input', 'Prueba'); await p.fill(f + 'label:has-text("Apellido paterno") input', 'Navegador');
-  await p.fill(f + 'label:has-text("CURP") input', 'PNAV900101HDFRRN01'); await p.fill(f + 'label:has-text("RFC") input', 'PNAV900101AB1');
-  await p.fill(f + 'label:has-text("Correo electrónico") input', 'f17nav.nuevo@lab.invalid');
-  await p.fill(f + 'label:has-text("Contraseña (mínimo") input', 'Nueva#Clave2026x'); await p.fill(f + 'label:has-text("Confirmación de la contraseña") input', 'Nueva#Clave2026x');
-  await p.screenshot({ path: OUT + '/03_alta.png' });
-  await p.click(f + 'button:has-text("Crear cuenta")'); await p.waitForSelector('dialog[open] [data-reauth]');
-  ok('F17N-07', 'La operación sensible pide reautenticación (contraseña propia) antes de ejecutarse', q("select count(*) from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === '0');
-  await p.screenshot({ path: OUT + '/04_reautenticacion.png' });
-  await p.fill('dialog[open] [data-reauth]', 'incorrecta'); await p.click('dialog[open] button:has-text("Continuar")');
-  await p.waitForSelector('dialog[open] p.error'); ok('F17N-08', 'Contraseña de reautenticación incorrecta: mensaje visible y sin ejecutar la operación', q("select count(*) from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === '0');
-  await p.fill('dialog[open] [data-reauth]', 'Secreta#2026-Lab'); await p.click('dialog[open] button:has-text("Continuar")');
-  await p.waitForSelector('.adm-aviso.exito'); ok('F17N-09', 'Tras confirmar la contraseña, la cuenta se crea y se informa el resultado', q("select count(*) from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === '1' && (await p.innerText('.adm-aviso.exito')).includes('Cuenta creada'));
-  await p.screenshot({ path: OUT + '/05_cuenta_creada.png' });
+
+  // ---------------------------------------------------------------- permisos y facultades (modal de la interfaz 8097)
+  await filtrar(p, 'f17nav.nac@lab');
+  await fila(p, 'f17nav.nac@lab.invalid').locator('button:has-text("Permisos y diagnóstico")').click(); await p.waitForSelector(d + '.adm-detalle-modal [data-seccion="permisos"]');
+  const t1 = await p.innerText(d + '.adm-detalle-modal'); await p.screenshot({ path: OUT + '/03_permisos_nacional.png' });
+  ok('F17N-06', 'Superusuario nacional: «Permisos y facultades efectivas» (no «Privilegios efectivos») con rol institucional, estado de cuenta/persona, alcance NACIONAL y facultad técnica NO concedida (sin escalamiento)',
+    t1.includes('Permisos y facultades efectivas') && !t1.includes('Privilegios efectivos') && t1.includes('Rol institucional') && t1.includes('Estado de cuenta') && t1.includes('Estado de persona') && /Alcance\s*Nacional/.test(t1)
+    && /No concedida:\s*Módulo técnico/.test(t1) && /Concedida:\s*Acciones administrativas nacionales/.test(t1), t1.replace(/\s+/g, ' ').slice(0, 150));
+  ok('F17N-07', 'El modal distingue facultades funcionales, causas de bloqueo y diagnóstico de acceso, y aclara que NO son registros del catálogo PRIVILEGIO', ['Facultades funcionales', 'Causas de bloqueo', 'Diagnóstico de acceso'].every((k) => t1.includes(k)) && t1.includes('No son registros del catálogo PRIVILEGIO'));
+  await p.click(d + 'button:has-text("Cerrar")'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  ok('F17N-08', 'El botón «Cerrar» cierra el modal de permisos', (await p.locator('dialog[open]').count()) === 0);
+  await fila(p, 'f17nav.nac@lab.invalid').locator('button:has-text("Permisos y diagnóstico")').click(); await p.waitForSelector(d + '.adm-detalle-modal'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  ok('F17N-09', 'La tecla Esc también cierra el modal', (await p.locator('dialog[open]').count()) === 0);
+  await filtrar(p, 'f17nav.admin@lab');
+  await fila(p, 'f17nav.admin@lab.invalid').locator('button:has-text("Permisos y diagnóstico")').click(); await p.waitForSelector(d + '.adm-detalle-modal [data-seccion="permisos"]');
+  const t2 = await p.innerText(d + '.adm-detalle-modal'); await p.screenshot({ path: OUT + '/04_permisos_tecnico.png' });
+  ok('F17N-10', 'Cuenta técnica: autorización técnica VIGENTE con sus facultades, facultades técnicas concedidas y NINGUNA facultad académica (sin escalamiento)',
+    /Autorización técnica\s*Vigente/.test(t2) && /Concedida:\s*Módulo técnico/.test(t2) && /Concedida:\s*Gestión de cuentas/.test(t2) && /No concedida:\s*Consultar solicitudes/.test(t2) && /No concedida:\s*Acciones administrativas nacionales/.test(t2) && t2.includes('Sin alcance académico'), t2.replace(/\s+/g, ' ').slice(0, 160));
+  await p.click(d + 'button:has-text("Cerrar")');
+  ok('F17N-11', 'Autoasignación imposible: en la fila de la propia cuenta técnica no hay Editar, Desactivar ni Restablecer', (await fila(p, 'f17nav.admin@lab.invalid').locator('button:has-text("Editar"), button:has-text("Desactivar"), button:has-text("Restablecer")').count()) === 0);
+
+  // ---------------------------------------------------------------- alta: validaciones, reautenticación, errores y creación
+  await filtrar(p, ''); const antesCuentas = q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'");
+  await p.click('[data-accion="alta"]'); await p.waitForSelector(d + 'form');
+  await p.click(d + 'button:has-text("Crear cuenta")'); await p.waitForTimeout(400);
+  ok('F17N-12', 'Alta vacía: el navegador bloquea el envío (campos obligatorios) y el modal sigue abierto sin ninguna petición', (await p.locator('dialog[open]').count()) === 1 && q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas);
+  const llenar = async (corr, pass1, pass2) => {
+    await p.fill(d + 'label:has-text("Nombre(s)") input', 'Prueba'); await p.fill(d + 'label:has-text("Apellido paterno") input', 'Navegador');
+    await p.fill(d + 'label:has-text("CURP") input', 'PNAV900101HDFRRN01'); await p.fill(d + 'label:has-text("RFC") input', 'PNAV900101AB1');
+    await p.fill(d + 'label:has-text("Correo electrónico") input', corr); await p.fill(d + 'label:has-text("Contraseña (mínimo") input', pass1); await p.fill(d + 'label:has-text("Confirmación de la contraseña") input', pass2);
+  };
+  await llenar('f17nav.nuevo@lab.invalid', 'abc', 'abc'); await p.screenshot({ path: OUT + '/05_alta.png' });
+  await p.click(d + 'button:has-text("Crear cuenta")'); await p.waitForSelector(d + '[data-reauth]');
+  ok('F17N-13', 'La operación sensible pide reautenticación (contraseña propia) antes de ejecutarse y no crea nada', q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas);
+  await p.screenshot({ path: OUT + '/06_reautenticacion.png' });
+  await p.fill(d + '[data-reauth]', 'incorrecta'); await p.click(d + 'button:has-text("Continuar")'); await p.waitForSelector(d + 'p.error');
+  ok('F17N-14', 'Contraseña de reautenticación incorrecta: mensaje visible y la operación NO se ejecuta', (await p.innerText(d + 'p.error')).length > 5 && q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas);
+  await p.click(d + 'button:has-text("Cancelar")'); await p.waitForTimeout(300);
+  ok('F17N-15', 'Cancelar la reautenticación cierra el diálogo sin ejecutar ni crear cuentas', q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas);
+  await p.click(d + 'button:has-text("Crear cuenta")'); await p.waitForSelector(d + '[data-reauth]'); await p.fill(d + '[data-reauth]', CLAVE); await p.click(d + 'button:has-text("Continuar")');
+  await p.waitForFunction(() => document.querySelector('dialog[open] small.error')?.textContent.trim().length > 0, null, { timeout: 10000 });
+  const errPass = await p.innerText(d + 'label:has-text("Contraseña (mínimo") small.error'); await p.screenshot({ path: OUT + '/07_alta_error_password.png' });
+  ok('F17N-16', 'Contraseña débil: el servidor responde 422 con el mensaje bajo el campo; el modal sigue abierto y no se crea la cuenta', errPass.length > 5 && (await p.locator('dialog[open]').count()) >= 1 && q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas, errPass);
+  await llenar('f17nav.nuevo@lab.invalid', 'Nueva#Clave2026x', 'Distinta#Clave2026x'); await p.click(d + 'button:has-text("Crear cuenta")'); await p.waitForTimeout(1200);
+  ok('F17N-17', 'Confirmación de contraseña distinta: se informa el error y no se crea la cuenta', q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas && (await p.locator('dialog[open]').count()) >= 1);
+  await llenar('f17nav.sol@lab.invalid', 'Nueva#Clave2026x', 'Nueva#Clave2026x'); await p.click(d + 'button:has-text("Crear cuenta")'); await p.waitForTimeout(1200);
+  ok('F17N-18', 'Correo ya usado por otra cuenta (solicitante): se rechaza sin duplicar identificador ni persona', q("select count(*) from usuario where lower(usua_nombre)='f17nav.sol@lab.invalid'") === '1' && (await p.locator('dialog[open]').count()) >= 1);
+  await llenar('f17nav.nuevo@lab.invalid', 'Nueva#Clave2026x', 'Nueva#Clave2026x'); await p.screenshot({ path: OUT + '/08_alta_lista.png' }); await p.click(d + 'button:has-text("Crear cuenta")');
+  await p.waitForSelector('.adm-aviso.exito'); ok('F17N-19', 'Cuenta válida: se crea (rol institucional superusuario) y se informa el resultado', q("select count(*) from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where u.usua_nombre='f17nav.nuevo@lab.invalid' and r.rol_nombre='superusuario'") === '1' && (await p.innerText('.adm-aviso.exito')).includes('Cuenta creada'));
+  await p.screenshot({ path: OUT + '/09_cuenta_creada.png' });
+  ok('F17N-20', 'La cuenta recién creada NO adquiere facultades técnicas automáticamente (superusuario sin autorización firmada)', !require('fs').existsSync(`${ALM}/admin_tecnico/cuenta_${q("select usua_id_usuario from usuario where usua_nombre='f17nav.nuevo@lab.invalid'")}.json`));
+
+  // ---------------------------------------------------------------- edición, restablecimiento, desactivación y reactivación
+  await filtrar(p, 'f17nav.nuevo@lab');
+  await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Editar")').click(); await p.waitForSelector(d + 'form'); await p.fill(d + 'label:has-text("Nombre(s)") input', ''); await p.click(d + 'button:has-text("Guardar")'); await p.waitForTimeout(300);
+  ok('F17N-21', 'Edición con el nombre vacío: el navegador bloquea el guardado (campo obligatorio)', (await p.locator('dialog[open]').count()) === 1);
+  await p.fill(d + 'label:has-text("Nombre(s)") input', 'Editada'); await p.screenshot({ path: OUT + '/10_editar.png' }); await p.click(d + 'button:has-text("Guardar")'); await p.waitForSelector('.adm-aviso.exito');
+  ok('F17N-22', 'Edición válida: datos administrativos actualizados y modal cerrado', q("select pers_nombre from persona where pers_id_persona=(select usua_id_persona from usuario where usua_nombre='f17nav.nuevo@lab.invalid')") === 'Editada' && (await p.locator('dialog[open]').count()) === 0);
+  await filtrar(p, 'f17nav.nuevo@lab'); const hash0 = q("select usua_contrasenia from usuario where usua_nombre='f17nav.nuevo@lab.invalid'");
+  await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Restablecer contraseña")').click(); await p.waitForSelector(d + 'form');
+  await p.fill(d + 'label:has-text("Nueva contraseña") input', 'Otra#Clave2026xx'); await p.fill(d + 'label:has-text("Confirmación") input', 'Diferente#Clave2026'); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForTimeout(1000);
+  ok('F17N-23', 'Restablecer con confirmación distinta: error visible y la contraseña NO cambia', q("select usua_contrasenia from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === hash0 && (await p.locator('dialog[open]').count()) === 1);
+  await p.fill(d + 'label:has-text("Confirmación") input', 'Otra#Clave2026xx'); await p.screenshot({ path: OUT + '/11_restablecer.png' }); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForSelector('.adm-aviso.exito');
+  const hash1 = q("select usua_contrasenia from usuario where usua_nombre='f17nav.nuevo@lab.invalid'");
+  ok('F17N-24', 'Restablecimiento válido: contraseña distinta (bcrypt $2y$) y se informa que las sesiones abiertas dejan de ser válidas', hash1 !== hash0 && hash1.startsWith('$2y$') && (await p.innerText('.adm-aviso.exito')).includes('Contraseña restablecida'));
+  await filtrar(p, 'f17nav.nuevo@lab'); await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Desactivar")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.click(d + 'button:has-text("Cancelar")'); await p.waitForTimeout(300);
+  ok('F17N-25', 'Cancelar la desactivación cierra el modal y la cuenta sigue ACTIVA', q("select usua_estatus from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === 'ACTIVO' && (await p.locator('dialog[open]').count()) === 0);
+  await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Desactivar")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.screenshot({ path: OUT + '/12_desactivar.png' }); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForSelector('.adm-aviso.exito');
+  await p.waitForTimeout(600);
+  ok('F17N-26', 'Desactivación: la cuenta queda INACTIVA y la fila ofrece «Activar»', q("select usua_estatus from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === 'INACTIVO' && await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Activar")').count() === 1);
+  await filtrar(p, 'f17nav.nuevo@lab'); await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Activar")').click(); await p.waitForSelector(d + 'form');
+  await p.fill(d + 'label:has-text("Nueva contraseña") input', 'Reactiva#Clave2026x'); await p.fill(d + 'label:has-text("Confirmación") input', 'Reactiva#Clave2026x'); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForSelector('.adm-aviso.exito');
+  ok('F17N-27', 'Reactivación (con nueva contraseña): la cuenta vuelve a ACTIVO', q("select usua_estatus from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === 'ACTIVO');
+  await filtrar(p, 'f17nav.reg@lab'); await fila(p, 'f17nav.reg@lab.invalid').locator('button:has-text("Nueva liga")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.click(d + 'button:has-text("Confirmar")');
+  await p.waitForFunction(() => document.querySelector('.adm-aviso') || document.querySelector('dialog[open] p.error'), null, { timeout: 10000 }); ok('F17N-28', 'Coordinador regional: «Nueva liga» responde con aviso visible (éxito o error claro), sin cerrar sesión', (await p.locator('.adm-aviso, dialog[open] p.error').count()) >= 1 && /usuarios/.test(p.url()));
+  await cerrarTodo(p); await filtrar(p, '');
+
+  // ---------------------------------------------------------------- Seguimiento / Diagnóstico / Auditoría (solo lectura)
   await p.click('.coord-menu-item:has-text("Seguimiento")'); await p.waitForSelector('[data-seg="BO"]');
-  ok('F17N-10', 'Seguimiento: estados BO/EN/CO, zonas, once etapas e incidencias operativas (solo lectura)', (await p.$$('.adm-panel .coord-tabla')).length >= 4 && (await p.innerText('body')).includes('Las once etapas') && await p.$('[data-bloque="incidencias"]') !== null);
-  await p.screenshot({ path: OUT + '/06_seguimiento.png' });
+  ok('F17N-29', 'Seguimiento: estados BO/EN/CO, zonas, once etapas e incidencias operativas (solo lectura)', (await p.$$('.adm-panel .coord-tabla')).length >= 4 && (await p.innerText('body')).includes('Las once etapas') && await p.$('[data-bloque="incidencias"]') !== null);
+  await p.screenshot({ path: OUT + '/13_seguimiento.png' });
   await p.click('.coord-menu-item:has-text("Diagnóstico")'); await p.waitForSelector('.adm-grupo');
-  const dg = await p.innerText('body'); ok('F17N-11', 'Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, Vue/Vite, almacenamiento privado, documentos y acuses', ['Aplicación', 'Autenticación', 'Sesiones', 'PostgreSQL', 'Recursos Vue/Vite', 'Almacenamiento privado', 'Documentos y acuses'].every(k => dg.includes(k)));
-  await p.screenshot({ path: OUT + '/07_diagnostico.png' });
+  const dg = await p.innerText('body'); ok('F17N-30', 'Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, Vue/Vite, almacenamiento privado, documentos y acuses', ['Aplicación', 'Autenticación', 'Sesiones', 'PostgreSQL', 'Recursos Vue/Vite', 'Almacenamiento privado', 'Documentos y acuses'].every((k) => dg.includes(k)));
+  await p.screenshot({ path: OUT + '/14_diagnostico.png' });
   await p.click('.coord-menu-item:has-text("Auditoría")'); await p.waitForSelector('.adm-grupo');
-  const au = await p.innerText('body'); ok('F17N-12', 'Auditoría: modelo, integridad, estados de usuario y solicitud, H-20 efectivo, autorización de datos y JSON', ['Correspondencia con el modelo', 'Integridad de datos', 'Estados de usuario', 'Estados de solicitud', 'H-20', 'Autorización de datos personales', 'Evidencias'].every(k => au.includes(k)));
-  await p.screenshot({ path: OUT + '/08_auditoria.png' });
-  ok('F17N-13', 'No hay botones de escritura en Diagnóstico ni Auditoría (solo lectura)', (await p.$$('.adm button')).length === 0);
-  await p.goto(BASE + '/coordinacion'); ok('F17N-14', 'El admin no accede a Coordinación por URL directa', !/\/coordinacion$/.test(p.url()) || (await p.innerText('body')).includes('Usuario o contraseña') || /login/.test(p.url()), p.url());
+  const au = await p.innerText('body'); ok('F17N-31', 'Auditoría: modelo, integridad, estados, H-20, autorización de datos y evidencias', ['Correspondencia con el modelo', 'Integridad de datos', 'Estados de usuario', 'Estados de solicitud', 'H-20', 'Autorización de datos personales', 'Evidencias'].every((k) => au.includes(k)));
+  await p.screenshot({ path: OUT + '/15_auditoria.png' });
+  ok('F17N-32', 'No hay botones de escritura en Diagnóstico ni Auditoría (solo lectura)', (await p.$$('.adm button')).length === 0);
+  await p.goto(BASE + '/coordinacion'); ok('F17N-33', 'El técnico no accede a Coordinación por URL directa (sin facultades académicas)', !/\/coordinacion$/.test(p.url()) || /login/.test(p.url()), p.url());
+  const sol1 = await p.goto(BASE + '/solicitante/inicio'); ok('F17N-34', 'El técnico no accede al módulo de Solicitantes', !/\/solicitante\/inicio$/.test(p.url()) || sol1.status() >= 300, p.url());
+
+  // ---------------------------------------------------------------- restricciones por perfil y autorización técnica diferenciada
+  const pt = await abrir('f17nav.tec@lab.invalid'); await pt.waitForSelector('.adm .coord-tabla tbody tr');
+  ok('F17N-35', 'Técnico con SOLO la facultad «tecnico»: ve Usuarios en consulta, sin «Nueva cuenta» ni acciones de gestión', /\/admin\/usuarios$/.test(pt.url()) && await pt.locator('[data-accion="alta"]').count() === 0 && await pt.locator('button:has-text("Editar"), button:has-text("Desactivar"), button:has-text("Restablecer")').count() === 0);
+  await pt.screenshot({ path: OUT + '/16_tecnico_solo_consulta.png' });
+  const post = await pt.evaluate(async () => { const t = document.querySelector('meta[name="csrf-token"]')?.content || ''; const r = await fetch('/admin/usuarios', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': t }, body: JSON.stringify({}) }); return r.status; });
+  ok('F17N-36', 'Autorización diferenciada validada en el BACKEND: el técnico sin «usuarios» recibe 403/423 al intentar crear cuentas por la API', [403, 423].includes(post), String(post));
+  const pn = await abrir('f17nav.nac@lab.invalid'); await pn.goto(BASE + '/admin/usuarios');
+  ok('F17N-37', 'Superusuario nacional (sin autorización técnica) NO accede al módulo Admin', !/\/admin\/usuarios$/.test(pn.url()) || (await pn.innerText('body')).includes('no dispone de acceso'), pn.url());
+  await pn.goto(BASE + '/coordinacion'); ok('F17N-38', 'El superusuario nacional sí conserva Coordinación (facultades académicas)', /\/coordinacion/.test(pn.url()), pn.url());
+  const pr = await abrir('f17nav.reg@lab.invalid'); await pr.goto(BASE + '/admin/usuarios'); ok('F17N-39', 'Coordinador regional NO accede al módulo Admin', !/\/admin\/usuarios$/.test(pr.url()), pr.url());
+  const ps = await abrir('f17nav.sol@lab.invalid'); await ps.goto(BASE + '/admin/usuarios'); ok('F17N-40', 'Solicitante NO accede al módulo Admin', !/\/admin\/usuarios$/.test(ps.url()), ps.url());
+  const rev = await abrir('f17nav.revocable@lab.invalid'); await rev.waitForSelector('.adm .coord-tabla tbody tr'); const idRev = q("select usua_id_usuario from usuario where usua_nombre='f17nav.revocable@lab.invalid'");
+  const rc = (() => { try { execSync(`php artisan anfeca:admin-revocar ${idRev} --motivo="Revocación de prueba de navegador"`, { cwd: APP, env: { ...process.env, ANFECA_ALMACEN_PRIVADO: ALM, ANFECA_LLAVE_PUBLICA_LAB: LLAVE, APP_ENV: 'local' }, stdio: 'pipe' }); return 0; } catch (e) { return String(e.stderr || e.message).slice(0, 120); } })();
+  await rev.goto(BASE + '/admin/usuarios'); ok('F17N-41', 'Revocación efectiva: tras anfeca:admin-revocar la sesión ya abierta pierde el acceso al módulo Admin de inmediato', rc === 0 && !/\/admin\/usuarios$/.test(rev.url()), String(rc) + ' ' + rev.url());
+  await rev.goto(BASE + '/coordinacion'); ok('F17N-42', 'La cuenta con autorización revocada NO adquiere facultades académicas', !/\/coordinacion$/.test(rev.url()) || /login|admin/.test(rev.url()), rev.url());
+
+  // ---------------------------------------------------------------- catálogos y consola
+  const catDespues = huellaCatalogos();
+  ok('F17N-43', 'NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después)', catAntes === catDespues, catAntes === catDespues ? 'rol/privilegio/rol_privilegio: ' + q("select (select count(*) from rol)||'/'||(select count(*) from privilegio)||'/'||(select count(*) from rol_privilegio)") : 'DIFIERE');
   ok('F17N-90', 'Recursos de /build sin respuestas ≥ 400', recursos.length === 0, recursos.join('|'));
-  const ruido = errores.filter(t => !/status of (401|403|419|423|422)/.test(t)); ok('F17N-91', 'Sin errores de consola ni excepciones de página', ruido.length === 0, ruido.join(' | '));
-  await b.close(); const fl = res.filter(x => !x).length; console.log(`\nTOTAL ${res.length} · FALLAS ${fl}`); process.exit(fl ? 1 : 0);
+  const ruido = errores.filter((t) => !/status of (401|403|419|422|423)/.test(t)); ok('F17N-91', 'Sin errores de consola ni excepciones de página (salvo las respuestas HTTP de rechazo esperadas)', ruido.length === 0, ruido.join(' | '));
+  await b.close(); const fl = res.filter((x) => !x).length; console.log(`\nTOTAL ${res.length} · FALLAS ${fl}`); process.exit(fl ? 1 : 0);
 })();
