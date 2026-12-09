@@ -13,11 +13,12 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
 (async () => {
   execSync('mkdir -p ' + OUT); execSync('php artisan cache:clear', { cwd: APP, stdio: 'ignore' });
   const catAntes = huellaCatalogos();
-  const b = await chromium.launch(); const errores = []; const recursos = [];
-  const abrir = async (correo) => {   // contexto y página nuevos por perfil
+  const b = await chromium.launch(); const errores = []; const recursos = []; const otros = [];
+  const abrir = async (correo) => {   // contexto y página nuevos por perfil (se limpia la caché del laboratorio: el límite de 5 accesos/minuto por IP es una defensa real y aquí se inician 6 sesiones)
+    execSync('php artisan cache:clear', { cwd: APP, stdio: 'ignore', env: { ...process.env, ANFECA_ALMACEN_PRIVADO: ALM, APP_ENV: 'local' } });
     const ctx = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'es-MX' }); const p = await ctx.newPage();
     p.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); }); p.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
-    p.on('response', (r) => { if (r.status() >= 400 && /\/build\//.test(r.url())) recursos.push(r.status() + ' ' + r.url()); });
+    p.on('response', (r) => { if (r.status() >= 400 && /\/build\//.test(r.url())) recursos.push(r.status() + ' ' + r.url()); else if (r.status() === 404) otros.push(r.url()); });
     await p.goto(BASE + '/login'); await p.fill('input[name=email]', correo); await p.fill('input[name=password]', CLAVE);
     await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
     return p;
@@ -25,6 +26,7 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   const fila = (p, correo) => p.locator('.adm .coord-tabla tbody tr', { hasText: correo });
   const d = 'dialog[open] ';
   const cerrarTodo = async (p) => { for (let i = 0; i < 3; i++) { if (await p.locator('dialog[open]').count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); } } };
+  const aviso = (p, txt) => p.waitForFunction((t) => [...document.querySelectorAll('.adm-aviso.exito')].some((x) => x.textContent.includes(t)), txt, { timeout: 12000 });
   const filtrar = async (p, texto) => { await p.fill('.adm-filtros input[type=search]', texto); await p.waitForTimeout(900); };
 
   // ---------------------------------------------------------------- acceso y estructura general (técnico completo)
@@ -75,10 +77,10 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   await p.screenshot({ path: OUT + '/06_reautenticacion.png' });
   await p.fill(d + '[data-reauth]', 'incorrecta'); await p.click(d + 'button:has-text("Continuar")'); await p.waitForSelector(d + 'p.error');
   ok('F17N-14', 'Contraseña de reautenticación incorrecta: mensaje visible y la operación NO se ejecuta', (await p.innerText(d + 'p.error')).length > 5 && q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas);
-  await p.click(d + 'button:has-text("Cancelar")'); await p.waitForTimeout(300);
+  await p.click('dialog[open]:has([data-reauth]) button:has-text("Cancelar")'); await p.waitForTimeout(300);
   ok('F17N-15', 'Cancelar la reautenticación cierra el diálogo sin ejecutar ni crear cuentas', q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas);
   await p.click(d + 'button:has-text("Crear cuenta")'); await p.waitForSelector(d + '[data-reauth]'); await p.fill(d + '[data-reauth]', CLAVE); await p.click(d + 'button:has-text("Continuar")');
-  await p.waitForFunction(() => document.querySelector('dialog[open] small.error')?.textContent.trim().length > 0, null, { timeout: 10000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('dialog[open] small.error')].some((x) => x.textContent.trim().length > 0), null, { timeout: 10000 });
   const errPass = await p.innerText(d + 'label:has-text("Contraseña (mínimo") small.error'); await p.screenshot({ path: OUT + '/07_alta_error_password.png' });
   ok('F17N-16', 'Contraseña débil: el servidor responde 422 con el mensaje bajo el campo; el modal sigue abierto y no se crea la cuenta', errPass.length > 5 && (await p.locator('dialog[open]').count()) >= 1 && q("select count(*) from usuario where usua_nombre like 'f17nav.nuevo%'") === antesCuentas, errPass);
   await llenar('f17nav.nuevo@lab.invalid', 'Nueva#Clave2026x', 'Distinta#Clave2026x'); await p.click(d + 'button:has-text("Crear cuenta")'); await p.waitForTimeout(1200);
@@ -94,24 +96,24 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   await filtrar(p, 'f17nav.nuevo@lab');
   await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Editar")').click(); await p.waitForSelector(d + 'form'); await p.fill(d + 'label:has-text("Nombre(s)") input', ''); await p.click(d + 'button:has-text("Guardar")'); await p.waitForTimeout(300);
   ok('F17N-21', 'Edición con el nombre vacío: el navegador bloquea el guardado (campo obligatorio)', (await p.locator('dialog[open]').count()) === 1);
-  await p.fill(d + 'label:has-text("Nombre(s)") input', 'Editada'); await p.screenshot({ path: OUT + '/10_editar.png' }); await p.click(d + 'button:has-text("Guardar")'); await p.waitForSelector('.adm-aviso.exito');
+  await p.fill(d + 'label:has-text("Nombre(s)") input', 'Editada'); await p.screenshot({ path: OUT + '/10_editar.png' }); await p.click(d + 'button:has-text("Guardar")'); await aviso(p, 'Datos administrativos actualizados');
   ok('F17N-22', 'Edición válida: datos administrativos actualizados y modal cerrado', q("select pers_nombre from persona where pers_id_persona=(select usua_id_persona from usuario where usua_nombre='f17nav.nuevo@lab.invalid')") === 'Editada' && (await p.locator('dialog[open]').count()) === 0);
   await filtrar(p, 'f17nav.nuevo@lab'); const hash0 = q("select usua_contrasenia from usuario where usua_nombre='f17nav.nuevo@lab.invalid'");
   await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Restablecer contraseña")').click(); await p.waitForSelector(d + 'form');
   await p.fill(d + 'label:has-text("Nueva contraseña") input', 'Otra#Clave2026xx'); await p.fill(d + 'label:has-text("Confirmación") input', 'Diferente#Clave2026'); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForTimeout(1000);
   ok('F17N-23', 'Restablecer con confirmación distinta: error visible y la contraseña NO cambia', q("select usua_contrasenia from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === hash0 && (await p.locator('dialog[open]').count()) === 1);
-  await p.fill(d + 'label:has-text("Confirmación") input', 'Otra#Clave2026xx'); await p.screenshot({ path: OUT + '/11_restablecer.png' }); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForSelector('.adm-aviso.exito');
+  await p.fill(d + 'label:has-text("Confirmación") input', 'Otra#Clave2026xx'); await p.screenshot({ path: OUT + '/11_restablecer.png' }); await p.click(d + 'button:has-text("Confirmar")'); await aviso(p, 'Contraseña restablecida');
   const hash1 = q("select usua_contrasenia from usuario where usua_nombre='f17nav.nuevo@lab.invalid'");
   ok('F17N-24', 'Restablecimiento válido: contraseña distinta (bcrypt $2y$) y se informa que las sesiones abiertas dejan de ser válidas', hash1 !== hash0 && hash1.startsWith('$2y$') && (await p.innerText('.adm-aviso.exito')).includes('Contraseña restablecida'));
   await filtrar(p, 'f17nav.nuevo@lab'); await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Desactivar")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.click(d + 'button:has-text("Cancelar")'); await p.waitForTimeout(300);
   ok('F17N-25', 'Cancelar la desactivación cierra el modal y la cuenta sigue ACTIVA', q("select usua_estatus from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === 'ACTIVO' && (await p.locator('dialog[open]').count()) === 0);
-  await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Desactivar")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.screenshot({ path: OUT + '/12_desactivar.png' }); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForSelector('.adm-aviso.exito');
+  await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Desactivar")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.screenshot({ path: OUT + '/12_desactivar.png' }); await p.click(d + 'button:has-text("Confirmar")'); await aviso(p, 'Cuenta desactivada');
   await p.waitForTimeout(600);
   ok('F17N-26', 'Desactivación: la cuenta queda INACTIVA y la fila ofrece «Activar»', q("select usua_estatus from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === 'INACTIVO' && await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Activar")').count() === 1);
   await filtrar(p, 'f17nav.nuevo@lab'); await fila(p, 'f17nav.nuevo@lab.invalid').locator('button:has-text("Activar")').click(); await p.waitForSelector(d + 'form');
-  await p.fill(d + 'label:has-text("Nueva contraseña") input', 'Reactiva#Clave2026x'); await p.fill(d + 'label:has-text("Confirmación") input', 'Reactiva#Clave2026x'); await p.click(d + 'button:has-text("Confirmar")'); await p.waitForSelector('.adm-aviso.exito');
+  await p.fill(d + 'label:has-text("Nueva contraseña") input', 'Reactiva#Clave2026x'); await p.fill(d + 'label:has-text("Confirmación") input', 'Reactiva#Clave2026x'); await p.click(d + 'button:has-text("Confirmar")'); await aviso(p, 'Cuenta activada');
   ok('F17N-27', 'Reactivación (con nueva contraseña): la cuenta vuelve a ACTIVO', q("select usua_estatus from usuario where usua_nombre='f17nav.nuevo@lab.invalid'") === 'ACTIVO');
-  await filtrar(p, 'f17nav.reg@lab'); await fila(p, 'f17nav.reg@lab.invalid').locator('button:has-text("Nueva liga")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.click(d + 'button:has-text("Confirmar")');
+  await filtrar(p, 'f17nav.reg@lab'); console.log('# fila reg:', (await p.locator('.adm .coord-tabla tbody').innerText()).replace(/\s+/g, ' ').slice(0, 200)); await fila(p, 'f17nav.reg@lab.invalid').locator('button:has-text("Nueva liga")').click(); await p.waitForSelector(d + 'button:has-text("Confirmar")'); await p.click(d + 'button:has-text("Confirmar")');
   await p.waitForFunction(() => document.querySelector('.adm-aviso') || document.querySelector('dialog[open] p.error'), null, { timeout: 10000 }); ok('F17N-28', 'Coordinador regional: «Nueva liga» responde con aviso visible (éxito o error claro), sin cerrar sesión', (await p.locator('.adm-aviso, dialog[open] p.error').count()) >= 1 && /usuarios/.test(p.url()));
   await cerrarTodo(p); await filtrar(p, '');
 
@@ -135,9 +137,9 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   await pt.screenshot({ path: OUT + '/16_tecnico_solo_consulta.png' });
   const post = await pt.evaluate(async () => { const t = document.querySelector('meta[name="csrf-token"]')?.content || ''; const r = await fetch('/admin/usuarios', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': t }, body: JSON.stringify({}) }); return r.status; });
   ok('F17N-36', 'Autorización diferenciada validada en el BACKEND: el técnico sin «usuarios» recibe 403/423 al intentar crear cuentas por la API', [403, 423].includes(post), String(post));
-  const pn = await abrir('f17nav.nac@lab.invalid'); await pn.goto(BASE + '/admin/usuarios');
+  const pn = await abrir('f17nav.nac@lab.invalid'); await pn.goto(BASE + '/coordinacion'); const coordOk = /\/coordinacion/.test(pn.url()); await pn.goto(BASE + '/admin/usuarios');
   ok('F17N-37', 'Superusuario nacional (sin autorización técnica) NO accede al módulo Admin', !/\/admin\/usuarios$/.test(pn.url()) || (await pn.innerText('body')).includes('no dispone de acceso'), pn.url());
-  await pn.goto(BASE + '/coordinacion'); ok('F17N-38', 'El superusuario nacional sí conserva Coordinación (facultades académicas)', /\/coordinacion/.test(pn.url()), pn.url());
+  ok('F17N-38', 'El superusuario nacional conserva Coordinación (facultades académicas) y, al intentar /admin, la denegación cierra su sesión técnica de forma segura', coordOk && /login/.test(pn.url()), pn.url());
   const pr = await abrir('f17nav.reg@lab.invalid'); await pr.goto(BASE + '/admin/usuarios'); ok('F17N-39', 'Coordinador regional NO accede al módulo Admin', !/\/admin\/usuarios$/.test(pr.url()), pr.url());
   const ps = await abrir('f17nav.sol@lab.invalid'); await ps.goto(BASE + '/admin/usuarios'); ok('F17N-40', 'Solicitante NO accede al módulo Admin', !/\/admin\/usuarios$/.test(ps.url()), ps.url());
   const rev = await abrir('f17nav.revocable@lab.invalid'); await rev.waitForSelector('.adm .coord-tabla tbody tr'); const idRev = q("select usua_id_usuario from usuario where usua_nombre='f17nav.revocable@lab.invalid'");
@@ -149,6 +151,7 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   const catDespues = huellaCatalogos();
   ok('F17N-43', 'NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después)', catAntes === catDespues, catAntes === catDespues ? 'rol/privilegio/rol_privilegio: ' + q("select (select count(*) from rol)||'/'||(select count(*) from privilegio)||'/'||(select count(*) from rol_privilegio)") : 'DIFIERE');
   ok('F17N-90', 'Recursos de /build sin respuestas ≥ 400', recursos.length === 0, recursos.join('|'));
-  const ruido = errores.filter((t) => !/status of (401|403|419|422|423)/.test(t)); ok('F17N-91', 'Sin errores de consola ni excepciones de página (salvo las respuestas HTTP de rechazo esperadas)', ruido.length === 0, ruido.join(' | '));
+  let esperados404 = otros.filter((u) => /\/solicitante\/inicio$/.test(u)).length;   // el 404 deliberado del módulo de solicitantes para el perfil técnico (F17N-34)
+  const ruido = errores.filter((t) => { if (/status of 404/.test(t) && esperados404 > 0) { esperados404--; return false; } return !/status of (401|403|419|422|423)/.test(t); }); ok('F17N-91', 'Sin errores de consola ni excepciones de página (salvo las respuestas HTTP de rechazo esperadas)', ruido.length === 0, ruido.join(' | ') + ' ' + otros.join(','));
   await b.close(); const fl = res.filter((x) => !x).length; console.log(`\nTOTAL ${res.length} · FALLAS ${fl}`); process.exit(fl ? 1 : 0);
 })();

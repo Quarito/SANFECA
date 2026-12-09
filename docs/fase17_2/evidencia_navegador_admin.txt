@@ -1,0 +1,45 @@
+OK    | F17N-01  | Sin sesión, /admin redirige al acceso | http://127.0.0.1:8099/login
+OK    | F17N-02  | El admin inicia sesión y llega a su módulo (Usuarios; sin dashboard propio; no a Coordinación ni a Solicitantes) | http://127.0.0.1:8099/admin/usuarios
+OK    | F17N-03  | Menú propio con EXACTAMENTE cuatro secciones: Usuarios, Seguimiento, Diagnóstico y Auditoría | Usuarios|Seguimiento|Diagnóstico|Auditoría
+OK    | F17N-05  | Usuarios: tabla de cuentas con filtros y acción «Nueva cuenta»
+OK    | F17N-06  | Superusuario nacional: «Permisos y facultades efectivas» (no «Privilegios efectivos») con rol institucional, estado de cuenta/persona, alcance NACIONAL y facultad técnica NO concedida (sin escalamiento) | Identificación de la cuenta Cuenta #401 Perfil superusuario Estatus AC
+OK    | F17N-07  | El modal distingue facultades funcionales, causas de bloqueo y diagnóstico de acceso, y aclara que NO son registros del catálogo PRIVILEGIO
+OK    | F17N-08  | El botón «Cerrar» cierra el modal de permisos
+OK    | F17N-09  | La tecla Esc también cierra el modal
+OK    | F17N-10  | Cuenta técnica: autorización técnica VIGENTE con sus facultades, facultades técnicas concedidas y NINGUNA facultad académica (sin escalamiento) | Identificación de la cuenta Cuenta #398 Perfil superusuario Estatus ACTIVO Permisos y facultades efectivas Rol institucional supe
+OK    | F17N-11  | Autoasignación imposible: en la fila de la propia cuenta técnica no hay Editar, Desactivar ni Restablecer
+OK    | F17N-12  | Alta vacía: el navegador bloquea el envío (campos obligatorios) y el modal sigue abierto sin ninguna petición
+OK    | F17N-13  | La operación sensible pide reautenticación (contraseña propia) antes de ejecutarse y no crea nada
+OK    | F17N-14  | Contraseña de reautenticación incorrecta: mensaje visible y la operación NO se ejecuta
+OK    | F17N-15  | Cancelar la reautenticación cierra el diálogo sin ejecutar ni crear cuentas
+OK    | F17N-16  | Contraseña débil: el servidor responde 422 con el mensaje bajo el campo; el modal sigue abierto y no se crea la cuenta | The password field must be at least 12 characters. The password field must contain at least one uppercase and one lowercase letter. The password field must co
+OK    | F17N-17  | Confirmación de contraseña distinta: se informa el error y no se crea la cuenta
+OK    | F17N-18  | Correo ya usado por otra cuenta (solicitante): se rechaza sin duplicar identificador ni persona
+OK    | F17N-19  | Cuenta válida: se crea (rol institucional superusuario) y se informa el resultado
+OK    | F17N-20  | La cuenta recién creada NO adquiere facultades técnicas automáticamente (superusuario sin autorización firmada)
+OK    | F17N-21  | Edición con el nombre vacío: el navegador bloquea el guardado (campo obligatorio)
+OK    | F17N-22  | Edición válida: datos administrativos actualizados y modal cerrado
+OK    | F17N-23  | Restablecer con confirmación distinta: error visible y la contraseña NO cambia
+OK    | F17N-24  | Restablecimiento válido: contraseña distinta (bcrypt $2y$) y se informa que las sesiones abiertas dejan de ser válidas
+OK    | F17N-25  | Cancelar la desactivación cierra el modal y la cuenta sigue ACTIVA
+OK    | F17N-26  | Desactivación: la cuenta queda INACTIVA y la fila ofrece «Activar»
+OK    | F17N-27  | Reactivación (con nueva contraseña): la cuenta vuelve a ACTIVO
+OK    | F17N-28  | Coordinador regional: «Nueva liga» responde con aviso visible (éxito o error claro), sin cerrar sesión
+OK    | F17N-29  | Seguimiento: estados BO/EN/CO, zonas, once etapas e incidencias operativas (solo lectura)
+OK    | F17N-30  | Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, Vue/Vite, almacenamiento privado, documentos y acuses
+OK    | F17N-31  | Auditoría: modelo, integridad, estados, H-20, autorización de datos y evidencias
+OK    | F17N-32  | No hay botones de escritura en Diagnóstico ni Auditoría (solo lectura)
+OK    | F17N-33  | El técnico no accede a Coordinación por URL directa (sin facultades académicas) | http://127.0.0.1:8099/login
+OK    | F17N-34  | El técnico no accede al módulo de Solicitantes | http://127.0.0.1:8099/solicitante/inicio
+OK    | F17N-35  | Técnico con SOLO la facultad «tecnico»: ve Usuarios en consulta, sin «Nueva cuenta» ni acciones de gestión
+OK    | F17N-36  | Autorización diferenciada validada en el BACKEND: el técnico sin «usuarios» recibe 403/423 al intentar crear cuentas por la API | 423
+OK    | F17N-37  | Superusuario nacional (sin autorización técnica) NO accede al módulo Admin | http://127.0.0.1:8099/login
+OK    | F17N-38  | El superusuario nacional conserva Coordinación (facultades académicas) y, al intentar /admin, la denegación cierra su sesión técnica de forma segura | http://127.0.0.1:8099/login
+OK    | F17N-39  | Coordinador regional NO accede al módulo Admin | http://127.0.0.1:8099/login
+OK    | F17N-40  | Solicitante NO accede al módulo Admin | http://127.0.0.1:8099/login
+OK    | F17N-41  | Revocación efectiva: tras anfeca:admin-revocar la sesión ya abierta pierde el acceso al módulo Admin de inmediato | 0 http://127.0.0.1:8099/login
+OK    | F17N-42  | La cuenta con autorización revocada NO adquiere facultades académicas | http://127.0.0.1:8099/login
+OK    | F17N-43  | NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después) | rol/privilegio/rol_privilegio: 3/0/0
+OK    | F17N-90  | Recursos de /build sin respuestas ≥ 400
+OK    | F17N-91  | Sin errores de consola ni excepciones de página (salvo las respuestas HTTP de rechazo esperadas) |  http://127.0.0.1:8099/solicitante/inicio
+TOTAL 44 · FALLAS 0
