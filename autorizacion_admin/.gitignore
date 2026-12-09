@@ -1,0 +1,4 @@
+# La autorización inicial del Admin (identidad con KDF, llave pública y firma) la produce la institución al empaquetar: NUNCA se versiona aquí.
+*
+!.gitignore
+!README.md

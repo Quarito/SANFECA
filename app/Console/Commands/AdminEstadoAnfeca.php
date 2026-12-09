@@ -21,10 +21,10 @@ class AdminEstadoAnfeca extends Command
             return $e['abierta'] ? self::SUCCESS : 2;
         }
         $si = fn (bool $b) => $b ? 'sí' : 'no';
-        $this->line('Identidad institucional autorizada en el despliegue: '.$si($e['configurada']));
+        $this->line('Autorización firmada en el paquete: '.($e['autorizacion_id'] !== null ? 'sí (ambiente: '.$e['ambiente'].'; id '.$e['autorizacion_id'].')' : 'no válida o ausente'));
+        $this->line('Ventana de activación: '.($e['vence'] ? 'vence '.\Illuminate\Support\Carbon::createFromTimestamp($e['vence'])->toIso8601String() : 'no iniciada (comienza con la primera solicitud web)'));
         $this->line('Inicialización cerrada (marca privada o cuenta admin existente): '.$si($e['cerrada']));
-        $this->line('Catálogo del perfil admin registrado (rol + admin_tecnico + admin_usuarios): '.$si($e['catalogo']));
-        $this->line('Registro de catálogo por la activación autorizado expresamente: '.$si($e['registra_catalogo']));
+        $this->line('Catálogo del perfil admin registrado: '.$si($e['catalogo']).' · registro autorizado en la firma: '.$si($e['catalogo_autorizado']));
         $this->line('Correo efectivo (no simulado en producción): '.$si($e['correo_real']));
         $this->line($e['abierta'] ? 'ESTADO: ABIERTA (la persona autorizada puede activar desde el navegador).' : 'ESTADO: NO DISPONIBLE · motivo: '.$e['motivo']);
 

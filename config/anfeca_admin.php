@@ -13,17 +13,14 @@ return [
         ['clave' => 'auditoria', 'etiqueta' => 'Auditoría', 'ruta' => 'admin.auditoria', 'icono' => '☰'],
     ],
 
-    // C01 · Inicialización del primer Admin técnico desde el navegador (opción D, sin accesos ocultos).
-    // NADA de esto concede privilegios por sí solo: la identidad autorizada solo HABILITA enviar un enlace de un solo uso al buzón;
-    // el privilegio lo da el rol `admin` de ROL/ROL_PRIVILEGIO tras demostrar la titularidad del correo. Valores de DESPLIEGUE (.env),
-    // nunca en el código ni en el TAR.
+    // Inicialización del primer Admin técnico desde el navegador. NO hay variables de .env: la autorización inicial viene FIRMADA en el paquete
+    // (directorio `autorizacion_admin/`, producido por la institución al empaquetar). Ver docs/fase17/INICIALIZACION_ADMIN_C01.md.
     'inicializacion' => [
-        // Identidad institucional previamente autorizada (correo institucional). Vacío = inicialización cerrada.
-        'correo_autorizado' => env('ANFECA_ADMIN_INICIAL_CORREO'),
-        // Autorización EXPRESA para que la activación registre las 5 filas de catálogo del perfil admin (rol, 2 privilegios,
-        // 2 asignaciones). Apagada por omisión: sin ella, si el catálogo no existe la activación se niega (no se modifican catálogos).
-        'registrar_catalogo' => (bool) env('ANFECA_ADMIN_INICIAL_CATALOGO', false),
+        // ANFECA_AUTORIZACION_ADMIN_DIR es OPCIONAL y solo para el laboratorio (pruebas con una llave ficticia); en el despliegue no se define.
+        'directorio' => env('ANFECA_AUTORIZACION_ADMIN_DIR', base_path('autorizacion_admin')),
         'minutos_enlace' => 30,
+        'marca_ventana' => 'admin_inicializacion/ventana.json',
+        'marca_enlace' => 'admin_inicializacion/enlace.json',
         'marca_cierre' => 'admin_inicializacion/cierre.json',
     ],
 ];

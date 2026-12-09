@@ -116,6 +116,10 @@ final class PanelTecnico
             $fila('Cookie segura (SESSION_SECURE_COOKIE)', var_export(config('session.secure'), true), config('session.secure') === null ? 'aviso' : 'ok', 'Con HTTPS en producción debe ser true'),
             $fila('SameSite / HttpOnly', config('session.same_site').' / '.var_export(config('session.http_only'), true)),
         ];
+        // Activación inicial del Admin: estado y ventana (sin identidad ni secretos)
+        $ini = $this->seguro(fn () => app(\App\Services\Admin\InicializacionAdmin::class)->estado());
+        $sesiones[] = $fila('Activación inicial del Admin', $ini === null ? 'no disponible' : ($ini['abierta'] ? 'ABIERTA hasta '.date('d/m/Y H:i', (int) $ini['vence']) : 'cerrada/no disponible · '.$ini['motivo']).($ini && $ini['ambiente'] ? ' · ambiente '.$ini['ambiente'] : ''),
+            $ini !== null && $ini['abierta'] ? 'aviso' : 'ok', 'La ventana de 24 h solo rige la inicialización, no la vigencia de la cuenta Admin');
         // C07: transporte de correo SIMULADO (log/array) frente a efectivo: con el simulado no se entrega ningún correo real
         $mailer = (string) config('mail.default'); $simulado = in_array($mailer, ['log', 'array'], true);
         $sesiones[] = $fila('Transporte de correo (recuperación y activación)', $mailer.($simulado ? ' · SIMULADO: no se entrega correo real' : ' · efectivo (la entrega real debe verificarse con un buzón institucional)'),

@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ]);
         // F17-06: identificadores numéricos de ruta acotados (404 en lugar de error de tipo).
         $middleware->appendToGroup('web', \App\Http\Middleware\ParametrosNumericosAcotados::class);
+        // Activación inicial del Admin: la ventana de 24 h comienza con la primera solicitud web tras el despliegue autorizado.
+        $middleware->appendToGroup('web', \App\Http\Middleware\IniciarVentanaActivacion::class);
         // Control de inactividad (usa la sesión existente; sin tablas ni servicios).
         $middleware->appendToGroup('web', \App\Http\Middleware\ControlInactividad::class);
         // Tras restablecer la contraseña, las sesiones abiertas con la contraseña anterior se cierran (sesiones en archivos).

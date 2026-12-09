@@ -11,22 +11,20 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Str;
 
 /**
- * C01 · Inicialización segura del primer Admin técnico desde el navegador (opción D de PROPUESTA_INICIALIZACION_ADMIN.md).
+ * Inicialización segura del primer Admin técnico desde el navegador (C01, consolidada en la Fase 17.1 final).
  *
- * Autorización = (1) identidad institucional previamente autorizada en el DESPLIEGUE (ANFECA_ADMIN_INICIAL_CORREO), (2) titularidad
- * demostrada del buzón (enlace firmado de un solo uso enviado a ese correo) y (3) validación en el backend. La coincidencia de correo
- * por sí sola NO concede nada: solo permite que se envíe el enlace. El privilegio lo da el rol `admin` de ROL_PRIVILEGIO.
+ * Confianza = paquete aprobado institucionalmente: la autorización inicial (identidad con KDF, origen, ventana, catálogo) viene FIRMADA en el TAR
+ * (AutorizacionInicialAdmin); quien despliega no ejecuta Artisan ni SQL, no edita el .env ni genera credenciales. La coincidencia de correo
+ * NO concede nada: habilita el envío de un enlace de un solo uso (30 min; uno nuevo invalida el anterior) cuya apertura demuestra la titularidad
+ * del buzón; el privilegio lo da el rol `admin` de ROL_PRIVILEGIO tras el alta transaccional y la verificación efectiva de acceso.
  *
- * Cierre PERSISTENTE: la inicialización queda cerrada si existe la marca privada de cierre O si existe cualquier cuenta con rol `admin`
- * (cualquier estatus). No se reabre porque no haya un Admin activo; la recuperación del acceso es otro procedimiento (anfeca:admin-alta
- * --restablecer, o el Admin/superusuario). Si el almacén privado no está disponible, falla cerrado.
- *
- * Catálogo: si faltan el rol/privilegios, la activación se NIEGA salvo autorización expresa (ANFECA_ADMIN_INICIAL_CATALOGO), caso en el
- * que registra exactamente cinco filas (rol admin; admin_tecnico; admin_usuarios; dos asignaciones) en una sola transacción.
- * El Admin nunca tiene solicitudes académicas. Sin DDL; sin tablas, columnas, llaves, índices ni secuencias nuevas.
+ * Ventana de 24 h: se inicia con la PRIMERA solicitud web tras el despliegue autorizado y se guarda en el almacén privado (persiste a reinicios y a
+ * despliegues; solo una autorización firmada DISTINTA —otro id— abre otra ventana: es la recuperación excepcional). Se cierra: al activarse, al vencer,
+ * o si existe cualquier cuenta con rol `admin`. No se reabre porque el Admin quede inactivo. Un intento fallido no consume la autorización.
+ * Catálogo: si faltan el rol/privilegios solo se registran con autorización EXPRESA FIRMADA y exactamente las cinco filas aprobadas.
+ * Sin tablas, columnas, llaves, índices ni secuencias nuevas.
  */
 final class InicializacionAdmin
 {
@@ -38,40 +36,113 @@ final class InicializacionAdmin
         ],
     ];
 
+    private const MAX_ENLACES_POR_HORA = 5;
+
+    private const SEGUNDOS_ENTRE_ENLACES = 60;
+
+    private ?array $autorizacion = null;
+
     public function __construct(private readonly AlmacenPrivado $almacen)
     {
     }
 
-    /** @return array{abierta: bool, motivo: ?string, configurada: bool, cerrada: bool, catalogo: bool, registra_catalogo: bool, correo_real: bool} */
+    /** Huella de las cinco filas de catálogo que la institución puede autorizar (va dentro de la autorización firmada). */
+    public static function catalogoSha256(): string
+    {
+        return hash('sha256', AutorizacionInicialAdmin::canonico(self::FILAS_CATALOGO));
+    }
+
+    private function ruta(string $clave): string
+    {
+        return (string) config('anfeca_admin.inicializacion.'.$clave);
+    }
+
+    /** @return array{ok: bool, motivo: ?string, payload: ?array} */
+    public function autorizacion(): array
+    {
+        return $this->autorizacion ??= (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio')))->cargar();
+    }
+
+    // ------------------------------------------------------------------------------------------------ ventana de 24 h
+
+    /** @return ?array{autorizacion_id: string, inicio: int, expira: int} */
+    public function ventana(): ?array
+    {
+        $p = $this->autorizacion()['payload'] ?? null;
+        try {
+            $v = $this->almacen->leer($this->ruta('marca_ventana'));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $p !== null && is_array($v) && ($v['autorizacion_id'] ?? null) === $p['id'] && isset($v['inicio'], $v['expira']) ? $v : null;
+    }
+
+    /** Se llama en cada petición web: la ventana comienza con la PRIMERA tras el despliegue autorizado y nunca se reinicia con la misma autorización. */
+    public function registrarPrimeraOperacion(): void
+    {
+        try {
+            $a = $this->autorizacion();
+            $p = $a['payload'];
+            if (!$a['ok'] || !AutorizacionInicialAdmin::origenCoincide($p, (string) config('app.url')) || $this->ventana() !== null) {
+                return;
+            }
+            $this->almacen->bloqueado($this->ruta('marca_ventana'), function () use ($p) {
+                $actual = $this->almacen->leer($this->ruta('marca_ventana'));
+                if (is_array($actual) && ($actual['autorizacion_id'] ?? null) === $p['id']) {
+                    return;
+                }
+                $inicio = now()->getTimestamp();
+                $expira = $inicio + (int) $p['ventana_horas'] * 3600;
+                if (isset($p['no_despues']) && ($limite = strtotime((string) $p['no_despues'])) !== false) {
+                    $expira = min($expira, $limite);
+                }
+                $this->almacen->escribir($this->ruta('marca_ventana'), ['autorizacion_id' => $p['id'], 'inicio' => $inicio, 'expira' => $expira]);
+            });
+        } catch (\Throwable) {
+            // Sin almacén privado la ventana no se inicia (falla cerrado: estado() lo informa).
+        }
+    }
+
+    /** @return array{abierta: bool, motivo: ?string, ambiente: ?string, vence: ?int, cerrada: bool, catalogo: bool, catalogo_autorizado: bool, correo_real: bool, autorizacion_id: ?string} */
     public function estado(): array
     {
-        $configurada = $this->autorizado() !== '';
+        $a = $this->autorizacion();
+        $p = $a['payload'];
         $cerrada = $this->cerrada();
         $catalogo = $this->catalogoCompleto();
-        $registra = (bool) config('anfeca_admin.inicializacion.registrar_catalogo');
+        $autorizaCatalogo = $p !== null && ($p['catalogo']['autoriza'] ?? false) === true && ($p['catalogo']['sha256'] ?? '') === self::catalogoSha256();
         $real = $this->correoEfectivo();
+        $v = $p !== null ? $this->ventana() : null;
+        $ahora = now()->getTimestamp();
         $motivo = match (true) {
-            !$configurada => 'identidad_no_autorizada_en_el_despliegue',
-            $cerrada => 'inicializacion_cerrada',
-            !$catalogo && !$registra => 'catalogo_admin_no_registrado',
+            !$a['ok'] => $a['motivo'],
+            !AutorizacionInicialAdmin::origenCoincide($p, (string) config('app.url')) => 'origen_no_autorizado',
+            $cerrada === 'almacen' => 'almacen_privado_no_disponible',
+            $cerrada !== false => 'inicializacion_cerrada',
+            $v === null => 'ventana_no_iniciada',
+            $ahora >= (int) $v['expira'] => 'ventana_vencida',
+            !$catalogo && !$autorizaCatalogo => 'catalogo_admin_no_registrado',
             !$real => 'correo_simulado_en_produccion',
             default => null,
         };
 
-        return ['abierta' => $motivo === null, 'motivo' => $motivo, 'configurada' => $configurada, 'cerrada' => $cerrada, 'catalogo' => $catalogo,
-            'registra_catalogo' => $registra, 'correo_real' => $real];
+        return ['abierta' => $motivo === null, 'motivo' => $motivo, 'ambiente' => $p['ambiente'] ?? null, 'vence' => $v['expira'] ?? null, 'cerrada' => $cerrada !== false,
+            'catalogo' => $catalogo, 'catalogo_autorizado' => $autorizaCatalogo, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
     }
 
-    /** Cierre persistente: marca privada o cualquier cuenta con rol admin. Falla cerrado si el almacén no responde. */
-    public function cerrada(): bool
+    /** Cierre persistente: marca privada o cualquier cuenta con rol admin (cualquier estatus). @return false|string false = abierta; 'cierre'|'cuenta'; 'almacen' si no responde (falla cerrado) */
+    public function cerrada(): false|string
     {
         try {
-            $marca = $this->almacen->existe((string) config('anfeca_admin.inicializacion.marca_cierre'));
+            if ($this->almacen->existe($this->ruta('marca_cierre'))) {
+                return 'cierre';
+            }
         } catch (\Throwable) {
-            return true;
+            return 'almacen';
         }
 
-        return $marca || DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_ADMIN)->exists();
+        return DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_ADMIN)->exists() ? 'cuenta' : false;
     }
 
     public function catalogoCompleto(): bool
@@ -92,22 +163,30 @@ final class InicializacionAdmin
         return !app()->environment('production') || !in_array((string) config('mail.default'), ['log', 'array'], true);
     }
 
+    // ------------------------------------------------------------------------------------------------ enlaces
+
     /** Solicita el enlace. Respuesta pública idéntica en todos los casos; el motivo interno se registra sin secretos. */
     public function solicitar(string $correo): void
     {
-        $correo = mb_strtolower(trim($correo));
         $e = $this->estado();
         if (!$e['abierta']) {
             Log::info('admin.inicializacion', ['accion' => 'solicitud', 'resultado' => 'rechazada', 'motivo' => $e['motivo']]);
 
             return;
         }
-        if (!hash_equals($this->autorizado(), $correo)) {
+        if (!AutorizacionInicialAdmin::identidadCoincide($this->autorizacion()['payload'], $correo)) {
             Log::info('admin.inicializacion', ['accion' => 'solicitud', 'resultado' => 'rechazada', 'motivo' => 'identidad_no_autorizada']);
 
             return;
         }
-        $enlace = route('admin.activacion.completar').'#'.http_build_query(['t' => $this->emitir($correo), 'e' => $correo], '', '&', PHP_QUERY_RFC3986);
+        $correo = AutorizacionInicialAdmin::normalizarCorreo($correo);
+        $token = $this->emitirEnlace();
+        if ($token === null) {
+            Log::info('admin.inicializacion', ['accion' => 'solicitud', 'resultado' => 'limitada', 'motivo' => 'frecuencia']);
+
+            return;
+        }
+        $enlace = route('admin.activacion.completar').'#'.http_build_query(['t' => $token, 'e' => $correo], '', '&', PHP_QUERY_RFC3986);
         $minutos = (int) config('anfeca_admin.inicializacion.minutos_enlace');
         \Illuminate\Support\defer(function () use ($correo, $enlace, $minutos) {
             try {
@@ -119,50 +198,90 @@ final class InicializacionAdmin
         Log::info('admin.inicializacion', ['accion' => 'solicitud', 'resultado' => 'enlace_emitido']);
     }
 
-    public function enlaceValido(#[\SensitiveParameter] string $token, string $correo): bool
+    /** Un enlace nuevo INVALIDA el anterior. Solo se guarda el hash del token. null si se excede la frecuencia (1/min y 5/h). */
+    private function emitirEnlace(): ?string
     {
-        $correo = mb_strtolower(trim($correo));
+        return $this->almacen->bloqueado($this->ruta('marca_enlace'), function () {
+            $ahora = now()->getTimestamp();
+            $actual = $this->almacen->leer($this->ruta('marca_enlace')) ?? [];
+            $recientes = array_values(array_filter((array) ($actual['solicitudes'] ?? []), fn ($t) => $t > $ahora - 3600));
+            if (count($recientes) >= self::MAX_ENLACES_POR_HORA || ($recientes !== [] && $ahora - max($recientes) < self::SEGUNDOS_ENTRE_ENLACES)) {
+                return null;
+            }
+            $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+            $recientes[] = $ahora;
+            $this->almacen->escribir($this->ruta('marca_enlace'), ['hash' => hash('sha256', $token), 'expira' => $ahora + (int) config('anfeca_admin.inicializacion.minutos_enlace') * 60, 'solicitudes' => $recientes]);
 
-        return $this->estado()['abierta'] && $this->firmaCorrecta($token, $correo);
+            return $token;
+        });
     }
 
+    private function enlaceVigente(string $token): bool
+    {
+        if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $token)) {
+            return false;
+        }
+        try {
+            $e = $this->almacen->leer($this->ruta('marca_enlace'));
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return is_array($e) && isset($e['hash'], $e['expira']) && (int) $e['expira'] > now()->getTimestamp() && hash_equals((string) $e['hash'], hash('sha256', $token));
+    }
+
+    public function enlaceValido(#[\SensitiveParameter] string $token, string $correo): bool
+    {
+        return $this->estado()['abierta'] && $this->enlaceVigente($token) && AutorizacionInicialAdmin::identidadCoincide($this->autorizacion()['payload'], $correo);
+    }
+
+    // ------------------------------------------------------------------------------------------------ alta
+
     /**
-     * Completa la activación. Devuelve null si se activó, o el código del rechazo (sin datos personales).
+     * Completa la activación. Devuelve null si se activó, o el código del rechazo (sin datos personales). Un rechazo NO consume el enlace ni la autorización.
      *
      * @param array{nombre: string, apellido: string, apellido_materno?: ?string, curp: string, rfc: string, password: string} $d
      */
     public function completar(#[\SensitiveParameter] string $token, string $correo, #[\SensitiveParameter] array $d): ?string
     {
-        $correo = mb_strtolower(trim($correo));
-        if (!$this->firmaCorrecta($token, $correo)) {
+        $correo = AutorizacionInicialAdmin::normalizarCorreo($correo);
+        $e0 = $this->estado();
+        if (!$e0['abierta']) {
+            return $e0['motivo'];
+        }
+        if (!$this->enlaceVigente($token) || !AutorizacionInicialAdmin::identidadCoincide($this->autorizacion()['payload'], $correo)) {
             return 'enlace_invalido';
         }
         try {
-            $resultado = DB::transaction(function () use ($correo, $d) {
+            $resultado = DB::transaction(function () use ($token, $correo, $d) {
                 DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:inicializacion-admin'))");   // serializa activaciones simultáneas
                 $e = $this->estado();                                                                     // se revalida YA con el bloqueo
                 if (!$e['abierta']) {
-                    return $e['motivo'];
+                    throw new \DomainException((string) $e['motivo']);
                 }
-                $rolId = $this->asegurarCatalogo();
+                if (!$this->enlaceVigente($token)) {
+                    throw new \DomainException('enlace_invalido');
+                }
                 $curp = mb_strtoupper(trim($d['curp']));
                 $rfc = mb_strtoupper(trim($d['rfc']));
                 $existente = Cuenta::query()->whereRaw('lower(usua_nombre) = ?', [$correo])->first();
+                // Primero TODAS las validaciones; cualquier rechazo lanza DomainException y la transacción se revierte completa (catálogo incluido).
                 if ($existente) {
-                    $personaId = (int) $existente->usua_id_persona;
-                    // Reutilización SOLO si es una cuenta de solicitante sin trámite alguno y la CURP coincide con la persona.
-                    $persona = DB::table('persona')->where('pers_id_persona', $personaId)->first();
+                    $persona = DB::table('persona')->where('pers_id_persona', $existente->usua_id_persona)->first();
                     if ($existente->rol !== Cuenta::ROL_SOLICITANTE || !$persona || mb_strtoupper((string) $persona->pers_curp) !== $curp
-                        || DB::table('solicitud')->where('soli_id_persona', $personaId)->exists()) {
-                        return 'cuenta_existente_no_reutilizable';
+                        || DB::table('solicitud')->where('soli_id_persona', $existente->usua_id_persona)->exists()) {
+                        throw new \DomainException('cuenta_existente_no_reutilizable');
                     }
+                } elseif (DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->exists() || DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists()
+                    || DB::table('comunicacion')->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
+                    throw new \DomainException('datos_duplicados');
+                }
+                $rolId = $this->asegurarCatalogo();
+                if ($existente) {
+                    // Reutilización SOLO si es una cuenta de solicitante sin trámite alguno y la CURP coincide con la persona.
                     DB::table('usuario')->where('usua_id_usuario', $existente->usua_id_usuario)
                         ->update(['usua_id_rol' => $rolId, 'usua_contrasenia' => Hash::make($d['password']), 'usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO')]);
                 } else {
-                    if (DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->exists() || DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists()
-                        || DB::table('comunicacion')->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
-                        return 'datos_duplicados';
-                    }
                     $personaId = DB::table('persona')->insertGetId([
                         'pers_nombre' => trim($d['nombre']), 'pers_apellido_paterno' => trim($d['apellido']), 'pers_apellido_materno' => ($d['apellido_materno'] ?? null) ?: null,
                         'pers_curp' => $curp, 'pers_rfc' => $rfc, 'pers_activo' => true,
@@ -183,14 +302,18 @@ final class InicializacionAdmin
 
                 return null;
             });
+        } catch (\DomainException $rechazo) {
+            return $rechazo->getMessage();   // rechazo de negocio: nada se escribió; el enlace y la ventana siguen vigentes
         } catch (\Throwable $ex) {
+            // La transacción se revirtió completa (persona, usuario, comunicación y catálogo): el enlace y la ventana siguen vigentes para reintentar.
             Log::warning('admin.inicializacion', ['accion' => 'activacion', 'resultado' => 'fallo', 'motivo' => $ex instanceof \RuntimeException ? $ex->getMessage() : class_basename($ex)]);
 
             return 'error_de_activacion';
         }
         if ($resultado === null) {
             try {
-                $this->almacen->escribir((string) config('anfeca_admin.inicializacion.marca_cierre'), ['cerrada' => true, 'momento' => now()->toIso8601String()]);
+                $this->almacen->escribir($this->ruta('marca_cierre'), ['cerrada' => true, 'momento' => now()->toIso8601String(), 'autorizacion_id' => $this->autorizacion()['payload']['id']]);
+                $this->almacen->eliminar($this->ruta('marca_enlace'));
             } catch (\Throwable) {
                 // El cierre ya está garantizado por la existencia de la cuenta admin (cierre derivado de la base).
             }
@@ -200,11 +323,11 @@ final class InicializacionAdmin
         return $resultado;
     }
 
-    /** Devuelve el id del rol admin; registra las cinco filas SOLO con autorización expresa (dentro de la transacción de la activación). */
+    /** Devuelve el id del rol admin; registra las cinco filas SOLO con autorización EXPRESA FIRMADA y exactamente esas filas (dentro de la transacción). */
     private function asegurarCatalogo(): int
     {
         if (!$this->catalogoCompleto()) {
-            if (!config('anfeca_admin.inicializacion.registrar_catalogo')) {
+            if (!$this->estado()['catalogo_autorizado']) {
                 throw new \RuntimeException('catalogo_admin_no_registrado');
             }
             $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->value('rol_id_rol')
@@ -219,39 +342,5 @@ final class InicializacionAdmin
         }
 
         return (int) DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->value('rol_id_rol');
-    }
-
-    private function autorizado(): string
-    {
-        return mb_strtolower(trim((string) config('anfeca_admin.inicializacion.correo_autorizado')));
-    }
-
-    /** Token = base64url(expiración) . HMAC(APP_KEY derivada; expiración | correo autorizado). No se guarda; el uso único lo da el cierre. */
-    private function emitir(string $correo): string
-    {
-        $exp = now()->addMinutes((int) config('anfeca_admin.inicializacion.minutos_enlace'))->getTimestamp();
-
-        return rtrim(strtr(base64_encode((string) $exp), '+/', '-_'), '=').'.'.$this->firma($exp, $correo);
-    }
-
-    private function firmaCorrecta(string $token, string $correo): bool
-    {
-        if ($correo === '' || !hash_equals($this->autorizado(), $correo) || !preg_match('/^([A-Za-z0-9_-]{4,20})\.([A-Za-z0-9_-]{43})$/', $token, $m)) {
-            return false;
-        }
-        $exp = base64_decode(strtr($m[1], '-_', '+/'), true);
-        if ($exp === false || !preg_match('/^\d{10}$/', $exp) || (int) $exp < now()->getTimestamp()) {
-            return false;
-        }
-
-        return hash_equals($this->firma((int) $exp, $correo), $m[2]);
-    }
-
-    private function firma(int $exp, string $correo): string
-    {
-        $k = (string) config('app.key');
-        $k = Str::startsWith($k, 'base64:') ? base64_decode(substr($k, 7)) : $k;
-
-        return rtrim(strtr(base64_encode(hash_hmac('sha256', "admin-inicial|{$exp}|{$correo}", hash_hmac('sha256', 'anfeca:inicializacion-admin', $k, true), true)), '+/', '-_'), '=');
     }
 }

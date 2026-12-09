@@ -12,9 +12,22 @@ use Illuminate\Validation\Rules\Password as PasswordRule;
 /** C01 · Activación inicial del perfil técnico desde el navegador. Pública, sin privilegios por sí misma; la lógica está en InicializacionAdmin. */
 class ActivacionAdminController extends Controller
 {
+    /** Mensajes claros por motivo (sin datos personales). Un intento fallido NO consume la autorización: se puede reintentar mientras la ventana siga vigente. */
+    private const MENSAJES = [
+        'enlace_invalido' => 'El enlace es inválido, fue sustituido por uno más reciente o ya venció (vigencia de 30 minutos). Solicite uno nuevo con el correo institucional.',
+        'ventana_vencida' => 'La ventana de activación inicial ya concluyó. Si necesita acceso técnico, solicite una nueva autorización institucional.',
+        'inicializacion_cerrada' => 'La activación inicial ya se realizó y está cerrada.',
+        'datos_duplicados' => 'La CURP, el RFC o el correo ya están registrados. Verifique los datos; puede reintentar mientras el enlace siga vigente.',
+        'cuenta_existente_no_reutilizable' => 'El correo ya pertenece a una cuenta que no puede convertirse en perfil técnico. Consulte a la institución.',
+        'catalogo_admin_no_registrado' => 'El catálogo del perfil técnico no está disponible. Consulte a la institución.',
+        'error_de_activacion' => 'No fue posible completar la activación y no se realizó ningún cambio. Puede reintentar mientras el enlace siga vigente (30 minutos).',
+    ];
+
     public function inicio(InicializacionAdmin $i)
     {
-        return $this->vista('admin.activacion', ['abierta' => $i->estado()['abierta']]);
+        $e = $i->estado();
+
+        return $this->vista('admin.activacion', ['abierta' => $e['abierta'], 'motivo' => $e['motivo'], 'vence' => $e['vence'] ? \Illuminate\Support\Carbon::createFromTimestamp($e['vence'], 'America/Mexico_City')->format('d/m/Y H:i').' (hora del centro de México)' : null]);
     }
 
     public function solicitar(Request $r, InicializacionAdmin $i)
@@ -52,7 +65,7 @@ class ActivacionAdminController extends Controller
         ], ['curp.regex' => 'La CURP no tiene un formato válido.', 'curp.size' => 'La CURP debe tener 18 caracteres.']);
         $motivo = $i->completar($d['token'], $d['email'], $d);
         if ($motivo !== null) {
-            return redirect()->route('admin.activacion')->withErrors(['activacion' => 'No fue posible completar la activación. Verifique que el enlace sea vigente y que los datos sean correctos; si persiste, consulte al responsable del despliegue.']);
+            return redirect()->route('admin.activacion')->withErrors(['activacion' => self::MENSAJES[$motivo] ?? self::MENSAJES['error_de_activacion']]);
         }
 
         return redirect()->route('login')->with('status', 'Perfil técnico activado. Ya puede iniciar sesión.');

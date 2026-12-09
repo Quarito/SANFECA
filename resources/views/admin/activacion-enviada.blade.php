@@ -22,7 +22,7 @@
             <div class="errores-recuperacion" id="errores-activacion">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>
         @endif
         <div class="mensaje-recuperacion" id="activacion-enviada">
-            <p>Si la identidad corresponde a la autorizada por la institución y la activación está disponible, se envió un enlace a ese correo. El enlace tiene vigencia limitada y solo permite completar la activación una vez.</p>
+            <p>Si la identidad corresponde a la autorizada por la institución y la activación está disponible, se envió un enlace a ese correo. El enlace vence en 30 minutos. Si no llega, puede solicitar otro después de 1 minuto (máximo 5 por hora); cada enlace nuevo invalida el anterior. Un intento fallido no consume la activación: puede reintentar mientras la ventana siga vigente.</p>
             <p><a href="{{ route('login') }}">Volver al inicio de sesión</a></p>
         </div>
     </main>

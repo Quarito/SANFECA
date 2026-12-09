@@ -9,6 +9,8 @@ import { ref, computed, onMounted } from 'vue';
 const props = defineProps({
     modo: { type: String, default: 'solicitud' },
     abierta: { type: Boolean, default: true },
+    motivo: { type: String, default: '' },
+    vence: { type: String, default: '' },
     urlSolicitar: { type: String, default: '' },
     urlValidar: { type: String, default: '' },
     urlGuardar: { type: String, default: '' },
@@ -20,6 +22,10 @@ const fase = ref(props.modo === 'completar' ? 'verificando' : 'formulario');
 const token = ref(''); const email = ref('');
 const nombre = ref(''); const apellido = ref(''); const materno = ref(''); const curp = ref(''); const rfc = ref('');
 const password = ref(''); const confirmacion = ref(''); const mostrar = ref(false);
+const textoNoDisponible = computed(() => ({
+    inicializacion_cerrada: 'La activación inicial ya se realizó y está cerrada.',
+    ventana_vencida: 'La ventana de activación inicial concluyó. Si necesita acceso técnico, solicite una nueva autorización institucional.',
+  }[props.motivo] || 'La activación inicial no está disponible en este momento. Si necesita acceso técnico, consulte a la institución.'));
 const coinciden = computed(() => password.value === confirmacion.value);
 
 onMounted(async () => {
@@ -39,11 +45,12 @@ onMounted(async () => {
 
 <template>
   <section v-if="modo === 'solicitud'" class="recuperacion-formulario">
-    <p v-if="!abierta" id="activacion-no-disponible" class="mensaje-recuperacion">La activación inicial no está disponible en este momento. Si necesita acceso técnico, consulte al responsable del despliegue.</p>
+    <p v-if="!abierta" id="activacion-no-disponible" class="mensaje-recuperacion">{{ textoNoDisponible }}</p>
     <form v-else method="POST" :action="urlSolicitar" class="formulario-recuperacion" id="formulario-solicitud-activacion">
       <input type="hidden" name="_token" :value="csrf">
       <h2>Activación inicial del perfil técnico</h2>
-      <p class="nota-recuperacion">Indique el <strong>correo institucional previamente autorizado</strong>. Si corresponde, recibirá un enlace de un solo uso; el correo por sí solo no concede ningún acceso.</p>
+      <p class="nota-recuperacion">Indique el <strong>correo institucional previamente autorizado</strong>. Si corresponde, recibirá un enlace de un solo uso (vigencia de 30 minutos; uno nuevo invalida el anterior); el correo por sí solo no concede ningún acceso.</p>
+      <p v-if="vence" id="activacion-vence" class="nota-recuperacion">La ventana de activación vence el <strong>{{ vence }}</strong>.</p>
       <div class="campo-recuperacion"><label for="email">Correo institucional</label>
         <input id="email" v-model="email" name="email" type="email" autocomplete="email" required></div>
       <div class="botones-recuperacion"><a :href="urlLogin" class="boton-rojo">Anterior</a><button type="submit" class="boton-rojo">Enviar enlace</button></div>

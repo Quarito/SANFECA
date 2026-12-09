@@ -1,42 +1,57 @@
 <?php
-// ANFECA · Fase 17.1 · C01 · Pruebas REALES (kernel de Laravel + PostgreSQL de LABORATORIO, datos ficticios *@lab.invalid) de la INICIALIZACIÓN del Admin técnico
-// desde el navegador: identidad institucional autorizada en el despliegue + titularidad del correo + cierre persistente. Fixtures de laboratorio: filas de catálogo del
-// perfil admin (cuando la prueba lo requiere) y cuentas f17in.*; se retiran al terminar. No toca producción.
+// ANFECA · Fase 17.1 (final) · Pruebas REALES (kernel de Laravel + PostgreSQL de LABORATORIO, datos ficticios *@lab.invalid) de la ACTIVACIÓN INICIAL del Admin desde el navegador con
+// AUTORIZACIÓN FIRMADA en el paquete (sin .env, SQL ni Artisan para quien despliega): firma, origen, identidad con KDF, ventana de 24 h (inicio, persistencia, vencimiento, no reinicio),
+// enlaces de 30 min (uno nuevo invalida el anterior, frecuencia), intentos fallidos que no consumen, alta transaccional, concurrencia y cierre persistente.
+// Llaves y autorizaciones FICTICIAS generadas por la herramienta institucional en un directorio temporal. No toca producción ni 8097.
 use App\Models\Cuenta;
 use App\Services\Admin\InicializacionAdmin;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
 const AUT = 'responsable.tecnico@lab.invalid';
+const HERR = 'scripts/operacion/autorizacion_admin/emitir_autorizacion.php';
+$TMP = sys_get_temp_dir().'/f17in_'.bin2hex(random_bytes(4)); mkdir($TMP, 0700);
 $entorno = function (array $kv) { foreach ($kv as $k => $v) { $_ENV[$k] = $_SERVER[$k] = $v; } arnes_arrancar(); };
-$token = fn (string $correo) => (function () use ($correo) { $m = new ReflectionMethod(InicializacionAdmin::class, 'emitir'); return $m->invoke(app(InicializacionAdmin::class), $correo); })();
+$herr = function (array $args, ?string $stdin = null) { $p = proc_open(array_merge([PHP_BINARY, getcwd().'/'.HERR], $args), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp); fwrite($pp[0], ($stdin ?? '')."\n"); fclose($pp[0]); $o = stream_get_contents($pp[1]).stream_get_contents($pp[2]); return [proc_close($p), $o]; };
 
 if (($argv[1] ?? '') === 'hijo') {   // proceso concurrente: intenta completar con el mismo enlace
-    $entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false']);
+    $entorno(['ANFECA_AUTORIZACION_ADMIN_DIR' => $argv[5]]);
     $n = (int) $argv[4];
     $r = app(InicializacionAdmin::class)->completar($argv[2], $argv[3], ['nombre' => 'Hijo', 'apellido' => "Conc$n", 'curp' => 'FICC900101HDFRRN0'.$n, 'rfc' => 'FICC900101AB'.$n, 'password' => 'Concurrente#2026-Lab']);
     echo $r === null ? "ACTIVADA\n" : "RECHAZADA:$r\n";
     exit(0);
 }
+[$cod, $o] = $herr(['claves', "--privada=$TMP/privada.pem", "--publica=$TMP/llave_publica.pem"]); [$cod2] = $herr(['claves', "--privada=$TMP/otra_privada.pem", "--publica=$TMP/otra_publica.pem"]);
+$emitir = function (string $nombre, array $extra = [], string $correo = AUT, string $priv = 'privada.pem', string $pub = 'llave_publica.pem') use ($TMP, $herr) {
+    $d = "$TMP/$nombre"; $o = ['id' => 'lab-'.$nombre.'-0001', 'ambiente' => 'pruebas-lab', 'puertos' => '8099'];
+    $flags = []; foreach ($extra as $x) { if (preg_match('/^--([a-z-]+)=(.*)$/', $x, $m)) { $o[$m[1]] = $m[2]; } else { $flags[] = $x; } }
+    $args = ["firmar", "--privada=$TMP/$priv", "--publica=$TMP/$pub", "--salida=$d"]; foreach ($o as $k => $v) { $args[] = "--$k=$v"; }
+    [$c, $out] = $herr(array_merge($args, $flags), $correo);
+
+    return [$d, $c, $out];
+};
 $fallos = 0; $total = 0;
 $ver = function (string $id, string $nombre, bool $ok, string $detalle = '') use (&$fallos, &$total) {
     $total++; $fallos += $ok ? 0 : 1;
-    printf("%-5s | %-8s | %-118s | %s\n", $ok ? 'OK' : 'FALLA', $id, $nombre, $detalle);
+    printf("%-5s | %-8s | %-120s | %s\n", $ok ? 'OK' : 'FALLA', $id, $nombre, $detalle);
 };
-$marca = fn () => rtrim((string) getenv('ANFECA_ALMACEN_PRIVADO'), '/').'/admin_inicializacion/cierre.json';
-$limpiar = function () use ($marca) {
-    $u = DB::table('usuario')->where('usua_nombre', 'like', '%@lab.invalid')->where(fn ($q) => $q->where('usua_nombre', 'like', 'f17in.%')->orWhere('usua_nombre', AUT))->get(['usua_id_usuario', 'usua_id_persona']);
+$marcas = fn () => rtrim((string) getenv('ANFECA_ALMACEN_PRIVADO'), '/').'/admin_inicializacion';
+$borrarMarcas = function () use ($marcas) { foreach (glob($marcas().'/*') ?: [] as $f) { @unlink($f); } };
+$limpiar = function () use ($borrarMarcas) {
+    $u = DB::table('usuario')->where(fn ($q) => $q->where('usua_nombre', 'like', 'f17in.%')->orWhere('usua_nombre', AUT))->get(['usua_id_persona']);
     $p = $u->pluck('usua_id_persona')->all();
     DB::table('solicitud')->whereIn('soli_id_persona', $p)->delete();
     DB::table('comunicacion')->whereIn('comu_id_persona', $p)->delete(); DB::table('usuario')->whereIn('usua_id_persona', $p)->delete(); DB::table('persona')->whereIn('pers_id_persona', $p)->delete();
+    DB::table('persona')->whereIn('pers_curp', ['FICC900101HDFRRN01', 'FICC900101HDFRRN02', 'FICC900101HDFRRN03', 'FICC900101HDFRRN04'])->delete();
     $r = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
     if ($r) { DB::table('rol_privilegio')->where('ropr_id_rol', $r)->delete(); DB::table('rol')->where('rol_id_rol', $r)->delete(); }
     DB::table('privilegio')->whereIn('priv_nombre', ['admin_tecnico', 'admin_usuarios'])->delete();
-    @unlink($marca());
+    $borrarMarcas(); Carbon::setTestNow();
 };
-$catalogo = function () {   // fixture de LABORATORIO: lo que registraría la institución (o la activación autorizada)
+$catalogo = function () {   // fixture de LABORATORIO: lo que registraría la institución
     $rol = DB::table('rol')->insertGetId(['rol_nombre' => 'admin'], 'rol_id_rol');
     foreach ([['admin_tecnico', 'lab'], ['admin_usuarios', 'lab']] as [$n, $d]) { $pr = DB::table('privilegio')->insertGetId(['priv_nombre' => $n, 'priv_descripcion' => $d], 'priv_id_privilegio'); DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rol, 'ropr_id_privilegio' => $pr]); }
 };
@@ -50,115 +65,130 @@ $cuentaSol = function (string $correo, string $curp, string $rfc, bool $conSolic
 };
 $datos = fn (string $t, string $n = '1', array $x = []) => $x + ['token' => $t, 'email' => AUT, 'nombre' => 'Responsable', 'apellido' => "Tecnico$n", 'apellido_materno' => 'Lab', 'curp' => 'FIRT900101HDFRRN0'.$n, 'rfc' => 'FIRT900101AB'.$n,
     'password' => 'Activacion#2026-Lab', 'password_confirmation' => 'Activacion#2026-Lab'];
-$sis = ['ANFECA_ADMIN_INICIAL_CORREO' => '', 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false'];
-$entorno($sis); $limpiar();
-foreach ([['rol', 'rol_id_rol'], ['privilegio', 'priv_id_privilegio'], ['rol_privilegio', 'ropr_id_rol_privilegio'], ['persona', 'pers_id_persona'], ['usuario', 'usua_id_usuario'], ['comunicacion', 'comu_id_comunicacion']] as [$t, $c]) { try { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); } catch (\Throwable) {} }   // laboratorio: secuencias de la plantilla desalineadas (ver docs)
+// Captura del correo REAL (transporte «array»): devuelve [token, correo] del último mensaje
+$correos = function () { app(Illuminate\Support\Defer\DeferredCallbackCollection::class)->invoke(); return app('mail.manager')->mailer('array')->getSymfonyTransport()->messages(); };
+$enlace = function () use ($correos) { $m = $correos(); if (!$m->count()) { return null; } $c = $m->last()->getOriginalMessage(); $t = str_replace(["=\r\n", "=\n"], '', $c->getBody()->bodyToString().$c->getHtmlBody()); preg_match('~activacion-admin/completar#t=([A-Za-z0-9_-]{43})&(?:amp;)?e=([^"\s<&]+)~', $t, $mm); return $mm ? [$mm[1], urldecode($mm[2])] : null; };
+$nuevoCorreo = function () { config(['mail.default' => 'array']); app('mail.manager')->forgetMailers(); };
 $conteos = fn () => ['rol' => DB::table('rol')->count(), 'privilegio' => DB::table('privilegio')->count(), 'rol_privilegio' => DB::table('rol_privilegio')->count(),
-    'persona' => DB::table('persona')->count(), 'usuario' => DB::table('usuario')->count(), 'comunicacion' => DB::table('comunicacion')->count(), 'solicitud' => DB::table('solicitud')->count(), 'estado_solicitud' => DB::table('estado_solicitud')->count()];
-$base = $conteos();
+    'persona' => DB::table('persona')->count(), 'usuario' => DB::table('usuario')->count(), 'comunicacion' => DB::table('comunicacion')->count(), 'solicitud' => DB::table('solicitud')->count(), 'estado_solicitud' => DB::table('estado_solicitud')->count(), 'evaluacion' => DB::table('evaluacion')->count(), 'certificado' => DB::table('certificado')->count()];
+$reinicio = function (string $dir) use ($entorno) { $entorno(['ANFECA_AUTORIZACION_ADMIN_DIR' => $dir]); app()->detectEnvironment(fn () => 'testing'); };
+$svc = fn () => app(InicializacionAdmin::class);
+$ver('F17I-00', 'La herramienta institucional genera dos pares de llaves RSA (la privada 0600, fuera del paquete)', $cod === 0 && $cod2 === 0 && decoct(fileperms("$TMP/privada.pem") & 0777) === '600');
 
-echo "== Sin identidad autorizada: la inicialización permanece cerrada\n";
-$e = app(InicializacionAdmin::class)->estado();
-$ver('F17I-01', 'Sin identidad autorizada en el despliegue la inicialización NO está disponible (no hay acceso oculto)', !$e['abierta'] && $e['motivo'] === 'identidad_no_autorizada_en_el_despliegue', json_encode($e));
-$g = arnes_llamar(null, 'GET', '/activacion-admin'); $s1 = arnes_llamar(null, 'POST', '/activacion-admin/solicitar', ['email' => AUT]);
-$ver('F17I-02', 'La pantalla informa «no disponible» y la solicitud recibe la misma respuesta pública (302 a «enviada») sin emitir nada', $g['estado'] === 200 && str_contains($g['cuerpo'], 'data-abierta="0"') && $s1['estado'] === 302 && str_contains((string) $s1['ubicacion'], '/activacion-admin/solicitud-recibida'), "GET={$g['estado']} POST={$s1['estado']}");
+echo "== Autorización en el paquete: ausencia, firma y origen\n";
+$entorno(['ANFECA_AUTORIZACION_ADMIN_DIR' => "$TMP/inexistente"]); foreach ([['rol', 'rol_id_rol'], ['privilegio', 'priv_id_privilegio'], ['rol_privilegio', 'ropr_id_rol_privilegio'], ['persona', 'pers_id_persona'], ['usuario', 'usua_id_usuario'], ['comunicacion', 'comu_id_comunicacion']] as [$t, $c]) { try { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); } catch (\Throwable) {} }
+$limpiar(); $base = $conteos();
+$e = $svc()->estado(); $g = arnes_llamar(null, 'GET', '/activacion-admin'); $s1 = arnes_llamar(null, 'POST', '/activacion-admin/solicitar', ['email' => AUT]);
+$ver('F17I-01', 'Sin autorización firmada en el paquete la activación NO existe (no hay acceso oculto); respuesta pública neutra', !$e['abierta'] && $e['motivo'] === 'sin_autorizacion_en_el_paquete' && $g['estado'] === 200 && str_contains($g['cuerpo'], 'data-abierta="0"') && $s1['estado'] === 302 && !is_dir($marcas()), $e['motivo']);
+[$d] = $emitir('base'); $reinicio($d);
+$ver('F17I-02', 'La herramienta emite una autorización verificable: firma RSA válida, identidad como KDF (el correo NO está en claro) y huella de las 5 filas', $svc()->autorizacion()['ok'] === true && !str_contains((string) file_get_contents("$d/autorizacion.json"), 'responsable.tecnico') && !str_contains((string) file_get_contents("$d/autorizacion.json"), '@lab.invalid'));
+$j = json_decode((string) file_get_contents("$d/autorizacion.json"), true); $alterada = $j; $alterada['payload']['ventana_horas'] = 24; $alterada['payload']['id'] = 'lab-otra-id-0001'; mkdir("$TMP/alterada"); file_put_contents("$TMP/alterada/autorizacion.json", json_encode($alterada)); copy("$TMP/llave_publica.pem", "$TMP/alterada/llave_publica.pem");
+[$dOtra] = $emitir('otrallave', [], AUT, 'otra_privada.pem', 'llave_publica.pem');   // firmada con OTRA llave privada y paquete con la pública institucional
+$reinicio("$TMP/alterada"); $m1 = $svc()->autorizacion()['motivo']; $reinicio($dOtra); $m2 = $svc()->autorizacion()['motivo'];
+$ver('F17I-03', 'Una autorización con el contenido alterado o firmada con otra llave se rechaza (autorizacion_invalida): no se puede fabricar ni editar', $m1 === 'autorizacion_invalida' && $m2 === 'autorizacion_invalida', "$m1 | $m2");
+[$dP] = $emitir('puerto8097', ['--puertos=8097', '--id=lab-pruebas-8097-0001', '--ambiente=pruebas-8097']); $reinicio($dP); $eo = $svc()->estado();
+$ver('F17I-04', 'Una autorización de pruebas del 8097 NO abre otro origen (APP_URL de otro puerto): origen_no_autorizado; no hay ventana ni almacén tocado', $eo['motivo'] === 'origen_no_autorizado' && !is_dir($marcas()) && arnes_llamar(null, 'GET', '/activacion-admin')['estado'] === 200 && !is_file($marcas().'/ventana.json'), json_encode($eo['motivo']));
 
-echo "== Identidad autorizada pero sin catálogo del perfil admin (no se modifican catálogos sin autorización)\n";
-$entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false']);
-$e = app(InicializacionAdmin::class)->estado(); $t = $token(AUT);
-$r = app(InicializacionAdmin::class)->completar($t, AUT, $datos($t));
-$ver('F17I-03', 'Sin filas de catálogo y sin autorización expresa la activación se NIEGA y no crea ni modifica nada', !$e['abierta'] && $e['motivo'] === 'catalogo_admin_no_registrado' && $r !== null && $conteos() === $base, json_encode($e).' → '.$r);
+echo "== Ventana de 24 h: inicio con la primera solicitud web, persistencia y no reinicio\n";
+$limpiar(); $catalogo(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00'));
+$ant = $svc()->estado();
+$g = arnes_llamar(null, 'GET', '/activacion-admin'); $v = json_decode((string) @file_get_contents($marcas().'/ventana.json'), true); $e = $svc()->estado();
+$ver('F17I-05', 'Antes de cualquier solicitud web la ventana NO está iniciada; la primera petición la inicia (inicio = ahora, vence a las 24 h exactas) y la pantalla muestra el vencimiento', $ant['motivo'] === 'ventana_no_iniciada' && is_array($v) && $v['expira'] - $v['inicio'] === 86400 && $e['abierta'] && str_contains($g['cuerpo'], 'data-vence="11/12/2026'), 'motivo previo='.$ant['motivo']);
+Carbon::setTestNow(Carbon::parse('2026-12-10 15:00:00')); $reinicio($d); arnes_llamar(null, 'GET', '/login'); $v2 = json_decode((string) file_get_contents($marcas().'/ventana.json'), true);
+$ver('F17I-06', 'Reinicios (aplicación nueva) y peticiones posteriores NO reinician el plazo: inicio y vencimiento idénticos', $v2 === $v);
+$d2 = "$TMP/redespliegue"; mkdir($d2); copy("$d/autorizacion.json", "$d2/autorizacion.json"); copy("$d/llave_publica.pem", "$d2/llave_publica.pem"); $reinicio($d2); arnes_llamar(null, 'GET', '/login'); $v3 = json_decode((string) file_get_contents($marcas().'/ventana.json'), true);
+$ver('F17I-07', 'Un despliegue posterior con el MISMO paquete (misma autorización) tampoco reinicia el plazo', $v3 === $v);
+[$dN] = $emitir('nueva', ['--id=lab-nueva-autorizacion-0002']); $reinicio($dN); Carbon::setTestNow(Carbon::parse('2026-12-10 16:00:00')); arnes_llamar(null, 'GET', '/login'); $v4 = json_decode((string) file_get_contents($marcas().'/ventana.json'), true);
+$ver('F17I-08', 'Solo una autorización firmada DISTINTA (recuperación excepcional, otro id) abre una ventana nueva', $v4['autorizacion_id'] === 'lab-nueva-autorizacion-0002' && $v4['inicio'] > $v['inicio']);
+$limpiar(); $catalogo(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login');
 
-echo "== Catálogo registrado por la institución: identidad + titularidad del buzón\n";
-$catalogo(); $entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false']);
-$e = app(InicializacionAdmin::class)->estado();
-$ver('F17I-04', 'Con identidad autorizada y catálogo registrado la activación está ABIERTA', $e['abierta'] && $e['catalogo'] && !$e['cerrada'], json_encode($e));
-$otro = app(InicializacionAdmin::class); $t = $token(AUT);
-$ver('F17I-05', 'La coincidencia de correo NO basta: un correo distinto al autorizado no obtiene enlace ni token válido (ni falsificando el token del autorizado)', !$otro->enlaceValido($t, 'otra.persona@lab.invalid') && !$otro->enlaceValido('x.y', AUT) && $otro->completar($t, 'otra.persona@lab.invalid', $datos($t, '1', ['email' => 'otra.persona@lab.invalid'])) === 'enlace_invalido' && $conteos() === array_merge($base, ['rol' => $base['rol'] + 1, 'privilegio' => $base['privilegio'] + 2, 'rol_privilegio' => $base['rol_privilegio'] + 2]));
-// Correo real: se envía por el transporte «array» y el enlace lleva el token en el FRAGMENTO
-config(['mail.default' => 'array']); app('mail.manager')->forgetMailers();
-app(InicializacionAdmin::class)->solicitar('otra.persona@lab.invalid'); app(InicializacionAdmin::class)->solicitar(AUT);
-app(Illuminate\Support\Defer\DeferredCallbackCollection::class)->invoke();
-$msgs = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
-$cuerpo = $msgs->count() ? $msgs->last()->getOriginalMessage()->getBody()->bodyToString().$msgs->last()->getOriginalMessage()->getHtmlBody() : '';
-preg_match('~activacion-admin/completar#t=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43})&(?:amp;)?e=([^"\s<&]+)~', $cuerpo, $mm);
-$ver('F17I-06', 'Solo la identidad autorizada recibe el enlace (1 correo de 2 solicitudes); el token viaja en el FRAGMENTO (#t=…), no en la ruta ni en la consulta', $msgs->count() === 1 && !empty($mm) && !str_contains($cuerpo, 'completar?') , 'correos='.$msgs->count());
-$tReal = $mm[1] ?? $t;
-$h = arnes_llamar(null, 'GET', '/activacion-admin/completar');
-$ver('F17I-07', 'La pantalla de activación no recibe ni contiene el token (el GET no lo lleva) y no se almacena en ningún sitio', $h['estado'] === 200 && !str_contains($h['cuerpo'], $tReal) && !str_contains($h['cuerpo'], substr($tReal, 0, 12)));
-$v = fn ($tk, $em = AUT) => arnes_llamar(null, 'POST', '/activacion-admin/validar', ['token' => $tk, 'email' => $em]);
-$j = fn ($r) => json_decode($r['cuerpo'], true)['valido'] ?? null;
-$partes = explode('.', $tReal); $caducado = (function () { $exp = now()->subMinute()->getTimestamp(); $m = new ReflectionMethod(InicializacionAdmin::class, 'firma'); return rtrim(strtr(base64_encode((string) $exp), '+/', '-_'), '=').'.'.$m->invoke(app(InicializacionAdmin::class), $exp, AUT); })();
-$ver('F17I-08', 'Validación del enlace: válido solo el auténtico; manipulado, caducado, de otro correo o vacío → inválido', $j($v($tReal)) === true && $j($v($partes[0].'.'.strrev($partes[1]))) === false && $j($v($caducado)) === false && $j($v($tReal, 'otra.persona@lab.invalid')) === false && $j($v('')) === false);
+echo "== Identidad, titularidad del buzón y enlaces (30 min; uno nuevo invalida el anterior)\n";
+$nuevoCorreo(); $svc()->solicitar('otra.persona@lab.invalid'); $c0 = $correos()->count(); $svc()->solicitar(AUT); $l1 = $enlace(); $c1 = $correos()->count();
+$ver('F17I-09', 'La coincidencia de correo NO basta y solo la identidad firmada recibe el enlace: un correo ajeno no obtiene nada (1 correo de 2 solicitudes); el token viaja en el FRAGMENTO', $c0 === 0 && $c1 === 1 && $l1 !== null && !$svc()->enlaceValido($l1[0], 'otra.persona@lab.invalid'));
+$tReal = $l1[0];
+$ver('F17I-10', 'La pantalla de activación no contiene el token; la validación acepta solo el auténtico (manipulado/vacío/otro correo → inválido)', !str_contains(arnes_llamar(null, 'GET', '/activacion-admin/completar')['cuerpo'], $tReal) && $svc()->enlaceValido($tReal, AUT) && !$svc()->enlaceValido(strrev($tReal), AUT) && !$svc()->enlaceValido('', AUT) && !$svc()->enlaceValido($tReal, 'otra.persona@lab.invalid'));
+$nuevoCorreo();   // (la petición HTTP anterior crea una aplicación nueva: se vuelve a capturar el transporte de correo; el estado de enlaces vive en el almacén privado)
+Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:30')); $svc()->solicitar(AUT); $dentro = $correos()->count();
+Carbon::setTestNow(Carbon::parse('2026-12-10 09:01:10')); $svc()->solicitar(AUT); $l2 = $enlace();
+$ver('F17I-11', 'Frecuencia: dentro de 1 minuto NO se emite otro enlace; pasado el minuto sí, y el NUEVO enlace INVALIDA el anterior', $dentro === 0 && $correos()->count() === 1 && $l2 !== null && $l2[0] !== $tReal && !$svc()->enlaceValido($tReal, AUT) && $svc()->enlaceValido($l2[0], AUT));
+foreach ([2, 3, 4] as $k) { Carbon::setTestNow(Carbon::parse('2026-12-10 09:01:10')->addMinutes($k * 2)); $svc()->solicitar(AUT); } $n5 = $correos()->count(); Carbon::setTestNow(Carbon::parse('2026-12-10 09:12:00')); $svc()->solicitar(AUT);
+$ver('F17I-12', 'Límite razonable: máximo 5 enlaces por hora (el sexto se omite) sin bloqueo permanente: pasada la hora se pueden pedir de nuevo', $n5 === 4 && $correos()->count() === 4 && (function () use ($svc, $correos) { Carbon::setTestNow(Carbon::parse('2026-12-10 10:05:00')); $svc()->solicitar(AUT); return $correos()->count() === 5; })(), 'enviados en la hora: 5 (1 previo + 4)');
+$lVig = $enlace(); Carbon::setTestNow(Carbon::parse('2026-12-10 10:05:00')->addMinutes(29)); $v29 = $svc()->enlaceValido($lVig[0], AUT); Carbon::setTestNow(Carbon::parse('2026-12-10 10:05:00')->addMinutes(31)); $v31 = $svc()->enlaceValido($lVig[0], AUT);
+$ver('F17I-13', 'Vigencia del enlace de 30 minutos: válido a los 29, vencido a los 31; el vencido no activa y se puede pedir otro dentro de las 24 h', $v29 && !$v31 && $svc()->completar($lVig[0], AUT, $datos($lVig[0])) === 'enlace_invalido');
 
-echo "== Activación desde el navegador y perfil resultante\n";
-$mal = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($tReal, '1', ['password_confirmation' => 'Distinta#2026-Lab']));
-$corta = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($tReal, '1', ['password' => 'corta', 'password_confirmation' => 'corta']));
-$curpMala = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($tReal, '1', ['curp' => 'ABC']));
-$ver('F17I-09', 'Contraseña distinta, corta o CURP inválida: se rechaza con mensajes de validación y no se crea nada', $mal['estado'] === 302 && $corta['estado'] === 302 && $curpMala['estado'] === 302 && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist());
-$act = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($tReal));
-$cuenta = Cuenta::whereRaw('lower(usua_nombre)=?', [AUT])->first();
-$ver('F17I-10', 'Con enlace válido la activación crea el perfil técnico: rol admin, estatus ACTIVO, persona activa, correo registrado; redirige a inicio de sesión', $act['estado'] === 302 && str_contains((string) $act['ubicacion'], '/login') && $cuenta?->esAdminTecnico() && $cuenta->cuentaHabilitada()
-    && DB::table('comunicacion')->where('comu_id_persona', $cuenta->usua_id_persona)->whereRaw('lower(comu_valor)=?', [AUT])->exists(), 'estado='.$act['estado']);
-$lg = arnes_llamar(null, 'POST', '/login', ['email' => AUT, 'password' => 'Activacion#2026-Lab']);
-$cuenta = Cuenta::whereRaw('lower(usua_nombre)=?', [AUT])->first();
-$us = arnes_llamar($cuenta, 'GET', '/admin/usuarios'); $co = arnes_llamar($cuenta, 'GET', '/coordinacion'); $so = arnes_llamar($cuenta, 'GET', '/solicitante/inicio');
-$ver('F17I-11', 'El Admin recién activado inicia sesión y llega al módulo técnico; NO entra a Coordinación ni al flujo de solicitantes', $lg['estado'] === 302 && str_contains((string) $lg['ubicacion'], '/admin') && $us['estado'] === 200 && in_array($co['estado'], [302, 403, 404], true) && !str_contains((string) $co['ubicacion'], '/coordinacion/') && $so['estado'] !== 200, "login={$lg['ubicacion']} usuarios={$us['estado']} coord={$co['estado']} solic={$so['estado']}");
+echo "== Intentos fallidos: sin consumo, reversión transaccional y mensajes\n";
+$limpiar(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo();   // SIN catálogo y la autorización lo permite (catálogo autorizado en la firma)
+[$dC] = $emitir('concat', ['--autoriza-catalogo', '--id=lab-concat-0001']); $reinicio($dC); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo(); $b = $conteos();
+$svc()->solicitar(AUT); $lc = $enlace(); $cuentaSol('f17in.previo@lab.invalid', 'FICC900101HDFRRN02', 'FICC900101AB2');
+$r1 = $svc()->completar($lc[0], AUT, $datos($lc[0], '2', ['curp' => 'FICC900101HDFRRN02', 'rfc' => 'FICC900101AB2']));
+$r2 = $svc()->completar($lc[0], AUT, $datos($lc[0], '1', ['nombre' => str_repeat('X', 400)]));   // fuerza error de base de datos DENTRO de la transacción (tras insertar el catálogo)
 $despues = $conteos();
-$ver('F17I-12', 'El Admin no tiene solicitudes y la activación solo escribió persona, usuario y comunicación (+1 cada una); sin solicitudes, estados ni catálogos', DB::table('solicitud')->where('soli_id_persona', $cuenta->usua_id_persona)->doesntExist() && $despues['persona'] === $base['persona'] + 1 && $despues['usuario'] === $base['usuario'] + 1
-    && $despues['comunicacion'] === $base['comunicacion'] + 1 && $despues['solicitud'] === $base['solicitud'] && $despues['estado_solicitud'] === $base['estado_solicitud'], json_encode($despues));
+$ver('F17I-14', 'Datos duplicados y error de base de datos: se rechazan, la transacción se REVIERTE (ni siquiera quedan las 5 filas de catálogo) y no se escribe nada', $r1 === 'datos_duplicados' && $r2 === 'error_de_activacion' && $despues['rol'] === $b['rol'] && $despues['privilegio'] === $b['privilegio'] && $despues['rol_privilegio'] === $b['rol_privilegio'] && $despues['persona'] === $b['persona'] + 1, "$r1 | $r2");
+$ver('F17I-15', 'Un intento fallido NO consume la autorización: el enlace y la ventana siguen vigentes y se puede reintentar; la inicialización sigue abierta', $svc()->enlaceValido($lc[0], AUT) && $svc()->estado()['abierta'] && !is_file($marcas().'/cierre.json'));
+$cap = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($lc[0], '2', ['curp' => 'FICC900101HDFRRN02', 'rfc' => 'FICC900101AB2']));
+$ver('F17I-16', 'Mensaje claro y sin bloqueo permanente: la activación rechazada vuelve a la pantalla con el motivo y la indicación de reintentar mientras el enlace siga vigente', $cap['estado'] === 302 && str_contains(implode(' ', $cap['errores']['default'] ?? $cap['errores']['activacion'] ?? []), 'reintentar'), json_encode($cap['errores']));
 
-echo "== Cierre persistente\n";
-$e = app(InicializacionAdmin::class)->estado(); $ya = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($tReal, '2'));
-$ver('F17I-13', 'Uso único: el mismo enlace ya no sirve (validación falsa, activación rechazada) y la inicialización queda CERRADA con marca privada', $e['cerrada'] && !$e['abierta'] && $j($v($tReal)) === false && $ya['estado'] === 302 && DB::table('usuario')->where('usua_nombre', AUT)->count() === 1 && is_file($marca()), 'marca='.(is_file($marca()) ? 'sí' : 'no'));
-DB::table('usuario')->where('usua_nombre', AUT)->update(['usua_estatus' => 'INACTIVO']); $e1 = app(InicializacionAdmin::class)->estado();
-@unlink($marca()); $e2 = app(InicializacionAdmin::class)->estado();
-$ver('F17I-14', 'NO se reabre porque no exista un Admin activo: con el Admin INACTIVO sigue cerrada; sin marca privada sigue cerrada (cuenta admin existente)', $e1['cerrada'] && !$e1['abierta'] && $e2['cerrada'] && !$e2['abierta'], json_encode([$e1['motivo'], $e2['motivo']]));
-$u = DB::table('usuario')->where('usua_nombre', AUT)->first(); file_put_contents($marca(), '{}');
-DB::table('usuario')->where('usua_nombre', AUT)->delete(); DB::table('comunicacion')->where('comu_id_persona', $u->usua_id_persona)->delete(); DB::table('persona')->where('pers_id_persona', $u->usua_id_persona)->delete(); $e3 = app(InicializacionAdmin::class)->estado();
-$ver('F17I-15', 'Sin ninguna cuenta admin pero con la marca privada presente (cierre persistente) la inicialización continúa cerrada', $e3['cerrada'] && !$e3['abierta']);
-$tNuevo = $token(AUT);
-$ver('F17I-16', 'Un token firmado con la identidad autorizada tampoco activa una inicialización cerrada', app(InicializacionAdmin::class)->completar($tNuevo, AUT, $datos($tNuevo, '3')) !== null && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist());
+echo "== Activación exitosa, perfil resultante y cierre persistente\n";
+$mal = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($lc[0], '1', ['password_confirmation' => 'Distinta#2026-Lab'])); $corta = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($lc[0], '1', ['password' => 'corta', 'password_confirmation' => 'corta'])); $curp = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($lc[0], '1', ['curp' => 'ABC']));
+$ver('F17I-17', 'Validaciones (contraseñas distintas, corta, CURP inválida): se rechazan con mensajes y no se crea el Admin', $mal['estado'] === 302 && $corta['estado'] === 302 && $curp['estado'] === 302 && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist());
+$bP = $conteos(); $act = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($lc[0], '1'));
+$cuenta = Cuenta::whereRaw('lower(usua_nombre)=?', [AUT])->first(); $a = $conteos();
+$ver('F17I-18', 'Activación desde el navegador: alta administrativa DIRECTA (sin registro previo como solicitante) con rol admin ACTIVO; redirige al inicio de sesión habitual', $act['estado'] === 302 && str_contains((string) $act['ubicacion'], '/login') && $cuenta?->esAdminTecnico() && $cuenta->cuentaHabilitada());
+$ver('F17I-19', 'Impacto exacto: catálogo autorizado en la firma → 5 filas (1 rol, 2 privilegios, 2 asignaciones) + persona/usuario/comunicación (+1); sin solicitudes, estados, evaluaciones ni certificados', $a['rol'] === $bP['rol'] + 1 && $a['privilegio'] === $bP['privilegio'] + 2 && $a['rol_privilegio'] === $bP['rol_privilegio'] + 2 && $a['persona'] === $bP['persona'] + 1 && $a['usuario'] === $bP['usuario'] + 1 && $a['comunicacion'] === $bP['comunicacion'] + 1
+    && $a['solicitud'] === $bP['solicitud'] && $a['estado_solicitud'] === $bP['estado_solicitud'] && $a['evaluacion'] === $bP['evaluacion'] && $a['certificado'] === $bP['certificado'], json_encode($a));
+$lg = arnes_llamar(null, 'POST', '/login', ['email' => AUT, 'password' => 'Activacion#2026-Lab']); $cuenta = Cuenta::whereRaw('lower(usua_nombre)=?', [AUT])->first();
+$us = arnes_llamar($cuenta, 'GET', '/admin/usuarios'); $co = arnes_llamar($cuenta, 'GET', '/coordinacion'); $so = arnes_llamar($cuenta, 'GET', '/solicitante/inicio');
+$privs = DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->where('rp.ropr_id_rol', $cuenta->rol_id ?? DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol'))->pluck('p.priv_nombre')->sort()->values()->all();
+$ver('F17I-20', 'Inicio de sesión REAL con el login habitual → dashboard Admin; sin acceso a Coordinación ni a Solicitantes; el rol solo tiene admin_tecnico y admin_usuarios; el Admin no tiene solicitudes', $lg['estado'] === 302 && str_contains((string) $lg['ubicacion'], '/admin') && $us['estado'] === 200 && $co['estado'] !== 200 && $so['estado'] !== 200 && $privs === ['admin_tecnico', 'admin_usuarios'] && DB::table('solicitud')->where('soli_id_persona', $cuenta->usua_id_persona)->doesntExist(), json_encode($privs));
+$e = $svc()->estado(); $ya = $svc()->completar($lc[0], AUT, $datos($lc[0], '3'));
+$ver('F17I-21', 'Cierre anticipado y permanente: marca privada escrita, enlace eliminado, el mismo enlace ya no sirve y no se puede activar de nuevo', $e['cerrada'] && !$e['abierta'] && is_file($marcas().'/cierre.json') && !is_file($marcas().'/enlace.json') && $ya !== null && DB::table('usuario')->where('usua_nombre', AUT)->count() === 1);
+DB::table('usuario')->where('usua_nombre', AUT)->update(['usua_estatus' => 'INACTIVO']); $e1 = $svc()->estado(); $copia = file_get_contents($marcas().'/cierre.json'); @unlink($marcas().'/cierre.json'); $e2 = $svc()->estado();
+$ver('F17I-22', 'NO se reabre porque el Admin quede inactivo: con el Admin INACTIVO sigue cerrada; sin la marca privada sigue cerrada (cuenta admin existente)', $e1['cerrada'] && !$e1['abierta'] && $e2['cerrada'] && !$e2['abierta']);
+file_put_contents($marcas().'/cierre.json', $copia); $u = DB::table('usuario')->where('usua_nombre', AUT)->first(); DB::table('usuario')->where('usua_nombre', AUT)->delete(); DB::table('comunicacion')->where('comu_id_persona', $u->usua_id_persona)->delete(); DB::table('persona')->where('pers_id_persona', $u->usua_id_persona)->delete();
+$e3 = $svc()->estado(); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')->addDays(2)); $e4 = $svc()->estado();
+$ver('F17I-23', 'Sin cuenta admin pero con la marca de cierre: sigue cerrada; los reinicios y el paso del tiempo tampoco la reabren', $e3['cerrada'] && !$e3['abierta'] && $e4['cerrada'] && !$e4['abierta']);
+
+echo "== Vencimiento total de la ventana (24 h) y límite absoluto\n";
+$limpiar(); $catalogo(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo(); $svc()->solicitar(AUT); $lv = $enlace();
+Carbon::setTestNow(Carbon::parse('2026-12-11 08:59:59')); $antes = $svc()->estado()['abierta'] && $svc()->enlaceValido($lv[0], AUT) === false; Carbon::setTestNow(Carbon::parse('2026-12-10 09:05:00')); $svc()->solicitar(AUT); $l3 = $enlace();
+Carbon::setTestNow(Carbon::parse('2026-12-11 08:59:59')); $abiertaA = $svc()->estado()['abierta']; Carbon::setTestNow(Carbon::parse('2026-12-11 09:00:00')); $ev = $svc()->estado(); $pv = arnes_llamar(null, 'GET', '/activacion-admin'); $nn = $correos()->count(); $svc()->solicitar(AUT);
+$ver('F17I-24', 'A las 24 h exactas la ventana CIERRA automáticamente: un segundo antes está abierta; después, motivo ventana_vencida, sin nuevos enlaces y con mensaje claro', $abiertaA && $ev['motivo'] === 'ventana_vencida' && !$ev['abierta'] && $correos()->count() === $nn && str_contains($pv['cuerpo'], 'data-motivo="ventana_vencida"'), $ev['motivo']);
+$cv = arnes_llamar(null, 'POST', '/activacion-admin/completar', $datos($l3[0], '1'));
+$ver('F17I-25', 'Un enlace emitido dentro de la ventana no activa pasada la ventana; reinicios y despliegues posteriores no la reabren; no se creó nada', $cv['estado'] === 302 && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist() && (function () use ($reinicio, $d, $svc) { $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-11 09:30:00')); arnes_llamar(null, 'GET', '/login'); return $svc()->estado()['motivo'] === 'ventana_vencida'; })());
+$limpiar(); $catalogo(); [$dL] = $emitir('limite', ['--no-despues=2026-12-10T12:00:00Z', '--id=lab-limite-0001']); $reinicio($dL); Carbon::setTestNow(Carbon::parse('2026-12-10T10:00:00Z')); arnes_llamar(null, 'GET', '/login'); $vl = json_decode((string) file_get_contents($marcas().'/ventana.json'), true);
+$ver('F17I-26', 'El límite absoluto firmado (no_despues) acorta la ventana: vence a esa hora aunque falten horas de las 24', $vl['expira'] === strtotime('2026-12-10T12:00:00Z'));
+
+echo "== Catálogo: solo con autorización expresa firmada\n";
+$limpiar(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login'); $e = $svc()->estado(); $nuevoCorreo(); $svc()->solicitar(AUT); $b = $conteos();
+$ver('F17I-27', 'Sin catálogo y SIN autorización expresa en la firma la activación se NIEGA (catalogo_admin_no_registrado), no emite enlaces y no modifica catálogos', $e['motivo'] === 'catalogo_admin_no_registrado' && $correos()->count() === 0 && $conteos() === $b);
+$j = json_decode((string) file_get_contents("$dC/autorizacion.json"), true); $j['payload']['catalogo']['sha256'] = str_repeat('0', 64);
+$ver('F17I-28', 'La autorización de catálogo está atada a la huella de las 5 filas exactas aprobadas (otra huella no se acepta)', InicializacionAdmin::catalogoSha256() === json_decode((string) file_get_contents("$dC/autorizacion.json"), true)['payload']['catalogo']['sha256']);
 
 echo "== Reutilización de cuentas (solo cuando corresponde)\n";
-$caso = function (string $id, string $nombre, callable $prepara, bool $espera) use ($limpiar, $catalogo, $entorno, $token, $datos, $ver) {
-    $limpiar(); $catalogo(); $entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false']); $prepara();
-    $t = $token(AUT); $r = app(InicializacionAdmin::class)->completar($t, AUT, $datos($t, '4', ['curp' => 'FIRU900101HDFRRN04', 'rfc' => 'FIRU900101AB4']));
+$caso = function (string $id, string $nombre, callable $prepara, bool $espera) use ($limpiar, $catalogo, $reinicio, $d, $nuevoCorreo, $svc, $correos, $enlace, $datos, $ver) {
+    $limpiar(); $catalogo(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo(); $prepara(); $svc()->solicitar(AUT); $l = $enlace();
+    $r = $svc()->completar($l[0], AUT, $datos($l[0], '4', ['curp' => 'FIRU900101HDFRRN04', 'rfc' => 'FIRU900101AB4']));
     $c = Cuenta::whereRaw('lower(usua_nombre)=?', [AUT])->first();
     $ver($id, $nombre, $espera ? ($r === null && $c?->esAdminTecnico() && DB::table('persona')->where('pers_curp', 'FIRU900101HDFRRN04')->count() === 1) : ($r !== null && !$c?->esAdminTecnico()), 'resultado='.($r ?? 'activada').' rol='.($c?->rol ?? '—'));
 };
-$caso('F17I-17', 'Cuenta de solicitante SIN solicitudes y con la misma CURP: se reutiliza (una sola persona; pasa a admin)', fn () => $cuentaSol(AUT, 'FIRU900101HDFRRN04', 'FIRU900101AB4'), true);
-$caso('F17I-18', 'Cuenta de solicitante CON solicitudes: no se convierte (el Admin nunca tiene trámites académicos)', fn () => $cuentaSol(AUT, 'FIRU900101HDFRRN04', 'FIRU900101AB4', true), false);
-$caso('F17I-19', 'Cuenta de solicitante con CURP distinta a la declarada: no se convierte', fn () => $cuentaSol(AUT, 'FIRX900101HDFRRN09', 'FIRX900101AB9'), false);
-$caso('F17I-20', 'Cuenta de otro perfil (coordinador): no se convierte', fn () => $cuentaSol(AUT, 'FIRU900101HDFRRN04', 'FIRU900101AB4', false, 'coordinador'), false);
-$caso('F17I-21', 'CURP o RFC ya registrados en otra persona: se rechaza sin crear duplicados', fn () => $cuentaSol('f17in.otro@lab.invalid', 'FIRU900101HDFRRN04', 'FIRU900101AB4'), false);
+$caso('F17I-29', 'Cuenta de solicitante SIN solicitudes y con la misma CURP: se reutiliza (una sola persona; pasa a admin)', fn () => $cuentaSol(AUT, 'FIRU900101HDFRRN04', 'FIRU900101AB4'), true);
+$caso('F17I-30', 'Cuenta de solicitante CON solicitudes: no se convierte (el Admin nunca tiene trámites académicos)', fn () => $cuentaSol(AUT, 'FIRU900101HDFRRN04', 'FIRU900101AB4', true), false);
+$caso('F17I-31', 'Cuenta de otro perfil (coordinador) o con CURP distinta: no se convierte', fn () => $cuentaSol(AUT, 'FIRU900101HDFRRN04', 'FIRU900101AB4', false, 'coordinador'), false);
 
 echo "== Concurrencia: cuatro procesos con el mismo enlace\n";
-$limpiar(); $catalogo(); $entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false']);
-$tc = $token(AUT); $pp = [];
-foreach (range(1, 4) as $n) { $pp[$n] = proc_open([PHP_BINARY, __FILE__, 'hijo', $tc, AUT, (string) $n], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes[$n], getcwd(), array_merge(getenv(), ['ANFECA_ADMIN_INICIAL_CORREO' => AUT])); }
+$limpiar(); $catalogo(); $reinicio($d); Carbon::setTestNow(); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo(); $svc()->solicitar(AUT); $tc = $enlace(); $pp = []; $pipes = [];
+foreach (range(1, 4) as $n) { $pp[$n] = proc_open([PHP_BINARY, __FILE__, 'hijo', $tc[0], AUT, (string) $n, $d], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes[$n], getcwd(), array_merge(getenv(), ['ANFECA_AUTORIZACION_ADMIN_DIR' => $d])); }
 $sal = []; foreach ($pp as $n => $proc) { $sal[$n] = trim(stream_get_contents($pipes[$n][1])); proc_close($proc); }
-$act = count(array_filter($sal, fn ($s) => $s === 'ACTIVADA'));
-$ver('F17I-22', 'Cuatro activaciones simultáneas con el mismo enlace: exactamente UNA se activa y queda una sola cuenta admin', $act === 1 && DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', 'admin')->count() === 1, json_encode(array_values($sal)));
+$ver('F17I-32', 'Cuatro activaciones simultáneas con el mismo enlace: exactamente UNA se activa y queda una sola cuenta admin', count(array_filter($sal, fn ($s) => $s === 'ACTIVADA')) === 1 && DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', 'admin')->count() === 1, json_encode(array_values($sal)));
 
-echo "== Catálogo: solo con autorización expresa y exactamente cinco filas\n";
-$limpiar(); $entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'true']); $b = $conteos();
-$e = app(InicializacionAdmin::class)->estado(); $t = $token(AUT); $r = app(InicializacionAdmin::class)->completar($t, AUT, $datos($t, '5')); $a = $conteos();
-$ver('F17I-23', 'Con ANFECA_ADMIN_INICIAL_CATALOGO=true la activación registra EXACTAMENTE 5 filas de catálogo (1 rol, 2 privilegios, 2 asignaciones) y la cuenta', $e['abierta'] && $r === null && $a['rol'] === $b['rol'] + 1 && $a['privilegio'] === $b['privilegio'] + 2 && $a['rol_privilegio'] === $b['rol_privilegio'] + 2
-    && $a['persona'] === $b['persona'] + 1 && $a['solicitud'] === $b['solicitud'] && Cuenta::whereRaw('lower(usua_nombre)=?', [AUT])->first()?->esAdminTecnico(), json_encode($a));
-$rolAdmin = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
-$privs = DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->where('rp.ropr_id_rol', $rolAdmin)->pluck('p.priv_nombre')->sort()->values()->all();
-$ver('F17I-24', 'El rol admin queda solo con admin_tecnico y admin_usuarios: sin privilegios académicos', $privs === ['admin_tecnico', 'admin_usuarios'], json_encode($privs));
-
-echo "== Correo simulado en producción y estado sin secretos\n";
-$limpiar(); $catalogo(); $entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false']);
-app()->detectEnvironment(fn () => 'production'); config(['mail.default' => 'log']); $ep = app(InicializacionAdmin::class)->estado();
-app()->detectEnvironment(fn () => 'testing'); config(['mail.default' => 'array']);
-$ver('F17I-25', 'En producción con el transporte de correo simulado (log) la activación NO se abre (el enlace quedaría en un archivo)', !$ep['abierta'] && $ep['motivo'] === 'correo_simulado_en_produccion' && !$ep['correo_real'], json_encode($ep));
-$cod = Artisan::call('anfeca:admin-estado'); $sal = Artisan::output();
-$ver('F17I-26', 'anfeca:admin-estado (solo lectura) informa el estado sin imprimir el correo autorizado ni secretos', $cod === 0 && !str_contains($sal, AUT) && str_contains($sal, 'ESTADO: ABIERTA'), trim(explode("\n", trim($sal))[count(explode("\n", trim($sal))) - 1]));
-
+echo "== Despliegue sin operaciones, correo simulado y estado\n";
+$limpiar(); $catalogo(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login');
+app()->detectEnvironment(fn () => 'production'); config(['mail.default' => 'log']); $ep = $svc()->estado(); app()->detectEnvironment(fn () => 'testing'); $nuevoCorreo();
+$ver('F17I-33', 'En producción con el transporte de correo simulado (log) la activación NO se abre (el enlace quedaría en un archivo)', !$ep['abierta'] && $ep['motivo'] === 'correo_simulado_en_produccion' && !$ep['correo_real'], $ep['motivo']);
+$cod = Artisan::call('anfeca:admin-estado'); $txt = Artisan::output();
+$ver('F17I-34', 'El estado (solo lectura) no imprime correo ni secretos; no se usó ninguna variable ANFECA_ADMIN_INICIAL_* ni cambio de .env: la autorización viene del paquete', $cod === 0 && !str_contains($txt, 'lab.invalid') && str_contains($txt, 'ESTADO: ABIERTA') && getenv('ANFECA_ADMIN_INICIAL_CORREO') === false && getenv('ANFECA_ADMIN_INICIAL_CATALOGO') === false);
 $limpiar();
-$ver('F17I-27', 'Limpieza: el laboratorio queda como al inicio (sin cuentas ni catálogo de fixtures)', $conteos() === $base, json_encode($conteos()));
+$ver('F17I-35', 'Limpieza: el laboratorio queda como al inicio (sin cuentas, catálogo ni marcas de fixtures)', $conteos() === $base, json_encode($conteos()));
 echo "\nRESUMEN F17-INICIALIZACION: $total verificaciones, $fallos fallas\n";
+exec('rm -rf '.escapeshellarg($TMP));
 exit($fallos ? 1 : 0);

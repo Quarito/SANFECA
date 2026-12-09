@@ -21,7 +21,7 @@
         @if($errors->any())
             <div class="errores-recuperacion" id="errores-activacion">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>
         @endif
-        <div id="vue-admin-activacion" data-modo="solicitud" data-abierta="{{ $abierta ? '1' : '0' }}"
+        <div id="vue-admin-activacion" data-modo="solicitud" data-abierta="{{ $abierta ? '1' : '0' }}" data-motivo="{{ $motivo }}" data-vence="{{ $vence }}"
              data-url-solicitar="{{ route('admin.activacion.solicitar') }}" data-url-login="{{ route('login') }}" data-csrf="{{ csrf_token() }}"></div>
     </main>
     <footer class="pie-pagina">
