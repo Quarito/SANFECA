@@ -23,6 +23,11 @@ echo "######## Fase 16 · Dictámenes (prototipo): bandera apagada y activa; acc
 for dic in false true; do nueva; ANFECA_DICTAMENES_DEMO=$dic APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f16$dic" php scripts/anfeca_verificacion/laboratorio/pruebas_f16_dictamenes.php | grep -E "^FALLA|RESUMEN" || rc=1; done
 echo "######## Fase 17 · autorización de datos personales independiente del estatus de la cuenta (bandera apagada y activa)"
 for aut in false true; do nueva; ANFECA_AUTORIZACION_JSON=$aut APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17$aut" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_autorizacion.php | grep -E "^FALLA|RESUMEN" || rc=1; done
+echo "######## Fase 17 · acceso de cuentas administrativas (altas por SQL, Artisan; mensajes visibles), módulo Admin técnico, seguridad de rutas × perfiles y recuperación de contraseñas"
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17ac" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_acceso.php | grep -E "^FALLA|RESUMEN" || rc=1
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17ad" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_admin.php | grep -E "^FALLA|RESUMEN" || rc=1
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17se" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_seguridad.php | grep -E "^FALLA|RESUMEN" || rc=1
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17rc" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_recuperacion.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## H-20 · matriz de fallos y recuperación (kill -9, concurrencia, restauración)"
 nueva; ANFECA_ETAPAS_JSON=true APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/h20f" php scripts/anfeca_verificacion/laboratorio/pruebas_h20_fallos.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## H-20 · aceptación sobre el flujo HTTP real con etapas JSON activas"
