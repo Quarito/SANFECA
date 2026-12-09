@@ -27,8 +27,8 @@ class Cuenta extends Usuario implements AuthenticatableContract
     public const ROL_COORDINADOR_REGIONAL = 'coordinador';
     /** Prefijo de roles HEREDADOS por zona (ya no existen en el flujo operativo; solo se reconocen para diagnosticarlos). */
     public const PREFIJO_COORDINADOR_ZONA = 'coordinador_zona_';
-    /** Rol heredado de la Fase 17 (no está en el catálogo institucional): solo para diagnosticarlo. */
-    public const ROL_HEREDADO_ADMIN = 'admin';
+    /** Rol institucional AUTORIZADO (ID 4) exclusivamente para Administración técnica. La aplicación NUNCA lo crea: su existencia es una operación institucional. */
+    public const ROL_ADMIN = 'admin';
 
     protected $hidden = ['usua_contrasenia'];
 
@@ -100,22 +100,22 @@ class Cuenta extends Usuario implements AuthenticatableContract
         return $this->esCoordinadorNacional() || $this->esCoordinadorZona();
     }
 
-    /** Superusuario ACADÉMICO (coordinación nacional): rol superusuario SIN registro de autorización técnica. La cuenta técnica (vigente o revocada) no tiene facultades académicas. */
+    /** Superusuario (coordinación NACIONAL): rol institucional superusuario. No obtiene facultades técnicas por serlo (estas pertenecen solo al rol admin con autorización firmada). */
     public function esCoordinadorNacional(): bool
     {
-        return $this->rol === self::ROL_COORDINADOR_NACIONAL && !\App\Services\Admin\AutorizacionTecnica::registrada($this);
+        return $this->rol === self::ROL_COORDINADOR_NACIONAL;
     }
 
-    /** Perfil técnico: rol superusuario + autorización firmada vigente (AutorizacionTecnica), verificada en cada llamada (con caché por proceso). */
+    /** Perfil técnico: rol institucional `admin` + autorización firmada vigente (AutorizacionTecnica), verificada en cada llamada (con caché por solicitud). El rol admin NUNCA tiene facultades académicas. */
     public function esAdminTecnico(): bool
     {
-        return $this->rol === self::ROL_COORDINADOR_NACIONAL && \App\Services\Admin\AutorizacionTecnica::vigente($this);
+        return $this->rol === self::ROL_ADMIN && \App\Services\Admin\AutorizacionTecnica::vigente($this);
     }
 
     /**
      * CAPACIDADES por ROL institucional (sin depender de registros de PRIVILEGIO/ROL_PRIVILEGIO, que no forman parte de la referencia institucional):
      *  · coordinador regional y superusuario nacional (académico): consultar solicitudes y expedientes, cada uno dentro de su alcance (AlcanceZona);
-     *  · solicitante y perfil técnico: ninguna capacidad de coordinación.
+     *  · solicitante y rol admin (técnico): ninguna capacidad de coordinación.
      * Exigen cuenta habilitada y persona activa.
      */
     public function puedeConsultarSolicitudes(): bool

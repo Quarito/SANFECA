@@ -10,7 +10,7 @@ set -u
 cd "$(dirname "$0")/../../.." || exit 1
 BASE=$(grep -E '^DB_DATABASE=' .env | cut -d= -f2)
 case "$BASE" in *lab*) ;; *) echo "DETENIDO: la base '$BASE' no es de laboratorio"; exit 1;; esac
-PLANTILLA=${PLANTILLA:-certificacion_anfeca_lab_inst}
+PLANTILLA=${PLANTILLA:-certificacion_anfeca_lab_inst4}
 HOST=${DB_HOST:-127.0.0.1}; PORT=${DB_PORT:-54329}
 P="psql -h $HOST -p $PORT -U postgres -q"
 APP_ROL=anfeca_app_lab; APP_CLAVE=lab-fixture-no-secreta

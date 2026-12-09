@@ -186,6 +186,7 @@ class AuditarCatalogosAnfeca extends Command
         return $r;
     }
 
+    /** Roles cuyas ASIGNACIONES a privilegios no están autorizadas (el rol admin SÍ está autorizado como rol; sus asignaciones y privilegios no). */
     private const DEV_ROLES = ['admin', 'coordinador_zona_1', 'coordinador_zona_2', 'coordinador_zona_3', 'coordinador_zona_4', 'coordinador_zona_5', 'coordinador_zona_6', 'coordinador_zona_7'];
 
     private const DEV_PRIVILEGIOS = ['solicitar_certificacion', 'consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_nacional', 'alcance_zona_1', 'alcance_zona_2',

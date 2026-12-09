@@ -18,8 +18,10 @@ class SoloSolicitantes
         if ($request->user()?->esCoordinador()) {
             return redirect()->route('coordinacion.inicio');
         }
-        // F17-02: el perfil técnico tampoco utiliza el flujo de solicitantes.
-        if ($request->user()?->esAdminTecnico()) {
+        // El rol admin (Administración técnica) NUNCA utiliza el flujo de solicitantes: con autorización vigente va a su módulo; sin ella, se deniega (no se trata como solicitante).
+        if ($request->user()?->rol === \App\Models\Cuenta::ROL_ADMIN) {
+            abort_unless($request->user()->esAdminTecnico(), 403);
+
             return redirect()->route('admin.inicio');
         }
 

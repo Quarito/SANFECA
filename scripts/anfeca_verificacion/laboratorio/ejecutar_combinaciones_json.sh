@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../.." || exit 1
 BASE=$(grep -E '^DB_DATABASE=' .env | cut -d= -f2)
 case "$BASE" in *lab*) ;; *) echo "DETENIDO: la base '$BASE' no es de laboratorio"; exit 1;; esac
 P="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-54329} -U postgres -q"
-nueva() { $P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst}" || exit 1; }
+nueva() { $P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4}" || exit 1; }
 rc=0; T=$(mktemp -d); LAB=scripts/anfeca_verificacion/laboratorio
 for E in false true; do for A in false true; do
   echo "######## COMBINACIÓN ANFECA_ETAPAS_JSON=$E · ANFECA_AUTORIZACION_JSON=$A"

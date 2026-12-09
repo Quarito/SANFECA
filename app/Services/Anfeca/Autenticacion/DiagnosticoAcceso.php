@@ -37,7 +37,7 @@ final class DiagnosticoAcceso
         $c = $habilitadas->count() === 1 ? $habilitadas->first() : $coincidencias->first();
         $rol = (string) $c->rol;
         $persona = $c->persona;
-        $esAdministrativa = in_array($rol, [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL], true);
+        $esAdministrativa = in_array($rol, [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_ADMIN], true);
 
         if ($rol === Cuenta::ROL_SOLICITANTE && !filter_var(trim((string) $c->usua_nombre), FILTER_VALIDATE_EMAIL)) {
             $causa('CORREO_NO_VALIDO', 'alta', 'USUARIO.USUA_NOMBRE de un solicitante no es un correo válido: el solicitante ingresa con su correo completo.');
@@ -70,12 +70,10 @@ final class DiagnosticoAcceso
         }
         if ($rol === '') {
             $causa('SIN_ROL', 'alta', 'El rol de la cuenta no existe en ROL.');
-        } elseif ($rol === Cuenta::ROL_HEREDADO_ADMIN) {
-            $causa('ROL_HEREDADO_ADMIN', 'alta', 'El rol «admin» NO pertenece al catálogo institucional (solicitante, coordinador, superusuario). Esta cuenta no tiene perfil operativo: el perfil técnico es un superusuario con autorización firmada. Conciliación sujeta a autorización institucional.');
         } elseif (str_starts_with($rol, Cuenta::PREFIJO_COORDINADOR_ZONA)) {
             $causa('ROL_HEREDADO_COORDINADOR_ZONA_N', 'alta', "El rol «{$rol}» (alta antigua) no es institucional: el regional es el rol «coordinador» y su zona la da la institución de su persona.");
-        } elseif (!in_array($rol, [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_SOLICITANTE], true)) {
-            $causa('ROL_NO_RECONOCIDO', 'media', "El rol «{$rol}» no es reconocido por la aplicación (roles institucionales: solicitante, coordinador, superusuario).");
+        } elseif (!in_array($rol, [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_SOLICITANTE, Cuenta::ROL_ADMIN], true)) {
+            $causa('ROL_NO_RECONOCIDO', 'media', "El rol «{$rol}» no es reconocido por la aplicación (roles institucionales: solicitante, coordinador, superusuario, admin).");
         }
         if ($c->esCoordinadorZona()) {
             $zonas = app(\App\Services\Coordinacion\AlcanceZona::class)->zonasAutorizadas($c);
@@ -84,10 +82,10 @@ final class DiagnosticoAcceso
             }
         }
         $tecnica = null;
-        if ($rol === Cuenta::ROL_COORDINADOR_NACIONAL) {
+        if ($rol === Cuenta::ROL_ADMIN) {
             $tecnica = AutorizacionTecnica::evaluar($c);
-            if (AutorizacionTecnica::registrada($c) && !$tecnica['ok']) {
-                $causa('AUTORIZACION_TECNICA_NO_VIGENTE', 'media', 'La cuenta tiene registro de autorización técnica pero no está vigente ('.$tecnica['motivo'].'): no tiene acceso técnico ni facultades académicas.');
+            if (!$tecnica['ok']) {
+                $causa('AUTORIZACION_TECNICA_NO_VIGENTE', 'media', 'El rol admin no tiene autorización técnica vigente ('.$tecnica['motivo'].'): sin acceso técnico y, en ningún caso, con facultades académicas.');
             }
         }
         // Coexistencia y cuentas administrativas ligadas a personas solicitantes

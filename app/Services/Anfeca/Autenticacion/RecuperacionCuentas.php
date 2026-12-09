@@ -152,7 +152,7 @@ final class RecuperacionCuentas
 
     private function esAdministrativa(int $rolId): bool
     {
-        return in_array((string) DB::table('rol')->where('rol_id_rol', $rolId)->value('rol_nombre'), [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL], true);
+        return in_array((string) DB::table('rol')->where('rol_id_rol', $rolId)->value('rol_nombre'), [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_ADMIN], true);
     }
 
     /**

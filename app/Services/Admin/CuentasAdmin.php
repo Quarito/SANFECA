@@ -46,7 +46,7 @@ final class CuentasAdmin
     {
         $correo = mb_strtolower(trim($correo));
         $local = explode('@', $correo, 2)[0];
-        $admin = DB::table('rol')->whereIn('rol_nombre', [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL])->pluck('rol_id_rol')->all();
+        $admin = DB::table('rol')->whereIn('rol_nombre', [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_ADMIN])->pluck('rol_id_rol')->all();
         $colisionLocal = fn (string $l) => $admin !== [] && DB::table('usuario')->whereIn('usua_id_rol', $admin)->whereRaw("lower(split_part(usua_nombre, '@', 1)) = ?", [$l])->exists();
         $usado = fn (string $n) => DB::table('usuario')->whereRaw('lower(usua_nombre) = ?', [$n])->exists();
         if (!$usado($correo) && !$colisionLocal($local)) {
@@ -83,7 +83,7 @@ final class CuentasAdmin
             'id' => (int) $x->id, 'correo' => $x->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar((string) $x->correo) : $x->correo, 'estatus' => $x->estatus, 'rol' => $x->rol,
             'nombre' => $x->rol === Cuenta::ROL_SOLICITANTE ? '(solicitante)' : trim($x->nombre.' '.$x->paterno), 'persona_activa' => $x->persona_activa, 'habilitada' => Cuenta::estatusHabilitado((string) $x->estatus),
             'zona' => $x->zona, 'institucion' => $x->institucion,
-            'gestionable' => in_array($x->rol, self::PERFILES_GESTIONADOS, true) && !($x->rol === Cuenta::ROL_COORDINADOR_NACIONAL && \App\Services\Admin\AutorizacionTecnica::vigente(Cuenta::find($x->id))),
+            'gestionable' => in_array($x->rol, self::PERFILES_GESTIONADOS, true),   // el rol admin (Administración técnica) NO se gestiona desde la interfaz
         ])->all();
 
         return ['datos' => $datos, 'meta' => ['total' => $total, 'pagina' => $pagina, 'por_pagina' => $porPagina, 'ultima_pagina' => (int) max(1, ceil($total / $porPagina))]];
@@ -109,8 +109,8 @@ final class CuentasAdmin
     {
         $persona = DB::table('persona')->where('pers_id_persona', $c->usua_id_persona)->first();
         $rol = (string) $c->rol;
-        $tec = $rol === Cuenta::ROL_COORDINADOR_NACIONAL ? AutorizacionTecnica::evaluar($c) : null;
-        $registrada = $rol === Cuenta::ROL_COORDINADOR_NACIONAL && AutorizacionTecnica::registrada($c);
+        $tec = $rol === Cuenta::ROL_ADMIN ? AutorizacionTecnica::evaluar($c) : null;
+        $registrada = $rol === Cuenta::ROL_ADMIN && AutorizacionTecnica::registrada($c);
         $facTec = $tec['ok'] ?? false ? $tec['facultades'] : [];
         $alcance = match (true) {
             $c->esAdminTecnico() => 'Sin alcance académico (perfil técnico: solo consulta técnica y gestión de cuentas según sus facultades)',
@@ -125,10 +125,10 @@ final class CuentasAdmin
             'estado_cuenta' => ['valor' => (string) $c->usua_estatus, 'habilitada' => $c->cuentaHabilitada()],
             'estado_persona' => $persona === null ? 'Sin persona asociada' : ($persona->pers_activo ? 'Activa' : 'Inactiva'),
             'alcance' => $alcance,
-            'autorizacion_tecnica' => ['aplica' => $rol === Cuenta::ROL_COORDINADOR_NACIONAL, 'registrada' => $registrada, 'vigente' => (bool) ($tec['ok'] ?? false), 'motivo' => $tec['motivo'] ?? null, 'facultades' => array_values($facTec)],
+            'autorizacion_tecnica' => ['aplica' => $rol === Cuenta::ROL_ADMIN, 'registrada' => $registrada, 'vigente' => (bool) ($tec['ok'] ?? false), 'motivo' => $tec['motivo'] ?? null, 'facultades' => array_values($facTec)],
             'facultades' => [
                 ['clave' => 'consulta_academica', 'etiqueta' => 'Consultar solicitudes y expedientes', 'concedida' => $c->puedeConsultarSolicitudes(), 'origen' => 'Rol institucional y alcance'],
-                ['clave' => 'acciones_nacionales', 'etiqueta' => 'Acciones administrativas nacionales (académicas)', 'concedida' => $c->tieneAlcanceNacional(), 'origen' => 'Rol institucional superusuario sin autorización técnica'],
+                ['clave' => 'acciones_nacionales', 'etiqueta' => 'Acciones administrativas nacionales (académicas)', 'concedida' => $c->tieneAlcanceNacional(), 'origen' => 'Rol institucional superusuario'],
                 ['clave' => 'tecnico', 'etiqueta' => 'Módulo técnico: consulta (Seguimiento, Diagnóstico, Auditoría)', 'concedida' => in_array('tecnico', $facTec, true), 'origen' => 'Autorización técnica firmada'],
                 ['clave' => 'usuarios', 'etiqueta' => 'Gestión de cuentas administrativas', 'concedida' => in_array('usuarios', $facTec, true), 'origen' => 'Autorización técnica firmada'],
             ],
@@ -205,7 +205,7 @@ final class CuentasAdmin
     {
         abort_if((int) $r->user()->usua_id_usuario === $id, 403, 'No puede modificar su propia cuenta desde este módulo.');
         $c = Cuenta::findOrFail($id);
-        abort_unless(in_array($c->rol, self::PERFILES_GESTIONADOS, true) && !AutorizacionTecnica::registrada($c), 403, 'Solo se gestionan cuentas de superusuario académico y de coordinador regional (las cuentas técnicas y de solicitantes no se gestionan desde este módulo).');
+        abort_unless(in_array($c->rol, self::PERFILES_GESTIONADOS, true), 403, 'Solo se gestionan cuentas de superusuario académico y de coordinador regional (las cuentas técnicas y de solicitantes no se gestionan desde este módulo).');
 
         return $c;
     }

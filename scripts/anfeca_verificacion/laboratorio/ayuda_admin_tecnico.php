@@ -1,6 +1,6 @@
 <?php
 // ANFECA · Fase 17.2 · AYUDA DE LABORATORIO para las pruebas del perfil técnico: genera una llave RSA FICTICIA (solo laboratorio; se publica por ANFECA_LLAVE_PUBLICA_LAB, que la aplicación solo
-// admite en local/testing) y crea cuentas técnicas = superusuario + autorización firmada «cuenta» en el almacén privado. NO crea roles, privilegios ni asignaciones.
+// admite en local/testing) y crea cuentas técnicas = rol institucional admin (ID 4; debe existir en la plantilla: la aplicación y las pruebas NO lo crean) + autorización firmada «cuenta» en el almacén privado. NO crea roles, privilegios ni asignaciones.
 // Incluir ANTES de arnes_arrancar() para que la aplicación conozca la llave pública de laboratorio.
 use App\Models\Cuenta;
 use App\Services\Admin\AutorizacionInicialAdmin;
@@ -38,12 +38,12 @@ function lab_autorizar_cuenta(Cuenta $c, array $facultades = ['tecnico', 'usuari
     AutorizacionTecnica::olvidar();
 }
 
-/** Cuenta TÉCNICA de laboratorio: rol institucional superusuario + autorización firmada. */
+/** Cuenta TÉCNICA de laboratorio: rol institucional admin + autorización firmada. */
 function lab_admin_tecnico(string $correo, array $facultades = ['tecnico', 'usuarios'], string $contrasena = 'Secreta#2026-Lab'): Cuenta
 {
     $n = DB::table('persona')->count() + random_int(1, 99999);
     $p = DB::table('persona')->insertGetId(['pers_nombre' => 'LabTec', 'pers_apellido_paterno' => 'Admin'.$n, 'pers_curp' => 'LATE'.sprintf('%06d', $n % 1000000).'HDFRRN01', 'pers_rfc' => 'LATE'.sprintf('%06d', $n % 1000000).'AB1', 'pers_activo' => true], 'pers_id_persona');
-    $u = DB::table('usuario')->insertGetId(['usua_id_persona' => $p, 'usua_id_rol' => DB::table('rol')->where('rol_nombre', 'superusuario')->value('rol_id_rol'), 'usua_nombre' => $correo, 'usua_contrasenia' => Hash::make($contrasena), 'usua_estatus' => 'ACTIVO'], 'usua_id_usuario');
+    $u = DB::table('usuario')->insertGetId(['usua_id_persona' => $p, 'usua_id_rol' => DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol') ?? throw new RuntimeException('El rol institucional admin (ID 4) no existe en la plantilla: las pruebas NO lo crean'), 'usua_nombre' => $correo, 'usua_contrasenia' => Hash::make($contrasena), 'usua_estatus' => 'ACTIVO'], 'usua_id_usuario');
     DB::table('comunicacion')->insert(['comu_id_persona' => $p, 'comu_id_tipo_comunicacion' => App\Services\Anfeca\Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => $correo, 'comu_visible' => true]);
     $c = Cuenta::find($u);
     lab_autorizar_cuenta($c, $facultades);

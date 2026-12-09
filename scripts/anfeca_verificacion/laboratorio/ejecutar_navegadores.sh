@@ -5,7 +5,7 @@
 set -u
 LAB=${LAB:-/tmp/claude-0/labc5}; REPO=$(cd "$(dirname "$0")/../../.." && pwd); cd "$LAB" || exit 1; OUT_BASE=${OUT_BASE:-/tmp/claude-0/f17/evidencia}
 BD=$(grep ^DB_DATABASE= .env | cut -d= -f2); case "$BD" in *lab*) ;; *) echo DETENIDO; exit 1;; esac
-P="psql -h 127.0.0.1 -p 54329 -U postgres -q"; PL=${PLANTILLA:-certificacion_anfeca_lab_inst}; mkdir -p "$OUT_BASE" /tmp/claude-0/f17 /tmp/claude-0/c5
+P="psql -h 127.0.0.1 -p 54329 -U postgres -q"; PL=${PLANTILLA:-certificacion_anfeca_lab_inst4}; mkdir -p "$OUT_BASE" /tmp/claude-0/f17 /tmp/claude-0/c5
 export ANFECA_LLAVE_PUBLICA_LAB=${ANFECA_LLAVE_PUBLICA_LAB:-/tmp/anfeca_lab_llaves_0/publica.pem}
 PW=$(dirname $(find / -type d -name playwright -path "*node_modules/playwright" 2>/dev/null | head -1)); rc=0
 nueva() { pkill -f "artisan serve"; sleep 1; $P -c "DROP DATABASE IF EXISTS $BD" -c "CREATE DATABASE $BD TEMPLATE $PL" || exit 1; [ "${ANFECA_LAB_RELAJAR_NULABILIDAD:-0}" = 1 ] && $P -d $BD -c "ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL"; ALM=$(mktemp -d); export ANFECA_ALMACEN_PRIVADO=$ALM; php artisan view:clear >/dev/null 2>&1; php artisan cache:clear >/dev/null 2>&1; }

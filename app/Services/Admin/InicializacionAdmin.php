@@ -91,13 +91,13 @@ final class InicializacionAdmin
         }
     }
 
-    /** @return array{abierta: bool, motivo: ?string, ambiente: ?string, vence: ?int, cerrada: bool, rol_superusuario: bool, correo_real: bool, autorizacion_id: ?string} */
+    /** @return array{abierta: bool, motivo: ?string, ambiente: ?string, vence: ?int, cerrada: bool, rol_admin: bool, correo_real: bool, autorizacion_id: ?string} */
     public function estado(): array
     {
         $a = $this->autorizacion();
         $p = $a['payload'];
         $cerrada = $this->cerrada();
-        $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->exists();
+        $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->exists();
         $real = $this->correoEfectivo();
         $v = $p !== null ? $this->ventana() : null;
         $ahora = now()->getTimestamp();
@@ -108,13 +108,13 @@ final class InicializacionAdmin
             $cerrada !== false => 'inicializacion_cerrada',
             $v === null => 'ventana_no_iniciada',
             $ahora >= (int) $v['expira'] => 'ventana_vencida',
-            !$rol => 'rol_superusuario_no_existe',
+            !$rol => 'rol_admin_no_existe',
             !$real => 'correo_simulado_en_produccion',
             default => null,
         };
 
         return ['abierta' => $motivo === null, 'motivo' => $motivo, 'ambiente' => $p['ambiente'] ?? null, 'vence' => $v['expira'] ?? null, 'cerrada' => $cerrada !== false,
-            'rol_superusuario' => $rol, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
+            'rol_admin' => $rol, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
     }
 
     /** Cierre persistente: marca privada o cualquier cuenta con rol admin (cualquier estatus). @return false|string false = abierta; 'cierre'|'cuenta'; 'almacen' si no responde (falla cerrado) */
@@ -128,8 +128,8 @@ final class InicializacionAdmin
             return 'almacen';
         }
 
-        // Cierre derivado: cualquier autorización técnica vinculada, o una cuenta con el rol HEREDADO `admin` (Fase 17; no pertenece al catálogo institucional).
-        return AutorizacionTecnica::existeAlguna() || DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_HEREDADO_ADMIN)->exists() ? 'cuenta' : false;
+        // Cierre derivado: cualquier autorización técnica vinculada o cualquier cuenta con el rol institucional `admin`.
+        return AutorizacionTecnica::existeAlguna() || DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_ADMIN)->exists() ? 'cuenta' : false;
     }
 
     /** En producción el enlace nunca se «envía» a un transporte simulado (log/array): el token quedaría en un archivo. */
@@ -239,9 +239,9 @@ final class InicializacionAdmin
                 }
                 $curp = mb_strtoupper(trim($d['curp']));
                 $rfc = mb_strtoupper(trim($d['rfc']));
-                $rolId = DB::table('rol')->where('rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->value('rol_id_rol');
+                $rolId = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->value('rol_id_rol');
                 if (!$rolId) {
-                    throw new \DomainException('rol_superusuario_no_existe');   // el rol institucional debe EXISTIR: la activación no crea roles
+                    throw new \DomainException('rol_admin_no_existe');   // el rol institucional `admin` (ID 4) debe EXISTIR: la activación no crea roles
                 }
                 // COEXISTENCIA: la persona (CURP/RFC) se REUTILIZA si ya existe (p. ej. como solicitante) sin modificar sus datos ni su cuenta; se agrega una cuenta nueva.
                 // Una cuenta existente nunca se convierte (ni se cambia su rol, credencial o identificador).

@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Autorización TÉCNICA de una cuenta con rol institucional `superusuario` (Fase 17.2). El rol `admin` no existe en el catálogo institucional: el perfil técnico es un
- * superusuario con una autorización EXPLÍCITA, diferenciada, por cuenta, verificada en el backend en CADA operación protegida. Denegación por defecto.
+ * Autorización TÉCNICA de una cuenta con rol institucional `admin` (ID 4, autorizado por el responsable técnico institucional exclusivamente para Administración técnica). El rol por sí solo NO
+ * concede nada: se exige una autorización EXPLÍCITA, diferenciada, por cuenta, verificada en el backend en CADA operación protegida. Denegación por defecto.
  *
  * Cadena de confianza:
  *  1. LLAVE PÚBLICA INSTITUCIONAL en el árbol de código (config/institucional/llave_publica_admin.pem; no junto a los datos de autorización). La privada nunca sale de la
@@ -156,8 +156,8 @@ final class AutorizacionTecnica
 
     private static function calcular(Cuenta $c, AlmacenPrivado $a): array
     {
-        if ($c->rol !== Cuenta::ROL_COORDINADOR_NACIONAL) {
-            return self::res(false, 'rol_no_superusuario');
+        if ($c->rol !== Cuenta::ROL_ADMIN) {
+            return self::res(false, 'rol_no_admin');
         }
         try {
             $reg = $a->leer(self::archivoCuenta((int) $c->usua_id_usuario));

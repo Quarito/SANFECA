@@ -67,7 +67,7 @@ final class ResolucionIdentificador
             return collect();
         }
         $exactas = Cuenta::query()->whereRaw('lower(usua_nombre) = ?', [$i])->orderBy('usua_id_usuario')->limit(10)->get();
-        $admin = DB::table('rol')->whereIn('rol_nombre', [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL])->pluck('rol_id_rol')->all();
+        $admin = DB::table('rol')->whereIn('rol_nombre', [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_ADMIN])->pluck('rol_id_rol')->all();
         if ($admin === []) {
             return $exactas->values();
         }
