@@ -42,12 +42,15 @@ class VerificarEsquemaOficial extends Command
     public function handle(): int
     {
         $referencia = strtolower((string) $this->option('referencia'));
-        if (!in_array($referencia, ['oficial', 'pdm', 'fisica'], true)) {
-            $this->error("Referencia desconocida «{$referencia}»: use oficial (o pdm) o fisica.");
+        if (!in_array($referencia, ['oficial', 'pdm', 'fisica', 'fisica37'], true)) {
+            $this->error("Referencia desconocida «{$referencia}»: use oficial (o pdm), fisica (38 tablas) o fisica37 (8088).");
 
             return self::SIN_REFERENCIA;
         }
-        $fisica = $referencia === 'fisica';
+        $fisica = in_array($referencia, ['fisica', 'fisica37'], true);
+        if ($referencia === 'fisica37') {
+            config(['anfeca_8088.esquema_referencia' => database_path('modelo_actual_8088/esquema.sql')]);
+        }
         try {
             [$ruta, $modelo] = $this->leerModelo($fisica);
         } catch (\Throwable $e) {

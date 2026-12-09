@@ -27,7 +27,7 @@ return [
     // permita NULL en certificado.cert_id_evaluacion es una DIFERENCIA DE MODELO sin autorización: el verificador la
     // reporta como diferencia. Mientras no exista evidencia institucional escrita, la lista permanece vacía.
     'nulabilidad_autorizada' => [],
-    'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/certificacion_anfeca_final.sql')),
+    'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql')),
 
     // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado
     // (docs/anfeca/AMPLIACIONES_MODELO.md y COMPARACION_36_37_TABLAS.md). Solo CLASIFICA la salida del verificador:
@@ -47,6 +47,10 @@ return [
         ['institucion.inst_facultad: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
         ['institucion.inst_zona: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
         ['solicitud_documento: columna adicional sodo_url', 'A-08', 'ampliación física pendiente de confirmar'],
+        // F17-04: dos diferencias que el verificador reportaba como «NO DOCUMENTADA» (modelo físico de 38 tablas frente al de 37).
+        ['Tabla adicional: organismo_accede_certificacion', 'A-09', 'ampliación física del modelo de 38 tablas; pendiente de autorización'],
+        ['persona: columna adicional pers_id_organismo_accede_certificacion', 'A-10', 'ampliación física del modelo de 38 tablas; pendiente de autorización'],
+        ['FK adicional: fk_persona_organismo_accede_certificacion', 'A-10', 'ampliación física del modelo de 38 tablas; pendiente de autorización'],
         ['tipo_convocatoria.tico_tipo_convocatoria: longitud 150, esperada 50', 'T-02', 'diferencia técnica de longitud pendiente de decisión'],
         ['FK adicional: fk_convocatoria_certificacion', 'A-02', 'llave física pendiente de autorización'],
         ['FK adicional: fk_estudio_area_certificacion', 'A-04', 'llave física; dependencia operativa pendiente de resolución estructural'],

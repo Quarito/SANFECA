@@ -14,6 +14,8 @@ Base: `anfeca:verificar-esquema --referencia=pdm` sobre la restauración de `esq
 | A-06 | `historico_certificado.hice_nombre`, `hice_apaterno`, `hice_amaterno` | **Ampliación físicamente existente pendiente de confirmar** (nueva respecto al análisis previo) | No se usa |
 | A-07 | `evaluacion.eval_folio_evaluacion` (P-04) | Pendiente de confirmar | No se usa (evaluación fuera de alcance) |
 | A-08 | `solicitud_documento.sodo_url` (P-10) | Pendiente de confirmar | No se usa (la ruta se deriva de SOLI/SOCU) |
+| A-09 | tabla `organismo_accede_certificacion` (modelo físico de 38 tablas; ausente en el de 37) | Pendiente de autorización (F17-04) | Solo lectura desde la aplicación |
+| A-10 | `persona.pers_id_organismo_accede_certificacion` y `fk_persona_organismo_accede_certificacion` (38 tablas) | Pendiente de autorización (F17-04) | Solo lectura desde la aplicación |
 | T-01 | `institucion.inst_numero_afiliacion`, `inst_facultad`, `inst_zona` aceptan nulos (P-07..P-09) | Diferencia técnica | La ficha omite atributos nulos; zona nula = «Sin clasificar» |
 | T-02 | `tipo_convocatoria.tico_tipo_convocatoria` VARCHAR(150) (P-11) | Diferencia técnica (longitud mayor) | Lectura |
 
