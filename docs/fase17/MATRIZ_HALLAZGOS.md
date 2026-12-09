@@ -1,5 +1,7 @@
 # F17 · Matriz de hallazgos
 
+> **Referencia vigente:** modelo institucional de 38 tablas (precisión Fase 17.1). Las comparaciones contra 36/37 tablas son históricas.
+
 Estados: **Resuelto** (corregido en código y probado en laboratorio), **Mitigado**, **Abierto — decisión** (requiere autorización institucional; no se cambió), **Abierto — verificación** (requiere comprobación en el ambiente institucional).
 
 | Id | Origen | Gravedad | Hallazgo | Estado | Evidencia |
@@ -12,7 +14,7 @@ Estados: **Resuelto** (corregido en código y probado en laboratorio), **Mitigad
 | H-F17-03 | F17-03 | Media | `usua_estatus` mezclaba cuenta y autorización de datos | **Resuelto con transición** (bandera apagada) | ADR-003, `pruebas_f17_autorizacion.php` 20/37 |
 | H-F17-04 | F17-04/OBS-JSON | Media | Con `ANFECA_ETAPAS_JSON=false` las etapas se escriben en `estado_solicitud` con IDs 1–6 (no institucionales) | Abierto — verificación del estado efectivo | Admin → Estado del sistema |
 | H-F17-05 | F17-04 | Media | La aplicación inserta en el catálogo `estudio_profesional`; clases `*Anuies*` | Abierto — decisión | inventario de escrituras |
-| H-F17-06 | F17-04 | Alta | La aplicación escribe ampliaciones no autorizadas (A-04, A-08, A-10) | Abierto — decisión | idem |
+| H-F17-06 | F17-04 | Media | (Reclasificado por la precisión de 38 tablas) La aplicación escribe A-04, A-08 y A-10, que pertenecen al modelo institucional vigente; ya no son «ampliaciones no autorizadas». Resta confirmar su semántica funcional | Reclasificado — auditoría semántica pendiente (C04) | `MATRIZ_ESTRUCTURAL_36_37_38_BASE.md` |
 | H-F17-07..09, 11 | F17-04 | Baja | Reutilización de adscripción, `usua_nombre` sin unicidad, folio de evaluación no escrito, seeder de laboratorio excluido | Documentado | `AUDITORIA_MODELO.md` |
 | H-F17-10 | F17-04/06 | Media | El rol regional `coordinador` no tiene privilegios en `rol_privilegio` (cuentas creadas por interfaz bloqueadas) | Pendiente de autorización (privilegios del rol `coordinador`) | `PROPUESTA_ROLES_REGIONALES.md` |
 | H-F17-12 | F17-05 | Alta | `MAIL_MAILER=log` en `.env.example`: sin correo real y token en el registro | Abierto — verificación | `RECUPERACION_CONTRASENAS.md` |

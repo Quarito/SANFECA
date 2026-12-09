@@ -6,8 +6,10 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * F17-04 · Auditoría ESTRUCTURAL de solo lectura entre las cuatro fuentes: modelo PowerDesigner vigente (36 tablas), modelo físico de
- * 8088 (37), modelo físico institucional de referencia (38) y la base conectada. Compara tablas, atributos, tipo, longitud y nulabilidad.
+ * F17-04 · Auditoría ESTRUCTURAL de solo lectura. REFERENCIA PRINCIPAL: modelo institucional vigente de 38 tablas. Se conservan,
+ * solo como antecedente histórico, el PowerDesigner anterior de 36 tablas y el modelo físico de 8088 (37). Compara tablas, atributos,
+ * tipo, longitud y nulabilidad, y verifica individualmente las llaves foráneas, los índices y las secuencias asociados a cada elemento
+ * que el modelo vigente incorpora respecto de los antecedentes.
  * No ejecuta DDL ni escribe. La estructura realmente instalada en producción NO se consulta desde aquí: la base conectada es la del
  * ambiente donde se ejecute el comando (laboratorio, réplica o servidor).
  *   --md=ruta   escribe la matriz en Markdown   ·   --json   salida JSON
@@ -55,8 +57,14 @@ class AuditarModeloAnfeca extends Command
                 }
             }
         }
+        $m38 = \ModeloFisico::leer(database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql'));
+        foreach ($dif as &$d) {
+            $d['clasificacion'] = $this->clasificar($d);
+            $d['asociados'] = $this->asociados($d, $m38);
+        }
+        unset($d);
         $resumen = ['tablas' => array_map('count', $f), 'atributos' => array_map(fn ($x) => array_sum(array_map('count', $x)), $f), 'diferencias' => count($dif)];
-        $r = ['resumen' => $resumen, 'diferencias' => $dif, 'nota' => 'Compatibilidad física NO es autorización institucional. La base conectada no es necesariamente la de producción.'];
+        $r = ['resumen' => $resumen, 'diferencias' => $dif, 'nota' => 'La referencia principal es el modelo institucional vigente de 38 tablas; los de 36 y 37 son antecedentes históricos. Los elementos incorporados al modelo vigente no se clasifican como ampliaciones no autorizadas. La base conectada no es necesariamente la de producción.'];
         if ($this->option('md')) {
             file_put_contents((string) $this->option('md'), $this->markdown($r));
         }
@@ -65,6 +73,48 @@ class AuditarModeloAnfeca extends Command
             || ($d['tipo'] !== 'tabla' && $d['tipo'] !== 'columna' && ($v = json_decode($d['detalle'], true)) && json_encode($v['base']) !== json_encode($v['fisico38'])));
 
         return $baseVs38 ? 2 : 0;
+    }
+
+    /** Clasificación frente al modelo VIGENTE (38): un elemento presente en él y en la base es institucional. */
+    private function clasificar(array $d): string
+    {
+        $en = $d['presente_en'];
+        $v = in_array('fisico38', $en, true);
+        $b = in_array('base', $en, true);
+        if (in_array($d['tipo'], ['tipo', 'longitud', 'nulo'], true)) {
+            $x = json_decode($d['detalle'], true);
+
+            return json_encode($x['fisico38']) === json_encode($x['base'])
+                ? 'definición del modelo vigente (38); la base coincide; difiere del antecedente de 36' : 'DIFERENCIA entre la base y el modelo vigente (38)';
+        }
+
+        return $v && $b ? 'incorporado al modelo vigente (38); presente en la base'
+            : ($v ? 'DIFERENCIA: está en el modelo vigente (38) y falta en la base' : ($b ? 'DIFERENCIA: está en la base y no en el modelo vigente (38)' : 'antecedente histórico no vigente'));
+    }
+
+    /** FK, índices y secuencia asociados al elemento (38 → base): verificación individual. */
+    private function asociados(array $d, array $m38): string
+    {
+        $t = $d['tabla'];
+        $c = $d['columna'];
+        $fks = array_values(array_filter($m38['fks'], fn ($k) => $k['tabla'] === $t && ($c === null || $k['columna'] === $c)));
+        $ref = array_values(array_filter($m38['fks'], fn ($k) => $c === null && $k['referencia'] === $t));
+        $idx = array_values(array_filter($m38['indices'], fn ($i) => $i['tabla'] === $t && ($c === null || in_array($c, $i['columnas'], true))));
+        $bdFk = collect(DB::select("select conname from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace"))->pluck('conname')->all();
+        $bdIx = collect(DB::select("select indexname from pg_indexes where schemaname = 'public'"))->pluck('indexname')->all();
+        $seq = $c !== null && DB::selectOne("select 1 as x from information_schema.columns where table_schema='public' and table_name=? and column_name=? and column_default like 'nextval(%'", [$t, $c]) ? 'secuencia: sí' : null;
+        $p = [];
+        foreach (array_merge($fks, $ref) as $k) {
+            $p[] = 'FK '.$k['nombre'].' → '.$k['referencia'].'.'.$k['columna_referencia'].': '.(in_array($k['nombre'], $bdFk, true) ? 'en la base' : 'FALTA en la base');
+        }
+        foreach ($idx as $i) {
+            $p[] = 'índice '.$i['nombre'].': '.(in_array($i['nombre'], $bdIx, true) ? 'en la base' : 'FALTA en la base');
+        }
+        if ($seq) {
+            $p[] = $seq;
+        }
+
+        return $p ? implode('; ', $p) : '—';
     }
 
     /** @return array<string, array> tablas de la base conectada con la misma forma que los modelos */
@@ -82,13 +132,13 @@ class AuditarModeloAnfeca extends Command
 
     private function markdown(array $r): string
     {
-        $m = "# F17-04 · Auditoría estructural de cuatro fuentes (generada por `anfeca:auditar-modelo`)\n\n| Fuente | Tablas | Atributos |\n|---|---|---|\n";
+        $m = "# Auditoría estructural · referencia principal: modelo institucional vigente de 38 tablas (generada por `anfeca:auditar-modelo`)\n\n| Fuente | Tablas | Atributos |\n|---|---|---|\n";
         foreach ($r['resumen']['tablas'] as $k => $n) {
             $m .= "| {$k} | {$n} | {$r['resumen']['atributos'][$k]} |\n";
         }
-        $m .= "\nFuentes: `pdm36` = `anfeca_modelo_36_tablas_vigente.sql`; `fisico37` = `database/modelo_actual_8088/esquema.sql`; `fisico38` = `anfeca_modelo_38_tablas_vigente.sql`; `base` = base conectada.\n\n## Diferencias ({$r['resumen']['diferencias']})\n\n| Tipo | Tabla | Atributo | Detalle |\n|---|---|---|---|\n";
+        $m .= "\nFuentes: **`fisico38` = `anfeca_modelo_38_tablas_vigente.sql` (REFERENCIA VIGENTE)**; `base` = base conectada; antecedentes históricos (solo trazabilidad): `pdm36` = `anfeca_modelo_36_tablas_vigente.sql`, `fisico37` = `database/modelo_actual_8088/esquema.sql`.\n\n## Diferencias ({$r['resumen']['diferencias']})\n\n| Tipo | Tabla | Atributo | Detalle | Clasificación frente al modelo vigente (38) | FK / índices / secuencia (38 → base) |\n|---|---|---|---|---|---|\n";
         foreach ($r['diferencias'] as $d) {
-            $m .= "| {$d['tipo']} | `{$d['tabla']}` | ".($d['columna'] ? "`{$d['columna']}`" : '—')." | {$d['detalle']} |\n";
+            $m .= "| {$d['tipo']} | `{$d['tabla']}` | ".($d['columna'] ? "`{$d['columna']}`" : '—')." | {$d['detalle']} | {$d['clasificacion']} | {$d['asociados']} |\n";
         }
 
         return $m."\n> {$r['nota']}\n";

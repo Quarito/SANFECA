@@ -10,14 +10,14 @@ use Illuminate\Support\Facades\DB;
  *   0 = el esquema coincide con la referencia · 2 = hay diferencias · 3 = no hay conexión con PostgreSQL
  *   4 = no se pudo leer el SQL de referencia. (Laravel devuelve 1 si el comando no existe.)
  *
- * Dos referencias claramente diferenciadas:
- *   --referencia=oficial (por omisión; alias pdm): MODELO OFICIAL AUTORIZADO de 36 tablas (SQL PowerDesigner vigente con
- *       la corrección autorizada C-01). Es la única referencia que acredita autorización.
- *   --referencia=fisica: MODELO FÍSICO RESTAURADO desde database/modelo_actual_8088/esquema.sql (37 tablas). Acredita
- *       compatibilidad técnica con la base real de 8088, NO autorización de sus ampliaciones.
- * Con la referencia oficial, cada diferencia se clasifica contra el inventario documentado (AMPLIACIONES_MODELO.md) y se
- * informa si la base coincide además con el modelo físico restaurado. Las diferencias documentadas siguen siendo
- * diferencias (código 2): documentarlas no las autoriza.
+ * REFERENCIA PRINCIPAL (por omisión): MODELO INSTITUCIONAL VIGENTE DE 38 TABLAS
+ *   (`--referencia=vigente`; alias `fisica` y `38`), database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql
+ *   (firma 38|190|38|38|38|98). Todo elemento de ese modelo es institucional: no se clasifica como ampliación.
+ * REFERENCIAS HISTÓRICAS (solo trazabilidad; no son la referencia de auditoría):
+ *   `oficial` (alias `pdm`): PowerDesigner anterior de 36 tablas con la corrección C-01.
+ *   `fisica37`: modelo físico anterior de 8088 (37 tablas).
+ * Con una referencia histórica, cada diferencia se informa como elemento incorporado al modelo vigente (si lo es) y no se
+ * presenta como ampliación no autorizada.
  *
  * Compara el esquema físico de la base conectada con la referencia elegida (solo lectura):
  * tablas, atributos, tipos, longitudes, nulos, PK, FK (columnas y reglas), índices y secuencias,
@@ -25,9 +25,9 @@ use Illuminate\Support\Facades\DB;
  */
 class VerificarEsquemaOficial extends Command
 {
-    protected $signature = 'anfeca:verificar-esquema {--json : Salida JSON} {--referencia=oficial : oficial|pdm (modelo autorizado de 36 tablas) o fisica (modelo físico restaurado de 8088, no autorizado)}';
+    protected $signature = 'anfeca:verificar-esquema {--json : Salida JSON} {--referencia=vigente : vigente|fisica|38 (modelo institucional vigente de 38 tablas) · históricas: oficial|pdm (36 tablas), fisica37 (37 tablas)}';
 
-    protected $description = 'Compara la base con el modelo oficial autorizado (36 tablas) o con el modelo físico restaurado de 8088 (solo lectura).';
+    protected $description = 'Compara la base con el modelo institucional vigente de 38 tablas (o, solo como antecedente histórico, con los de 36 o 37) (solo lectura).';
 
     private const TIPOS = [
         'SERIAL' => 'integer', 'INT4' => 'integer', 'VARCHAR' => 'character varying', 'BOOL' => 'boolean',
@@ -42,12 +42,13 @@ class VerificarEsquemaOficial extends Command
     public function handle(): int
     {
         $referencia = strtolower((string) $this->option('referencia'));
-        if (!in_array($referencia, ['oficial', 'pdm', 'fisica', 'fisica37'], true)) {
-            $this->error("Referencia desconocida «{$referencia}»: use oficial (o pdm), fisica (38 tablas) o fisica37 (8088).");
+        if (!in_array($referencia, ['vigente', '38', 'fisica', 'oficial', 'pdm', 'fisica37'], true)) {
+            $this->error("Referencia desconocida «{$referencia}»: use vigente (38 tablas; alias fisica o 38). Históricas: oficial (o pdm, 36 tablas) y fisica37.");
 
             return self::SIN_REFERENCIA;
         }
-        $fisica = in_array($referencia, ['fisica', 'fisica37'], true);
+        $fisica = in_array($referencia, ['vigente', '38', 'fisica', 'fisica37'], true);
+        $historica = in_array($referencia, ['oficial', 'pdm', 'fisica37'], true);
         if ($referencia === 'fisica37') {
             config(['anfeca_8088.esquema_referencia' => database_path('modelo_actual_8088/esquema.sql')]);
         }
@@ -67,8 +68,17 @@ class VerificarEsquemaOficial extends Command
             return self::SIN_CONEXION;
         }
         [$dif, $resumen] = $this->comparar($modelo, $ruta, $fisica);
+        $resumen['historica'] = $historica;
+        $resumen['referencia'] = match ($referencia) {
+            'oficial', 'pdm' => 'ANTECEDENTE HISTÓRICO · PowerDesigner anterior de 36 tablas (con C-01); NO es la referencia vigente',
+            'fisica37' => 'ANTECEDENTE HISTÓRICO · modelo físico anterior de 8088 (37 tablas); NO es la referencia vigente',
+            default => 'MODELO INSTITUCIONAL VIGENTE · 38 tablas (referencia principal de auditoría)',
+        };
+        if ($historica) {
+            $resumen['modelo_vigente_38'] = 'La referencia vigente es el modelo de 38 tablas: use --referencia=vigente.';
+        }
 
-        if (!$fisica && $dif !== []) {
+        if ($referencia === 'oficial' || $referencia === 'pdm') {
             $resumen['clasificacion'] = $this->clasificar($dif);
             try {
                 [$rutaFisica, $modeloFisico] = $this->leerModelo(true);
@@ -120,7 +130,7 @@ class VerificarEsquemaOficial extends Command
 
     private function imprimir(array $resumen, array $dif): void
     {
-        $this->info(($resumen['fisica'] ? 'MODELO FÍSICO RESTAURADO (referencia técnica, NO constituye autorización)' : 'MODELO OFICIAL AUTORIZADO (36 tablas)')
+        $this->info($resumen['referencia']
             ." · {$resumen['sql_oficial']} (sha256 {$resumen['sha256']}) contra la base {$resumen['base']} "
             ."({$resumen['servidor']->h}:{$resumen['servidor']->p}, PostgreSQL {$resumen['servidor']->v}).");
         $this->line("Tablas {$resumen['tablas']['fisicas']}/{$resumen['tablas']['oficial']} · atributos {$resumen['atributos']['fisicos']}/{$resumen['atributos']['oficial']} · FK {$resumen['fk']['fisicas']}/{$resumen['fk']['oficial']}"
@@ -130,14 +140,14 @@ class VerificarEsquemaOficial extends Command
             $this->line(" - {$d}");
         }
         if (isset($resumen['clasificacion'])) {
-            $this->line('Clasificación (AMPLIACIONES_MODELO.md; documentar una diferencia NO la autoriza):');
+            $this->line('Clasificación frente al modelo vigente de 38 tablas (las diferencias con el antecedente de 36 son elementos incorporados al modelo vigente, no ampliaciones no autorizadas):');
             foreach ($resumen['clasificacion'] as $c) {
                 $this->line('   · '.str_pad($c['id'] ?? '¿?', 5).' '.$c['estado'].' ← '.$c['diferencia']);
             }
             $nd = count(array_filter($resumen['clasificacion'], fn ($c) => $c['id'] === null));
             $this->line("   Documentadas: ".(count($dif) - $nd)." · no documentadas: {$nd}");
             $f = $resumen['compatible_con_modelo_fisico'];
-            $this->line('Modelo físico restaurado (esquema.sql): '.($f === null ? 'no disponible' : ($f ? 'la base COINCIDE (compatibilidad técnica, no autorización)' : 'la base NO coincide')));
+            $this->line('Modelo institucional vigente de 38 tablas: '.($f === null ? 'no disponible' : ($f ? 'la base COINCIDE' : 'la base NO coincide')));
         }
     }
 
@@ -235,7 +245,8 @@ class VerificarEsquemaOficial extends Command
         $secuencias = (int) DB::selectOne("select count(*) as n from pg_sequences where schemaname = 'public'")->n;
 
         $resumen = [
-            'referencia' => $fisica ? 'modelo físico restaurado (esquema.sql de 8088; no constituye autorización)' : 'modelo oficial autorizado (36 tablas, PowerDesigner vigente con C-01)',
+            'referencia' => $fisica ? 'modelo institucional vigente (38 tablas)' : 'antecedente histórico (36 tablas)',
+            'origen_sql' => 'estructura exportada con pg_dump de la instancia institucional (no es el export PowerDesigner); correspondencia con el .pdm de 38 tablas: pendiente de confirmación institucional',
             'fisica' => $fisica,
             'sql_oficial' => basename($ruta),
             'sha256' => hash_file('sha256', $ruta),

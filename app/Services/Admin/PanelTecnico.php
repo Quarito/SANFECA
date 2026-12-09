@@ -193,7 +193,7 @@ final class PanelTecnico
         AutorizacionAdmin::exigir($admin);
         $fila = fn (string $e, string $v, string $estado = 'ok', ?string $d = null) => ['etiqueta' => $e, 'valor' => $v, 'estado' => $estado] + ($d !== null ? ['detalle' => $d] : []);
         $esq = $this->seguro(function () {
-            Artisan::call('anfeca:verificar-esquema', ['--referencia' => 'fisica', '--json' => true]);
+            Artisan::call('anfeca:verificar-esquema', ['--referencia' => 'vigente', '--json' => true]);
             $d = json_decode(Artisan::output(), true);
 
             return ['estado' => $d['estado'] ?? 'desconocido', 'dif' => count($d['diferencias'] ?? [])];
@@ -204,8 +204,8 @@ final class PanelTecnico
             return count((json_decode(Artisan::output(), true)['diferencias'] ?? []));
         });
         $modelo = [
-            $fila('Modelo físico de 38 tablas (referencia institucional)', $esq['estado'].' ('.($esq['dif'] ?? '—').' diferencias)', $esq['estado'] === 'sin_diferencias' ? 'ok' : 'aviso', 'Compatibilidad física; NO es autorización institucional'),
-            $fila('PowerDesigner de 36 tablas (autorizado)', ($esqOf ?? '—').' diferencias documentadas', $esqOf === 0 ? 'ok' : 'aviso', 'Ampliaciones A-01…A-10 pendientes de autorización (AMPLIACIONES_MODELO.md)'),
+            $fila('Modelo institucional vigente de 38 tablas (referencia principal)', $esq['estado'].' ('.($esq['dif'] ?? '—').' diferencias)', $esq['estado'] === 'sin_diferencias' ? 'ok' : 'aviso', 'Base conectada frente al modelo vigente; la correspondencia del SQL con el .pdm está pendiente de confirmación institucional'),
+            $fila('Antecedente histórico de 36 tablas (solo trazabilidad)', ($esqOf ?? '—').' diferencias con el antecedente', 'ok', 'Son elementos incorporados al modelo vigente; no se evalúan como ampliaciones no autorizadas'),
         ];
 
         // Integridad de datos

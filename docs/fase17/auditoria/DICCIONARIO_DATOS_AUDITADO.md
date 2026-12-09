@@ -1,6 +1,6 @@
 # F17-04 · Diccionario de datos auditado
 
-Fuente estructural: base de laboratorio (idéntica al modelo físico de 38 tablas; ver `MATRIZ_ESTRUCTURAL_36_37_38_BASE.md`). Escrituras: escaneo estático de `app/` (`INVENTARIO_OPERACIONES_LECTURA_ESCRITURA.md`). «Escribe» lista las clases que asignan el atributo con literales; vacío = ninguna escritura detectada desde `app/` (puede haber escrituras dinámicas no resueltas). La estructura real de producción no estuvo disponible.
+Referencia: **modelo institucional vigente de 38 tablas** (36/37 solo históricos). Fuente estructural: base de laboratorio (idéntica al modelo de 38 tablas; ver `MATRIZ_ESTRUCTURAL_36_37_38_BASE.md`). Escrituras: escaneo estático de `app/` (`INVENTARIO_OPERACIONES_LECTURA_ESCRITURA.md`). «Escribe» lista las clases que asignan el atributo con literales; vacío = ninguna escritura detectada desde `app/` (puede haber escrituras dinámicas no resueltas). La estructura real de producción no estuvo disponible.
 
 
 ## `acta`
@@ -43,7 +43,7 @@ Fuente estructural: base de laboratorio (idéntica al modelo físico de 38 tabla
 | `ceso_id_c_estado_solicitud` | integer | no | PK | — |  |
 | `ceso_estado_solicitud` | character varying(50) | no |  | — |  |
 
-## `certificacion` (ampliación A-01/A-09)
+## `certificacion` (elemento del modelo vigente de 38 tablas; antes A-01/A-09)
 
 | Atributo | Tipo | Nulo | Llave | Escribe | Observación semántica |
 |---|---|---|---|---|---|
@@ -225,7 +225,7 @@ Fuente estructural: base de laboratorio (idéntica al modelo físico de 38 tabla
 | `nipr_id_nivel_profesional` | integer | no | PK | — |  |
 | `nipr_nivel_profesional` | character varying(300) | no |  | — |  |
 
-## `organismo_accede_certificacion` (ampliación A-01/A-09)
+## `organismo_accede_certificacion` (elemento del modelo vigente de 38 tablas; antes A-01/A-09)
 
 | Atributo | Tipo | Nulo | Llave | Escribe | Observación semántica |
 |---|---|---|---|---|---|

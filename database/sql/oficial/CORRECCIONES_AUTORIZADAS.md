@@ -1,4 +1,6 @@
-# Correcciones autorizadas al modelo oficial de 36 tablas
+# Correcciones autorizadas al modelo de 36 tablas (ANTECEDENTE HISTÓRICO)
+
+> **Precisión institucional:** el modelo PowerDesigner vigente es el de **38 tablas** (`anfeca_modelo_38_tablas_vigente.sql`), referencia principal de auditoría. Este documento y los modelos de 36 y 37 tablas se conservan solo para trazabilidad histórica.
 
 > **Actualización (28/11/2026):** la referencia ESTRUCTURAL vigente es la base real de 8088
 > (`database/modelo_actual_8088/esquema.sql`, 37 tablas). `anfeca:verificar-esquema` la usa por omisión; este

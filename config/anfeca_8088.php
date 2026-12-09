@@ -13,13 +13,11 @@
 
 return [
 
-    // Dos referencias estructurales, claramente diferenciadas (anfeca:verificar-esquema):
-    //  · sql_oficial: MODELO OFICIAL AUTORIZADO de 36 tablas (export PowerDesigner + corrección autorizada C-01).
-    //    Referencia por omisión. Es la única que acredita autorización.
-    //  · esquema_referencia: MODELO FÍSICO INSTITUCIONAL vigente (pg_dump, 38 tablas). Acredita
-    //    compatibilidad técnica, NO autorización de sus ampliaciones (anfeca:verificar-esquema --referencia=fisica).
+    // Referencia estructural PRINCIPAL: el modelo institucional vigente de 38 tablas (esquema_referencia; firma
+    // 38|190|38|38|38|98). Es la referencia de auditoría de todas las entregas. Los modelos de 36 tablas (PowerDesigner
+    // anterior, con C-01) y de 37 tablas (8088) se conservan SOLO como antecedente histórico (sql_oficial, fisica37).
     'sql_oficial' => database_path('sql/oficial/anfeca_modelo_36_tablas_vigente.sql'),
-    // H-023: modelo físico institucional VIGENTE de 38 tablas (pg_dump de 8095, solo estructura; incluye
+    // Modelo institucional VIGENTE de 38 tablas (estructura exportada con pg_dump de 8095; incluye
     // organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion). Firma 38|190|38|38|38|98.
     // Variantes de nulabilidad autorizadas frente al esquema de referencia: ninguna (modelo institucional estricto;
     // certificado.cert_id_evaluacion NOT NULL según la estructura institucional vigente).
@@ -29,31 +27,32 @@ return [
     'nulabilidad_autorizada' => [],
     'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql')),
 
-    // Inventario de las 17 diferencias del modelo físico de 8088 frente al modelo oficial autorizado
-    // (docs/anfeca/AMPLIACIONES_MODELO.md y COMPARACION_36_37_TABLAS.md). Solo CLASIFICA la salida del verificador:
-    // ninguna entrada autoriza una ampliación ni cambia el código de salida.
+    // Inventario HISTÓRICO de las diferencias entre el antecedente de 36 tablas y el modelo vigente de 38
+    // (docs/anfeca/AMPLIACIONES_MODELO.md y COMPARACION_36_37_TABLAS.md). Solo CLASIFICA la salida de
+    // `--referencia=oficial` (antecedente): cada elemento está incorporado al modelo institucional vigente, por lo que NO se
+    // presenta como ampliación no autorizada. No cambia el código de salida.
     'diferencias_documentadas' => array_map(fn ($d) => ['diferencia' => $d[0], 'id' => $d[1], 'estado' => $d[2]], [
-        ['Tabla adicional: certificacion', 'A-01', 'ampliación física pendiente de autorización'],
-        ['convocatoria: columna adicional conv_anio', 'A-03', 'ampliación física pendiente de autorización'],
-        ['convocatoria: columna adicional conv_id_certificacion', 'A-02', 'ampliación física pendiente de autorización'],
-        ['estudio_profesional: columna adicional espr_id_area_certificacion', 'A-04', 'dependencia operativa del modelo físico; pendiente de resolución estructural'],
-        ['evaluacion: columna adicional eval_folio_evaluacion', 'A-07', 'ampliación física pendiente de confirmar'],
-        ['historico_certificado: columna adicional hice_nombre', 'A-06', 'ampliación física pendiente de confirmar'],
-        ['historico_certificado: columna adicional hice_apaterno', 'A-06', 'ampliación física pendiente de confirmar'],
-        ['historico_certificado: columna adicional hice_amaterno', 'A-06', 'ampliación física pendiente de confirmar'],
-        ['institucion: columna adicional inst_campus', 'A-05', 'ampliación física pendiente de autorización'],
-        ['institucion: columna adicional inst_sede', 'A-05', 'ampliación física pendiente de autorización'],
-        ['institucion.inst_numero_afiliacion: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
-        ['institucion.inst_facultad: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
-        ['institucion.inst_zona: nulos permitidos, esperado not null', 'T-01', 'diferencia técnica de restricción pendiente de decisión'],
-        ['solicitud_documento: columna adicional sodo_url', 'A-08', 'ampliación física pendiente de confirmar'],
+        ['Tabla adicional: certificacion', 'A-01', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['convocatoria: columna adicional conv_anio', 'A-03', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['convocatoria: columna adicional conv_id_certificacion', 'A-02', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['estudio_profesional: columna adicional espr_id_area_certificacion', 'A-04', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['evaluacion: columna adicional eval_folio_evaluacion', 'A-07', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['historico_certificado: columna adicional hice_nombre', 'A-06', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['historico_certificado: columna adicional hice_apaterno', 'A-06', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['historico_certificado: columna adicional hice_amaterno', 'A-06', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['institucion: columna adicional inst_campus', 'A-05', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['institucion: columna adicional inst_sede', 'A-05', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['institucion.inst_numero_afiliacion: nulos permitidos, esperado not null', 'T-01', 'definición del modelo institucional vigente de 38 tablas (difiere del antecedente de 36)'],
+        ['institucion.inst_facultad: nulos permitidos, esperado not null', 'T-01', 'definición del modelo institucional vigente de 38 tablas (difiere del antecedente de 36)'],
+        ['institucion.inst_zona: nulos permitidos, esperado not null', 'T-01', 'definición del modelo institucional vigente de 38 tablas (difiere del antecedente de 36)'],
+        ['solicitud_documento: columna adicional sodo_url', 'A-08', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
         // F17-04: dos diferencias que el verificador reportaba como «NO DOCUMENTADA» (modelo físico de 38 tablas frente al de 37).
-        ['Tabla adicional: organismo_accede_certificacion', 'A-09', 'ampliación física del modelo de 38 tablas; pendiente de autorización'],
-        ['persona: columna adicional pers_id_organismo_accede_certificacion', 'A-10', 'ampliación física del modelo de 38 tablas; pendiente de autorización'],
-        ['FK adicional: fk_persona_organismo_accede_certificacion', 'A-10', 'ampliación física del modelo de 38 tablas; pendiente de autorización'],
-        ['tipo_convocatoria.tico_tipo_convocatoria: longitud 150, esperada 50', 'T-02', 'diferencia técnica de longitud pendiente de decisión'],
-        ['FK adicional: fk_convocatoria_certificacion', 'A-02', 'llave física pendiente de autorización'],
-        ['FK adicional: fk_estudio_area_certificacion', 'A-04', 'llave física; dependencia operativa pendiente de resolución estructural'],
+        ['Tabla adicional: organismo_accede_certificacion', 'A-09', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['persona: columna adicional pers_id_organismo_accede_certificacion', 'A-10', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['FK adicional: fk_persona_organismo_accede_certificacion', 'A-10', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['tipo_convocatoria.tico_tipo_convocatoria: longitud 150, esperada 50', 'T-02', 'definición del modelo institucional vigente de 38 tablas (difiere del antecedente de 36)'],
+        ['FK adicional: fk_convocatoria_certificacion', 'A-02', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
+        ['FK adicional: fk_estudio_area_certificacion', 'A-04', 'incorporado al modelo institucional vigente de 38 tablas (no existía en el antecedente de 36)'],
     ]),
 
     // Disco y carpeta de los expedientes. Ruta de cada archivo: {carpeta}/{SOLI_ID}/{SOCU_ID}.{ext}

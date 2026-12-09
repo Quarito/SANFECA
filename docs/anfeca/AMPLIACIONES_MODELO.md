@@ -1,4 +1,6 @@
-# Ampliaciones y diferencias del modelo físico de 8088 frente al PowerDesigner de 36 tablas
+# Diferencias entre el antecedente de 36 tablas y el modelo vigente (histórico)
+
+> **Precisión institucional (Fase 17.1):** el modelo PowerDesigner vigente es el de **38 tablas**. Los elementos de esta tabla que figuran en él son **parte del modelo vigente**, no «ampliaciones no autorizadas»; la clasificación «ampliación pendiente de autorización» corresponde al antecedente de 36 tablas y se conserva solo como trazabilidad. Matriz vigente: `docs/fase17/auditoria/MATRIZ_ESTRUCTURAL_36_37_38_BASE.md`.
 
 Base: `anfeca:verificar-esquema --referencia=pdm` sobre la restauración de `esquema.sql` (17 diferencias). Todas se
 **conservan físicamente**; ninguna se elimina ni se modifica. El export de PowerDesigner no se altera.

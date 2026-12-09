@@ -4,7 +4,7 @@ Ninguna entrega puede considerarse concluida sin completar y registrar cada punt
 
 | # | Control | Cómo se ejecuta | Evidencia mínima |
 |---|---|---|---|
-| 1 | Auditoría estructural | `anfeca:verificar-esquema --referencia=oficial`, `--referencia=fisica`, `--referencia=fisica37`; `anfeca:auditar-modelo --md=…` | salida y matriz de diferencias; ningún DDL |
+| 1 | Auditoría estructural | `anfeca:verificar-esquema` (por omisión `--referencia=vigente`: modelo institucional de **38 tablas**; `oficial`/36 y `fisica37`/37 solo como antecedente histórico); `anfeca:auditar-modelo --md=…` | salida y matriz de diferencias; ningún DDL |
 | 2 | Auditoría semántica de los atributos afectados | revisar uso real de cada atributo tocado (diccionario auditado) | tabla de atributos y observaciones |
 | 3 | Revisión de operaciones de escritura | `python3 scripts/operacion/auditoria/escanear_persistencia.py <repo> <salida.md>` | inventario de lectura/escritura actualizado |
 | 4 | Validación de catálogos | `anfeca:auditar-catalogos` (solo lectura); ninguna escritura de catálogo sin autorización | informe |
@@ -14,7 +14,7 @@ Ninguna entrega puede considerarse concluida sin completar y registrar cada punt
 | 8 | Pruebas de seguridad | IDOR, alcance por zona, perfiles, parámetros, secretos | `pruebas_f17_seguridad.php` |
 | 9 | Almacenamiento privado | `anfeca:etapas diagnosticar`, `anfeca:autorizacion diagnosticar`, permisos y ubicación fuera de `public/` | diagnóstico |
 | 10 | Regresión funcional | `ejecutar_regresion.sh` con las banderas en ambos valores + navegador | resultados |
-| 11 | Inventario de diferencias autorizadas | `config/anfeca_8088.php` (`diferencias_documentadas`) y `docs/anfeca/AMPLIACIONES_MODELO.md` (documentar no autoriza) | inventario vigente |
+| 11 | Inventario de diferencias autorizadas | `config/anfeca_8088.php` (`diferencias_documentadas`) y `docs/anfeca/AMPLIACIONES_MODELO.md` (documentar no autoriza) | inventario vigente (elementos del modelo de 38 tablas; los antecedentes de 36/37 no se tratan como ampliaciones no autorizadas) |
 | 12 | Registro de hallazgos abiertos | matriz de hallazgos de la fase | `MATRIZ_HALLAZGOS.md` |
 | 13 | Procedimiento de reversión | instalación/reversión de la fase, con archivos residuales | documento |
 | 14 | Autorización de liberación | decisión escrita de la responsable institucional | constancia |
