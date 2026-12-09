@@ -13,6 +13,7 @@
 + package-lock.json
 + vite.config.js
 + app/
++ autorizacion_admin/README.md
 + bootstrap/app.php
 + bootstrap/providers.php
 + config/
