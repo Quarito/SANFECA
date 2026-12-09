@@ -18,11 +18,11 @@ use Illuminate\Support\Facades\Notification;
  * Confianza = paquete aprobado institucionalmente: la autorización inicial (identidad con KDF, origen, ventana, catálogo) viene FIRMADA en el TAR
  * (AutorizacionInicialAdmin); quien despliega no ejecuta Artisan ni SQL, no edita el .env ni genera credenciales. La coincidencia de correo
  * NO concede nada: habilita el envío de un enlace de un solo uso (30 min; uno nuevo invalida el anterior) cuya apertura demuestra la titularidad
- * del buzón; el privilegio lo da el rol `admin` de ROL_PRIVILEGIO tras el alta transaccional y la verificación efectiva de acceso.
+ * del buzón; la facultad técnica la da la autorización FIRMADA (vínculo en el almacén privado) sobre una cuenta con rol `superusuario`, tras el alta transaccional y la verificación efectiva de acceso.
  *
  * Ventana de 24 h: se inicia con la PRIMERA solicitud web tras el despliegue autorizado y se guarda en el almacén privado (persiste a reinicios y a
  * despliegues; solo una autorización firmada DISTINTA —otro id— abre otra ventana: es la recuperación excepcional). Se cierra: al activarse, al vencer,
- * o si existe cualquier cuenta con rol `admin`. No se reabre porque el Admin quede inactivo. Un intento fallido no consume la autorización.
+ * o si existe cualquier autorización técnica vinculada (o una cuenta con el rol heredado `admin`). No se reabre porque el Admin quede inactivo. Un intento fallido no consume la autorización.
  * PERSISTENCIA (Fase 17.2): NO inserta ni modifica catálogos. La cuenta técnica usa el rol institucional EXISTENTE `superusuario` (persona/usuario/comunicación); su
  * autorización técnica (AutorizacionTecnica, vínculo con la autorización firmada) vive en el almacén privado. Si el rol no existe, la activación se niega.
  * Sin tablas, columnas, llaves, índices ni secuencias nuevas; ni roles, privilegios ni asignaciones.

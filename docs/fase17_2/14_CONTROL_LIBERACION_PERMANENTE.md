@@ -1,0 +1,27 @@
+# Fase 17.2 · H · Control de liberación permanente
+
+**Regla principal:** el desarrollo se adapta al modelo de datos y a los catálogos institucionales, nunca al contrario.
+
+## Qué verifica `php artisan anfeca:verificar-liberacion [--antes=<exportación>] [--json]` (solo lectura)
+| Id | Control |
+|---|---|
+| L1 | Estructura PostgreSQL frente al modelo vigente de 38 tablas (tablas, atributos, tipos, nulabilidad, llaves, índices, secuencias, objetos extra). |
+| L2 | **Contenido completo** de los 15 catálogos protegidos frente a la referencia institucional (`database/referencia_institucional/catalogos_referencia.json`, con procedencia) y, con `--antes`, frente al estado anterior (altas, bajas y cambios: ninguno permitido). Roles, privilegios y asignaciones no institucionales y organismos duplicados caen aquí. |
+| L3 | Sin `--antes` el cambio no es comprobable → NO VERIFICABLE. |
+| L4 | Integridad referencial (ninguna FK con huérfanos). |
+| L5 | La aplicación no escribe en catálogos protegidos: análisis estático de `app/`, `database/seeders` y `database/migrations` (Query Builder, SQL crudo, Eloquent, tablas dinámicas). |
+| L6 | Tablas dinámicas con escritura: revisión manual documentada (solo `certificado`/`refrendo_certificado` y `persona_estudio_profesional`, operativas). |
+| L7 | Permisos efectivos del rol de BD sobre catálogos (informativo: se recomienda solo SELECT). |
+
+**Códigos de salida:** 0 verificado · 1 hallazgos · 2 sin conexión · 3 referencia ilegible · 4 NO VERIFICABLE (referencia institucional pendiente). Nunca regenera la referencia ni corrige datos: **reporta**. Las huellas son deterministas.
+
+## Comandos relacionados (todos de solo lectura)
+- `anfeca:auditar-catalogos [--exportar=… | --comparar=…]` — cobertura total de los catálogos; marca NO VERIFICABLE si falta referencia.
+- `anfeca:catalogos` — antes cargaba valores; ahora **solo verifica** (AUD005-04).
+- `anfeca:verificar-esquema`, `anfeca:auditar-modelo`.
+
+## Pruebas preventivas (`scripts/anfeca_verificacion/laboratorio/pruebas_f172_proteccion_catalogos.sh`)
+Solo laboratorio; cada caso en una base desechable. Con un rol PostgreSQL equivalente al de la aplicación (SELECT sobre catálogos; escritura solo en tablas operativas) todo intento de escribir en los 15 catálogos devuelve `42501`, y la autenticación funciona igual. El control **falla (código 1)** ante: nuevo rol, nuevo privilegio, nueva asignación, organismo duplicado, modificación de catálogo, estado no autorizado, atributo inexistente en el modelo, tabla inexistente, índice retirado, migración operativa que escribe en un catálogo y código que escribe en un catálogo. Sin cambios no hay falsos positivos (código 4 por referencia pendiente, sin FALLA) y la referencia no se regenera.
+
+## Información histórica (no se afirma verificación del archivo completo)
+Respaldo del 29/11 `certificacion_anfeca_catalogos.sql`, SHA-256 `bbe0c378145e2843140a71de9dc4afc3a272127f154564f1d08141abbc100505`. Conteos informados: rol 3, privilegio 0, rol_privilegio 0, organismo 3, documento 7, estado_documento 3, nivel_profesional 4, area_certificacion 5, articulo_subindice 5, tipo_convocatoria 4, tipo_comunicacion 3, tipo_dictamen 0, tipo_personal_academico 3, c_estado_solicitud 9. Frente a 8097 (informado): rol 4, privilegio 5, rol_privilegio 7 (por comprobar), organismo 6, etc. La diferencia se documenta en `04_PROPUESTA_CONCILIACION_8097.md`.

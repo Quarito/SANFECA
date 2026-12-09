@@ -683,7 +683,7 @@ Route::middleware('guest')->prefix('activacion-admin')->name('admin.activacion')
     Route::post('/completar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'guardar'])->middleware('throttle:restablecer')->name('.guardar');
 });
 
-// F17-02 · Módulo técnico independiente (perfil `admin`): rutas propias, autorización en el backend y reautenticación en operaciones sensibles.
+// F17-02 · Módulo técnico independiente (superusuario con autorización técnica firmada): rutas propias, autorización en el backend y reautenticación en operaciones sensibles.
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\PanelAdminController::class, 'inicio'])->name('inicio');
     Route::get('/usuarios', [\App\Http\Controllers\Admin\PanelAdminController::class, 'usuarios'])->name('usuarios');

@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 
-/** F17-02 · Operaciones SENSIBLES sobre cuentas administrativas: privilegio `admin_usuarios` + reautenticación + validación en Laravel + auditoría. */
+/** F17-02 · Operaciones SENSIBLES sobre cuentas administrativas: facultad firmada `usuarios` + reautenticación + validación en Laravel + auditoría. */
 class UsuariosAdminController extends Controller
 {
     public function __construct(private readonly CuentasAdmin $cuentas)

@@ -1,8 +1,8 @@
 <?php
 
 /*
-| F17-02 · Módulo técnico independiente (perfil `admin`). El menú se define aquí; el acceso lo concede únicamente el rol de la cuenta
-| y los privilegios de ROL_PRIVILEGIO (nunca correos escritos en el código).
+| F17-02 · Módulo técnico independiente (superusuario con autorización técnica firmada; Fase 17.2). El menú se define aquí; el acceso lo
+| concede únicamente el rol institucional `superusuario` y la autorización firmada vigente de la cuenta (nunca correos en el código ni privilegios).
 */
 return [
     // Perfil de intervención EXCEPCIONAL (el sistema es autogestionable): solo cuatro secciones, sin dashboard propio.
