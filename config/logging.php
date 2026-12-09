@@ -54,6 +54,7 @@ return [
 
         'stack' => [
             'driver' => 'stack',
+            'tap' => [\App\Logging\OcultarEnlacesSensibles::class],
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),
             'ignore_exceptions' => false,
         ],
@@ -69,6 +70,7 @@ return [
 
         'single' => [
             'driver' => 'single',
+            'tap' => [\App\Logging\OcultarEnlacesSensibles::class],
             // Grupo (apache) y CLI (servidorweb) comparten el log: rw para ambos.
             'permission' => 0664,
             'path' => storage_path('logs/laravel.log'),
@@ -78,6 +80,7 @@ return [
 
         'daily' => [
             'driver' => 'daily',
+            'tap' => [\App\Logging\OcultarEnlacesSensibles::class],
             // Grupo (apache) y CLI (servidorweb) comparten el log: rw para ambos.
             'permission' => 0664,
             'path' => storage_path('logs/laravel.log'),
@@ -88,6 +91,7 @@ return [
 
         'monthly' => [
             'driver' => 'monthly',
+            'tap' => [\App\Logging\OcultarEnlacesSensibles::class],
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => 3,
@@ -128,6 +132,7 @@ return [
 
         'syslog' => [
             'driver' => 'syslog',
+            'tap' => [\App\Logging\OcultarEnlacesSensibles::class],
             'level' => env('LOG_LEVEL', 'debug'),
             'facility' => env('LOG_SYSLOG_FACILITY', LOG_USER),
             'replace_placeholders' => true,
@@ -135,6 +140,7 @@ return [
 
         'errorlog' => [
             'driver' => 'errorlog',
+            'tap' => [\App\Logging\OcultarEnlacesSensibles::class],
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
         ],

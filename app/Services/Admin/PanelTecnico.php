@@ -100,7 +100,7 @@ final class PanelTecnico
         $diag = new DiagnosticoAcceso; $acceso = [];
         foreach ($cuentas as $c) {
             $d = $diag->de($c->correo);
-            $acceso[] = $fila("#{$c->id} · {$c->rol}", "estatus {$c->estatus}; persona ".($c->persona_activa === false ? 'inactiva' : 'activa').'; hash '.($d['datos']['clase_hash'] ?? '—'),
+            $acceso[] = $fila("#{$c->id} · {$c->rol}", "estatus {$c->estatus}; persona ".($c->persona_activa === false ? 'inactiva' : 'activa').'; hash '.($d['datos']['clase_hash'] ?? '—').'; destino '.($d['datos']['destino_tras_acceso'] ?? '—').($d['datos']['privilegios_faltantes'] ?? [] ? '; faltan privilegios: '.implode(', ', $d['datos']['privilegios_faltantes']) : ''),
                 collect($d['causas'])->where('gravedad', 'alta')->isNotEmpty() ? 'error' : (collect($d['causas'])->isNotEmpty() ? 'aviso' : 'ok'), collect($d['causas'])->pluck('codigo')->implode(', ') ?: null);
         }
         $autenticacion = array_merge([
@@ -116,6 +116,14 @@ final class PanelTecnico
             $fila('Cookie segura (SESSION_SECURE_COOKIE)', var_export(config('session.secure'), true), config('session.secure') === null ? 'aviso' : 'ok', 'Con HTTPS en producción debe ser true'),
             $fila('SameSite / HttpOnly', config('session.same_site').' / '.var_export(config('session.http_only'), true)),
         ];
+        // C07: transporte de correo SIMULADO (log/array) frente a efectivo: con el simulado no se entrega ningún correo real
+        $mailer = (string) config('mail.default'); $simulado = in_array($mailer, ['log', 'array'], true);
+        $sesiones[] = $fila('Transporte de correo (recuperación y activación)', $mailer.($simulado ? ' · SIMULADO: no se entrega correo real' : ' · efectivo (la entrega real debe verificarse con un buzón institucional)'),
+            $simulado ? (app()->environment('production') ? 'error' : 'aviso') : 'ok', $simulado ? 'En producción los enlaces no se escriben en el registro (se enmascaran), pero la persona no los recibe' : null);
+        // C03: coherencia entre cookie de sesión y URL institucional (causa frecuente de «inicia sesión pero regresa al login»)
+        $cs = $diag->configuracionSesion();
+        $sesiones[] = $fila('APP_URL (esquema) y coherencia de la cookie', ($cs['datos']['app_url_esquema'] ?: 'sin configurar').' · '.($cs['causas'] === [] ? 'coherente' : collect($cs['causas'])->pluck(0)->implode(', ')),
+            collect($cs['causas'])->contains(fn ($x) => $x[1] === 'alta') ? 'error' : ($cs['causas'] === [] ? 'ok' : 'aviso'), 'Sin mostrar la URL ni secretos');
         if ($dirSes !== null) {
             $sesiones[] = $fila('Directorio de sesiones escribible', var_export(is_dir($dirSes) && is_writable($dirSes), true), is_dir($dirSes) && is_writable($dirSes) ? 'ok' : 'error', 'modo '.$perm($dirSes));
             $sesiones[] = $fila('Sesiones almacenadas', (string) count(glob($dirSes.'/*') ?: []));

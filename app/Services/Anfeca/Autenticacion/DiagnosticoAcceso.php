@@ -86,6 +86,29 @@ final class DiagnosticoAcceso
         }
         $acceso = $c->esCoordinador() ? Gate::forUser($c)->allows('acceder-coordinacion') : null;
 
+        // C03 · Factores que NO son la contraseña: privilegios mínimos por perfil, destino tras el acceso y coherencia sesión/cookie con la URL institucional.
+        $faltan = match (true) {
+            $c->esAdminTecnico() => array_values(array_diff(['admin_tecnico'], $privilegios)),
+            $c->esCoordinador() => array_values(array_diff(['consultar_solicitudes', 'consultar_expedientes'], $privilegios)),
+            default => [],
+        };
+        if ($c->esCoordinador() && !in_array('consultar_expedientes', $privilegios, true) && in_array('consultar_solicitudes', $privilegios, true)) {
+            $causa('SIN_PRIVILEGIO_CONSULTAR_EXPEDIENTES', 'media', 'El rol no tiene consultar_expedientes: Coordinación abre pero los expedientes se negarán.');
+        }
+        if ($c->esAdminTecnico() && $faltan !== []) {
+            $causa('SIN_PRIVILEGIO_ADMIN_TECNICO', 'alta', 'El rol admin no tiene el privilegio admin_tecnico en ROL_PRIVILEGIO: el módulo técnico negará el acceso.');
+        }
+        $config = $this->configuracionSesion();
+        foreach ($config['causas'] as [$cod, $grav, $msg]) {
+            $causa($cod, $grav, $msg);
+        }
+        $destino = match (true) {
+            $c->esCoordinador() => 'coordinacion.inicio',
+            $c->esAdminTecnico() => 'admin.inicio',
+            $c->rol === Cuenta::ROL_SOLICITANTE => 'flujo del solicitante (SolicitudActiva::rutaInicio)',
+            default => 'sin destino (rol no reconocido: el acceso se rechaza)',
+        };
+
         return [
             'encontrada' => true,
             'causas' => $causas,
@@ -93,7 +116,42 @@ final class DiagnosticoAcceso
                 'usuario_id' => (int) $c->usua_id_usuario, 'rol' => $rol, 'estatus' => (string) $c->usua_estatus, 'cuenta_habilitada' => $c->cuentaHabilitada(),
                 'clase_hash' => $claseHash, 'persona_activa' => $persona?->pers_activo, 'privilegios' => $privilegios,
                 'es_coordinador' => $c->esCoordinador(), 'acceso_a_coordinacion' => $acceso, 'cuentas_con_ese_correo' => $cuentas->count(),
+                'privilegios_faltantes' => $faltan, 'destino_tras_acceso' => $destino, 'configuracion_sesion' => $config['datos'],
             ],
         ];
+    }
+
+    /**
+     * Configuración de sesión/cookie y URL institucional (sin secretos). Una cookie «secure» sobre APP_URL http, o un dominio de cookie
+     * que no corresponde al host, hace que el inicio de sesión «no se conserve» aunque la credencial sea correcta.
+     *
+     * @return array{datos: array, causas: list<array{0:string,1:string,2:string}>}
+     */
+    public function configuracionSesion(): array
+    {
+        $url = (string) config('app.url');
+        $esquema = (string) parse_url($url, PHP_URL_SCHEME);
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $secure = config('session.secure');
+        $dominio = (string) config('session.domain');
+        $causas = [];
+        if ($esquema === '' || $host === '') {
+            $causas[] = ['APP_URL_NO_CONFIGURADA', 'media', 'APP_URL no tiene esquema y host válidos: los enlaces enviados por correo y las redirecciones pueden apuntar a un destino incorrecto.'];
+        }
+        if ($secure === true && $esquema === 'http') {
+            $causas[] = ['COOKIE_SEGURA_SOBRE_HTTP', 'alta', 'SESSION_SECURE_COOKIE=true con APP_URL http: el navegador no devuelve la cookie y el acceso «no se conserva» (vuelve al login).'];
+        }
+        if ($secure !== true && $esquema === 'https') {
+            $causas[] = ['COOKIE_NO_SEGURA_SOBRE_HTTPS', 'baja', 'APP_URL es https pero la cookie de sesión no está marcada como segura.'];
+        }
+        if ($dominio !== '' && $host !== '' && !str_ends_with($host, ltrim($dominio, '.'))) {
+            $causas[] = ['DOMINIO_DE_COOKIE_AJENO', 'alta', 'SESSION_DOMAIN no corresponde al host de APP_URL: el navegador descarta la cookie de sesión.'];
+        }
+        if (!in_array((string) config('session.driver'), ['file', 'database', 'redis'], true)) {
+            $causas[] = ['DRIVER_DE_SESION_NO_PERSISTENTE', 'alta', 'El driver de sesión no es persistente: el acceso se pierde en cada petición.'];
+        }
+
+        return ['causas' => $causas, 'datos' => ['app_url_esquema' => $esquema, 'app_url_host_definido' => $host !== '', 'cookie_segura' => $secure, 'same_site' => (string) config('session.same_site'),
+            'dominio_de_cookie_definido' => $dominio !== '', 'driver' => (string) config('session.driver'), 'vigencia_min' => (int) config('session.lifetime')]];
     }
 }
