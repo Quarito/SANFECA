@@ -40,7 +40,7 @@ const enlaces = () => { const t = (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'ut
     ok('F17A-06', 'Con el enlace válido se muestra el formulario y el token se retira de la barra de direcciones', !/#t=/.test(p.url()) && !p.url().includes(t1), p.url());
     await p.screenshot({ path: OUT + '/activacion_03_formulario.png' });
     // Intento FALLIDO: CURP ya registrada → mensaje claro, nada se escribe y el enlace NO se consume
-    q(`insert into persona(pers_nombre,pers_apellido_paterno,pers_curp,pers_rfc,pers_activo) values ('F17ACT','Previa','SIMT900101MDFRRN01','SIMT900101AB1',true)`);
+    q(`insert into persona(pers_nombre,pers_apellido_paterno,pers_curp,pers_rfc,pers_activo) values ('F17ACT','Previa','SIMT900101MDFRRN01','SIMT900101ZZ9',true)`);
     await p.fill('#nombre', 'Responsable'); await p.fill('#apellido', 'Tecnica'); await p.fill('#curp', 'simt900101mdfrrn01'); await p.fill('#rfc', 'simt900101ab1'); await p.fill('#password', 'Activacion#2026-Lab'); await p.fill('#password_confirmation', 'Otra#Clave2026xx');
     ok('F17A-07', 'Contraseñas distintas: aviso visible y botón deshabilitado; CURP y RFC se normalizan', await p.isVisible('.error-password') && await p.isDisabled('button:has-text("Activar perfil técnico")') && (await p.inputValue('#curp')) === 'SIMT900101MDFRRN01');
     await p.fill('#password_confirmation', 'Activacion#2026-Lab'); await Promise.all([p.waitForNavigation(), p.click('button:has-text("Activar perfil técnico")')]);
