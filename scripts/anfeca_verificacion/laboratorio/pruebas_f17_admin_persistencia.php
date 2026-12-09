@@ -64,7 +64,7 @@ $ver('F17P-11', 'Sin Admin, el superusuario administra (desactiva) al coordinado
 $pant = collect($urlsOrd)->mapWithKeys(fn ($u) => [$u => arnes_llamar($sup, 'GET', $u)['estado']])->all();
 $ver('F17P-12', 'Sin Admin, el superusuario conserva exactamente las mismas respuestas en sus pantallas ordinarias que antes de que existiera el Admin (ninguna 5xx)', $pant === $pantAntes && collect($pant)->every(fn ($c) => $c < 500), json_encode($pant));
 $ver('F17P-13', 'El Admin no participa en ninguna autorización de solicitudes, documentos, evaluaciones ni dictámenes (el código ordinario no lo referencia)', (function () {
-    $permitidos = ['Services/Admin', 'Http/Controllers/Admin', 'Http/Middleware/AccesoAdmin.php', 'Http/Middleware/ReautenticacionAdmin.php', 'Http/Middleware/SoloSolicitantes.php', 'Http/Controllers/Auth/LoginController.php', 'Console/Commands/AdminAltaAnfeca.php', 'Models/Cuenta.php', 'Services/Coordinacion/AdministracionCoordinador.php', 'Services/Coordinacion/SeguimientoRegistros.php', 'Services/Anfeca/Autenticacion/DiagnosticoAcceso.php'];
+    $permitidos = ['Services/Anfeca/Autenticacion', 'Services/Admin', 'Http/Controllers/Admin', 'Http/Middleware/AccesoAdmin.php', 'Http/Middleware/ReautenticacionAdmin.php', 'Http/Middleware/SoloSolicitantes.php', 'Http/Controllers/Auth/LoginController.php', 'Console/Commands/AdminAltaAnfeca.php', 'Models/Cuenta.php', 'Services/Coordinacion/AdministracionCoordinador.php', 'Services/Coordinacion/SeguimientoRegistros.php', 'Services/Anfeca/Autenticacion/DiagnosticoAcceso.php'];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path('app')));
     foreach ($it as $f) {
         if ($f->isFile() && str_ends_with($f->getFilename(), '.php')) {

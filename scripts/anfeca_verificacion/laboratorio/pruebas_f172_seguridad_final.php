@@ -41,11 +41,11 @@ $cat0 = $cat();
 $almacen = app(AlmacenPrivado::class);
 $tec = lab_admin_tecnico('f172s.tecnico@lab.invalid');                                   // técnico con tecnico+usuarios
 $solo = lab_admin_tecnico('f172s.consulta@lab.invalid', ['tecnico']);                    // técnico solo consulta
-$nac = Cuenta::where('usua_nombre', 'nacional@lab.invalid')->firstOrFail();               // superusuario académico nacional (sin autorización técnica)
+$nac = Cuenta::where('usua_nombre', 'nacional@lab.invalid')->firstOrFail();               // superusuario nacional: nunca obtiene facultades técnicas
 
-echo "== Separación de perfiles (rol institucional superusuario en ambos casos)\n";
-$ver('F172S-01', 'El administrador técnico usa el rol institucional «superusuario» (no existe rol admin) y su autorización firmada está vigente', $tec->rol === 'superusuario' && $tec->esAdminTecnico() && AutorizacionTecnica::vigente($tec) && DB::table('rol')->where('rol_nombre', 'admin')->doesntExist());
-$ver('F172S-02', 'El superusuario nacional NO obtiene facultades técnicas automáticamente (sin registro firmado: sin facultades, no es perfil técnico, sin acceso al módulo)', !$nac->esAdminTecnico() && AutorizacionTecnica::facultades($nac) === [] && !AutorizacionAdmin::puedeAcceder($nac) && $nac->esCoordinadorNacional());
+echo "== Separación de perfiles (rol admin = Administración técnica; rol superusuario = Coordinación nacional)\n";
+$ver('F172S-01', 'El administrador técnico usa el rol institucional «admin» (ID 4, solo Administración técnica; no coincide con superusuario) y su autorización firmada está vigente', $tec->rol === 'admin' && $tec->esAdminTecnico() && AutorizacionTecnica::vigente($tec) && (int) DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol') === 4 && !$tec->esCoordinadorNacional());
+$ver('F172S-02', 'El superusuario nacional NO obtiene facultades técnicas (ni siquiera si se le copiara un registro firmado de otra cuenta): sin facultades, no es perfil técnico, sin acceso al módulo', !$nac->esAdminTecnico() && AutorizacionTecnica::facultades($nac) === [] && !AutorizacionAdmin::puedeAcceder($nac) && $nac->esCoordinadorNacional());
 $ver('F172S-03', 'El administrador técnico NO obtiene facultades académicas (no coordinador nacional, sin alcance nacional, sin consulta de solicitudes, Gate de Coordinación denegado)', !$tec->esCoordinadorNacional() && !$tec->tieneAlcanceNacional() && !$tec->puedeConsultarSolicitudes() && !Gate::forUser($tec)->allows('acceder-coordinacion'));
 $c = arnes_llamar($tec, 'GET', '/coordinacion'); $c2 = arnes_llamar($tec, 'GET', '/coordinacion/api/solicitudes', [], [], ['Accept' => 'application/json']);
 $ver('F172S-04', 'Por HTTP, el técnico no obtiene Coordinación ni su API (nunca 200)', $c['estado'] !== 200 && $c2['estado'] !== 200, $c['estado'].'/'.$c2['estado']);
