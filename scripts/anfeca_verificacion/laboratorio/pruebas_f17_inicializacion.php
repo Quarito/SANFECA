@@ -61,7 +61,7 @@ echo "== Sin identidad autorizada: la inicialización permanece cerrada\n";
 $e = app(InicializacionAdmin::class)->estado();
 $ver('F17I-01', 'Sin identidad autorizada en el despliegue la inicialización NO está disponible (no hay acceso oculto)', !$e['abierta'] && $e['motivo'] === 'identidad_no_autorizada_en_el_despliegue', json_encode($e));
 $g = arnes_llamar(null, 'GET', '/activacion-admin'); $s1 = arnes_llamar(null, 'POST', '/activacion-admin/solicitar', ['email' => AUT]);
-$ver('F17I-02', 'La pantalla informa «no disponible» y la solicitud recibe la misma respuesta pública (302 a «enviada») sin emitir nada', $g['estado'] === 200 && str_contains($g['cuerpo'], 'data-abierta="0"') && $s1['estado'] === 302 && str_contains((string) $s1['ubicacion'], '/activacion-admin/enviada'), "GET={$g['estado']} POST={$s1['estado']}");
+$ver('F17I-02', 'La pantalla informa «no disponible» y la solicitud recibe la misma respuesta pública (302 a «enviada») sin emitir nada', $g['estado'] === 200 && str_contains($g['cuerpo'], 'data-abierta="0"') && $s1['estado'] === 302 && str_contains((string) $s1['ubicacion'], '/activacion-admin/solicitud-recibida'), "GET={$g['estado']} POST={$s1['estado']}");
 
 echo "== Identidad autorizada pero sin catálogo del perfil admin (no se modifican catálogos sin autorización)\n";
 $entorno(['ANFECA_ADMIN_INICIAL_CORREO' => AUT, 'ANFECA_ADMIN_INICIAL_CATALOGO' => 'false']);

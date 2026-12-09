@@ -32,7 +32,7 @@ const limpiar = () => {
   await p.fill('#email', 'otra.persona@lab.invalid'); await Promise.all([p.waitForNavigation(), p.click('button:has-text("Enviar enlace")')]);
   const igual1 = (await p.innerText('#activacion-enviada')).slice(0, 60);
   await p.waitForTimeout(800); const log1 = fs.readFileSync(APP + '/storage/logs/laravel.log').slice(marca).toString();
-  ok('F17A-03', 'Un correo no autorizado recibe la MISMA pantalla de confirmación y no se emite ningún enlace', /enviada/.test(p.url()) && !/completar#t=/.test(log1), p.url());
+  ok('F17A-03', 'Un correo no autorizado recibe la MISMA pantalla de confirmación y no se emite ningún enlace', /solicitud-recibida/.test(p.url()) && !/completar#t=/.test(log1), p.url());
   // 4) Correo autorizado
   await p.goto(BASE + '/activacion-admin'); await p.fill('#email', AUT); await Promise.all([p.waitForNavigation(), p.click('button:has-text("Enviar enlace")')]);
   ok('F17A-04', 'El correo autorizado recibe la misma pantalla (sin revelar si coincide)', (await p.innerText('#activacion-enviada')).slice(0, 60) === igual1);

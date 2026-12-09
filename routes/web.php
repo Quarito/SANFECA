@@ -677,7 +677,7 @@ require __DIR__.'/dictamenes-demo.php';
 Route::middleware('guest')->prefix('activacion-admin')->name('admin.activacion')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'inicio'])->name('');
     Route::post('/solicitar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'solicitar'])->middleware('throttle:recuperacion')->name('.solicitar');
-    Route::get('/enviada', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'enviada'])->name('.enviada');
+    Route::get('/solicitud-recibida', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'enviada'])->name('.enviada');
     Route::get('/completar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'completar'])->name('.completar');
     Route::post('/validar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'validar'])->middleware('throttle:restablecer')->name('.validar');
     Route::post('/completar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'guardar'])->middleware('throttle:restablecer')->name('.guardar');

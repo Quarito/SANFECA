@@ -44,3 +44,18 @@ Observaciones: la recuperación de contraseña exige además **CURP y una fila d
 ## 5. Pruebas
 `pruebas_f17_acceso.php` **19/19** (hash `$2y$/$2a$/$2b$`; contraseña incorrecta; texto plano, vacío y corrupto; estatus en minúsculas/con espacio/inactivo; persona inactiva; diagnóstico sin secretos; alta por Artisan y acceso efectivo) y recorrido HTTP real con CSRF (tabla §1 tras la corrección: `$2a$` y `$2b$` ingresan; los casos inválidos muestran «Usuario o contraseña incorrectos.»; el límite muestra su mensaje).
 Pendiente institucional: ejecutar `anfeca:acceso` con el correo real del superusuario y comprobar el prefijo del hash y los privilegios en producción.
+
+## 6. Fase 17.1 · C03 — Revisión de los demás factores del acceso (el incidente de producción NO se declara resuelto)
+**Hecho nuevo:** el alta SQL de producción usó un hash `$2y$`; por tanto la reproducción con `$2a$/$2b$` **no demuestra la causa** del incidente. Las correcciones previas se **conservan** (son defensivas), pero **no se afirma que expliquen el fallo en producción**.
+El diagnóstico (`anfeca:acceso <correo>` y Admin → Diagnóstico) ahora expone, sin secretos (sin contraseñas, hashes completos, tokens, APP_KEY ni la URL):
+| Factor | Evidencia que produce |
+|---|---|
+| Estatus de la cuenta | `CUENTA_INACTIVA`, `ESTATUS_FUERA_DE_CATALOGO` (mayúsculas/espacios) |
+| Estatus de la persona | `PERSONA_INACTIVA`, `SIN_PERSONA` |
+| Reconocimiento del rol | `ROL_NO_RECONOCIDO` (p. ej. `coordinador_nacional`), `ROL_HEREDADO_COORDINADOR_ZONA_N`, `SIN_ROL` |
+| Privilegios | `SIN_PRIVILEGIO_CONSULTAR_SOLICITUDES`, `SIN_PRIVILEGIO_CONSULTAR_EXPEDIENTES`, `SIN_ALCANCE_NACIONAL`, `SIN_PRIVILEGIO_ADMIN_TECNICO`; lista `privilegios_faltantes` |
+| Destino tras el acceso | `destino_tras_acceso` (`coordinacion.inicio`, `admin.inicio`, flujo del solicitante o «sin destino») |
+| Sesión y cookie frente a la URL institucional | `COOKIE_SEGURA_SOBRE_HTTP`, `DOMINIO_DE_COOKIE_AJENO`, `COOKIE_NO_SEGURA_SOBRE_HTTPS`, `APP_URL_NO_CONFIGURADA`, `DRIVER_DE_SESION_NO_PERSISTENTE` (causa típica de «inicia sesión y vuelve al login») |
+| Hash | solo la **clase** (`bcrypt_2y`, `bcrypt_2a`, `desconocido_o_texto_plano`) |
+Pruebas: `pruebas_f17_acceso_ampliado.php` (F17M-01…10, 14/14 junto con C07). **No ejecutado:** diagnóstico sobre la cuenta real de producción.
+**Verificación institucional pendiente (solo lectura):** `anfeca:acceso <correo del superusuario>` en el servidor; revisar el bloque «Autenticación» y «Sesiones» del Admin → Diagnóstico (o, sin Admin, el comando); contrastar `APP_URL`, `SESSION_SECURE_COOKIE`, `SESSION_DOMAIN` con la URL con que se accede (puerto, esquema, proxy), y las filas de `ROL_PRIVILEGIO` del rol del superusuario.

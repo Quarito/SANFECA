@@ -31,3 +31,11 @@ Mecanismo **propio** (`RecuperacionCuentas`, `RecuperacionPasswordController`, `
 
 ## 4. No verificado (pendiente institucional)
 Entrega real por SMTP, tiempos de entrega, filtros antispam, contenido final del correo y ausencia de registro del enlace en el servidor.
+
+## 5. Fase 17.1 · C07 — Exposición de enlaces y tokens en registros; correo simulado frente a efectivo
+* **Dónde podía quedar un enlace:** (a) el cuerpo del correo cuando `MAIL_MAILER=log` (escribe el mensaje completo, con el enlace, en el registro por omisión); (b) registros de acceso del servidor web (**descartado por diseño**: el token va en el *fragmento* `#t=…`, que el navegador no envía); (c) `Referer` (descartado: `no-referrer`); (d) auditoría `admin.auditoria` / `admin.inicializacion` (no registran tokens: probado).
+* **Mitigación nueva (H-F17-12):** `App\Logging\OcultarEnlacesSensibles` (aplicado a los canales `stack`, `single`, `daily`, `monthly`, `errorlog`, `syslog`) **enmascara en producción** `t=`/`token=`, `e=`/`email=` y `Authorization: Bearer`. En laboratorio no actúa (las pruebas leen el correo simulado). No afecta la entrega real por SMTP.
+* **Simulado frente a efectivo:** con `log`/`array` **no se entrega ningún correo**: la persona no recibe el enlace. Admin → Diagnóstico distingue «Transporte de correo: SIMULADO» (error en producción) de «efectivo». La activación inicial del Admin se niega en producción con transporte simulado.
+* **Sin Password Broker:** se mantiene el mecanismo propio (sin tablas ni tokens guardados).
+* **Pruebas:** `pruebas_f17_recuperacion.php` 19/19 y `pruebas_f17_recuperacion_sesiones.sh` 6/6 se conservan (sin repetir cambios); `pruebas_f17_acceso_ampliado.php` F17M-11…14: enmascarado en producción, enlace conservado en laboratorio (condición identificada), la recuperación entrega el enlace solo por correo y no lo escribe en el registro, el Admin marca el transporte simulado.
+* **Pendiente de verificación institucional:** entrega real por SMTP (tiempos, antispam, contenido), que el `.env` productivo **no** tenga `MAIL_MAILER=log`, y revisar que `laravel.log` histórico del servidor no contenga enlaces anteriores (si los contiene, rotarlo/depurarlo según la política de la institución).

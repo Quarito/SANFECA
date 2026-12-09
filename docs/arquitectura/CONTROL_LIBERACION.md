@@ -18,5 +18,9 @@ Ninguna entrega puede considerarse concluida sin completar y registrar cada punt
 | 12 | Registro de hallazgos abiertos | matriz de hallazgos de la fase | `MATRIZ_HALLAZGOS.md` |
 | 13 | Procedimiento de reversión | instalación/reversión de la fase, con archivos residuales | documento |
 | 14 | Autorización de liberación | decisión escrita de la responsable institucional | constancia |
+| 15 | Roles regionales y siete zonas (Fase 17.1) | `pruebas_f17_regionales.php`; `anfeca:coordinadores-compatibilidad` | 33/33; privilegios del rol `coordinador` (`PROPUESTA_ROLES_REGIONALES.md` §6) |
+| 16 | Inicialización del Admin (Fase 17.1) | `pruebas_f17_inicializacion.php`, `pruebas_f17_activacion_navegador.js`, `anfeca:admin-estado` | `INICIALIZACION_ADMIN_C01.md`; cierre persistente, catálogo solo con autorización |
+| 17 | Diagnóstico de acceso y exposición de enlaces (Fase 17.1) | `pruebas_f17_acceso_ampliado.php`; enmascarado en producción (`OcultarEnlacesSensibles`) | correo simulado frente a efectivo |
+| 18 | Combinaciones de banderas JSON (Fase 17.1) | `ejecutar_combinaciones_json.sh` (cuatro combinaciones, configurada vs efectiva) | `evidencias/final/combinaciones_json.txt` |
 
 Reglas complementarias: el código se adapta al modelo institucional (no al revés); no se confunde compatibilidad física con autorización; los resultados de laboratorio no se presentan como comprobaciones de producción; no se generan TAR definitivos sin autorización (los paquetes los construye la institución en su servidor).

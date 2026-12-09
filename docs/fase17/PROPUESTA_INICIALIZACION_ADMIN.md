@@ -1,4 +1,6 @@
-# F17 · Propuesta de inicialización administrativa del Admin técnico (NO APLICADA)
+# F17 · Propuesta de inicialización administrativa del Admin técnico (antecedente; IMPLEMENTADA como opción D en la Fase 17.1)
+
+> **Fase 17.1 · C01:** la opción D se implementó y probó en laboratorio. Ver `INICIALIZACION_ADMIN_C01.md` (mecanismo vigente, filas de catálogo a autorizar y procedimiento). Esta propuesta se conserva por trazabilidad; el §5 sigue siendo la tabla de impacto en la base.
 
 **Estado:** propuesta y análisis de impacto. **No se implementó ni se aplicó nada** de lo que modifica la base institucional; el código actual conserva `anfeca:admin-alta` (Artisan) y el alta de cuentas por el Admin ya existente. Se solicita autorización antes de continuar. No se modifica `despliega-app`.
 
