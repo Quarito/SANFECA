@@ -18,6 +18,10 @@ const lista = ref({ datos: [], meta: { total: 0, ultima_pagina: 1 } });
 const cargando = ref(false);
 const aviso = ref({ tipo: '', texto: '' });
 const detalle = ref(null);
+const detalleAbierto = ref(false);
+const detalleCargando = ref(false);
+const detalleError = ref('');
+let consultaDetalle = 0;
 const modal = reactive({ tipo: '', cuenta: null, errores: {}, ocupado: false, general: '' });
 const reauth = reactive({ abierto: false, password: '', error: '', ocupado: false, pendiente: null });
 const alta = reactive({ perfil: 'superusuario', nombre: '', paterno: '', materno: '', curp: '', rfc: '', correo: '', password: '', password_confirmation: '', zona: '', institucion: '' });
@@ -43,7 +47,44 @@ let espera = null;
 watch(() => [filtros.q, filtros.rol, filtros.estatus, filtros.por_pagina], () => { clearTimeout(espera); espera = setTimeout(() => { filtros.pagina = 1; cargar(); }, 300); });
 onMounted(cargar);
 
-async function verDetalle(c) { const r = await api(props.urls.detalle.replace('{id}', c.id)); detalle.value = r.ok ? r.datos : null; if (!r.ok) aviso.value = { tipo: 'error', texto: 'No fue posible consultar el detalle.' }; }
+async function verDetalle(c) {
+    const consulta = ++consultaDetalle;
+    detalle.value = null;
+    detalleError.value = '';
+    detalleCargando.value = true;
+    detalleAbierto.value = true;
+
+    try {
+        const r = await api(
+            props.urls.detalle.replace('{id}', c.id)
+        );
+        if (consulta !== consultaDetalle) return;
+
+        if (r.ok && r.datos && r.datos.diagnostico) {
+            detalle.value = r.datos;
+        } else {
+            detalleError.value =
+                'No fue posible consultar el detalle de la cuenta.';
+        }
+    } catch {
+        if (consulta === consultaDetalle) {
+            detalleError.value =
+                'No fue posible establecer comunicacion con el servidor.';
+        }
+    } finally {
+        if (consulta === consultaDetalle) {
+            detalleCargando.value = false;
+        }
+    }
+}
+
+function cerrarDetalle() {
+    consultaDetalle++;
+    detalleAbierto.value = false;
+    detalleCargando.value = false;
+    detalle.value = null;
+    detalleError.value = '';
+}
 
 function abrir(tipo, cuenta = null) {
     Object.assign(modal, { tipo, cuenta, errores: {}, general: '', ocupado: false });
@@ -114,24 +155,102 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
             <span>Página {{ filtros.pagina }} de {{ lista.meta.ultima_pagina }}</span>
             <button type="button" class="coord-boton secundario pequeno" :disabled="filtros.pagina >= lista.meta.ultima_pagina" @click="filtros.pagina++; cargar()">Siguiente</button></div>
 
-        <section v-if="detalle" class="adm-detalle" aria-label="Detalle de la cuenta">
-            <h2>Cuenta #{{ detalle.id }} · {{ detalle.rol }} · {{ detalle.estatus }} <button type="button" class="coord-boton secundario pequeno" @click="detalle = null">Cerrar</button></h2>
-            <p><strong>Privilegios efectivos:</strong> {{ detalle.privilegios.join(', ') || '(ninguno)' }}</p>
-            <p><strong>Diagnóstico de acceso:</strong></p>
-            <ul><li v-for="c in detalle.diagnostico.causas" :key="c.codigo"><span class="coord-insignia" :class="c.gravedad === 'alta' ? 'adm-error' : 'adm-aviso'">{{ c.gravedad }}</span> {{ c.mensaje }}</li>
-                <li v-if="!detalle.diagnostico.causas.length">Sin causas que impidan el acceso.</li></ul>
-        </section>
+
+        <ModalDialogo
+            :abierto="detalleAbierto"
+            titulo="Privilegios y diagnóstico"
+            @cerrar="cerrarDetalle">
+
+            <div class="adm-detalle-modal">
+
+                <p v-if="detalleCargando" role="status">
+                    Consultando información de la cuenta...
+                </p>
+
+                <p v-else-if="detalleError"
+                   class="adm-aviso error" role="alert">
+                    {{ detalleError }}
+                </p>
+
+                <template v-else-if="detalle">
+
+                    <div class="adm-seccion">
+                        <h4>Identificación de la cuenta</h4>
+                        <div class="adm-resumen">
+                            <div>
+                                <small>Cuenta</small>
+                                <strong>#{{ detalle.id }}</strong>
+                            </div>
+                            <div>
+                                <small>Perfil</small>
+                                <strong>{{ detalle.rol }}</strong>
+                            </div>
+                            <div>
+                                <small>Estatus</small>
+                                <strong>{{ detalle.estatus }}</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="adm-seccion">
+                        <h4>Privilegios efectivos</h4>
+                        <ul class="adm-privilegios">
+                            <li v-for="p in detalle.privilegios"
+                                :key="p">{{ p }}</li>
+                        </ul>
+                        <p v-if="!detalle.privilegios?.length">
+                            Sin privilegios adicionales.
+                        </p>
+                    </div>
+
+                    <div class="adm-seccion">
+                        <h4>Diagnóstico de acceso</h4>
+                        <ul class="adm-privilegios">
+                            <li v-for="c in detalle.diagnostico.causas"
+                                :key="c.codigo">
+                                <strong>{{ c.gravedad }}:</strong>
+                                {{ c.mensaje }}
+                            </li>
+                        </ul>
+                        <p v-if="!detalle.diagnostico.causas?.length"
+                           class="adm-aviso exito">
+                            Sin causas detectadas que impidan el acceso.
+                        </p>
+                    </div>
+
+                </template>
+
+                <div class="adm-botones">
+                    <button type="button"
+                            class="coord-boton"
+                            @click="cerrarDetalle">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </ModalDialogo>
+
 
         <!-- Alta -->
         <ModalDialogo :abierto="modal.tipo === 'alta'" titulo="Nueva cuenta administrativa" :bloqueado="modal.ocupado" @cerrar="cerrarModal">
             <form class="adm-form" @submit.prevent="enviarAlta" autocomplete="off">
+                <p class="adm-ayuda adm-ancho">
+                    Complete los datos para habilitar
+                    una cuenta administrativa.
+                </p>
+                <h4 class="adm-titulo-seccion adm-ancho">
+                    Perfil y datos personales
+                </h4>
                 <label>Perfil<select v-model="alta.perfil"><option v-for="p in perfiles" :key="p.valor" :value="p.valor">{{ p.etiqueta }}</option></select></label>
                 <label>Nombre(s)<input v-model.trim="alta.nombre" required maxlength="150"><small class="error">{{ modal.errores.nombre }}</small></label>
                 <label>Apellido paterno<input v-model.trim="alta.paterno" required maxlength="60"><small class="error">{{ modal.errores.paterno }}</small></label>
                 <label>Apellido materno<input v-model.trim="alta.materno" maxlength="60"></label>
                 <label>CURP<input v-model.trim="alta.curp" required maxlength="18" style="text-transform: uppercase"><small class="error">{{ modal.errores.curp }}</small></label>
                 <label>RFC<input v-model.trim="alta.rfc" required maxlength="13" style="text-transform: uppercase"><small class="error">{{ modal.errores.rfc }}</small></label>
-                <label>Correo electrónico<input v-model.trim="alta.correo" type="email" required maxlength="150" autocomplete="off"><small class="error">{{ modal.errores.correo }}</small></label>
+                <h4 class="adm-titulo-seccion adm-ancho">
+                    Credenciales de acceso
+                </h4>
+                <label class="adm-ancho">Correo electrónico<input v-model.trim="alta.correo" type="email" required maxlength="150" autocomplete="off"><small class="error">{{ modal.errores.correo }}</small></label>
                 <label>Contraseña (mínimo 12, mayúsculas, minúsculas, números y símbolos)<input v-model="alta.password" type="password" required autocomplete="new-password"><small class="error">{{ modal.errores.password }}</small></label>
                 <label>Confirmación de la contraseña<input v-model="alta.password_confirmation" type="password" required autocomplete="new-password"></label>
                 <template v-if="alta.perfil === 'coordinador'">
@@ -197,4 +316,164 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
 .adm-aviso { padding: 8px 12px; border-radius: 4px; margin-bottom: 10px; font-size: 13px; } .adm-aviso.exito { background: #e8f5ea; color: #1e5a26; } .adm-aviso.error { background: #fdecee; color: #8a1c2b; }
 .error { color: #b3261e; font-size: 12px; }
 .adm-ok { background: #e8f5ea; color: #1e5a26; } .adm-aviso-i { background: #fff3d6; } .adm-error { background: #fdecee; color: #8a1c2b; }
+
+/* F17.1 - Mejoras visuales exclusivas del Admin */
+.adm :deep(dialog.cv-dialogo) {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(760px, 94vw);
+    max-width: 94vw;
+    max-height: 90vh;
+    padding: 0;
+    border: 1px solid #ddd0d2;
+    border-radius: 14px;
+    background: #fff;
+    color: #27313b;
+    box-shadow: 0 16px 50px #0003;
+    overflow: auto;
+}
+
+.adm :deep(dialog.cv-dialogo::backdrop) {
+    background: rgba(25, 20, 22, .48);
+}
+
+.adm :deep(.cv-dialogo-cuerpo) {
+    padding: 24px;
+}
+
+.adm :deep(.cv-dialogo-cuerpo > h3) {
+    color: #a51e32;
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0 0 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #a51e32;
+}
+
+.adm .adm-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+    min-width: 0;
+}
+
+.adm .adm-form label {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #34404b;
+}
+
+.adm .adm-form input,
+.adm .adm-form select,
+.adm .adm-filtros input,
+.adm .adm-filtros select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 38px;
+    border: 1px solid #bfc5cc !important;
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: #fff;
+    color: #26313c;
+    font-size: 13px;
+}
+
+.adm .adm-form input:focus,
+.adm .adm-form select:focus,
+.adm .adm-filtros input:focus,
+.adm .adm-filtros select:focus {
+    border-color: #a51e32 !important;
+    outline: 2px solid #a51e3233;
+    outline-offset: 1px;
+}
+
+.adm .adm-ancho,
+.adm .adm-form > p,
+.adm .adm-form > .adm-botones {
+    grid-column: 1 / -1;
+}
+
+.adm .adm-titulo-seccion {
+    color: #a51e32;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 8px 0;
+    margin: 0;
+    border-bottom: 1px solid #e6d9db;
+}
+
+.adm .adm-ayuda {
+    color: #64707b;
+    font-size: 13px;
+    margin: 0;
+}
+
+.adm .adm-botones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 14px;
+    margin-top: 8px;
+    border-top: 1px solid #e6d9db;
+}
+
+.adm .adm-botones button {
+    min-width: 100px;
+    min-height: 36px;
+    border-radius: 6px;
+}
+
+.adm .adm-seccion {
+    padding: 14px;
+    margin-bottom: 12px;
+    border: 1px solid #e5dadd;
+    border-radius: 8px;
+    background: #fcfafb;
+}
+
+.adm .adm-seccion h4 {
+    font-weight: 600;
+    color: #a51e32;
+    margin: 0 0 10px;
+}
+
+.adm .adm-resumen {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.adm .adm-resumen small,
+.adm .adm-resumen strong {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.adm .adm-privilegios {
+    list-style: disc;
+    padding-left: 22px;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.adm .adm-acciones {
+    gap: 6px;
+    align-items: flex-start;
+}
+
+@media (max-width: 600px) {
+    .adm .adm-form,
+    .adm .adm-resumen {
+        grid-template-columns: 1fr;
+    }
+
+    .adm :deep(.cv-dialogo-cuerpo) {
+        padding: 16px;
+    }
+}
+
 </style>
