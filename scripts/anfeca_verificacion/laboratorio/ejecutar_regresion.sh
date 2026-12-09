@@ -9,10 +9,10 @@ P="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-54329} -U postgres -q"
 nueva() { $P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst}" || exit 1; }
 # Pruebas que SOLO son alcanzables con una estructura NO institucional (certificado.cert_id_evaluacion nulable): el modelo oficial es NOT NULL y NO se altera. Bajo la estructura
 # institucional el código se detiene con «impedimento_estructural» (verificado por C5-01/AUD06-2); el camino de transferencia se prueba en la VARIANTE de laboratorio (más abajo).
-NA_IDS='C5-02|C5-03|C5-04|C5-58|C5-70|C5-71|C5-72|C5-73|C5-74|C5-75|C5-76|C5-77|AUD06-4|AUD06-5|AUD06-6|AUD06-7|AUD06-8|AUD06-9|AUD06-10|AUD06-11|AUD06-12|AUD06-13|AUD06-14|AUD06-15|AUD06-16'
+NA_IDS='C5-02|C5-03|C5-04|C5-58|C5-70|C5-71|C5-72|C5-73|C5-74|C5-75|C5-76|C5-77|AUD06-4|AUD06-5|AUD06-6|AUD06-7|AUD06-8|AUD06-9|AUD06-10|AUD06-11|AUD06-12|AUD06-13|AUD06-14|AUD06-15|AUD06-16|TT-1|TT-2|TT-3|TT-4|TT-5|TT-6'
 filtro_na() {   # imprime la salida marcando «NA» las pruebas inaplicables bajo el modelo institucional; devuelve 1 si queda alguna FALLA real
   local out; out=$(cat); echo "$out" | sed -E "s/^FALLA( *\| *)($NA_IDS) /NA   \1\2 /; s/^FALLA concurrencia$/NA    | concurrencia (requiere estructura no institucional)/"
-  ! echo "$out" | grep -a -E "^FALLA" | grep -a -v -E "^FALLA( *\| *)($NA_IDS) " | grep -a -q "FALLA"
+  ! echo "$out" | grep -a -E "^FALLA" | grep -a -v -E "^FALLA( *\| *)($NA_IDS) |^FALLA concurrencia$" | grep -a -q "FALLA"
 }
 rc=0; T=$(mktemp -d)
 echo "######## C5 (antecedentes, confirmación, correcciones, recepción, coordinadores, dashboard, solicitantes, concurrencia)"
@@ -56,8 +56,10 @@ echo "######## Cédula profesional · estructura estricta (la transferencia se o
 nueva; ANFECA_ALMACEN_PRIVADO="$T/ced1" ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Cédula profesional · transferencia transparente por el flujo real"
 nueva; [ "${ANFECA_LAB_RELAJAR_NULABILIDAD:-0}" = 1 ] && $P -d "$BASE" -c "ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL"
-ANFECA_ALMACEN_PRIVADO="$T/ced2" ANFECA_VERIFICAR_TRANSFERENCIA=1 ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php | grep -E "^FALLA|RESUMEN|TT-" || rc=1
+ANFECA_ALMACEN_PRIVADO="$T/ced2" ANFECA_VERIFICAR_TRANSFERENCIA=1 ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php 2>&1 | grep -E "^FALLA|RESUMEN|TT-" | filtro_na || rc=1
 echo "######## VARIANTE DE LABORATORIO (NO es el modelo institucional): nulabilidad de certificado.cert_id_evaluacion relajada SOLO en la base desechable, para ejercer el camino de transferencia"
 ANFECA_LAB_RELAJAR_NULABILIDAD=1 bash scripts/anfeca_verificacion/laboratorio/ejecutar_c5.sh 2>&1 | grep -a -E "^FALLA|TOTAL|^####|concurrencia" ; [ "${PIPESTATUS[0]}" = 0 ] || rc=1
 ANFECA_LAB_RELAJAR_NULABILIDAD=1 bash scripts/anfeca_verificacion/laboratorio/ejecutar_s2.sh 2>&1 | grep -a -E "^FALLA|RESUMEN|TOTAL|^####" ; [ "${PIPESTATUS[0]}" = 0 ] || rc=1
+nueva; $P -d "$BASE" -c "ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL"   # VARIANTE de laboratorio (etiquetada arriba)
+ANFECA_ALMACEN_PRIVADO="$T/ced3" ANFECA_VERIFICAR_TRANSFERENCIA=1 ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php 2>&1 | grep -E "^FALLA|RESUMEN|TT-"; [ "${PIPESTATUS[0]}" = 0 ] || rc=1
 exit $rc
