@@ -19,8 +19,8 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   await p.screenshot({ path: OUT + '/01_usuarios_inicio.png' });
   await p.waitForFunction(() => document.querySelectorAll('.adm .coord-tabla tbody tr').length >= 2, null, { timeout: 15000 }).catch(() => null); const filasU = (await p.$$('.adm .coord-tabla tbody tr')).length; ok('F17N-05', 'Usuarios: tabla de cuentas con filtros y acción «Nueva cuenta»', filasU >= 2 && await p.$('[data-accion="alta"]') !== null, 'filas=' + filasU);
   await p.screenshot({ path: OUT + '/02_usuarios.png' });
-  await p.click('button:has-text("Privilegios y diagnóstico") >> nth=0'); await p.waitForSelector('.adm-detalle');
-  ok('F17N-06', 'Privilegios efectivos y diagnóstico de acceso de una cuenta', (await p.innerText('.adm-detalle')).includes('Privilegios efectivos'));
+  await p.click('button:has-text("Privilegios y diagnóstico") >> nth=0'); await p.waitForSelector('.adm-detalle-modal');
+  ok('F17N-06', 'Privilegios efectivos y diagnóstico de acceso de una cuenta', (await p.innerText('.adm-detalle-modal')).includes('Privilegios efectivos'));
   await p.click('[data-accion="alta"]'); await p.waitForSelector('dialog[open] form');
   await p.fill('dialog[open] input[maxlength="150"] >> nth=0', 'Prueba'); const f = 'dialog[open] ';
   const campos = await p.$$eval(f + 'input', n => n.map(x => x.type + ':' + (x.maxLength > 0 ? x.maxLength : '')));
