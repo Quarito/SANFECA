@@ -90,7 +90,8 @@ final class PanelTecnico
     public function diagnostico(Cuenta $admin): array
     {
         AutorizacionAdmin::exigir($admin);
-        $version = $this->seguro(fn () => is_file(base_path('VERSION_CANDIDATO.json')) ? (json_decode((string) file_get_contents(base_path('VERSION_CANDIDATO.json')), true)['version'] ?? 'desconocida') : 'sin VERSION_CANDIDATO.json');
+        $ver = $this->seguro(fn () => VersionCandidato::estado(), ['estado' => 'no_identificable', 'version' => null, 'commit' => null, 'detalle' => 'No se pudo calcular la huella del código.']);
+        $version = $ver['estado'] === 'identificada' ? $ver['version'] : null;
         $perm = fn (string $ruta) => is_dir($ruta) || is_file($ruta) ? substr(sprintf('%o', fileperms($ruta)), -4) : 'no existe';
         $fila = fn (string $e, string $v, string $estado = 'ok', ?string $d = null) => ['etiqueta' => $e, 'valor' => $v, 'estado' => $estado] + ($d !== null ? ['detalle' => $d] : []);
 
@@ -187,7 +188,7 @@ final class PanelTecnico
 
         return ['grupos' => [
             ['titulo' => 'Aplicación', 'filas' => [
-                $fila('Versión de la aplicación', (string) $version), $fila('Laravel', app()->version()),
+                $fila('Versión del candidato instalado', $ver['estado'] === 'identificada' ? $ver['version'].' · commit '.substr((string) $ver['commit'], 0, 12) : ($ver['estado'] === 'modificada' ? 'MODIFICADA respecto del paquete' : 'NO IDENTIFICABLE'), $ver['estado'] === 'identificada' ? 'ok' : ($ver['estado'] === 'modificada' ? 'aviso' : 'error'), $ver['detalle']), $fila('Laravel', app()->version()),
                 $fila('PHP', PHP_VERSION, version_compare(PHP_VERSION, '8.3.0', '>=') ? 'ok' : 'error'),
                 $fila('Modo de depuración (APP_DEBUG)', var_export((bool) config('app.debug'), true), config('app.debug') ? 'aviso' : 'ok', 'Debe ser false en producción'),
                 $fila('Ambiente (APP_ENV)', (string) config('app.env')),
@@ -272,6 +273,15 @@ final class PanelTecnico
             $fila('Hallazgos graves de autorización', $dAu === null ? 'no se pudo diagnosticar' : (string) count($dAu['graves']), $dAu === null || $dAu['graves'] ? 'error' : 'ok', $dAu ? implode(' | ', array_slice($dAu['graves'], 0, 3)) : null),
         ];
 
+        // Auditoría OPERATIVA (acciones de usuarios; cadena de huellas en el almacén privado) — distinta de la auditoría técnica de PostgreSQL
+        $v = $this->seguro(fn () => AuditoriaAdmin::verificar(), ['ok' => false, 'registros' => 0, 'archivos' => 0, 'error' => 'no se pudo verificar']);
+        $op = [$fila('Cadena de huellas de la auditoría operativa', $v['ok'] ? $v['registros'].' registro(s) íntegros en '.$v['archivos'].' archivo(s)' : 'INTEGRIDAD ROTA: '.$v['error'], $v['ok'] ? 'ok' : 'error', 'Evidencia en el almacén privado (sin tablas); no contiene contraseñas, hashes ni tokens'),
+            $fila('Evidencia disponible para operaciones sensibles', AuditoriaAdmin::disponible() ? 'sí' : 'NO: las operaciones sensibles se deniegan', AuditoriaAdmin::disponible() ? 'ok' : 'error')];
+        foreach ($this->seguro(fn () => AuditoriaAdmin::recientes(12), []) as $r) {
+            $op[] = $fila(date('d/m/Y H:i', strtotime((string) $r['momento'])).' · '.$r['accion'], 'actor #'.$r['actor'].($r['objetivo'] ? ' → cuenta #'.$r['objetivo'] : '').' · '.$r['resultado'], in_array($r['resultado'], ['rechazada', 'denegada'], true) ? 'aviso' : 'ok',
+                collect($r)->only(['rol', 'perfil', 'zona', 'estatus_anterior', 'estatus_nuevo', 'motivo', 'codigo'])->map(fn ($x, $k) => "$k=$x")->implode('; ') ?: null);
+        }
+
         return ['grupos' => [
             ['titulo' => 'Correspondencia con el modelo institucional', 'filas' => $modelo],
             ['titulo' => 'Integridad de datos', 'filas' => $integridad],
@@ -279,6 +289,7 @@ final class PanelTecnico
             ['titulo' => 'Estados de solicitud', 'filas' => $estSol],
             ['titulo' => 'Funcionamiento efectivo de H-20 (etapas)', 'filas' => $h20],
             ['titulo' => 'Autorización de datos personales', 'filas' => $aut],
+            ['titulo' => 'Auditoría operativa del módulo técnico (acciones de usuarios)', 'filas' => $op],
         ]];
     }
 

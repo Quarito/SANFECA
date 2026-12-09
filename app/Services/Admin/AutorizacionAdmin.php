@@ -78,11 +78,16 @@ final class AutorizacionAdmin
 
     // ------------------------------------------------------------------------------------------------ trazabilidad
 
-    /** Registro de auditoría estructurado y SIN secretos (ni contraseñas, ni hashes, ni tokens, ni datos personales). */
+    /**
+     * Registro de auditoría OPERATIVA (AuditoriaAdmin: almacén privado con cadena de huellas) y, además, el registro de aplicación. SIN secretos.
+     * Si la evidencia no puede conservarse, se lanza una excepción: las operaciones sensibles se detienen (la verificación previa AuditoriaAdmin::exigirDisponible() las deniega
+     * antes de ejecutarse).
+     */
     public static function auditar(Request $r, string $accion, ?int $objetivo, string $resultado, array $extra = []): void
     {
-        $permitidos = array_intersect_key($extra, array_flip(['rol', 'perfil', 'zona', 'operacion', 'estatus_anterior', 'estatus_nuevo', 'motivo']));
+        $permitidos = array_intersect_key($extra, array_flip(['rol', 'perfil', 'zona', 'operacion', 'estatus_anterior', 'estatus_nuevo', 'motivo', 'codigo']));
         Log::info('admin.auditoria', ['actor' => (int) ($r->user()?->usua_id_usuario ?? 0), 'accion' => $accion, 'objetivo' => $objetivo,
             'resultado' => $resultado, 'ip' => $r->ip(), 'momento' => now()->toIso8601String()] + $permitidos);
+        AuditoriaAdmin::registrar($r, $accion, $objetivo, $resultado, $permitidos);
     }
 }

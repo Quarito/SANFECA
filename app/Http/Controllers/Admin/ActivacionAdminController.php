@@ -19,7 +19,9 @@ class ActivacionAdminController extends Controller
         'inicializacion_cerrada' => 'La activación inicial ya se realizó y está cerrada.',
         'datos_duplicados' => 'La CURP, el RFC o el correo ya están registrados. Verifique los datos; puede reintentar mientras el enlace siga vigente.',
         'cuenta_existente_no_reutilizable' => 'El correo ya pertenece a una cuenta que no puede convertirse en perfil técnico. Consulte a la institución.',
-        'catalogo_admin_no_registrado' => 'El catálogo del perfil técnico no está disponible. Consulte a la institución.',
+        'rol_superusuario_no_existe' => 'El rol institucional «superusuario» no existe en el catálogo: la activación no lo crea. Consulte a la institución.',
+        'identificador_no_disponible' => 'El correo o su identificador local ya están en uso por otra cuenta administrativa. Consulte a la institución.',
+        'sin_llave_publica_institucional' => 'La activación no está disponible: falta la llave pública institucional del paquete.',
         'error_de_activacion' => 'No fue posible completar la activación y no se realizó ningún cambio. Puede reintentar mientras el enlace siga vigente (30 minutos).',
     ];
 

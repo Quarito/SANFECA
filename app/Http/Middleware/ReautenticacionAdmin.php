@@ -12,7 +12,11 @@ class ReautenticacionAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Operación sensible: sin poder conservar la evidencia de auditoría NO se ejecuta (denegación segura).
+        \App\Services\Admin\AuditoriaAdmin::exigirDisponible();
         if (!AutorizacionAdmin::reautenticado($request)) {
+            AutorizacionAdmin::auditar($request, 'operacion_sensible', null, 'denegada', ['codigo' => 'reautenticacion_requerida']);
+
             return response()->json(['message' => 'Confirme su contraseña para realizar esta operación.', 'reautenticacion_requerida' => true], 423);
         }
 

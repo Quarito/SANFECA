@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * F17-02 · Acceso al módulo técnico `admin`: rol + privilegio `admin_tecnico` + cuenta habilitada + persona activa, comprobados en CADA petición
+ * Acceso al módulo técnico: rol institucional superusuario + autorización técnica FIRMADA vigente + cuenta habilitada + persona activa, comprobados en CADA petición
  * (no se confía en la sesión), y huella de la contraseña vigente en la sesión (un restablecimiento cierra las sesiones abiertas).
  */
 class AccesoAdmin
@@ -21,6 +21,11 @@ class AccesoAdmin
         $valido = AutorizacionAdmin::puedeAcceder($usuario) && is_string($huella) && hash_equals(AutorizacionAdmin::huellaCredencial($usuario), $huella);
         if (!$valido) {
             if ($usuario !== null) {
+                try {
+                    AutorizacionAdmin::auditar($request, 'acceso_modulo_tecnico', null, 'denegada', ['codigo' => 'sin_autorizacion_tecnica_vigente']);
+                } catch (\Throwable) {
+                    // la denegación no depende de poder escribir la evidencia
+                }
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
