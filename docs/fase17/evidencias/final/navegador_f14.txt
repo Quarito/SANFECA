@@ -1,0 +1,21 @@
+OK    | F14-N01  | Menú: exactamente 6 opciones, sin «Pendiente» ni las 7 opciones retiradas | ⌂ Inicio | ◔ Seguimiento de registros | ☰ Solicitudes | ✎ Evaluaciones | ▤ Certificados y refrendos | ♙ Coordinadores de zona
+OK    | F14-N02  | Menú ampliado (≥ 280 px) y textos completos sin recortes ni desplazamiento horizontal | ancho=280
+OK    | F14-N03  | Filtro Estado de la bandeja: En borrador, Enviada y Completada (sin estados nuevos) | Todos|En borrador|Enviada|Completada|Todas|Primera vez|Refrendo|Todas|ANFECA|CACECA|CACSLA|Todas en su alcance|Zona 1 - Noroeste|Zona 2 - Norte|Zona 3 - Ce
+OK    | F14-N04  | Resumen con En borrador / Enviadas / Completadas | Resultados: 32 Mostrando 1–25 de 32 En borrador: 21 Enviadas: 11 Completadas: 0
+FALLA | F14-N05  | La tabla distingue Completada de Enviada y En borrador | En borrador|Enviada
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForSelector: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-vue="EvaluacionesTabla"][data-vue-montado]') to be visible[22m
+
+    at /tmp/claude-0/f17/f14.cjs:31:62 {
+  log: [
+    `  - waiting for locator('[data-vue="EvaluacionesTabla"][data-vue-montado]') to be visible`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5

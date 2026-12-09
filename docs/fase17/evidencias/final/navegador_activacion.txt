@@ -1,0 +1,18 @@
+OK    | F17A-01  | Sin catálogo del perfil admin la pantalla informa que la activación no está disponible (sin formulario)
+OK    | F17A-02  | Con catálogo registrado aparece el formulario de solicitud (solo correo institucional)
+OK    | F17A-03  | Un correo no autorizado recibe la MISMA pantalla de confirmación y no se emite ningún enlace | http://127.0.0.1:8099/activacion-admin/solicitud-recibida
+OK    | F17A-04  | El correo autorizado recibe la misma pantalla (sin revelar si coincide)
+OK    | F17A-05  | El enlace llega por correo (transporte de laboratorio) con el token en el fragmento
+OK    | F17A-06  | Un enlace manipulado muestra «inválido» y no ofrece el formulario
+OK    | F17A-07  | Con el enlace válido se muestra el formulario y el token se retira de la barra de direcciones | http://127.0.0.1:8099/activacion-admin/completar
+OK    | F17A-08  | Contraseñas distintas: aviso visible y botón deshabilitado
+OK    | F17A-09  | CURP y RFC se normalizan a mayúsculas en el navegador
+OK    | F17A-10  | La activación redirige al inicio de sesión con el mensaje de éxito | http://127.0.0.1:8099/login
+OK    | F17A-11  | En la base: una persona, una cuenta con rol admin y correo registrado; sin solicitudes
+OK    | F17A-12  | El Admin activado inicia sesión y llega a su módulo con las CUATRO secciones | Usuarios|Seguimiento|Diagnóstico|Auditoría
+OK    | F17A-13  | El mismo enlace ya no sirve (uso único) tras la activación
+OK    | F17A-14  | La pantalla de activación queda cerrada (no disponible) de forma persistente
+OK    | F17A-15  | Con el Admin INACTIVO la activación NO se reabre
+OK    | F17A-16  | Sin errores de consola ni de página
+
+RESUMEN F17-ACTIVACION-NAVEGADOR: 16 verificaciones, 0 fallas

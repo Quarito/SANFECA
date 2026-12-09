@@ -1,0 +1,15 @@
+OK    | F14-N01  | Menú: exactamente 6 opciones, sin «Pendiente» ni las 7 opciones retiradas | ⌂ Inicio | ◔ Seguimiento de registros | ☰ Solicitudes | ✎ Evaluaciones | ▤ Certificados y re
+OK    | F14-N02  | Menú ampliado (≥ 280 px) y textos completos sin recortes ni desplazamiento horizontal | ancho=280
+OK    | F14-N03  | Filtro Estado de la bandeja: En borrador, Enviada y Completada (sin estados nuevos) | Todos|En borrador|Enviada|Completada|Todas|Primera vez|Refrendo|Todas|ANFECA|CACECA|CACSLA|Toda
+OK    | F14-N04  | Resumen con En borrador / Enviadas / Completadas | Resultados: 32 Mostrando 1–25 de 32 En borrador: 21 Enviadas: 11 Completadas: 0
+FALLA | F14-N05  | La tabla distingue Completada de Enviada y En borrador | En borrador|Enviada
+OK    | F14-N06  | Tabla de Evaluaciones: Núm. al inicio, columnas Evaluación y Resultado | Núm.|Folio|Solicitante / Institución|Trámite|Evaluación|Resultado|Acciones
+OK    | F14-N07  | Filtro Estado: Todos, Pendientes de evaluación, Con evaluación | Todos|Pendientes de evaluación|Con evaluación
+OK    | F14-N08  | La captura es numérica: no hay selectores Cumple/No cumple ni Aprobado/No aprobado
+FALLA | F14-N09  | Hay al menos un expediente evaluable en el laboratorio de navegador | sin filas evaluables
+OK    | F152-O01a | OBS-01: columna «Estado de solicitud» y filtro «Situación del registro» | Núm.|Folio|Solicitante|Correo electrónico|Institución|Zona|Tipo de trámite|Organismo de certifica
+OK    | F152-O01b | OBS-01: insignias solo del estado general (En borrador / Enviado / Completado / Sin solicitud) | En borrador|Enviado
+FALLA | F152-O04 | OBS-04: encabezado/acciones/botones/insignias homologados (coord-tabla, coord-boton, coord-insignia) | {"raiz":true,"tabla":true,"botones":0,"insignia":false}
+OK    | F14-N90  | Sin errores de consola ni excepciones de página
+
+TOTAL 13 · FALLAS 3

@@ -1,0 +1,6 @@
+OK    | F17RS-01  | Dos sesiones abiertas de la misma cuenta acceden a «Mis datos» (200/200)
+OK    | F17RS-02  | Restablecimiento con el enlace (HTTP real, CSRF): redirige al acceso (302 http://127.0.0.1:8099/login)
+OK    | F17RS-03  | Las DOS sesiones anteriores quedan invalidadas tras restablecer (302 http://127.0.0.1:8099/login | 302 http://127.0.0.1:8099/login)
+OK    | F17RS-04  | Inicio de sesión con la contraseña nueva (302 http://127.0.0.1:8099/mis-datos)
+OK    | F17RS-05  | La contraseña anterior ya no ingresa (302 http://127.0.0.1:8099/login)
+OK    | F17RS-06  | El enlace ya usado no sirve de nuevo (302 http://127.0.0.1:8099/recuperar)

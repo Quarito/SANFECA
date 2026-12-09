@@ -1,0 +1,17 @@
+OK    | SOL-01   | Un folio no verificado muestra un mensaje genérico (sin revelar existencia ni titularidad)
+OK    | SOL-02   | El flujo real Vue ofrece «Notificar a Coordinación» aunque no haya verificación ni solicitud
+OK    | SOL-03   | El aviso aparece solo tras persistir la notificación (mensaje del servidor) y no se crea solicitud ni correo
+OK    | SOL-04   | Con el certificado propio aparece la confirmación Sí/No SIN valor predeterminado
+OK    | SOL-05   | «No» exige observación (contador /300), muestra «Notificar a Coordinación» y bloquea avanzar
+OK    | SOL-06   | Notificar registra la incidencia y mantiene el bloqueo hasta que Coordinación la atienda
+OK    | SOL-07   | Datos de refrendo de una solicitud enviada: «Refrendo solicitado» (no «Próximo refrendo») y nota de número calculado | Refrendo solicitado Número calculado a partir de los an
+OK    | SOL-08   | Sin prefijo numérico delante de un mensaje de error o revisión
+OK    | SOL-09   | La consulta es de solo lectura (campos deshabilitados) y se puede continuar a Formación sin redirección final
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/certificacion (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/formacion-academica (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/documentos-probatorios (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/compromiso (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/completado (HTTP 200, sin redirección automática)
+OK    | SOL-90   | Sin errores de consola ni excepciones de página
+
+TOTAL 15 · FALLAS 0
