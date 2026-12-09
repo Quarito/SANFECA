@@ -121,8 +121,9 @@ class SeguimientoController extends Controller
                 'ultimo_avance' => $fecha($r['ultimo_avance']),
                 'clasificacion' => $r['clasificacion'],
                 'estado' => $r['clasificacion_etiqueta'],
-                // OBS-01: estado GENERAL (En borrador / Enviado / Completado) que consume la columna «Estado de solicitud».
-                'estado_general' => $r['estado_general'] ?? null,
+                // OBS-01 (cotejado con el 8097, Fase 16): estado GENERAL y etapas tal como las expone el controlador del 8097.
+                'estado_general' => $r['estado_general'],
+                'etapas' => $r['etapas'],
             ]),
             'meta' => ['total' => $pagina->total(), 'pagina' => $pagina->currentPage(), 'ultima_pagina' => $pagina->lastPage(),
                 'por_pagina' => $porPagina, 'desde' => $pagina->firstItem(), 'hasta' => $pagina->lastItem()],
