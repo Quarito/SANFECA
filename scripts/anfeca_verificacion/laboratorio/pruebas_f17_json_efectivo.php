@@ -37,9 +37,9 @@ $ver('F17J-04', 'Consultar el estado (Admin, diagnóstico, autorización) NO alt
 
 echo "== Efecto sobre la autorización de datos\n";
 $arch = $ruta.'/'.AutorizacionDatos::DIRECTORIO.'/p'.$ps.'.json';
-$sol->forceFill([])->refresh(); app(AutorizacionDatos::class)->autorizar($sol); $sol = Cuenta::find($sol->usua_id_usuario); $est = (string) DB::table('usuario')->where('usua_id_usuario', $sol->usua_id_usuario)->value('usua_estatus');
-$ver('F17J-05', $A ? 'Autorización JSON efectiva: evidencia privada por persona, la cuenta sigue ACTIVA' : 'Autorización JSON apagada: comportamiento legado (DATOS_AUTORIZADOS en la cuenta), sin evidencia JSON', $A ? (is_file($arch) && $est === 'ACTIVO') : (!is_file($arch) && $est === 'DATOS_AUTORIZADOS'), "estatus=$est json=".(is_file($arch) ? 'sí' : 'no'));
-$ver('F17J-06', 'En ambos casos la persona queda con datos autorizados y bloqueados', $sol->datosAutorizados() && app(AutorizacionDatos::class)->datosBloqueados($sol));
+$sol->forceFill([])->refresh(); $rechazada = false; try { app(AutorizacionDatos::class)->autorizar($sol); } catch (Illuminate\Validation\ValidationException) { $rechazada = true; } $sol = Cuenta::find($sol->usua_id_usuario); $est = (string) DB::table('usuario')->where('usua_id_usuario', $sol->usua_id_usuario)->value('usua_estatus');
+$ver('F17J-05', $A ? 'Autorización JSON efectiva: evidencia privada por persona, la cuenta sigue ACTIVA' : 'Autorización JSON apagada (Fase 17.2): la autorización se RECHAZA, sin evidencia JSON y sin escribir DATOS_AUTORIZADOS (no hay recurso a PostgreSQL)', $A ? (is_file($arch) && $est === 'ACTIVO' && !$rechazada) : ($rechazada && !is_file($arch) && $est === 'ACTIVO'), "estatus=$est rechazada=".($rechazada ? 'sí' : 'no'));
+$ver('F17J-06', $A ? 'La persona queda con datos autorizados y bloqueados' : 'Sin autorización registrada: los datos no quedan autorizados (no se infiere)', $A ? ($sol->datosAutorizados() && app(AutorizacionDatos::class)->datosBloqueados($sol)) : (!$sol->datosAutorizados()));
 
 echo "== Efectiva ≠ configurada: sin testigo de commit la activación NO se asume (fail-closed)\n";
 $ref = new ReflectionProperty(AutorizacionDatos::class, 'testigo'); $ref->setValue(null, false); $ref2 = new ReflectionProperty(EtapasSolicitud::class, 'testigo'); $ref2->setValue(null, false);
