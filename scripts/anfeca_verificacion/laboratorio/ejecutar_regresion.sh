@@ -39,6 +39,7 @@ nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17rc" php scripts/anfeca_veri
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17rg" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_regionales.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Fase 17.2 · A autenticación (identificador local, ambigüedad, multicuenta, recuperación) · F auditoría operativa, revocación y versión verificable"
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172a" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_autenticacion.php | grep -E "^FALLA|RESUMEN" || rc=1
+nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172s" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_seguridad_final.php | grep -E "^FALLA|RESUMEN" || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172f" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_auditoria.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## Fase 17.2 · H protección de catálogos (rol PostgreSQL de solo lectura sobre catálogos; el control de liberación falla ante alteraciones)"
 bash scripts/anfeca_verificacion/laboratorio/pruebas_f172_proteccion_catalogos.sh | grep -E "^FALLA|RESUMEN" || rc=1
