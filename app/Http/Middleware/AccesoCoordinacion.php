@@ -50,7 +50,9 @@ class AccesoCoordinacion
                     ], 401);
                 }
 
-                return redirect()->route('login');
+                return redirect()->route('login')->withErrors([
+                    'acceso' => 'La sesión de Coordinación no es válida o la cuenta no está habilitada. Inicie sesión de nuevo o contacte al administrador.',
+                ]);
             }
         }
 

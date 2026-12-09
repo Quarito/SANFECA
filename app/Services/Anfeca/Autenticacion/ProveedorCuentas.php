@@ -23,6 +23,49 @@ final class ProveedorCuentas extends EloquentUserProvider
         return $this->activa($coincidencias->count() === 1 ? $coincidencias->first() : null);
     }
 
+    /**
+     * F17-01: un alta por SQL suele generar el hash con pgcrypto (`crypt(..., gen_salt('bf'))`), que produce el prefijo bcrypt `$2a$`
+     * (otras herramientas, `$2b$`). Laravel solo reconoce `$2y$` y lanza una excepción (HTTP 500 sin mensaje) con cualquier otro.
+     * Se verifica con `password_verify` (que sí soporta `$2a$`, `$2b$` y `$2y$`) y, al ingresar, el hash se normaliza a `$2y$`
+     * (rehash estándar de Laravel). No se aceptan contraseñas en texto plano ni otros algoritmos.
+     */
+    public function validateCredentials(\Illuminate\Contracts\Auth\Authenticatable $user, #[\SensitiveParameter] array $credentials)
+    {
+        $plano = $credentials['password'] ?? null;
+        $hash = $user->getAuthPassword();
+        if (!is_string($plano) || $plano === '' || !is_string($hash) || $hash === '') {
+            return false;
+        }
+        if (self::esBcryptCompatible($hash)) {
+            return password_verify($plano, $hash);
+        }
+
+        try {
+            return parent::validateCredentials($user, $credentials);
+        } catch (\RuntimeException) {
+            return false;   // hash con algoritmo no admitido: el acceso se rechaza con el mensaje normal (nunca un error 500)
+        }
+    }
+
+    public function rehashPasswordIfRequired(\Illuminate\Contracts\Auth\Authenticatable $user, #[\SensitiveParameter] array $credentials, bool $force = false)
+    {
+        $hash = (string) $user->getAuthPassword();
+        // Prefijos `$2a$`/`$2b$`: se normalizan a `$2y$` al ingresar con la contraseña correcta; el resto sigue la regla de Laravel.
+        if (self::esBcryptCompatible($hash) && !str_starts_with($hash, '$2y$')) {
+            $force = true;
+        } elseif (!self::esBcryptCompatible($hash)) {
+            return;
+        }
+
+        parent::rehashPasswordIfRequired($user, $credentials, $force);
+    }
+
+    /** `$2a$`, `$2b$` o `$2y$` con costo y 53 caracteres de sal+hash (formato bcrypt válido). */
+    public static function esBcryptCompatible(string $hash): bool
+    {
+        return preg_match('/^\$2[aby]\$\d{2}\$[.\/A-Za-z0-9]{53}$/D', $hash) === 1;
+    }
+
     public function retrieveById($identifier)
     {
         return $this->activa(parent::retrieveById($identifier));

@@ -48,6 +48,17 @@ return Application::configure(basePath: dirname(__DIR__))
             return $respuesta;
         });
 
+        // F17-01: demasiados intentos de acceso: se vuelve al formulario con un mensaje visible (en lugar de la página «429» sin contexto).
+        $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, Request $request) {
+            if (!$request->routeIs('login.submit') || $request->expectsJson() || !$request->hasSession()) {
+                return null;
+            }
+
+            return redirect()->route('login')->withInput($request->only('email'))->withErrors([
+                'email' => 'Demasiados intentos de acceso. Espere un minuto antes de intentarlo de nuevo.',
+            ]);
+        });
+
         // OBS-106-009 / 015: un conflicto administrativo recuperable (HTTP 409 lanzado con abort() por los servicios de
         // coordinación) NO lleva al usuario a la página genérica de error: en formularios del navegador se regresa a la
         // pantalla con un mensaje específico en español y los datos capturados. La operación ya fue revertida por la

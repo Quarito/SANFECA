@@ -24,6 +24,8 @@ class Cuenta extends Usuario implements AuthenticatableContract
     public const ROL_COORDINADOR_NACIONAL = 'superusuario';
 
     public const ROL_COORDINADOR_REGIONAL = 'coordinador';
+    /** F17-02: perfil técnico independiente (no es coordinador ni superusuario; no adquiere facultades académicas). */
+    public const ROL_ADMIN = 'admin';
     public const PREFIJO_COORDINADOR_ZONA = 'coordinador_zona_';
 
     protected $hidden = ['usua_contrasenia'];
@@ -101,7 +103,12 @@ class Cuenta extends Usuario implements AuthenticatableContract
         return $this->rol === self::ROL_COORDINADOR_NACIONAL;
     }
 
-    public function esCoordinadorZona(): bool
+    public function esAdminTecnico(): bool
+    {
+        return $this->rol === self::ROL_ADMIN;
+    }
+
+        public function esCoordinadorZona(): bool
     {
         return $this->rol === self::ROL_COORDINADOR_REGIONAL;
     }

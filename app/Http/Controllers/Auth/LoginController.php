@@ -23,7 +23,18 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (!Auth::attempt($datos)) {
+        try {
+            $ingreso = Auth::attempt($datos);
+        } catch (\Throwable $e) {
+            // F17-01: un fallo inesperado al validar las credenciales (p. ej. hash ilegible) nunca debe terminar en una página de
+            // error sin texto: se registra (sin credenciales) y se informa al usuario con un mensaje visible.
+            report($e);
+            throw ValidationException::withMessages([
+                'email' => 'No fue posible validar las credenciales de esta cuenta. Si el problema continúa, contacte al administrador del sistema.',
+            ]);
+        }
+
+        if (!$ingreso) {
             throw ValidationException::withMessages([
                 'email' => 'Usuario o contraseña incorrectos.',
             ]);

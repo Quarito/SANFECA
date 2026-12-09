@@ -104,7 +104,13 @@
                        required>
 
                 @error('email')
-                    <p class="error">{{ $message }}</p>
+                    <p class="error" role="alert">{{ $message }}</p>
+                @enderror
+                @error('password')
+                    <p class="error" role="alert">{{ $message }}</p>
+                @enderror
+                @error('acceso')
+                    <p class="error" role="alert">{{ $message }}</p>
                 @enderror
 
                 <div class="enlaces">
