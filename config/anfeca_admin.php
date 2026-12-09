@@ -1,7 +1,7 @@
 <?php
 
 /*
-| F17-02 · Módulo técnico independiente (superusuario con autorización técnica firmada; Fase 17.2). El menú se define aquí; el acceso lo
+| F17-02 · Módulo técnico independiente (rol admin con autorización técnica firmada; Fase 17.2). El menú se define aquí; el acceso lo
 | concede únicamente el rol institucional `superusuario` y la autorización firmada vigente de la cuenta (nunca correos en el código ni privilegios).
 */
 return [

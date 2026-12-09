@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Acceso al módulo técnico: rol institucional superusuario + autorización técnica FIRMADA vigente + cuenta habilitada + persona activa, comprobados en CADA petición
+ * Acceso al módulo técnico: rol institucional admin + autorización técnica FIRMADA vigente + cuenta habilitada + persona activa, comprobados en CADA petición
  * (no se confía en la sesión), y huella de la contraseña vigente en la sesión (un restablecimiento cierra las sesiones abiertas).
  */
 class AccesoAdmin

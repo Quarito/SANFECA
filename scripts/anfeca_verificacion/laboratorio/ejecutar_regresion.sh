@@ -44,6 +44,7 @@ echo "######## Fase 17.2 · A autenticación (identificador local, ambigüedad, 
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172a" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_autenticacion.php | solo_res || rc=1
 nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172s" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_seguridad_final.php | solo_res || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172f" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_auditoria.php | solo_res || rc=1
+nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172r" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_rol_admin.php | solo_res || rc=1
 echo "######## Fase 17.2 · H protección de catálogos (rol PostgreSQL de solo lectura sobre catálogos; el control de liberación falla ante alteraciones)"
 bash scripts/anfeca_verificacion/laboratorio/pruebas_f172_proteccion_catalogos.sh | solo_res || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17in" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_inicializacion.php | solo_res || rc=1

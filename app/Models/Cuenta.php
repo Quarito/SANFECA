@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
  *  - correo de acceso      → USUA_NOMBRE (también registrado en COMUNICACION tipo «Correo electrónico»)
  *  - contraseña (hash)     → USUA_CONTRASENIA
  *  - perfil                → USUA_ID_ROL → ROL.ROL_NOMBRE: solo los TRES roles institucionales (solicitante, coordinador, superusuario). La zona del coordinador
- *                            regional la da la institución de su persona; el perfil técnico es un superusuario con autorización firmada (AutorizacionTecnica).
+ *                            regional la da la institución de su persona; el perfil técnico es el rol admin (ID 4) con autorización firmada (AutorizacionTecnica).
  *  - habilitación de la cuenta → USUA_ESTATUS = ACTIVO | INACTIVO (DATOS_AUTORIZADOS: valor histórico, cuenta habilitada)
  *  - autorización de datos → AutorizacionDatos (histórica por DATOS_AUTORIZADOS o evidencia JSON privada por persona)
  * Sin «recordarme»: el modelo no tiene columna para el token persistente.

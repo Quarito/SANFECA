@@ -104,7 +104,7 @@ class SeguimientoRegistros
     }
 
     /**
-     * F17-02: lectura TÉCNICA nacional para el perfil técnico (superusuario con autorización firmada; solo lectura; no otorga alcance académico: AlcanceZona::esNacional no cambia).
+     * F17-02: lectura TÉCNICA nacional para el perfil técnico (rol admin con autorización firmada; solo lectura; no otorga alcance académico: AlcanceZona::esNacional no cambia).
      * Exige la facultad firmada `tecnico` y reutiliza exactamente el mismo cálculo del seguimiento.
      */
     public function filasTecnicas(User $admin): Collection

@@ -228,7 +228,7 @@ return [
 
     // ROLES: el catálogo institucional ROL contempla EXCLUSIVAMENTE solicitante (1), coordinador (2) y superusuario (3). La aplicación NO crea roles, privilegios ni
     // asignaciones (AUD005-02/06/07): no hay roles por zona ni privilegios sembrados. La zona del coordinador regional la da la institución de su persona y las
-    // capacidades se definen por ROL en el código (Cuenta). El perfil técnico es un superusuario con autorización firmada (AutorizacionTecnica).
+    // capacidades se definen por ROL en el código (Cuenta). El perfil técnico es el rol admin con autorización firmada (AutorizacionTecnica).
     'roles_institucionales' => ['solicitante', 'coordinador', 'superusuario'],
 
     // Periodicidad del refrendo (años) y número máximo de refrendos del histórico.

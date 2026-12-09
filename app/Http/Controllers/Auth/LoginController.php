@@ -80,7 +80,7 @@ class LoginController extends Controller
             return redirect()->route('coordinacion.inicio');
         }
 
-        // Perfil técnico (superusuario con autorización firmada): su propio módulo; nunca el flujo de solicitantes ni Coordinación.
+        // Perfil técnico (rol admin con autorización firmada): su propio módulo; nunca el flujo de solicitantes ni Coordinación.
         if ($request->user()->esAdminTecnico()) {
             $usuario = $request->user();
             if (!$usuario->cuentaHabilitada() || !\App\Services\Admin\AutorizacionAdmin::puedeAcceder($usuario)) {
@@ -96,8 +96,8 @@ class LoginController extends Controller
             return redirect()->route('admin.inicio');
         }
 
-        // Solo el rol institucional `solicitante` entra al flujo de solicitantes. Un rol sin perfil operativo (superusuario con autorización técnica revocada, roles
-        // heredados como `admin` o `coordinador_zona_N`) NO se trata como solicitante: se cierra la sesión con el mensaje genérico (el diagnóstico explica la causa).
+        // Solo el rol institucional `solicitante` entra al flujo de solicitantes. Un rol sin perfil operativo (rol admin SIN autorización técnica vigente —revocada, ausente, alterada o sin llave—, o roles
+        // heredados como `coordinador_zona_N`) NO se trata como solicitante: se cierra la sesión con el mensaje genérico (el diagnóstico explica la causa).
         if ($request->user()->rol !== \App\Models\Cuenta::ROL_SOLICITANTE) {
             \Illuminate\Support\Facades\Log::notice('acceso.rol_sin_perfil_operativo', ['usuario_id' => (int) $request->user()->usua_id_usuario]);
             Auth::logout();

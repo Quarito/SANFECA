@@ -58,11 +58,12 @@ function a_corrupto(AlmacenPrivado $a, Cuenta $c): string { return $a->ruta(Auto
 $cor = Cuenta::where('usua_nombre', 'f172r.corrupto@lab.invalid')->first();
 $ver('F172R-07', 'Admin con el archivo CORRUPTO (no es JSON): sin acceso técnico y sin facultades académicas', $sinNada($cor, $CL));
 $otra = lab_admin_tecnico('f172r.sinllave@lab.invalid'); $pubLab = config('anfeca_admin.llave_publica_laboratorio');
-config(['anfeca_admin.llave_publica_laboratorio' => '/ruta/inexistente/llave.pem']);
+$llave = function (?string $ruta) { $v = $ruta ?? $GLOBALS['lab_llaves']['publica']; $_ENV['ANFECA_LLAVE_PUBLICA_LAB'] = $_SERVER['ANFECA_LLAVE_PUBLICA_LAB'] = $v; putenv('ANFECA_LLAVE_PUBLICA_LAB='.$v); config(['anfeca_admin.llave_publica_laboratorio' => $v]); };   // HTTP re-arranca la aplicación: la llave se cambia en el ENTORNO
+$llave('/ruta/inexistente/llave.pem');
 $ver('F172R-08', 'SIN llave pública institucional (inexistente): el admin pierde TODO acceso técnico y no gana facultades académicas', $sinNada($otra, $CL) && $sinNada($adm, $CL));
-file_put_contents($basura = sys_get_temp_dir().'/f172r_basura.pem', "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n"); config(['anfeca_admin.llave_publica_laboratorio' => $basura]);
+file_put_contents($basura = sys_get_temp_dir().'/f172r_basura.pem', "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n"); $llave($basura);
 $ver('F172R-09', 'Llave pública inválida: sin acceso técnico y sin facultades académicas', $sinNada($adm, $CL)); @unlink($basura);
-config(['anfeca_admin.llave_publica_laboratorio' => $pubLab]);
+$llave(null);
 $ver('F172R-10', 'Al restaurar la llave institucional, la autorización válida vuelve a habilitar (la denegación no era permanente)', $recarga($adm)->esAdminTecnico());
 // Almacén privado no disponible: el directorio de autorizaciones es un ARCHIVO
 $dirT = dirname($a->ruta(AutorizacionTecnica::archivoCuenta(1))); $resp = $dirT.'.resp_lab'; rename($dirT, $resp); file_put_contents($dirT, 'bloqueo');

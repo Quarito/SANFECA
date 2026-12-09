@@ -81,7 +81,9 @@ caso() {   # $1 id · $2 descripción · $3 SQL de la alteración (como superusu
   sal=$(art anfeca:verificar-liberacion --antes="$T/a_$1.json"); rc=$?
   [ "$rc" -eq 1 ] && ok "$1" "$2 → el control falla (código 1)" || mal "$1" "$2 → el control NO falló (código $rc)" "$(echo "$sal" | head -8)"
 }
-caso P2-rol "Nuevo rol (admin)" "INSERT INTO rol (rol_id_rol, rol_nombre) SELECT coalesce(max(rol_id_rol),0)+1, 'admin' FROM rol"
+caso P2-rol "Nuevo rol NO autorizado (id 5)" "INSERT INTO rol (rol_id_rol, rol_nombre) SELECT coalesce(max(rol_id_rol),0)+1, 'rol_no_autorizado' FROM rol"
+caso P2-rol-dup "Rol duplicado (segunda fila «admin»)" "INSERT INTO rol (rol_id_rol, rol_nombre) SELECT coalesce(max(rol_id_rol),0)+1, 'admin' FROM rol"
+caso P2-rol-zona "Rol heredado por zona (coordinador_zona_3)" "INSERT INTO rol (rol_id_rol, rol_nombre) SELECT coalesce(max(rol_id_rol),0)+1, 'coordinador_zona_3' FROM rol"
 caso P2-priv "Nuevo privilegio" "INSERT INTO privilegio (priv_id_privilegio, priv_nombre, priv_descripcion) SELECT coalesce(max(priv_id_privilegio),0)+1, 'admin_tecnico', 'x' FROM privilegio"
 caso P2-asig "Nueva asignación rol-privilegio" "INSERT INTO privilegio (priv_id_privilegio, priv_nombre, priv_descripcion) SELECT coalesce(max(priv_id_privilegio),0)+1, 'p_lab', 'x' FROM privilegio; INSERT INTO rol_privilegio (ropr_id_rol_privilegio, ropr_id_rol, ropr_id_privilegio) SELECT coalesce((SELECT max(ropr_id_rol_privilegio) FROM rol_privilegio),0)+1, (SELECT min(rol_id_rol) FROM rol), (SELECT max(priv_id_privilegio) FROM privilegio)"
 caso P2-org "Organismo duplicado" "INSERT INTO organismo_accede_certificacion (orac_id_organismo_accede_certificacion, orac_organismo, orac_siglas, orac_estado) SELECT max(orac_id_organismo_accede_certificacion)+1, (SELECT orac_organismo FROM organismo_accede_certificacion ORDER BY 1 LIMIT 1), (SELECT orac_siglas FROM organismo_accede_certificacion ORDER BY 1 LIMIT 1), true FROM organismo_accede_certificacion"
@@ -111,6 +113,11 @@ sal=$(art anfeca:verificar-liberacion --antes="$T/a_cod.json"); rc=$?
 rm -f app/Services/LabEscrituraCatalogo.php
 [ "$rc" -eq 1 ] && echo "$sal" | grep -q "LabEscrituraCatalogo" && ok "P2-codigo" "Código que escribe en un catálogo → el control falla" || mal "P2-codigo" "no detectó la escritura (código $rc)" "$(echo "$sal" | grep -E "L5" -A2)"
 # Restablece la base de laboratorio
+nueva
+echo "== P4 · El rol admin (ID 4) lo crea la institución, NUNCA la aplicación"
+$P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE certificacion_anfeca_lab_inst" >/dev/null   # plantilla de 3 roles: SIN el rol admin
+sal=$(art anfeca:admin-estado 2>&1); n=$($P -d "$BASE" -Atc "select count(*) from rol where rol_nombre='admin'")
+echo "$sal" | grep -qi "admin (ID 4) existe.*: no" && [ "$n" = 0 ] && ok "P4-sin-rol" "Sin el rol admin: la activación queda cerrada y la aplicación no lo inserta (0 filas)" || mal "P4-sin-rol" "revisar" "$(echo "$sal" | head -5) n=$n"
 nueva
 echo; echo "RESUMEN F172-PROTECCION-CATALOGOS: $total verificaciones, $fallos fallas"
 rm -rf "$T"

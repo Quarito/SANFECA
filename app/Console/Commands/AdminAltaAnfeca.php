@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * RECUPERACIÓN EXCEPCIONAL del acceso de una cuenta técnica (Fase 17.2). Ya NO da de alta cuentas ni roles: el perfil técnico es un superusuario con autorización FIRMADA
+ * RECUPERACIÓN EXCEPCIONAL del acceso de una cuenta técnica (Fase 17.2). Ya NO da de alta cuentas ni roles: el perfil técnico es el rol admin (ID 4, autorizado) con autorización FIRMADA
  * (se crea por la activación inicial `/activacion-admin` o con una autorización firmada por la institución para una cuenta existente). Este comando solo genera una
  * contraseña nueva para una cuenta que YA tiene autorización técnica vigente.
  *   php /ruta/artisan anfeca:admin-alta <identificador> --credenciales=/ruta/fuera/del/proyecto/credenciales.txt [--reactivar]
