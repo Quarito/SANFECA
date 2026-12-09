@@ -1,6 +1,595 @@
 {
- "plantilla": "B",
- "resultado": "HALLAZGOS",
- "hallazgos": 55,
- "cambios_frente_a_exportacion_previa": []
+    "referencia": {
+        "archivo": "catalogos_referencia.json",
+        "sha256": "64be539a8acb7f5af9adda4d65a37b7c66e865bb0cb6950cc4150ee4f023e9c5"
+    },
+    "tablas": {
+        "rol": {
+            "filas": 11,
+            "sha256": "0391bc69e68acbd943fded92ae1cf65f319b9f20029a4744b2a96001900e75e7",
+            "estado_referencia": "AUTORIZADA",
+            "clasificacion": {
+                "AUTORIZADO": 4,
+                "INCORPORADO_POR_DESARROLLO": 7
+            },
+            "hallazgos": [
+                {
+                    "id": 10,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 6
+                },
+                {
+                    "id": 11,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 6
+                },
+                {
+                    "id": 12,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 4
+                },
+                {
+                    "id": 13,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 4
+                },
+                {
+                    "id": 14,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 4
+                },
+                {
+                    "id": 15,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 4
+                },
+                {
+                    "id": 16,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 4
+                }
+            ],
+            "dependencias": {
+                "1": 32,
+                "2": 17,
+                "3": 4,
+                "4": 1,
+                "10": 6,
+                "11": 6,
+                "12": 4,
+                "13": 4,
+                "14": 4,
+                "15": 4,
+                "16": 4
+            },
+            "resultado": "HALLAZGOS"
+        },
+        "privilegio": {
+            "filas": 16,
+            "sha256": "8baae9794cdd1fb17a2baaec404c1cb6c289e544eb80fef6c8c751554745862b",
+            "estado_referencia": "AUTORIZADA",
+            "clasificacion": {
+                "AUTORIZADO": 4,
+                "PENDIENTE_DE_DEFINICION": 1,
+                "INCORPORADO_POR_DESARROLLO": 9,
+                "DUPLICADO": 2
+            },
+            "hallazgos": [
+                {
+                    "id": 10,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 11,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 13,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 14,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 7
+                },
+                {
+                    "id": 15,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 16,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 17,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 18,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 19,
+                    "clase": "DUPLICADO",
+                    "detalle": "misma descripción que el ID 10",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 20,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "valor creado por el desarrollo; no figura en la referencia institucional",
+                    "referencias_entrantes": 1
+                },
+                {
+                    "id": 21,
+                    "clase": "DUPLICADO",
+                    "detalle": "misma descripción que el ID 11",
+                    "referencias_entrantes": 1
+                }
+            ],
+            "dependencias": {
+                "1": 9,
+                "2": 9,
+                "3": 1,
+                "4": 1,
+                "10": 1,
+                "11": 1,
+                "13": 1,
+                "14": 7,
+                "15": 1,
+                "16": 1,
+                "17": 1,
+                "18": 1,
+                "19": 1,
+                "20": 1,
+                "21": 1
+            },
+            "pendientes_de_definicion": [
+                {
+                    "id": 5,
+                    "detalle": "valor observado en la base: NO figura como autorizado; pendiente de definición institucional (no se modifica ni se usa)",
+                    "referencias_entrantes": 0
+                }
+            ],
+            "resultado": "HALLAZGOS"
+        },
+        "rol_privilegio": {
+            "filas": 37,
+            "sha256": "075a36310811b0995ec39aba13fb815d08fa477093d853d6e9d77e25a2b98fff",
+            "estado_referencia": "AUTORIZADA",
+            "clasificacion": {
+                "PENDIENTE_DE_DEFINICION": 1,
+                "INCORPORADO_POR_DESARROLLO": 30,
+                "AUTORIZADO": 6
+            },
+            "hallazgos": [
+                {
+                    "id": 34,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 35,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 36,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 37,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 38,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 39,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 40,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 41,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 42,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 43,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 44,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 45,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 46,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 47,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 48,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 49,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 50,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 51,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 52,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 53,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 54,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 55,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 56,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 57,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 58,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 59,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 60,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 61,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 64,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                },
+                {
+                    "id": 67,
+                    "clase": "INCORPORADO_POR_DESARROLLO",
+                    "detalle": "asignación rol→privilegio sin referencia institucional",
+                    "referencias_entrantes": 0
+                }
+            ],
+            "dependencias": [],
+            "pendientes_de_definicion": [
+                {
+                    "id": 33,
+                    "detalle": "asignación «solicitante» → «solicitar_certificacion»: no confirmada por el responsable técnico; no se modifica ni se usa como regla de negocio",
+                    "referencias_entrantes": 0
+                }
+            ],
+            "resultado": "HALLAZGOS"
+        },
+        "organismo_accede_certificacion": {
+            "filas": 3,
+            "sha256": "63800f61dc72a5b54ec22019536b4aefe06f76cf23fed5eaa67daa08fa73486a",
+            "estado_referencia": "AUTORIZADA",
+            "clasificacion": {
+                "AUTORIZADO": 3
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 33
+            },
+            "resultado": "VERIFICADO"
+        },
+        "c_estado_solicitud": {
+            "filas": 9,
+            "sha256": "dd9040ccf1e6eb975077048661dcde982b8944651bebf1dcb917fe4bf710c49d",
+            "estado_referencia": "AUTORIZADA",
+            "clasificacion": {
+                "HISTORICO": 6,
+                "AUTORIZADO": 3
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 32,
+                "2": 7,
+                "3": 20,
+                "4": 12,
+                "5": 12,
+                "6": 11
+            },
+            "historicos": [
+                {
+                    "id": 1,
+                    "detalle": "valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)",
+                    "referencias_entrantes": 32
+                },
+                {
+                    "id": 2,
+                    "detalle": "valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)",
+                    "referencias_entrantes": 7
+                },
+                {
+                    "id": 3,
+                    "detalle": "valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)",
+                    "referencias_entrantes": 20
+                },
+                {
+                    "id": 4,
+                    "detalle": "valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)",
+                    "referencias_entrantes": 12
+                },
+                {
+                    "id": 5,
+                    "detalle": "valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)",
+                    "referencias_entrantes": 12
+                },
+                {
+                    "id": 6,
+                    "detalle": "valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)",
+                    "referencias_entrantes": 11
+                }
+            ],
+            "resultado": "VERIFICADO"
+        },
+        "documento": {
+            "filas": 10,
+            "sha256": "9033463e8ad6a72bd2d75e1a6bb876653c2f8d50b16bf6c7bc180e37b1ae0451",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 10
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "5": 9,
+                "6": 8,
+                "7": 3,
+                "8": 1
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 7 fila(s); actual: 10)."
+        },
+        "estado_documento": {
+            "filas": 3,
+            "sha256": "b71fb84cdc09f5494363ff5fb07930ab5106d41195048ccdff55aa7179ec11f4",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 3
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 21
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 3 fila(s); actual: 3)."
+        },
+        "nivel_profesional": {
+            "filas": 4,
+            "sha256": "dfbae2c8ee1ffc26689015ca9faee374d1170863886a0ecd57e7dc8ad911998b",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 4
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 10,
+                "2": 1,
+                "3": 8
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 4 fila(s); actual: 4)."
+        },
+        "area_certificacion": {
+            "filas": 5,
+            "sha256": "8c47b249320bcf10d746679064856182d73260f77dfc92dd8b19ebc6fd3739cc",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 5
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 1,
+                "2": 49,
+                "3": 1
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 5 fila(s); actual: 5)."
+        },
+        "articulo_subindice": {
+            "filas": 5,
+            "sha256": "55e4115deb1b932560dc31c56620295c1d2d9fe78ca1022c4d586ca38e7cae7a",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 5
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "2": 2,
+                "3": 1
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 5 fila(s); actual: 5)."
+        },
+        "tipo_convocatoria": {
+            "filas": 3,
+            "sha256": "91923467c24f6f62b15de6929c86fc58091747348d0ebcdf829408942109043c",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 3
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 1,
+                "2": 1,
+                "3": 1
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 4 fila(s); actual: 3)."
+        },
+        "tipo_comunicacion": {
+            "filas": 3,
+            "sha256": "6dcbe75106684e7c82b28b41a7ed69f8dddcb304a5257f57faf73cd6e0b351ff",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 3
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 19,
+                "3": 19
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 3 fila(s); actual: 3)."
+        },
+        "tipo_dictamen": {
+            "filas": 0,
+            "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": [],
+            "hallazgos": [],
+            "dependencias": [],
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 0 fila(s); actual: 0)."
+        },
+        "tipo_personal_academico": {
+            "filas": 3,
+            "sha256": "8303d4590030646d4799565053b81a5dcea432b3940ad7017131b2aa2abaab14",
+            "estado_referencia": "NO_DISPONIBLE",
+            "clasificacion": {
+                "NO_CLASIFICABLE": 3
+            },
+            "hallazgos": [],
+            "dependencias": {
+                "1": 31,
+                "2": 1
+            },
+            "resultado": "NO_VERIFICABLE",
+            "nota": "Referencia institucional no disponible: contenido NO VERIFICABLE (respaldo 29\/11: 3 fila(s); actual: 3)."
+        }
+    },
+    "cambios_frente_a_exportacion_previa": [],
+    "resumen": {
+        "hallazgos": 48,
+        "no_verificables": [
+            "documento",
+            "estado_documento",
+            "nivel_profesional",
+            "area_certificacion",
+            "articulo_subindice",
+            "tipo_convocatoria",
+            "tipo_comunicacion",
+            "tipo_dictamen",
+            "tipo_personal_academico"
+        ],
+        "solo_lectura": true,
+        "resultado": "HALLAZGOS"
+    }
 }

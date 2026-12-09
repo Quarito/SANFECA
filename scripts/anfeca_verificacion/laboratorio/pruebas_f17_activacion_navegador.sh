@@ -6,4 +6,5 @@ P="psql -h 127.0.0.1 -p 54329 -U postgres -q"; $P -c "DROP DATABASE IF EXISTS $B
 bash scripts/anfeca_verificacion/laboratorio/preparar_despliegue_simulado.sh "$SIM" "$LAB" | tail -1
 pkill -f "php -S 127.0.0.1:8099"; sleep 1; rm -f "$SIM/storage/logs/laravel.log"; (cd "$SIM" && nohup php -S 127.0.0.1:8099 -t public > "$SIM/../srv_sim.log" 2>&1 &); sleep 2
 cp scripts/anfeca_verificacion/laboratorio/pruebas_f17_activacion_navegador.js /tmp/claude-0/f17/act.cjs
-cd /tmp/claude-0/f17 && MODO=$MODO SIM=$SIM NODE_PATH=$(dirname $(find / -type d -name playwright -path "*node_modules/playwright" 2>/dev/null | head -1)) node act.cjs 2>&1 | cut -c1-260; rc=${PIPESTATUS[0]}; pkill -f "php -S 127.0.0.1:8099"; exit $rc
+TPL_CONTEOS=$($P -d "${PLANTILLA:-certificacion_anfeca_lab_inst4p}" -Atc "select (select count(*) from rol)||'/'||(select count(*) from privilegio)||'/'||(select count(*) from rol_privilegio)")
+cd /tmp/claude-0/f17 && TPL_CONTEOS=$TPL_CONTEOS MODO=$MODO SIM=$SIM NODE_PATH=$(dirname $(find / -type d -name playwright -path "*node_modules/playwright" 2>/dev/null | head -1)) node act.cjs 2>&1 | cut -c1-260; rc=${PIPESTATUS[0]}; pkill -f "php -S 127.0.0.1:8099"; exit $rc

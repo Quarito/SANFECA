@@ -193,12 +193,9 @@ if ($activa) {
     $diag = $svc()->diagnosticar();
     $despues = md5(implode('|', array_map(fn ($f) => $f.md5_file($f), glob($almacen->ruta(AutorizacionDatos::DIRECTORIO).'/p*.json'))));
     $ver('F17-39', 'El diagnóstico es de solo lectura y detecta archivo corrupto, ambigua y entrada alterada como graves', $antes === $despues && count($diag['graves']) >= 3 && $diag['resumen']['corruptos'] >= 2 && $diag['resumen']['ambiguas'] >= 1, 'graves='.count($diag['graves']));
-    $sim = $svc()->exportarALegado(false);
     $estAntes = DB::table('usuario')->whereIn('usua_id_usuario', array_map(fn ($c) => $c->usua_id_usuario, $creadas))->pluck('usua_estatus', 'usua_id_usuario')->all();
-    $ver('F17-40', 'Exportación a legado (reversión): simulación por omisión; no cambia ningún estatus y solo propone cuentas ACTIVAS con evidencia confirmada', $sim['aplicadas'] === 0 && in_array($b->usua_id_persona, $sim['candidatas'], true) && !in_array($i2->usua_id_persona, $sim['candidatas'], true) && !in_array($c2->usua_id_persona, $sim['candidatas'], true));
-    $ap = $svc()->exportarALegado(true);
-    $b3 = Cuenta::find($b->usua_id_usuario);
-    $ver('F17-41', 'Exportación aplicada: la cuenta con evidencia confirmada queda DATOS_AUTORIZADOS (equivale al comportamiento anterior); INACTIVA/corrupta/ambigua no se tocan', $ap['aplicadas'] >= 1 && $b3->usua_estatus === 'DATOS_AUTORIZADOS' && $b3->datosAutorizados() && Cuenta::find($i2->usua_id_usuario)->usua_estatus === 'INACTIVO' && Cuenta::find($c2->usua_id_usuario)->usua_estatus === 'ACTIVO');
+    $ver('F17-40', 'Fase 17.2: la reversión «exportar a legado» (que escribía DATOS_AUTORIZADOS) fue RETIRADA del servicio y del comando', !method_exists(AutorizacionDatos::class, 'exportarALegado') && !str_contains((string) file_get_contents(base_path('app/Console/Commands/AutorizacionAnfeca.php')), "case 'exportar-a-legado'"));
+    $ver('F17-41', 'Ninguna operación de autorización cambió el estatus de las cuentas de la prueba: siguen como estaban (los históricos sembrados por la prueba no se alteran)', (function () use ($estAntes) { $d = DB::table('usuario')->whereIn('usua_id_usuario', array_keys($estAntes))->pluck('usua_estatus', 'usua_id_usuario')->all(); ksort($d); $a = $estAntes; ksort($a); return $d === $a; })());
     // HTTP: un solicitante autorizado por JSON supera el middleware «datos.autorizados»
     $h1 = $reg('H1'); $svc()->autorizar($h1);
     $rh = arnes_llamar(Cuenta::find($h1->usua_id_usuario), 'GET', '/registro/certificacion');

@@ -1,6 +1,6 @@
-9a135a8f167fd339c3f5143de89bac9e09e841112a7fc1a1bd45ab5b6e64af5f  /tmp/claude-0/ctrl/despues_A.json
+659871eceb636db5efaff1db21d5b075d2608190a54bc20b618a240eca68cdeb  /tmp/claude-0/ctrl/despues_A.json
 comparar A rc=4
 esquema A rc=0
-b84b9da8e809956c6eb11d059deede6e96336304674513e56f04a5c653e41fee  /tmp/claude-0/ctrl/despues_B.json
+566c8af4bc636eb697ba7b0bdc46cc71deeb60d60b006c85e31644c563f5afb3  /tmp/claude-0/ctrl/despues_B.json
 comparar B rc=1
 esquema B rc=0

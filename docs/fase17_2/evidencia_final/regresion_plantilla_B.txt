@@ -1,216 +1,41 @@
+# Regresión PHP plantilla B (líneas FALLA / NA / RESUMEN / TOTAL; el log completo vive en el laboratorio)
 ######## C5 (antecedentes, confirmación, correcciones, recepción, coordinadores, dashboard, solicitantes, concurrencia)
 ######## pruebas_c5_antecedentes.php
-== Compuerta estructural (base estricta: cert_id_evaluacion NOT NULL)
-OK    | C5-01  | Base estricta: impedimento_estructural y NO se escribe nada                                          | certificado.cert_id_evaluacion no admite NULL: registrar un antecedente histórico exigiría una evaluación inexistente. Requiere decisión estructural institucional.
 NA    | C5-02  | Copia de laboratorio con nulabilidad relajada (solo para probar el camino de transferencia)          | 
-== Transferencia individual
 NA    | C5-03  | Titular autorizado: folio propio transferido; anomalía sin apto                                     | []
 NA    | C5-04  | certificado:1, refrendo_certificado:1 con rece_id_evaluacion NULL; art13=false y art14=NULL (no acreditado) | 
-OK    | C5-05  | historico_certificado no se modificó                                                                | 
-
-In Collection.php line 2005:
-                               
-  Undefined array key 5100001  
-                               
-
 ######## pruebas_c5_confirmacion.php
-OK    | C5-29  | Regional ficticio creado y con acceso al módulo (descarta falso 403/302)                        | 
-Preparación: []
-== Consulta con huella
-OK    | C5-30  | Titular consulta su certificado: encontrado, huella HMAC y confirmación habilitada              | {"area":"Administraci\u00f3n","certificacion":"ANFECA","primera_vez":"2018","origen_antecedentes":"historico","confirmacion_habilitada":true,"incidencia_abierta
-OK    | C5-31  | Certificado de OTRA persona: no se encuentra                                                     | 
-OK    | C5-32  | Certificado inexistente: no se encuentra                                                         | 
-== Notificar a Coordinación
-OK    | C5-33  | Sin observación: 422                                                                            | 
-OK    | C5-34  | Observación de 301 caracteres: 422                                                              | 
-OK    | C5-35  | Huella obsoleta/ajena: 409 y no se registra                                                      | {"registrada":false,"mensaje":"Los antecedentes cambiaron. Consulte nuevamente su certificado."}
-OK    | C5-36  | Reportar con la huella/folio de OTRA persona: respuesta genérica, incidencia NO verificada que no bloquea (AUD-11) | {"registrada":true,"nueva":true,"bloquea":false,"mensaje":"Su notificaci\u00f3n fue enviada a Coordinaci\u00f3n para su revisi\u00f3n."}
-OK    | C5-37  | Notificación válida: registrada y nueva                                                        | {"registrada":true,"nueva":true,"bloquea":true,"mensaje":"Su notificaci\u00f3n fue enviada a Coordinaci\u00f3n. No podr\u00e1 continuar hasta que se atienda."}
-OK    | C5-38  | Repetida con la misma huella: idempotente (no duplica)                                           | 
-OK    | C5-39  | La incidencia no guarda CURP ni credenciales; guarda id, solicitante, certificación, observación y huella | 
-== Bloqueo de avance con incidencia abierta
-OK    | C5-40  | Guardar con «Sí» mientras la incidencia está abierta: rechazado                              | {"default":["The selected tipo personal is invalid.","The selected area certificacion is invalid."]}
-OK    | C5-41  | La consulta informa incidencia_abierta                                                           | 
-OK    | C5-42  | abiertaDe() verdadero solo para el titular                                                       | 
-== Avisos internos y bandeja (solo superusuario)
-OK    | C5-43  | Superusuario ve la bandeja con la incidencia                                                     | 
-OK    | C5-44  | La observación se escapa (sin <script> ejecutable)                                              | 
-OK    | C5-45  | La bandeja enlaza a Certificados y refrendos por folio                                           | 
-OK    | C5-46  | Campana con contador 2 (verificada + no verificada) en el encabezado del superusuario            | 
-OK    | C5-47  | Coordinador regional: bandeja 403 y sin campana                                                  | 
-OK    | C5-48  | Solicitante no accede a la bandeja                                                               | 
-OK    | C5-49  | Anónimo redirigido al inicio de sesión                                                         | 
-OK    | C5-50  | Regional no puede atender ni resolver (403)                                                      | 
-== Atención y resolución
-OK    | C5-51  | Atender: queda «en_atencion» con responsable                                                   | 
-OK    | C5-52  | Resolver sin evidencia: rechazado y NO se cierra                                                 | 
-OK    | C5-53  | Resolver con evidencia: «resuelta», evidencia y responsable guardados                          | 
-OK    | C5-54  | Resolver de nuevo es idempotente (no sobrescribe la evidencia)                                   | 
-OK    | C5-55  | Sin incidencias abiertas: contador 0 y el solicitante puede continuar                            | 
-== Reconfirmación y huellas obsoletas
-OK    | C5-56  | Resuelta la incidencia NO hay confirmación vigente: debe confirmar de nuevo                     | 
-OK    | C5-57  | Tras confirmar «Sí» con la huella actual, la confirmación es vigente                         | 
 NA    | C5-58  | Cambió el antecedente ⇒ huella distinta ⇒ la confirmación anterior ya no vale (huella obsoleta) | 
-== Persistencia fallida
-OK    | C5-59  | Si la persistencia falla NUNCA se informa «registrada» (500)                                   | {"registrada":false,"mensaje":"No fue posible registrar la notificaci\u00f3n. Intente nuevamente m\u00e1s tarde."}
-== Bandera apagada
-OK    | C5-60  | Con la bandera apagada no hay confirmación, ni endpoint, ni campana                             | 
-
 TOTAL 32 · FALLAS 1
 ######## pruebas_c5_correcciones.php
 NA    | C5-70  | Antecedentes ficticios transferidos con procedencia acreditada                                   | 
 NA    | C5-71  | Superusuario ve el formulario de corrección con motivo, confirmación y versión                | 
-OK    | C5-72  | Coordinador regional no puede corregir (403)                                                     | 
 NA    | C5-73  | Sin motivo: rechazado y sin cambios                                                              | 
 NA    | C5-74  | Sin confirmación: rechazado y sin cambios                                                       | 
 NA    | C5-75  | Versión obsoleta: rechazado                                                                     | 
 NA    | C5-76  | Folio ya asociado a otro certificado: rechazado                                                  | 
 NA    | C5-77  | Sin cambios: rechazado                                                                           | 
-
-In pruebas_c5_correcciones.php line 45:
-                         
-  Undefined array key 0  
-                         
-
 ######## pruebas_c5_recepcion.php
-OK    | C5-100 | Prerrequisitos: dos solicitudes enviadas sin recepción previa                                   | 
-OK    | C5-101 | Expediente: dos tarjetas compactas (Fotografías físicas y Comprobante de pago original) pendientes y formulario | 
-OK    | C5-102 | Sin confirmar ambos documentos: rechazado y sin registros                                        | 
-OK    | C5-103 | Observación de más de 220 caracteres: rechazada                                                | 
-OK    | C5-104 | Confirmación válida: 302, estado Completado (ID 9) y documentos 6 y 7 entregados               | []
-OK    | C5-105 | Estado documental «Entregado» (1) con nota y sin evaluación creada                            | 
-OK    | C5-106 | Idempotente: repetir no duplica documentos, estados ni evento                                    | 
-OK    | C5-107 | Expediente: recepción completada (props Vue) y ya no se ofrece la confirmación                 | completada=1 puede=1
-== Autorización y consistencia
-OK    | C5-108 | Solicitante no accede                                                                            | 
-OK    | C5-109 | Anónimo redirigido al inicio de sesión                                                         | 
-OK    | C5-110 | Catálogo documental inconsistente: conflicto recuperable (redirección con mensaje) y sin cambios | HTTP 302  CO=0 docs=0
-OK    | C5-111 | Solicitud no enviada: conflicto recuperable (redirección con mensaje) y sin cambios             | HTTP 302 
-== Concurrencia
-OK    | C5-112 | Dos confirmaciones simultáneas: un solo evento, un documento por tipo, un estado por documento  | CONFIRMADA
-CONFIRMADA
-OK    | C5-113 | Sin evaluaciones creadas en ningún momento                                                      | 
-
 TOTAL 14 · FALLAS 0
 ######## pruebas_c5_coordinadores.php
-== Alta con liga de activación
-OK    | C5-120 | Alta: 201, enlace_enviado y SIN contraseña en la respuesta                                          | {"id":399,"correo":"coord.c5b.546648@lab.invalid","zona":7,"enlace_enviado":true}
-OK    | C5-121 | Se «envió» (simulado) un correo con liga de 24 horas dirigida al correo del coordinador           | 
-OK    | C5-122 | La liga válida se reconoce en la pantalla de contraseña existente (password.validar)               | 
-OK    | C5-123 | Liga con otro correo: inválida                                                                      | 
-OK    | C5-124 | Vigente a las 23 h 55 min; caduca pasadas las 24 horas                                               | 
-== Un solo uso y contraseña propia
-OK    | C5-125 | La liga permite fijar contraseña (redirige a inicio de sesión)                                     | 
-OK    | C5-126 | Segundo uso de la misma liga: inválida                                                              | 
-OK    | C5-127 | Contraseña débil (menos de 12) es rechazada por la misma pantalla                                  | 
-== Nueva liga, recuperación, desactivación y reactivación
-OK    | C5-128 | Nueva liga: 200, enviada y sin contraseña visible                                                   | {"id":399,"correo":"coord.c5b.546648@lab.invalid","operacion":"nueva_liga","estado_anterior":"ACTIVO","cambios":[],"enlace_enviado":true}
-OK    | C5-129 | La liga nueva es válida                                                                             | 
-OK    | C5-130 | Recuperación posterior invalida la liga anterior (solo la última vale)                             | 
-OK    | C5-131 | Contraseña anterior ya no sirve tras emitir la liga nueva                                           | 
-OK    | C5-132 | Desactivar: cuenta inactiva y la liga vigente deja de servir                                         | 
-OK    | C5-133 | Reactivar: cuenta activa, liga nueva enviada y válida; las anteriores siguen inválidas             | 
-OK    | C5-134 | Nueva liga para cuenta INACTIVA se rechaza (409)                                                     | 
-OK    | C5-135 | Cambio de institución/zona: 200, liga nueva, sin contraseña visible                                | {"id":399,"correo":"coord.c5b.546648@lab.invalid","operacion":"editar","estado_anterior":"ACTIVO","cambios":{"institucion_anterior":2,"insti
-== Autorización, correo y regresión
-OK    | C5-136 | Un coordinador regional no puede administrar coordinadores (403)                                     | 
-OK    | C5-137 | Un solicitante tampoco (403)                                                                         | 
-OK    | C5-138 | La pantalla de coordinadores monta el componente Vue y no contiene campos de contraseña inicial/nueva | 
-OK    | C5-139 | Si el correo no puede enviarse: cuenta creada y NUNCA se informa «enviada» (enlace_enviado=false)  | {"id":400,"correo":"coord.c5c.307071@lab.invalid","zona":7,"enlace_enviado":false}
-OK    | C5-140 | Recuperación de contraseña del solicitante: sin cambios (60 min; no usa «Enviar nueva liga»)     | 
-
 TOTAL 21 · FALLAS 0
 ######## pruebas_c5_dashboard.php
-OK    | C5-150 | Seis indicadores en el orden solicitado                                                              | ["usuarios","total","en_proceso","enviadas","primera_vez","refrendos"]
-OK    | C5-151 | Usuarios registrados = cuentas de solicitante en PostgreSQL (sin coordinadores)                      | 31 vs 31
-OK    | C5-152 | Solicitudes con folio = filas de solicitud                                                           | 32 vs 32
-OK    | C5-153 | Solicitudes enviadas = solicitudes con evento «Enviada»                                            | 11 vs 11
-OK    | C5-154 | Primera vez + refrendos = solicitudes con folio (sin doble conteo)                                   | 
-OK    | C5-155 | Registros en proceso = borradores con folio + personas sin folio; nota con el desglose               | 21 con folio · 0 sin folio (no enviados)
-OK    | C5-156 | Personas sin folio = solicitantes sin ninguna solicitud (independiente del seguimiento)              | 0 vs 0
-OK    | C5-157 | Un solicitante nuevo sin solicitud suma 1 a usuarios y 1 a «en proceso sin folio» (se recalcula, sin cifras fijas) | 
-OK    | C5-158 | Al retirar el registro ficticio los indicadores regresan a su valor anterior                         | 
-OK    | C5-159 | Seguimiento conserva sus etapas (personas y trámites) y el total de personas                        | 
-OK    | C5-160 | Menú lateral: Inicio / Seguimiento / Solicitudes / Evaluaciones / Certificados y refrendos / Coordinadores | ["Inicio","Seguimiento de registros","Solicitudes","Evaluaciones","Certificados y refrendos","Coordinadores de zona"]
-OK    | C5-161 | H-01: el menú no muestra opciones pendientes ni las 7 opciones retiradas; Evaluaciones sigue en el menú | 
-OK    | C5-162 | Evaluación (por revisar, aceptadas…) sigue informada como «No disponible»                       | 
-
 TOTAL 13 · FALLAS 0
 ######## pruebas_c5_solicitantes.php
-== Solicitante cedA_flujo_rf (refrendo): enviada=sí borrador=no
-OK    | C5-170-cedA_flujo_rf | Prerrequisito: solicitud enviada y sin borrador                                                      | 
-OK    | C5-171 | Datos de refrendo: se consulta (HTTP 200) sin redirección automática a la pantalla final           | HTTP 200 
-OK    | C5-171 | Selección de certificación: se consulta (HTTP 200) sin redirección automática a la pantalla final | HTTP 200 
-OK    | C5-171 | Formación académica: se consulta (HTTP 200) sin redirección automática a la pantalla final       | HTTP 200 
-OK    | C5-171 | Documentos probatorios: se consulta (HTTP 200) sin redirección automática a la pantalla final      | HTTP 200 
-OK    | C5-171 | Compromiso: se consulta (HTTP 200) sin redirección automática a la pantalla final                  | HTTP 200 
-OK    | C5-171 | Registro completado: se consulta (HTTP 200) sin redirección automática a la pantalla final         | HTTP 200 
-OK    | C5-172 | Navegar por todas las etapas no modificó solicitudes, estados, persona ni estudios                  | 
-OK    | C5-173 | Intentos de escritura sobre una solicitud enviada no cambian nada                                    | 
-OK    | C5-174 | Acuse de la solicitud enviada: PDF nativo descargable                                                | HTTP 200 %PDF-1.4
-== Solicitante cedA_flujo_pv (primera vez): enviada=sí borrador=no
-OK    | C5-170-cedA_flujo_pv | Prerrequisito: solicitud enviada y sin borrador                                                      | 
-OK    | C5-171 | Selección de certificación: se consulta (HTTP 200) sin redirección automática a la pantalla final | HTTP 200 
-OK    | C5-171 | Formación académica: se consulta (HTTP 200) sin redirección automática a la pantalla final       | HTTP 200 
-OK    | C5-171 | Documentos probatorios: se consulta (HTTP 200) sin redirección automática a la pantalla final      | HTTP 200 
-OK    | C5-171 | Compromiso: se consulta (HTTP 200) sin redirección automática a la pantalla final                  | HTTP 200 
-OK    | C5-171 | Registro completado: se consulta (HTTP 200) sin redirección automática a la pantalla final         | HTTP 200 
-OK    | C5-172 | Navegar por todas las etapas no modificó solicitudes, estados, persona ni estudios                  | 
-OK    | C5-173 | Intentos de escritura sobre una solicitud enviada no cambian nada                                    | 
-OK    | C5-174 | Acuse de la solicitud enviada: PDF nativo descargable                                                | HTTP 200 %PDF-1.4
-== Protección entre solicitantes y sesión
-OK    | C5-175 | Un solicitante no descarga el acuse de otra persona                                                  | HTTP 404
-OK    | C5-176 | Sin sesión: acuse y etapas redirigen al inicio de sesión                                           | 
-OK    | C5-177 | Un coordinador no usa las pantallas de registro del solicitante                                      | 
-== Primera vez sin cambios: flujo de solicitante con flags apagados
-OK    | C5-178 | Con las banderas apagadas (valores por omisión) la confirmación y la consulta operativa no están activas | 
-
 TOTAL 23 · FALLAS 0
 ######## pruebas_c5_concurrencia.sh
-[]
-[]
-certificados|refrendos para 5100100 = 0|0 (esperado 1|1)
 NA    | concurrencia (requiere estructura no institucional)
 ######## AUD-01..11 y transferencia transparente
-== AUD-06 · transferencia automática, individual y TRANSPARENTE tras la autorización (tres banderas independientes)
-OK    | AUD06-1  | La CONSULTA no transfiere ni escribe: con la consulta operativa encendida se atiende con el histórico mientras no exista transferencia | "historico"
-OK    | AUD06-2  | Estructura estricta (NOT NULL): tras la autorización se OMITE sin excepción, sin escribir y con traza «omitida_estructura» | impedimento_estructural
-OK    | AUD06-3  | La traza no contiene datos personales (solo ids, folio, estado e intentos)                               | 
 NA    | AUD06-4  | Reintento en simulación: cuenta pendientes y no escribe                                                 | {"reintentadas":0,"resueltas":0,"siguen_pendientes":1}
-OK    | AUD06-5t | Tiempo de la transferencia individual < 2000 ms                                                          | 3.2 ms
 NA    | AUD06-5  | Reintento seguro: transfiere solo el folio pendiente del titular y deja la traza «resuelta»            | {"reintentadas":0,"resueltas":0,"siguen_pendientes":1}
-OK    | AUD06-6b | Tiempo de respuesta de la transferencia ya resuelta (idempotente) < 1000 ms                              | 6.3 ms
 NA    | AUD06-6  | Idempotente: repetir no duplica certificados ni refrendos y no sobrescribe (existente_no_modificado)     | 
-OK    | AUD06-7  | Sin solicitudes ni evaluaciones nuevas; histórico idéntico (huella y conteo); estructura intacta       | 
 NA    | AUD06-8  | Tras transferir, la consulta transparente ya usa el operativo (misma pantalla, mismo resultado)          | 
 NA    | AUD06-9  | Folio de OTRA persona: no se transfiere (no autorizado) y no se revela nada                              | 
-OK    | AUD06-10 | Cuenta sin datos autorizados: no se transfiere                                                           | 
-OK    | AUD06-11 | Bandera transferencia_automatica_antecedentes apagada: no hace nada                                      | 
 NA    | AUD06-12 | Concurrencia con consulta operativa y confirmación APAGADAS: dos autorizaciones simultáneas producen UN certificado | impedimento_estructural
-impedimento_estructural
-chattr: No such file or directory while trying to stat /tmp/anfeca_s2_16179/procedencia
 NA    | AUD06-13 | Si la transferencia falla (evidencia de procedencia no escribible) NO lanza excepciones, no escribe en PostgreSQL y queda como pendiente técnico | impedimento_estructural
-NA    | AUD06-14 | Evidencia pendiente (recuperación en curso): la consulta de ESE titular se detiene (requiere revisión), sin inferir identidad | {"encontrado":true,"mensaje":"Certificado verificado correctamente.","historial":{"area":"Administración","certificacion":"ANFECA","primera_vez":"2016
+NA    | AUD06-14 | Evidencia pendiente (recuperación en curso): la consulta de ESE titular se detiene (requiere revisión), sin inferir identidad | {"encontrado":true,"mensaje":"Certificado verificado correctamente.","historial":{"area":"Administración","cer
 NA    | AUD06-15 | conciliarPendientes en simulación no escribe; aplicado confirma sin borrar                              | 
-NA    | AUD06-16 | El reintento posterior resuelve el pendiente técnico del folio que falló                               | {"reintentadas":0,"resueltas":0,"siguen_pendientes":4} {"usuario_id":392,"folio":"5200004","estado":"omitida_estructura","ultimo_motivo":"impedimento_
-== AUD-03 · conciliación acotada a la titularidad (dos personas independientes)
-
-In Connection.php line 864:
-                                                                               
-  SQLSTATE[23502]: Not null violation: 7 ERROR:  null value in column "cert_i  
-  d_evaluacion" of relation "certificado" violates not-null constraint         
-  DETAIL:  Failing row contains (1, null, 5299999, 2010, null). (Connection:   
-  pgsql, Host: 127.0.0.1, Port: 54329, Database: certificacion_anfeca_lab_c5,  
-   SQL: insert into "certificado" ("cert_folio", "cert_anio", "cert_id_evalua  
-  cion") values (5299999, 2010, ?) returning "cert_id_certificado")            
-                                                                               
-
-In Connection.php line 447:
-                                                                               
-  SQLSTATE[23502]: Not null violation: 7 ERROR:  null value in column "cert_i  
-  d_evaluacion" of relation "certificado" violates not-null constraint         
-  DETAIL:  Failing row contains (1, null, 5299999, 2010, null).                
-                                                                               
+NA    | AUD06-16 | El reintento posterior resuelve el pendiente técnico del folio que falló                               | {"reintentadas":0,"resueltas":0,"siguen_pendientes":4} {"usuario_id":392,"folio":"5200004","estado":"omitida_estructura","ultimo_motiv
 ######## R04 coordinación (incluye acuses original/actualizado)
 RESUMEN R04: 70 verificaciones, 0 fallas
 ######## Fase 14 · menú, visor en borrador, edición en borrador, Completada, seguimiento JSON
@@ -221,8 +46,7 @@ RESUMEN F14-EVAL: 30 verificaciones, 0 fallas
 RESUMEN F16 (bandera INACTIVA): 10 verificaciones, 0 fallas
 RESUMEN F16 (bandera ACTIVA): 18 verificaciones, 0 fallas
 ######## Fase 17 · autorización de datos personales independiente del estatus de la cuenta (bandera apagada y activa)
-RESUMEN F17 (bandera INACTIVA): 20 verificaciones, 0 fallas
-RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
 ######## Fase 17 · acceso de cuentas administrativas (altas por SQL, Artisan; mensajes visibles), módulo Admin técnico, seguridad de rutas × perfiles y recuperación de contraseñas
 RESUMEN F17-ACCESO: 19 verificaciones, 0 fallas
 RESUMEN F17-ADMIN: 56 verificaciones, 0 fallas
@@ -233,33 +57,26 @@ RESUMEN F17-RECUPERACION: 19 verificaciones, 0 fallas
 RESUMEN F172-AUTENTICACION: 16 verificaciones, 0 fallas
 RESUMEN F172-SEGURIDAD-FINAL: 24 verificaciones, 0 fallas
 RESUMEN F172-AUDITORIA: 11 verificaciones, 0 fallas
-FALLA | F172R-22 | Ninguna operación de esta suite escribió en rol, privilegio ni rol_privilegio (los 4 roles institucionales se conservan)   | [11,14,34]
-RESUMEN F172-ROL-ADMIN: 22 verificaciones, 1 fallas
+RESUMEN F172-ROL-ADMIN: 22 verificaciones, 0 fallas
+FALLA | F172P-01 | ROL_PRIVILEGIO: superusuario → 1,2,3; coordinador → 1,2; admin → 4; solicitante sin asignación (pendiente de definición: no se inventa) | 
+FALLA | F172P-05 | Solicitante: sin capacidades de coordinación ni de administración; NO depende de privilegios (su acceso es solo a sus propios registros) | 
+RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 2 fallas
+######## H-20 · evidencia de no regresión frente a f88fa54 (diff de componentes protegidos)
 ######## Fase 17.2 · H protección de catálogos (rol PostgreSQL de solo lectura sobre catálogos; el control de liberación falla ante alteraciones)
-OK    | P1-app | autenticación completa con permisos equivalentes a la aplicación: RESUMEN F172-AUTENTICACION: 16 verificaciones, 0 fallas
 RESUMEN F172-PROTECCION-CATALOGOS: 34 verificaciones, 0 fallas
 RESUMEN F17-INICIALIZACION: 37 verificaciones, 0 fallas
 RESUMEN F17-ACCESO-AMPLIADO: 14 verificaciones, 0 fallas
 ######## Fase 17.1 · C06 · las cuatro combinaciones ANFECA_ETAPAS_JSON × ANFECA_AUTORIZACION_JSON
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=false
-RESUMEN F17-JSON-EFECTIVO[E=false A=false]: 7 verificaciones, 0 fallas
-RESUMEN F17 (bandera INACTIVA): 20 verificaciones, 0 fallas
-RESUMEN F14: 31 verificaciones, 0 fallas
-RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=true
 RESUMEN F17-JSON-EFECTIVO[E=false A=true]: 7 verificaciones, 0 fallas
-RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
 RESUMEN F14: 31 verificaciones, 0 fallas
 RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=false
-RESUMEN F17-JSON-EFECTIVO[E=true A=false]: 7 verificaciones, 0 fallas
-RESUMEN F17 (bandera INACTIVA): 20 verificaciones, 0 fallas
-RESUMEN F14: 31 verificaciones, 0 fallas
-RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
-RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=true
 RESUMEN F17-JSON-EFECTIVO[E=true A=true]: 7 verificaciones, 0 fallas
-RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
 RESUMEN F14: 31 verificaciones, 0 fallas
 RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
 RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas
@@ -272,7 +89,6 @@ RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas
 RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
 ######## Cédula profesional · transferencia transparente por el flujo real
 NA    | TT-1  | Refrendo autorizado por el flujo real: el antecedente se transfirió a «certificado» (sin evaluación) sin avisos ni pasos extra | cert=no
-OK    | TT-2  | El trámite del solicitante se completó igual (FA, DP, CA, EN) y el acuse sigue descargable | 
 NA    | TT-3  | historico_certificado intacto; sin evaluaciones nuevas; la primera vez NO transfiere nada | 
 NA    | TT-4  | Repetir la transferencia es idempotente (no duplica ni sobrescribe)            | impedimento_estructural
 RESUMEN (bandera INACTIVA): 67 verificaciones, 3 fallas
@@ -282,7 +98,6 @@ TOTAL 22 · FALLAS 0
 ######## pruebas_c5_confirmacion.php
 TOTAL 32 · FALLAS 0
 ######## pruebas_c5_correcciones.php
-OK    | C5-91  | No quedan evidencias pendientes tras la concurrencia                                             | 
 TOTAL 23 · FALLAS 0
 ######## pruebas_c5_recepcion.php
 TOTAL 14 · FALLAS 0
@@ -293,11 +108,6 @@ TOTAL 13 · FALLAS 0
 ######## pruebas_c5_solicitantes.php
 TOTAL 23 · FALLAS 0
 ######## pruebas_c5_concurrencia.sh
-OK concurrencia
 TOTAL 58 · FALLAS 0
-OK    | TT-1  | Refrendo autorizado por el flujo real: el antecedente se transfirió a «certificado» (sin evaluación) sin avisos ni pasos extra | cert=4000410
-OK    | TT-2  | El trámite del solicitante se completó igual (FA, DP, CA, EN) y el acuse sigue descargable | 
-OK    | TT-3  | historico_certificado intacto; sin evaluaciones nuevas; la primera vez NO transfiere nada | 
-OK    | TT-4  | Repetir la transferencia es idempotente (no duplica ni sobrescribe)            | existente_no_modificado
 RESUMEN (bandera INACTIVA): 67 verificaciones, 0 fallas
 FIN rc=1

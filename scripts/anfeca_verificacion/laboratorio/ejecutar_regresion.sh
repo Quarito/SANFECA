@@ -14,8 +14,10 @@ filtro_na() {   # imprime la salida marcando «NA» las pruebas inaplicables baj
   local out; out=$(cat); echo "$out" | sed -E "s/^FALLA( *\| *)($NA_IDS) /NA   \1\2 /; s/^FALLA concurrencia$/NA    | concurrencia (requiere estructura no institucional)/"
   ! echo "$out" | grep -a -E "^FALLA" | grep -a -v -E "^FALLA( *\| *)($NA_IDS) |^FALLA concurrencia$" | grep -a -q "FALLA"
 }
-solo_res() {   # imprime FALLA/RESUMEN y devuelve 1 si hubo alguna línea FALLA (antes grep devolvía 0 aunque hubiera fallas)
-  local o; o=$(cat); echo "$o" | grep -a -E "^FALLA|RESUMEN"; ! echo "$o" | grep -a -q "^FALLA"
+solo_res() {   # imprime FALLA/RESUMEN y devuelve 1 si hubo alguna línea FALLA o si la suite terminó SIN línea RESUMEN (excepción/caída no detectable con grep)
+  local o; o=$(cat); echo "$o" | grep -a -E "^FALLA|RESUMEN"
+  if ! echo "$o" | grep -a -q "RESUMEN"; then echo "FALLA | sin-resumen | la suite terminó sin línea RESUMEN: $(echo "$o" | grep -a -E 'rror|xception|Call to' | head -2 | tr -s ' ' | cut -c1-200)"; return 1; fi
+  ! echo "$o" | grep -a -q "^FALLA"
 }
 rc=0; T=$(mktemp -d)
 echo "######## C5 (antecedentes, confirmación, correcciones, recepción, coordinadores, dashboard, solicitantes, concurrencia)"
@@ -47,7 +49,8 @@ nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172f" php scripts/anfeca_veri
 nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172r" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_rol_admin.php | solo_res || rc=1
 nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" ANFECA_AUTORIZACION_JSON=true APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172p" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_privilegios.php | solo_res || rc=1
 echo "######## H-20 · evidencia de no regresión frente a f88fa54 (diff de componentes protegidos)"
-bash scripts/operacion/auditoria/no_regresion_h20.sh f88fa54 || rc=1
+# la copia de laboratorio no incluye .git: la evidencia se obtiene del repositorio (ANFECA_REPO_GIT)
+(cd "${ANFECA_REPO_GIT:-/home/user/cierrewt}" && bash scripts/operacion/auditoria/no_regresion_h20.sh f88fa54) || rc=1
 echo "######## Fase 17.2 · H protección de catálogos (rol PostgreSQL de solo lectura sobre catálogos; el control de liberación falla ante alteraciones)"
 bash scripts/anfeca_verificacion/laboratorio/pruebas_f172_proteccion_catalogos.sh | solo_res || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17in" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_inicializacion.php | solo_res || rc=1

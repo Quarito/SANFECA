@@ -41,7 +41,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 | `tipo_convocatoria` | sí | TipoConvocatoria | — | ConsultaRefrendo, Convocatorias, Tramites, ConsultaSolicitudes | CargarCatalogosAnfeca | — | 5 | 0 | 0 | 0 | 0/0 |
 | `tipo_dictamen` | sí | TipoDictamen | — | — | — | — | 0 | 0 | 0 | 0 | 0/0 |
 | `tipo_personal_academico` | sí | TipoPersonalAcademico | SolicitudesController | Catalogo, Tramites, ConsultaSolicitudes | — | — | 4 | 0 | 0 | 0 | 0/0 |
-| `usuario` |  | Usuario | AntecedentesPendientesController, CoordinadoresController, EdicionPersonalController, IndicadoresController (+1) | CuentasAdmin, InicializacionAdmin, PanelTecnico, DiagnosticoAcceso (+9) | AdminAltaAnfeca, AnfecaCoordinadorAlta, AutorizacionAnfeca, CoordinadoresCompatibilidadAnfeca | — | 20 | 5 | 7 | 0 | 9/10 |
+| `usuario` |  | Usuario | AntecedentesPendientesController, CoordinadoresController, EdicionPersonalController, IndicadoresController (+1) | CuentasAdmin, InicializacionAdmin, PanelTecnico, DiagnosticoAcceso (+9) | AdminAltaAnfeca, AnfecaCoordinadorAlta, AutorizacionAnfeca, CoordinadoresCompatibilidadAnfeca | — | 20 | 5 | 6 | 0 | 8/9 |
 
 ## Relaciones, riesgos, correcciones, evidencia y pendientes
 
@@ -126,7 +126,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 - **Correcciones 17.2:** Se inserta solo si el correo no existe para la persona.
 - **Evidencia:** pruebas_f17_recuperacion
 - **Pendientes:** —
-- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:146` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:495` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:545` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:557` (update); `app/Services/Admin/CuentasAdmin.php:191` (insert); `app/Services/Admin/CuentasAdmin.php:192` (insert); `app/Services/Admin/InicializacionAdmin.php:265` (insert); `app/Services/Admin/InicializacionAdmin.php:266` (insert); `app/Services/Anfeca/ExpedienteSolicitante.php:228` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:144` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:153` (insert)
+- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:146` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:495` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:545` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:557` (update); `app/Services/Admin/CuentasAdmin.php:192` (insert); `app/Services/Admin/CuentasAdmin.php:193` (insert); `app/Services/Admin/InicializacionAdmin.php:265` (insert); `app/Services/Admin/InicializacionAdmin.php:266` (insert); `app/Services/Anfeca/ExpedienteSolicitante.php:228` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:144` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:153` (insert)
 
 ### `convocatoria` · catálogo protegido
 
@@ -279,7 +279,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 - **Correcciones 17.2:** Altas administrativas reutilizan la persona (CURP+RFC) y rechazan CURP/RFC en conflicto; nunca modifican persona existente.
 - **Evidencia:** pruebas_f17_inicializacion F17I-29..31b
 - **Pendientes:** —
-- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:107` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:127` (insertGetId); `app/Http/Controllers/Coordinacion/EdicionCertificacionController.php:321` (update); `app/Http/Controllers/Coordinacion/EdicionFormacionController.php:1061` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:362` (update); `app/Http/Controllers/SeleccionCertificacionController.php:305` (update); `app/Services/Admin/CuentasAdmin.php:183` (insertGetId); `app/Services/Admin/CuentasAdmin.php:281` (update); `app/Services/Admin/InicializacionAdmin.php:259` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:126` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:180` (update); `app/Services/Coordinacion/AdministracionCoordinador.php:142` (update) … (+1)
+- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:107` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:127` (insertGetId); `app/Http/Controllers/Coordinacion/EdicionCertificacionController.php:321` (update); `app/Http/Controllers/Coordinacion/EdicionFormacionController.php:1061` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:362` (update); `app/Http/Controllers/SeleccionCertificacionController.php:305` (update); `app/Services/Admin/CuentasAdmin.php:184` (insertGetId); `app/Services/Admin/CuentasAdmin.php:284` (update); `app/Services/Admin/InicializacionAdmin.php:259` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:126` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:180` (update); `app/Services/Coordinacion/AdministracionCoordinador.php:142` (update) … (+1)
 
 ### `persona_estudio_profesional`
 
@@ -295,10 +295,10 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 
 - **FK salientes:** —
 - **Referenciada por:** rol_privilegio.ropr_id_privilegio
-- **Riesgos:** Catálogo protegido (0 filas en el modelo; 8097 tiene 5 por conciliar). La autorización dependía de privilegios inexistentes.
-- **Correcciones 17.2:** La autorización ya NO consulta privilegios (capacidades por rol; técnica por firma). Solo lectura informativa.
-- **Evidencia:** Cuenta::privilegios() informativo; suites sin privilegios en plantilla A
-- **Pendientes:** Conciliar privilegios 4/5 de 8097 (propuesta separada).
+- **Riesgos:** Catálogo protegido: privilegios 1 consultar_solicitudes, 2 consultar_expedientes, 3 alcance_nacional y 4 admin_tecnico confirmados; admin_usuarios (5, observado en 8097) pendiente de definición.
+- **Correcciones 17.2:** Solo lectura: Cuenta::tienePrivilegio alimenta la autorización efectiva (denegado por defecto); sin dependencia de admin_usuarios; sin escrituras.
+- **Evidencia:** pruebas_f172_privilegios (F172P-01…13); anfeca:auditar-catalogos
+- **Pendientes:** Definir admin_usuarios (propuesta independiente 04).
 
 ### `refrendo_certificado`
 
@@ -323,10 +323,10 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 
 - **FK salientes:** ropr_id_privilegio→privilegio, ropr_id_rol→rol
 - **Referenciada por:** —
-- **Riesgos:** Catálogo protegido (0 filas en el modelo; 8097 tiene 7 por comprobar).
-- **Correcciones 17.2:** Sin escritura; FK ropr_id_privilegio inexistente se prueba como fallo esperado.
-- **Evidencia:** anfeca:verificar-liberacion
-- **Pendientes:** Comprobar las 7 asignaciones de 8097 (solo lectura institucional).
+- **Riesgos:** Catálogo protegido: asignaciones confirmadas superusuario→1,2,3, coordinador→1,2, admin→4; la del participante (solicitante) pendiente de definición.
+- **Correcciones 17.2:** Solo lectura (Cuenta::privilegios); sin asignación el acceso administrativo se deniega; el solicitante no depende de ella.
+- **Evidencia:** pruebas_f172_privilegios; anfeca:verificar-liberacion (FALTANTE / PENDIENTE_DE_DEFINICION)
+- **Pendientes:** Definir la asignación del solicitante; confirmar asignaciones en 8097 (solo lectura).
 
 ### `sede`
 
@@ -402,7 +402,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 - **Correcciones 17.2:** ResolucionIdentificador (identificador local/completo sin ambigüedad ni revelar cuentas), CuentasAdmin::identificadorLibre, coexistencia por persona sin conversión destructiva; cuentas técnicas no gestionables desde la UI.
 - **Evidencia:** pruebas_f17_acceso, pruebas_f17_admin, pruebas_f17_inicializacion, pruebas_f17_regionales
 - **Pendientes:** Validar con el caso real del superusuario en 8097 (sin reproducir aquí).
-- **Sitios de escritura:** `app/Console/Commands/AdminAltaAnfeca.php:53` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:105` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:136` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:490` (update); `app/Services/Admin/CuentasAdmin.php:187` (insertGetId); `app/Services/Admin/CuentasAdmin.php:231` (update); `app/Services/Admin/CuentasAdmin.php:250` (update); `app/Services/Admin/CuentasAdmin.php:266` (update); `app/Services/Admin/InicializacionAdmin.php:263` (insertGetId); `app/Services/Anfeca/Autenticacion/RecuperacionCuentas.php:100` (update); `app/Services/Anfeca/AutorizacionDatos.php:225` (update); `app/Services/Anfeca/AutorizacionDatos.php:407` (update) … (+6)
+- **Sitios de escritura:** `app/Console/Commands/AdminAltaAnfeca.php:53` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:105` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:136` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:490` (update); `app/Services/Admin/CuentasAdmin.php:188` (insertGetId); `app/Services/Admin/CuentasAdmin.php:234` (update); `app/Services/Admin/CuentasAdmin.php:253` (update); `app/Services/Admin/CuentasAdmin.php:269` (update); `app/Services/Admin/InicializacionAdmin.php:263` (insertGetId); `app/Services/Anfeca/Autenticacion/RecuperacionCuentas.php:100` (update); `app/Services/Anfeca/ExpedienteSolicitante.php:138` (insertGetId); `app/Services/Coordinacion/AdministracionCoordinador.php:172` (update) … (+4)
 
 ## Escrituras a catálogos protegidos detectadas en el código
 
@@ -410,7 +410,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 
 ## Consultas con tabla dinámica (no resolubles estáticamente)
 
-- `app/Console/Commands/AuditarCatalogosAnfeca.php` líneas 57, 204
+- `app/Console/Commands/AuditarCatalogosAnfeca.php` líneas 57, 229
 - `app/Console/Commands/VerificarLiberacionAnfeca.php` líneas 30, 89
 - `app/Http/Controllers/Coordinacion/EdicionFormacionController.php` líneas 392, 408, 502
 - `app/Services/Anfeca/Catalogo.php` líneas 374
