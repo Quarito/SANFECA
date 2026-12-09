@@ -49,6 +49,10 @@ class LoginController extends Controller
 
             // Fase 17: el acceso depende solo de que la cuenta esté habilitada, igual para coordinadores nacionales y regionales;
             // la autorización de datos personales (propia de los solicitantes) no interviene.
+            if ($usuario->cuentaHabilitada() && (string) $usuario->usua_estatus === (string) config('anfeca_8088.estatus_usuario.AUTORIZADO')) {
+                // F17-03: no es silencioso. Una cuenta administrativa con el valor histórico queda registrada al ingresar.
+                \Illuminate\Support\Facades\Log::notice('acceso.cuenta_administrativa_con_valor_historico', ['usuario_id' => (int) $usuario->usua_id_usuario, 'rol' => $usuario->rol]);
+            }
             if (!$usuario->cuentaHabilitada()) {
                 Auth::logout();
                 $request->session()->invalidate();

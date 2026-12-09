@@ -66,7 +66,19 @@ class AutorizacionAnfeca extends Command
             ->where('u.usua_estatus', $historico)->where('r.rol_nombre', '<>', 'solicitante')->selectRaw('r.rol_nombre as rol, count(*) as n')->groupBy('r.rol_nombre')->get()
             ->map(fn ($f) => ['rol' => $f->rol, 'cuentas' => (int) $f->n])->all();
 
+        // F17-03: simulación del cambio de efecto para cuentas ADMINISTRATIVAS con el valor histórico (sin nombres ni correos).
+        $historicas = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')
+            ->where('u.usua_estatus', $historico)->where('r.rol_nombre', '<>', 'solicitante')->orderBy('u.usua_id_usuario')
+            ->get(['u.usua_id_usuario as id', 'r.rol_nombre as rol'])
+            ->map(fn ($f) => [
+                'usuario_id' => (int) $f->id, 'rol' => $f->rol,
+                'acceso_antes' => $f->rol === 'superusuario' ? 'permitido (excepción nacional)' : ($f->rol === 'coordinador' ? 'BLOQUEADO' : 'no aplica (rol no reconocido como coordinador)'),
+                'acceso_ahora' => in_array($f->rol, ['superusuario', 'coordinador'], true) ? 'permitido' : 'no aplica (rol no reconocido como coordinador)',
+                'requiere_decision' => $f->rol === 'coordinador',
+            ])->all();
+
         return [
+            'cuentas_administrativas_con_valor_historico' => $historicas,
             'conteos' => $conteos,
             'coordinadores_con_DATOS_AUTORIZADOS' => $coordinadoresConValorHistorico,
             'estatus_desconocidos' => DB::table('usuario')->whereNotIn('usua_estatus', ['ACTIVO', 'INACTIVO', $historico])->count(),
