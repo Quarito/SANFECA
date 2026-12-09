@@ -15,6 +15,9 @@
 
 **Códigos de salida:** 0 verificado · 1 hallazgos · 2 sin conexión · 3 referencia ilegible · 4 NO VERIFICABLE (referencia institucional pendiente). Nunca regenera la referencia ni corrige datos: **reporta**. Las huellas son deterministas.
 
+## Clases de la auditoría de contenido (cierre diferencial)
+`AUTORIZADO` · `PENDIENTE_DE_DEFINICION` (informativa: observado, ni autorizado ni retirado; p. ej. privilegio `admin_usuarios`, asignaciones del solicitante) · `INCORPORADO_POR_DESARROLLO` · `DUPLICADO` · `HISTORICO` (informativa) · `NO_CLASIFICABLE` · `FALTANTE` (asignación/valor autorizado ausente: la aplicación no lo crea, deniega por defecto). Las asignaciones de `rol_privilegio` se comparan por **nombre** de rol y privilegio.
+
 ## Comandos relacionados (todos de solo lectura)
 - `anfeca:auditar-catalogos [--exportar=… | --comparar=…]` — cobertura total de los catálogos; marca NO VERIFICABLE si falta referencia.
 - `anfeca:catalogos` — antes cargaba valores; ahora **solo verifica** (AUD005-04).

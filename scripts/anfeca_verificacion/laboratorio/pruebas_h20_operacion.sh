@@ -7,7 +7,7 @@ export PGPASSWORD="${PGPASSWORD:-}"; P="psql -h 127.0.0.1 -p 54329 -U postgres -
 F=0; N=0; ok() { N=$((N+1)); if [ "$2" = "0" ]; then printf 'OK    | %-8s | %s\n' "$1" "$3"; else F=$((F+1)); printf 'FALLA | %-8s | %s\n' "$1" "$3"; fi; }
 T=$(mktemp -d); S="$T/almacen"; mkdir -p "$S"; chmod 750 "$S"
 preparar_release() { mkdir -p "$1/storage/framework/cache" "$1/storage/framework/sessions" "$1/storage/framework/views" "$1/storage/logs" "$1/bootstrap/cache"; }
-$P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4}" -d postgres
+$P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4p}" -d postgres
 export ANFECA_ETAPAS_JSON=true ANFECA_ALMACEN_PRIVADO="$S" APP_ENV=testing ANFECA_DECLARACION_POSGRADO=false
 php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php 2>&1 | grep -E "^FALLA|RESUMEN" | cut -c1-120
 ok OP-00 $([ "$(ls $S/etapas/*.json 2>/dev/null | wc -l)" -ge 2 ] && echo 0 || echo 1) "Prerrequisito: el flujo HTTP real dejó evidencia JSON en el almacén"

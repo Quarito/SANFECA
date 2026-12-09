@@ -110,8 +110,9 @@ return [
     ],
 
     // Fase 17 · Autorización de datos personales como evidencia JSON privada POR PERSONA (independiente de USUA_ESTATUS).
-    // Desactivada por omisión (se conserva el comportamiento anterior: USUA_ESTATUS = DATOS_AUTORIZADOS). Se activa con
-    // ANFECA_AUTORIZACION_JSON=true tras la aceptación institucional; si el testigo de commit no está disponible se desactiva sola.
+    // Es el ÚNICO mecanismo de escritura de la autorización (Fase 17.2): ya no existe modo que escriba DATOS_AUTORIZADOS.
+    // Requiere ANFECA_AUTORIZACION_JSON=true y testigo de commit disponible; sin ellos la autorización se rechaza (sin recurso
+    // silencioso a PostgreSQL). El código no cambia el interruptor: lo fija el responsable institucional en el .env.
     'autorizacion_datos_json' => [
         'activa' => (bool) env('ANFECA_AUTORIZACION_JSON', false),
     ],
@@ -226,10 +227,11 @@ return [
         'vigente_desde' => env('ANFECA_COMPROMISO_VIGENTE_DESDE'),
     ],
 
-    // ROLES: el catálogo institucional ROL contempla EXCLUSIVAMENTE solicitante (1), coordinador (2) y superusuario (3). La aplicación NO crea roles, privilegios ni
-    // asignaciones (AUD005-02/06/07): no hay roles por zona ni privilegios sembrados. La zona del coordinador regional la da la institución de su persona y las
-    // capacidades se definen por ROL en el código (Cuenta). El perfil técnico es el rol admin con autorización firmada (AutorizacionTecnica).
-    'roles_institucionales' => ['solicitante', 'coordinador', 'superusuario'],
+    // ROLES (catálogo institucional): 1 solicitante, 2 coordinador, 3 superusuario y 4 admin (Administración técnica). La aplicación NO crea roles, privilegios ni
+    // asignaciones. Las capacidades efectivas = rol + privilegio institucional asignado en ROL_PRIVILEGIO (Cuenta::tienePrivilegio): superusuario → consultar_solicitudes,
+    // consultar_expedientes, alcance_nacional; coordinador → consultar_solicitudes, consultar_expedientes; admin → admin_tecnico (+ autorización firmada). Sin asignación: denegado.
+    // El solicitante no depende de privilegios (solo sus propios registros). `admin_usuarios` no interviene. La zona del coordinador regional la da la institución de su persona.
+    'roles_institucionales' => ['solicitante', 'coordinador', 'superusuario', 'admin'],
 
     // Periodicidad del refrendo (años) y número máximo de refrendos del histórico.
     'periodicidad_refrendo' => 3,

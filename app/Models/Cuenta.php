@@ -89,6 +89,12 @@ class Cuenta extends Usuario implements AuthenticatableContract
         ], true) && $estatus !== '';
     }
 
+    /** Valor HISTÓRICO DATOS_AUTORIZADOS (hallazgo de 8097, no dominio institucional): solo se lee; ninguna operación lo escribe ni lo sobrescribe. */
+    public static function estatusHistorico(?string $estatus): bool
+    {
+        return $estatus !== null && $estatus === (string) config('anfeca_8088.estatus_usuario.AUTORIZADO');
+    }
+
     /** Cuenta habilitada para ingresar, sin depender de la autorización de datos personales (aplica por igual a coordinadores). */
     public function cuentaHabilitada(): bool
     {
@@ -106,33 +112,63 @@ class Cuenta extends Usuario implements AuthenticatableContract
         return $this->rol === self::ROL_COORDINADOR_NACIONAL;
     }
 
-    /** Perfil técnico: rol institucional `admin` + autorización firmada vigente (AutorizacionTecnica), verificada en cada llamada (con caché por solicitud). El rol admin NUNCA tiene facultades académicas. */
+    /** Perfil técnico: rol `admin` + privilegio institucional `admin_tecnico` (ROL_PRIVILEGIO) + autorización firmada vigente (AutorizacionTecnica, por cuenta). El rol admin NUNCA tiene facultades académicas. Sin los tres requisitos: denegado. */
     public function esAdminTecnico(): bool
     {
-        return $this->rol === self::ROL_ADMIN && \App\Services\Admin\AutorizacionTecnica::vigente($this);
+        return $this->rol === self::ROL_ADMIN && $this->tienePrivilegio(self::PRIV_ADMIN_TECNICO) && \App\Services\Admin\AutorizacionTecnica::vigente($this);
+    }
+
+    /** Privilegios institucionales (catálogo PRIVILEGIO / asignación ROL_PRIVILEGIO) que alimentan la autorización efectiva. `admin_usuarios` NO interviene: la gestión de cuentas depende de la facultad `usuarios` de la autorización técnica firmada. */
+    public const PRIV_CONSULTAR_SOLICITUDES = 'consultar_solicitudes';
+
+    public const PRIV_CONSULTAR_EXPEDIENTES = 'consultar_expedientes';
+
+    public const PRIV_ALCANCE_NACIONAL = 'alcance_nacional';
+
+    public const PRIV_ADMIN_TECNICO = 'admin_tecnico';
+
+    /** @var list<string>|null privilegios del rol, leídos una vez por instancia (la asignación es institucional y no cambia dentro de la solicitud) */
+    private ?array $privilegiosCache = null;
+
+    /**
+     * ¿El rol de la cuenta tiene asignado el privilegio institucional? DENEGADO por defecto (sin asignación → false). El solicitante NO depende de
+     * privilegios: su acceso se rige por su titularidad (solo sus propios registros) y por la habilitación de la cuenta.
+     */
+    public function tienePrivilegio(string $nombre): bool
+    {
+        $this->privilegiosCache ??= $this->privilegios();
+
+        return in_array($nombre, $this->privilegiosCache, true);
     }
 
     /**
-     * CAPACIDADES por ROL institucional (sin depender de registros de PRIVILEGIO/ROL_PRIVILEGIO, que no forman parte de la referencia institucional):
-     *  · coordinador regional y superusuario nacional (académico): consultar solicitudes y expedientes, cada uno dentro de su alcance (AlcanceZona);
-     *  · solicitante y rol admin (técnico): ninguna capacidad de coordinación.
-     * Exigen cuenta habilitada y persona activa.
+     * CAPACIDADES efectivas = rol institucional + privilegio institucional asignado (ROL_PRIVILEGIO):
+     *  · superusuario: consultar_solicitudes, consultar_expedientes, alcance_nacional; coordinador regional: consultar_solicitudes, consultar_expedientes (cada uno dentro de su alcance, AlcanceZona);
+     *  · rol admin: solo admin_tecnico (Administración técnica); solicitante: sin capacidades de coordinación.
+     * Exigen cuenta habilitada y persona activa (pers_activo = true; NULL o false deniegan).
      */
     public function puedeConsultarSolicitudes(): bool
     {
-        return ($this->esCoordinadorNacional() || $this->esCoordinadorZona()) && $this->cuentaHabilitada()
-            && \Illuminate\Support\Facades\DB::table('persona')->where('pers_id_persona', $this->usua_id_persona)->where('pers_activo', true)->exists();
+        return ($this->esCoordinadorNacional() || $this->esCoordinadorZona()) && $this->tienePrivilegio(self::PRIV_CONSULTAR_SOLICITUDES)
+            && $this->cuentaHabilitada() && $this->personaActiva();
     }
 
     public function puedeConsultarExpedientes(): bool
     {
-        return $this->puedeConsultarSolicitudes();
+        return ($this->esCoordinadorNacional() || $this->esCoordinadorZona()) && $this->tienePrivilegio(self::PRIV_CONSULTAR_EXPEDIENTES)
+            && $this->cuentaHabilitada() && $this->personaActiva();
     }
 
-    /** Alcance nacional: solo el superusuario académico. */
+    /** Alcance nacional: solo el superusuario académico con el privilegio alcance_nacional. */
     public function tieneAlcanceNacional(): bool
     {
-        return $this->esCoordinadorNacional() && $this->puedeConsultarSolicitudes();
+        return $this->esCoordinadorNacional() && $this->tienePrivilegio(self::PRIV_ALCANCE_NACIONAL) && $this->puedeConsultarSolicitudes();
+    }
+
+    /** Persona asociada con PERS_ACTIVO = true. NULL, false o ausencia de persona: no activa (fail-closed). */
+    public function personaActiva(): bool
+    {
+        return \Illuminate\Support\Facades\DB::table('persona')->where('pers_id_persona', $this->usua_id_persona)->where('pers_activo', true)->exists();
     }
 
         public function esCoordinadorZona(): bool
@@ -141,7 +177,7 @@ class Cuenta extends Usuario implements AuthenticatableContract
     }
 
     /**
-     * Registros de PRIVILEGIO asignados al rol en ROL_PRIVILEGIO: SOLO INFORMATIVO (diagnóstico). Ninguna autorización los consulta.
+     * Registros de PRIVILEGIO asignados al rol en ROL_PRIVILEGIO. Alimentan la autorización efectiva mediante tienePrivilegio().
      * @return list<string>
      */
     public function privilegios(): array

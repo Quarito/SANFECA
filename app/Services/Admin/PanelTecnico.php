@@ -267,7 +267,7 @@ final class PanelTecnico
             $fila('Hallazgos graves de etapas', $dEt === null ? 'no se pudo diagnosticar' : (string) count($dEt['graves']), $dEt === null || $dEt['graves'] ? 'error' : 'ok', $dEt ? implode(' | ', array_slice($dEt['graves'], 0, 3)) : null),
         ];
         $aut = [
-            $fila('Autorización de datos en JSON: configurada → efectiva', ($ac ? 'activa' : 'apagada').' → '.($ae ? 'ACTIVA' : 'inactiva'), $ac === $ae ? 'ok' : 'aviso', 'ANFECA_AUTORIZACION_JSON'),
+            $fila('Autorización de datos en JSON: configurada → efectiva', ($ac ? 'activa' : 'apagada').' → '.($ae ? 'ACTIVA' : 'inactiva'), $ae ? 'ok' : 'error', 'ANFECA_AUTORIZACION_JSON debe estar activa para registrar nuevas autorizaciones; sin ella se rechazan (no se escribe DATOS_AUTORIZADOS)'),
             $fila('Autorizaciones históricas (valor DATOS_AUTORIZADOS)', (string) $c("select count(*) as n from usuario where usua_estatus='DATOS_AUTORIZADOS'")),
             $fila('Evidencias de autorización (JSON)', json_encode($j['autorizacion'], JSON_UNESCAPED_UNICODE), ($j['autorizacion']['corruptos'] + $j['autorizacion']['ambiguas']) > 0 ? 'error' : ($j['autorizacion']['pendientes'] > 0 ? 'aviso' : 'ok')),
             $fila('Hallazgos graves de autorización', $dAu === null ? 'no se pudo diagnosticar' : (string) count($dAu['graves']), $dAu === null || $dAu['graves'] ? 'error' : 'ok', $dAu ? implode(' | ', array_slice($dAu['graves'], 0, 3)) : null),

@@ -23,6 +23,14 @@ const entrar = async (p, correo, clave) => { await p.goto(BASE + '/login'); awai
   ok('F17D-03', 'Bloqueo previo: sin autorizar no se accede a la certificación (redirige a Mis datos)', /\/mis-datos/.test(p.url()), p.url());
   await p.waitForSelector('input[name=confirmacion_datos]'); await p.check('input[name=confirmacion_datos]');
   await Promise.all([p.waitForNavigation(), p.click('.seccion-autorizacion form button[type=submit]')]);
+  if (!JSON_ON) {   // Fase 17.2: sin almacenamiento JSON no hay recurso a PostgreSQL; la autorización se rechaza y no se escribe DATOS_AUTORIZADOS.
+    const est = q("select usua_estatus from usuario where usua_nombre='f17dn.sol@lab.invalid'");
+    ok('F17D-03b', 'Con ANFECA_AUTORIZACION_JSON=false la autorización se RECHAZA con mensaje claro: no continúa el trámite, la cuenta sigue ACTIVO y no se escribe DATOS_AUTORIZADOS', !/\/registro\/certificacion/.test(p.url()) && est === 'ACTIVO' && !fs.existsSync(`${ALM}/autorizacion_datos/p${pid}.json`), p.url() + ' estatus=' + est);
+    ok('F17D-04', 'El rechazo muestra un mensaje (no un error técnico)', /no está disponible/i.test(await p.innerText('body')) && !/Exception|SQLSTATE/.test(await p.innerText('body')));
+    ok('F17D-15', 'Sin errores de consola ni de página', errores.length === 0, errores.join(' | '));
+    execSync('php scripts/anfeca_verificacion/laboratorio/prep_f17_autorizacion_navegador.php limpiar', { cwd: APP, stdio: 'ignore' }); await b.close();
+    const f0 = res.filter(x => !x).length; console.log(`\nRESUMEN F17-AUTORIZACION-NAVEGADOR[json=${JSON_ON}]: ${res.length} verificaciones, ${f0} fallas`); process.exit(f0 ? 1 : 0);
+  }
   ok('F17D-03b', 'Al autorizar, el trámite continúa hacia la certificación', /\/registro\/certificacion/.test(p.url()), p.url());
   await p.goto(BASE + '/mis-datos'); await p.waitForSelector('.anfeca-autorizacion-confirmada'); await p.screenshot({ path: OUT + '/02_autorizada.png', fullPage: true });
   ok('F17D-04', 'Tras autorizar se muestra «Tus datos personales se encuentran autorizados»', (await p.innerText('.anfeca-autorizacion-confirmada')).includes('autorizados'));

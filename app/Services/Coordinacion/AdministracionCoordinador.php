@@ -213,6 +213,12 @@ final class AdministracionCoordinador
                         'La cuenta no se encuentra activa.'
                     );
 
+                    abort_if(
+                        Cuenta::estatusHistorico((string) $usuario->usua_estatus),
+                        409,
+                        'La cuenta conserva el valor histórico DATOS_AUTORIZADOS: no se sobrescribe (se perdería la evidencia de la autorización personal). Requiere una operación institucional expresa.'
+                    );
+
                     DB::table('usuario')
                         ->where('usua_id_usuario', $id)
                         ->update([

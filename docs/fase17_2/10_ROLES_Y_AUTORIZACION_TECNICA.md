@@ -28,10 +28,10 @@ No existen más roles (ni `coordinador_zona_N`). **La aplicación nunca inserta 
 - **Registro por cuenta** (almacén privado `admin_tecnico/cuenta_<id>.json`): «vínculo» (autorización del paquete + HMAC con `APP_KEY`) o «cuenta» (firmada directamente por la institución).
 - **Facultades explícitas y diferenciadas** `tecnico` / `usuarios`, validadas en el backend en cada operación; **denegación por defecto**.
 - **Revocación** (`anfeca:admin-revocar`, solo quita facultades), **reautenticación**, **auditoría operativa** con cadena de huellas y negativa (503) si no puede conservarse la evidencia, protección de credenciales, coexistencia de perfiles por persona.
-- **Sin dependencias de privilegios artificiales:** `consultar_solicitudes`, `consultar_expedientes`, `alcance_nacional`, `admin_tecnico` y `admin_usuarios` no se consultan; las facultades se controlan desde Laravel y con las autorizaciones firmadas. Los registros de `privilegio`/`rol_privilegio` no se consideran autorizados.
+- **Privilegios institucionales integrados (cierre diferencial):** los privilegios confirmados 1 `consultar_solicitudes`, 2 `consultar_expedientes`, 3 `alcance_nacional` y 4 `admin_tecnico` (asignaciones: superusuario→1,2,3; coordinador→1,2; admin→4) alimentan la autorización efectiva a través de `Cuenta::tienePrivilegio()` (mismo mecanismo, sin sistema paralelo): rol + privilegio, **denegado por defecto**. Un solo privilegio técnico (`admin_tecnico`) + autorización firmada vigente + facultades `tecnico`/`usuarios`. **`admin_usuarios` no interviene** (sin dependencia funcional; su existencia en 8097 es un hallazgo pendiente de definición). La asignación del solicitante está pendiente de definición: no se inventa y el solicitante no depende de privilegios. Detalle: `17_MATRIZ_AUTORIZACION.md`.
 
 ## 4. Gestión desde la interfaz
 Las cuentas con rol admin se **muestran** (consulta, permisos y diagnóstico) pero **no se gestionan** desde la interfaz (no hay alta/edición/desactivación de cuentas admin: su alta es la activación firmada o una autorización de cuenta de la institución). La interfaz solo crea/gestiona `superusuario` y `coordinador`.
 
 ## 5. Pruebas
-`pruebas_f172_rol_admin` (22), `pruebas_f172_seguridad_final` (24), `pruebas_f17_admin` (56), `pruebas_f17_inicializacion` (37), `pruebas_f17_acceso_ampliado` (14), navegador Admin (44).
+`pruebas_f172_privilegios` (21), `pruebas_f172_rol_admin` (22), `pruebas_f172_seguridad_final` (24), `pruebas_f17_admin` (56), `pruebas_f17_inicializacion` (37), `pruebas_f17_acceso_ampliado` (14), navegador Admin (44).

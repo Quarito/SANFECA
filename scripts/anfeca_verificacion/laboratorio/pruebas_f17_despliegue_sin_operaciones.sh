@@ -8,7 +8,7 @@ export PGPASSWORD=$(grep ^DB_PASSWORD "$LAB/.env" | cut -d= -f2); BD=$(grep ^DB_
 case "$BD" in *lab*) ;; *) echo "DETENIDO: la base no es de laboratorio"; exit 1;; esac
 ok() { printf "%-5s | %-9s | %s\n" "$1" "$2" "$3"; }
 chk() { [ "$1" = 0 ] && ok OK "$2" "$3" || { ok FALLA "$2" "$3"; FALLAS=$((FALLAS+1)); }; }; FALLAS=0
-$P -c "DROP DATABASE IF EXISTS $BD" -c "CREATE DATABASE $BD TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4}"
+$P -c "DROP DATABASE IF EXISTS $BD" -c "CREATE DATABASE $BD TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4p}"
 CATAL0=$($P -d $BD -Atc "select (select count(*) from rol)||'/'||(select count(*) from privilegio)||'/'||(select count(*) from rol_privilegio)")
 for t in rol privilegio rol_privilegio persona usuario comunicacion; do :; done
 bash "$REPO/scripts/anfeca_verificacion/laboratorio/preparar_despliegue_simulado.sh" "$SIM" "$LAB" | tail -1

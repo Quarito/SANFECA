@@ -99,7 +99,9 @@ class AuditarCatalogosAnfeca extends Command
             if ($dep > 0) {
                 $r['dependencias'][(string) $f[$pk]] = $dep;
             }
-            if ($clase === 'HISTORICO') {
+            if ($clase === 'PENDIENTE_DE_DEFINICION') {
+                $r['pendientes_de_definicion'][] = ['id' => $f[$pk] ?? null, 'detalle' => $detalle, 'referencias_entrantes' => $dep];   // observado, ni autorizado ni retirado: se documenta; no es hallazgo ni se modifica
+            } elseif ($clase === 'HISTORICO') {
                 $r['historicos'][] = ['id' => $f[$pk] ?? null, 'detalle' => $detalle, 'referencias_entrantes' => $dep];   // conocido y conservado por sus referencias: informativo, no es hallazgo
             } elseif ($clase !== 'AUTORIZADO') {
                 $r['hallazgos'][] = ['id' => $f[$pk] ?? null, 'clase' => $clase, 'detalle' => $detalle, 'referencias_entrantes' => $dep];
@@ -127,6 +129,7 @@ class AuditarCatalogosAnfeca extends Command
             }
         }
         $encontradasAut = [];
+        $encontradasAsig = [];
         foreach ($filas as $f) {
             $id = $f[$pk];
             $proy = array_intersect_key($f, array_flip($campos));
@@ -135,6 +138,18 @@ class AuditarCatalogosAnfeca extends Command
                 continue;
             }
             if ($tabla === 'rol_privilegio') {
+                $rolNombre = (string) DB::table('rol')->where('rol_id_rol', $f['ropr_id_rol'])->value('rol_nombre');
+                $privNombre = (string) DB::table('privilegio')->where('priv_id_privilegio', $f['ropr_id_privilegio'])->value('priv_nombre');
+                $par = [$rolNombre, $privNombre];
+                if (collect($ref['asignaciones_autorizadas'] ?? [])->contains(fn ($a) => $a == $par)) {
+                    $encontradasAsig[] = implode(':', $par);
+                    $clasificar($f, 'AUTORIZADO');
+                    continue;
+                }
+                if (in_array($rolNombre, $ref['pendientes_de_definicion']['roles'] ?? [], true) || in_array($privNombre, $ref['pendientes_de_definicion']['privilegios'] ?? [], true)) {
+                    $clasificar($f, 'PENDIENTE_DE_DEFINICION', "asignación «{$rolNombre}» → «{$privNombre}»: no confirmada por el responsable técnico; no se modifica ni se usa como regla de negocio");
+                    continue;
+                }
                 $rolDev = in_array((string) DB::table('rol')->where('rol_id_rol', $f['ropr_id_rol'])->value('rol_nombre'), self::DEV_ROLES, true);
                 $privDev = in_array((string) DB::table('privilegio')->where('priv_id_privilegio', $f['ropr_id_privilegio'])->value('priv_nombre'), self::DEV_PRIVILEGIOS, true);
                 $clasificar($f, $rolDev || $privDev ? 'INCORPORADO_POR_DESARROLLO' : 'NO_CLASIFICABLE', 'asignación rol→privilegio sin referencia institucional');
@@ -161,8 +176,18 @@ class AuditarCatalogosAnfeca extends Command
                 $clasificar($f, 'HISTORICO', 'valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)');
                 continue;
             }
+            if ($desc !== null && in_array((string) $f[$desc], $ref['pendientes_de_definicion'][$desc] ?? [], true)) {
+                $clasificar($f, 'PENDIENTE_DE_DEFINICION', 'valor observado en la base: NO figura como autorizado; pendiente de definición institucional (no se modifica ni se usa)');
+                continue;
+            }
             $conocido = $desc !== null && in_array((string) $f[$desc], $dev[$desc] ?? [], true);
             $clasificar($f, $conocido ? 'INCORPORADO_POR_DESARROLLO' : 'NO_CLASIFICABLE', $conocido ? 'valor creado por el desarrollo; no figura en la referencia institucional' : 'no figura en ninguna referencia');
+        }
+        foreach ($ref['asignaciones_autorizadas'] ?? [] as $par) {
+            if (!in_array(implode(':', $par), $encontradasAsig, true)) {
+                $r['hallazgos'][] = ['id' => implode(' → ', $par), 'clase' => 'FALTANTE', 'detalle' => 'asignación autorizada ausente (la aplicación NO la crea: denegación por defecto)', 'referencias_entrantes' => 0];
+                $r['clasificacion']['FALTANTE'] = ($r['clasificacion']['FALTANTE'] ?? 0) + 1;
+            }
         }
         if (($ref['completa'] ?? false) === true) {
             foreach ($autorizadas as $a) {
@@ -189,8 +214,8 @@ class AuditarCatalogosAnfeca extends Command
     /** Roles cuyas ASIGNACIONES a privilegios no están autorizadas (el rol admin SÍ está autorizado como rol; sus asignaciones y privilegios no). */
     private const DEV_ROLES = ['admin', 'coordinador_zona_1', 'coordinador_zona_2', 'coordinador_zona_3', 'coordinador_zona_4', 'coordinador_zona_5', 'coordinador_zona_6', 'coordinador_zona_7'];
 
-    private const DEV_PRIVILEGIOS = ['solicitar_certificacion', 'consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_nacional', 'alcance_zona_1', 'alcance_zona_2',
-        'alcance_zona_3', 'alcance_zona_4', 'alcance_zona_5', 'alcance_zona_6', 'alcance_zona_7', 'admin_tecnico', 'admin_usuarios'];
+    private const DEV_PRIVILEGIOS = ['solicitar_certificacion', 'revisar_documentos', 'alcance_zona_1', 'alcance_zona_2',
+        'alcance_zona_3', 'alcance_zona_4', 'alcance_zona_5', 'alcance_zona_6', 'alcance_zona_7'];
 
     /** Número de filas de otras tablas que referencian la fila (llaves foráneas reales de PostgreSQL). */
     private function dependencias(string $tabla, mixed $id): int
@@ -234,6 +259,9 @@ class AuditarCatalogosAnfeca extends Command
             $this->line(sprintf('%-34s %3d fila(s) · %-14s · %s', $t, $x['filas'], $x['resultado'], json_encode($x['clasificacion'], JSON_UNESCAPED_UNICODE)));
             foreach ($x['historicos'] ?? [] as $h) {
                 $this->line("     · ID {$h['id']} HISTORICO (informativo; conservado) [referencias: {$h['referencias_entrantes']}]");
+            }
+            foreach ($x['pendientes_de_definicion'] ?? [] as $h) {
+                $this->line("     · ID {$h['id']} PENDIENTE_DE_DEFINICION (informativo; ni autorizado ni retirado) — {$h['detalle']}");
             }
             foreach ($x['hallazgos'] as $h) {
                 $this->line("     · ID {$h['id']} {$h['clase']}".($h['detalle'] ? " — {$h['detalle']}" : '').(($h['referencias_entrantes'] ?? 0) > 0 ? " [referencias: {$h['referencias_entrantes']}]" : ''));

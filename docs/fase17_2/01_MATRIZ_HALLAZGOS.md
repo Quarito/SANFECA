@@ -53,5 +53,17 @@ Clasificaciones: **CV** = CORREGIDO Y VALIDADO (en laboratorio, con prueba deter
 | El admin nunca adquiere facultades académicas (archivo eliminado/alterado/corrupto, revocación, sin llave, llave inválida, almacén no disponible) | `pruebas_f172_rol_admin` F172R-03…12 | CV |
 | El superusuario nacional no adquiere facultades técnicas (ni copiando una autorización) | F172R-13/14, F172S-02 | CV |
 | La aplicación no inserta el rol admin; si falta, la activación se niega | `rol_admin_no_existe`; P4 de la protección de catálogos | CV |
-| Privilegios (5), asignaciones (7) y organismos duplicados (3) | **Siguen sujetos a conciliación institucional**; no se consideran autorizados | P |
+| Privilegios 1–4 y asignaciones superusuario/coordinador/admin (confirmados); `admin_usuarios`, asignación del solicitante y organismos duplicados 4–6 | Confirmados: **integrados** a la autorización efectiva (`Cuenta::tienePrivilegio`, denegado por defecto; `pruebas_f172_privilegios`). Pendientes de definición: `admin_usuarios` (sin dependencia) y asignación del participante; organismos 4–6: propuesta independiente (`04`) | CV · P |
 | SoloSolicitantes: un admin sin autorización podía pasar al flujo de solicitantes | **Corregido** (403) | CV |
+
+## Cierre diferencial (Fase 17.2 · continuación controlada)
+| Hallazgo / requisito | Resultado | Clase |
+|---|---|---|
+| El modo con `ANFECA_AUTORIZACION_JSON=false` escribía `DATOS_AUTORIZADOS` (valor fuera del dominio ACTIVO/INACTIVO) y existía `exportar-a-legado` | **Retirados**: la autorización solo se escribe en el JSON de `AutorizacionDatos`; sin almacenamiento JSON se rechaza con mensaje claro (sin recurso a PostgreSQL). `pruebas_f17_autorizacion` F17-02…07 (bandera apagada), navegador `autdatos` json=false | CV |
+| Desactivar una cuenta con el valor histórico `DATOS_AUTORIZADOS` lo sobrescribía a INACTIVO (pérdida de la autorización personal) | Se rechaza (409) en `CuentasAdmin` y `AdministracionCoordinador`; F172P-18 | CV |
+| 5 solicitantes con `DATOS_AUTORIZADOS` en 8097 | Compatibilidad histórica: acceso y bloqueo conservados; sin conversión, fechas ni JSON fabricados | CV (lab) · P (decisión institucional sobre su futuro) |
+| Capacidades por rol sin consultar privilegios | Integradas con los privilegios institucionales 1–4; `admin_usuarios` sin dependencia | CV |
+| `pers_activo` NULL/false | Fail-closed (`Cuenta::personaActiva`) | CV |
+| H-20 protegido | Idéntico a `f88fa54` (`scripts/operacion/auditoria/no_regresion_h20.sh`) | CV |
+| Dominios no confirmados (documento, estado_documento, nivel, área, artículo, convocatoria, comunicación, tipo de personal, dictamen, `espr_estado`, zonas) | Documentados en `18_MATRIZ_DOMINIOS.md` como observados/incorporados por el desarrollo/pendientes; sin cambios de datos ni valores inventados | P |
+| Control de catálogos: clase nueva `PENDIENTE_DE_DEFINICION` (informativa) y `FALTANTE` para asignaciones autorizadas ausentes | `AuditarCatalogosAnfeca`; P1–P4 verdes | CV |

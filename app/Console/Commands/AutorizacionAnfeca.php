@@ -12,11 +12,11 @@ use Illuminate\Support\Facades\DB;
  *   estatus            solo lectura: conteo de USUARIO.USUA_ESTATUS por perfil y casos que requieren decisión (sin datos personales).
  *   recuperar          resuelve evidencias pendientes por el testigo de commit (--simular: solo cuenta).
  *   tras-restauracion  marca como «ambigua» toda evidencia pendiente (ejecutar tras restaurar una copia).
- *   exportar-a-legado  REVERSIÓN: marca DATOS_AUTORIZADOS en cuentas ACTIVAS cuya autorización existe solo en JSON (--aplicar; simula por omisión).
+ *   (Fase 17.2: la antigua acción exportar-a-legado se retiró; ninguna operación escribe DATOS_AUTORIZADOS.)
  */
 class AutorizacionAnfeca extends Command
 {
-    protected $signature = 'anfeca:autorizacion {accion : diagnosticar|estatus|recuperar|tras-restauracion|exportar-a-legado} {--simular : No escribe nada} {--aplicar : Aplica exportar-a-legado}';
+    protected $signature = 'anfeca:autorizacion {accion : diagnosticar|estatus|recuperar|tras-restauracion} {--simular : No escribe nada}';
 
     protected $description = 'Opera y verifica la autorización de datos personales como evidencia independiente del estatus de la cuenta (Fase 17).';
 
@@ -37,9 +37,6 @@ class AutorizacionAnfeca extends Command
                 break;
             case 'tras-restauracion':
                 $r = ['pendientes_marcadas_ambiguas' => $autorizacion->marcarPendientesAmbiguas(!$this->option('simular'))];
-                break;
-            case 'exportar-a-legado':
-                $r = $autorizacion->exportarALegado((bool) $this->option('aplicar'));
                 break;
             default:
                 $this->error('Acción no válida.');

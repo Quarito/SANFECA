@@ -17,7 +17,8 @@ La aplicación **no crea** el rol admin. En 8097 el rol 4 ya existe. En cualquie
 1. Extraer el paquete en un directorio nuevo (`tar --no-same-owner --no-same-permissions`), copiar con `cp`/`install -m`, propietario del servicio web y modos 755/644 en `public/` y `public/build/`.
 2. `php /ruta/artisan config:clear && route:clear && view:clear`.
 3. Validar **todos** los recursos de `public/build` por HTTP (`scripts/operacion/verificar_recursos_vite.sh`), `/login` y `/coordinacion` con HTTP 200.
-4. Predeterminados sin cambios: `ANFECA_ETAPAS_JSON=false`, `ANFECA_AUTORIZACION_JSON=false`, `ANFECA_DICTAMENES_DEMO=false`.
+4. Predeterminados del paquete (el código **no cambia interruptores**): `ANFECA_ETAPAS_JSON=false`, `ANFECA_DICTAMENES_DEMO=false`. **Autorización de datos personales:** el único mecanismo de escritura es el JSON de `AutorizacionDatos`; requiere `ANFECA_AUTORIZACION_JSON=true` en el `.env` (lo fija el responsable institucional tras la aceptación) y almacenamiento privado persistente incluido en el respaldo. Con la bandera apagada **las nuevas autorizaciones se rechazan con un mensaje claro** (no hay recurso a PostgreSQL ni se escribe `DATOS_AUTORIZADOS`); la lectura de los 5 casos históricos y el bloqueo de sus datos siguen funcionando. Diagnóstico → Auditoría muestra «configurada → efectiva».
+4b. **Privilegios institucionales:** la autorización efectiva requiere que `rol_privilegio` conserve las asignaciones confirmadas (superusuario→1,2,3; coordinador→1,2; admin→4). Si una asignación faltara, el acceso se **deniega** y `anfeca:acceso <identificador>` informa `SIN_PRIVILEGIO_ASIGNADO`; la aplicación no la crea. Verificación de solo lectura previa: `anfeca:auditar-catalogos` (clases `AUTORIZADO` / `FALTANTE`).
 5. **Llave pública institucional:** la institución coloca `config/institucional/llave_publica_admin.pem` (la llave privada permanece en la institución). Sin ella, ninguna autorización técnica es válida (denegación por defecto).
 6. `php artisan anfeca:verificar-liberacion --antes=<archivo exportado en 0.3>` → debe terminar en **0** (sin escrituras a catálogos, sin objetos nuevos, integridad referencial y permisos sin cambios). En 8097 se espera código **1** mientras existan los valores no institucionales (rol 4, privilegios 4/5, organismos duplicados): son **hallazgos de datos**, no de código, y se resuelven con la propuesta separada (documento 04), nunca con el instalador.
 
@@ -35,6 +36,7 @@ La aplicación **no crea** el rol admin. En 8097 el rol 4 ya existe. En cualquie
 2. La base **no requiere reversión**: esta versión no escribe en catálogos ni crea objetos. Las cuentas creadas por la activación (persona/usuario/comunicación) son datos operativos: si se decide retirarlas, se hace con un procedimiento institucional explícito, no automático.
 3. Almacén privado: conservar `admin_tecnico/` y `auditoria_admin/` (evidencia); no se borran en la reversión.
 4. Verificar HTTP 200 (login, Coordinación, recursos).
+5. Autorizaciones JSON ya registradas (`autorizacion_datos/`) se conservan: son evidencia; el código anterior las ignoraría y los datos volverían a quedar editables, por eso se restaura el almacén privado coordinado con la base (`anfeca:autorizacion tras-restauracion`).
 
 ## 5. Lo que este plan NO hace
 Reiniciar secuencias, ejecutar migraciones/seeders institucionales, modificar permisos PostgreSQL, usar propietarios para ocultar permisos, deshabilitar restricciones, sanear datos automáticamente, intervenir 8097 o producción.

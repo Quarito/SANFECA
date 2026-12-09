@@ -34,7 +34,7 @@ $limpiar = function () {
 $limpiar();
 foreach ([['rol', 'rol_id_rol'], ['institucion', 'inst_id_institucion']] as [$t, $c]) { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); }
 $rolCoord = DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
-$ver('F17G-01', 'Fase 17.2: el catálogo ROL tiene los cuatro roles institucionales autorizados (solicitante, coordinador, superusuario, admin) y el rol «coordinador» NO tiene privilegios asignados: el regional opera por su ROL', DB::table('rol')->pluck('rol_nombre')->sort()->values()->all() === ['admin', 'coordinador', 'solicitante', 'superusuario'] && DB::table('rol_privilegio')->count() === 0, json_encode(DB::table('rol')->pluck('rol_nombre')->all()));
+$ver('F17G-01', 'Fase 17.2: el catálogo ROL tiene los cuatro roles institucionales autorizados (solicitante, coordinador, superusuario, admin) y el rol «coordinador» tiene exactamente los privilegios institucionales confirmados (consultar_solicitudes, consultar_expedientes): el regional opera por ROL + privilegio', DB::table('rol')->pluck('rol_nombre')->sort()->values()->all() === ['admin', 'coordinador', 'solicitante', 'superusuario'] && DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->join('rol as r', 'r.rol_id_rol', '=', 'rp.ropr_id_rol')->where('r.rol_nombre', 'coordinador')->orderBy('p.priv_id_privilegio')->pluck('p.priv_nombre')->all() === ['consultar_solicitudes', 'consultar_expedientes'], json_encode(DB::table('rol')->pluck('rol_nombre')->all()));
 
 // ---- Instituciones por zona (las zonas 1–4 no existen en el laboratorio) y un solicitante con solicitud por zona
 $inst = [];

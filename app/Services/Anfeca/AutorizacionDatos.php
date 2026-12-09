@@ -22,8 +22,10 @@ use Throwable;
  * Lectura (compatibilidad de transición):
  *   1. usuario.usua_estatus = DATOS_AUTORIZADOS  → autorización HISTÓRICA: siempre reconocida, nunca modificada ni fechada.
  *   2. evidencia JSON confirmada                  → autorización nueva.
- * Escritura: con ANFECA_AUTORIZACION_JSON=false (omisión) se conserva el comportamiento anterior (DATOS_AUTORIZADOS);
- * con la bandera activa y el testigo disponible se escribe SOLO el JSON y el estatus de la cuenta no cambia.
+ * Escritura (Fase 17.2 · cierre diferencial): SOLO evidencia JSON; USUARIO.USUA_ESTATUS nunca se escribe con DATOS_AUTORIZADOS
+ * (su dominio institucional es ACTIVO / INACTIVO). Si el almacenamiento JSON no está disponible (ANFECA_AUTORIZACION_JSON
+ * desactivada o testigo de commit no disponible) la autorización se RECHAZA con un mensaje claro: NO hay recurso silencioso
+ * a PostgreSQL. La configuración necesaria (ANFECA_AUTORIZACION_JSON=true) la fija el responsable institucional, no el código.
  *
  * Reglas: no se infiere ninguna autorización a partir de datos completos ni se inventan fechas; una evidencia ambigua,
  * corrupta o pendiente NO autoriza pero SÍ mantiene bloqueados los datos (nunca desbloquea); no hay conversión masiva.
@@ -221,11 +223,8 @@ final class AutorizacionDatos
         }
 
         if (!self::activa()) {
-            // Comportamiento anterior (bandera apagada): el estatus de la cuenta se actualiza.
-            DB::table('usuario')->where('usua_id_usuario', $cuenta->usua_id_usuario)->update(['usua_estatus' => self::estatusAutorizado()]);
-            $cuenta->usua_estatus = self::estatusAutorizado();
-
-            return;
+            // Sin recurso a PostgreSQL: DATOS_AUTORIZADOS no es un valor válido para nuevas operaciones.
+            throw ValidationException::withMessages(['datos' => 'El registro de la autorización de datos personales no está disponible en este momento; contacte al responsable técnico. No se modificó ningún dato.']);
         }
 
         $persona = (int) $usuario->usua_id_persona;
@@ -377,40 +376,6 @@ final class AutorizacionDatos
         }
 
         return $n;
-    }
-
-    /**
-     * REVERSIÓN hacia el comportamiento anterior: marca DATOS_AUTORIZADOS en las cuentas ACTIVAS cuya autorización existe
-     * solo como evidencia JSON confirmada. Simula por omisión. No toca cuentas INACTIVAS ni evidencia dudosa.
-     *
-     * @return array{candidatas:list<int>,aplicadas:int,omitidas:array}
-     */
-    public function exportarALegado(bool $aplicar = false): array
-    {
-        $candidatas = []; $omitidas = []; $aplicadas = 0;
-        foreach ($this->personas() as $persona) {
-            $cuenta = Cuenta::where('usua_id_persona', $persona)->first();
-            if ($cuenta === null) {
-                $omitidas[] = ['persona' => $persona, 'motivo' => 'sin cuenta'];
-                continue;
-            }
-            if ((string) $cuenta->usua_estatus !== (string) config('anfeca_8088.estatus_usuario.ACTIVO')) {
-                $omitidas[] = ['persona' => $persona, 'motivo' => 'cuenta no ACTIVA o ya DATOS_AUTORIZADOS'];
-                continue;
-            }
-            if ($this->estado($cuenta)['estado'] !== 'confirmada') {
-                $omitidas[] = ['persona' => $persona, 'motivo' => 'evidencia no confirmada'];
-                continue;
-            }
-            $candidatas[] = $persona;
-            if ($aplicar) {
-                $aplicadas += DB::table('usuario')->where('usua_id_usuario', $cuenta->usua_id_usuario)
-                    ->where('usua_estatus', config('anfeca_8088.estatus_usuario.ACTIVO'))
-                    ->update(['usua_estatus' => self::estatusAutorizado()]);
-            }
-        }
-
-        return ['candidatas' => $candidatas, 'aplicadas' => $aplicadas, 'omitidas' => $omitidas];
     }
 
     /** Solo lectura. */

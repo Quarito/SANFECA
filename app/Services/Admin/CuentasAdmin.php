@@ -99,8 +99,8 @@ final class CuentasAdmin
     }
 
     /**
-     * PERMISOS Y FACULTADES EFECTIVAS de una cuenta (Fase 17.2). Son permisos FUNCIONALES de la aplicación derivados del rol institucional y, en el perfil técnico, de la
-     * autorización firmada: NO son registros del catálogo PRIVILEGIO. Separa: rol institucional, estado de la cuenta, estado de la persona, alcance, autorización técnica,
+     * PERMISOS Y FACULTADES EFECTIVAS de una cuenta (Fase 17.2). Se derivan del rol institucional, de los PRIVILEGIOS institucionales asignados al rol (ROL_PRIVILEGIO) y, en el perfil técnico,
+     * de la autorización firmada (facultades `tecnico` y `usuarios`; el privilegio `admin_usuarios` no interviene). Separa: rol institucional, estado de la cuenta, estado de la persona, alcance, autorización técnica,
      * facultades funcionales y causas de bloqueo.
      *
      * @return array<string, mixed>
@@ -125,12 +125,13 @@ final class CuentasAdmin
             'estado_cuenta' => ['valor' => (string) $c->usua_estatus, 'habilitada' => $c->cuentaHabilitada()],
             'estado_persona' => $persona === null ? 'Sin persona asociada' : ($persona->pers_activo ? 'Activa' : 'Inactiva'),
             'alcance' => $alcance,
+            'privilegios_institucionales' => $c->privilegios(),
             'autorizacion_tecnica' => ['aplica' => $rol === Cuenta::ROL_ADMIN, 'registrada' => $registrada, 'vigente' => (bool) ($tec['ok'] ?? false), 'motivo' => $tec['motivo'] ?? null, 'facultades' => array_values($facTec)],
             'facultades' => [
-                ['clave' => 'consulta_academica', 'etiqueta' => 'Consultar solicitudes y expedientes', 'concedida' => $c->puedeConsultarSolicitudes(), 'origen' => 'Rol institucional y alcance'],
-                ['clave' => 'acciones_nacionales', 'etiqueta' => 'Acciones administrativas nacionales (académicas)', 'concedida' => $c->tieneAlcanceNacional(), 'origen' => 'Rol institucional superusuario'],
-                ['clave' => 'tecnico', 'etiqueta' => 'Módulo técnico: consulta (Seguimiento, Diagnóstico, Auditoría)', 'concedida' => in_array('tecnico', $facTec, true), 'origen' => 'Autorización técnica firmada'],
-                ['clave' => 'usuarios', 'etiqueta' => 'Gestión de cuentas administrativas', 'concedida' => in_array('usuarios', $facTec, true), 'origen' => 'Autorización técnica firmada'],
+                ['clave' => 'consulta_academica', 'etiqueta' => 'Consultar solicitudes y expedientes', 'concedida' => $c->puedeConsultarSolicitudes(), 'origen' => 'Rol institucional + privilegios consultar_solicitudes / consultar_expedientes + alcance'],
+                ['clave' => 'acciones_nacionales', 'etiqueta' => 'Acciones administrativas nacionales (académicas)', 'concedida' => $c->tieneAlcanceNacional(), 'origen' => 'Rol superusuario + privilegio alcance_nacional'],
+                ['clave' => 'tecnico', 'etiqueta' => 'Módulo técnico: consulta (Seguimiento, Diagnóstico, Auditoría)', 'concedida' => $c->tienePrivilegio(Cuenta::PRIV_ADMIN_TECNICO) && in_array('tecnico', $facTec, true), 'origen' => 'Privilegio admin_tecnico + autorización técnica firmada'],
+                ['clave' => 'usuarios', 'etiqueta' => 'Gestión de cuentas administrativas', 'concedida' => $c->tienePrivilegio(Cuenta::PRIV_ADMIN_TECNICO) && in_array('usuarios', $facTec, true), 'origen' => 'Privilegio admin_tecnico + facultad «usuarios» de la autorización firmada'],
             ],
             'causas_bloqueo' => $causas,
             'nota' => 'Permisos funcionales de la aplicación. No son registros del catálogo PRIVILEGIO: la autorización se decide por rol institucional y, en el perfil técnico, por la autorización firmada.',
@@ -221,6 +222,7 @@ final class CuentasAdmin
     public function desactivar(Request $r, int $id): array
     {
         $c = $this->objetivo($r, $id);
+        abort_if(Cuenta::estatusHistorico((string) $c->usua_estatus), 409, 'La cuenta conserva el valor histórico DATOS_AUTORIZADOS: no se sobrescribe (se perdería la evidencia de la autorización personal). Requiere una operación institucional expresa.');
         abort_if($this->esUltimoSuperusuarioActivo($c), 409, 'No puede desactivarse la última cuenta de superusuario activa: el sistema quedaría sin administración nacional.');
         if ($c->rol === Cuenta::ROL_COORDINADOR_REGIONAL) {
             $res = $this->coordinadores->ejecutar($r->user(), $id, ['operacion' => 'desactivar', 'motivo' => self::MOTIVO]);
@@ -228,6 +230,7 @@ final class CuentasAdmin
             DB::transaction(function () use ($id) {
                 $u = DB::table('usuario')->where('usua_id_usuario', $id)->lockForUpdate()->first();
                 abort_unless($u && Cuenta::estatusHabilitado((string) $u->usua_estatus), 409, 'La cuenta no se encuentra activa.');
+                abort_if(Cuenta::estatusHistorico((string) $u->usua_estatus), 409, 'La cuenta conserva el valor histórico DATOS_AUTORIZADOS: no se sobrescribe (se perdería la evidencia de la autorización personal). Requiere una operación institucional expresa.');
                 DB::table('usuario')->where('usua_id_usuario', $id)->update(['usua_estatus' => config('anfeca_8088.estatus_usuario.INACTIVO'), 'usua_contrasenia' => Hash::make(\Illuminate\Support\Str::password(32))]);
             });
             $res = ['id' => $id, 'estatus' => 'INACTIVO'];

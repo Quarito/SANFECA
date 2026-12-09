@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Autorización del perfil técnico (backend). Rol institucional `superusuario` + AUTORIZACIÓN FIRMADA por cuenta (AutorizacionTecnica); nunca por correos
- * escritos en el código ni por registros de PRIVILEGIO. No concede facultades académicas: ninguna ruta de Coordinación ni de Solicitantes
- * reconoce este rol.
- *   admin_tecnico  → acceso al módulo y a las consultas técnicas (solo lectura).
- *   admin_usuarios → gestión de cuentas administrativas (superusuario y coordinador regional).
+ * Autorización del perfil técnico (backend). Rol institucional `admin` + privilegio institucional `admin_tecnico` (ROL_PRIVILEGIO, vía Cuenta::tienePrivilegio)
+ * + AUTORIZACIÓN FIRMADA por cuenta (AutorizacionTecnica); nunca por correos escritos en el código. No concede facultades académicas.
+ * Facultades de la autorización firmada (único origen; el privilegio `admin_usuarios` NO interviene):
+ *   tecnico  → acceso al módulo y a las consultas técnicas (solo lectura).
+ *   usuarios → gestión de cuentas administrativas (superusuario y coordinador regional).
  * La aplicación NO crea roles, privilegios ni asignaciones.
  */
 final class AutorizacionAdmin

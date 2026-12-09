@@ -42,12 +42,39 @@ $reg = function (string $s, string $e = 'ACTIVO') use (&$creadas, $nuevo) { retu
 // ---------------------------------------------------------------- A · cuenta sin autorizar
 $a = $reg('A1');
 $ver('F17-01', 'Cuenta ACTIVA sin autorización: datos NO autorizados, sin inferirlos de campos completos', $a->datosAutorizados() === false && $svc()->estado($a)['estado'] === 'ausente');
+if (!$activa) {
+    // Fase 17.2: sin almacenamiento JSON NO hay recurso a PostgreSQL; la autorización se rechaza y no se escribe DATOS_AUTORIZADOS.
+    $rechazada = false;
+    try { $svc()->autorizar($a); } catch (ValidationException) { $rechazada = true; }
+    $a->refresh();
+    $ver('F17-02', 'Almacenamiento JSON NO disponible: la autorización se RECHAZA con error claro', $rechazada);
+    $ver('F17-03', 'Sin JSON: el estatus de la cuenta sigue ACTIVO (no se escribe DATOS_AUTORIZADOS), no hay evidencia y los datos no quedan autorizados', $a->usua_estatus === 'ACTIVO' && !$almacen->existe(AutorizacionDatos::DIRECTORIO.'/p'.$a->usua_id_persona.'.json') && $a->datosAutorizados() === false && DB::table('usuario')->where('usua_estatus', 'DATOS_AUTORIZADOS')->count() === $antesHist);
+    // Compatibilidad histórica: cuenta con DATOS_AUTORIZADOS (hallazgo de 8097): se reconoce, ingresa, queda bloqueada y no se modifica.
+    $h = $reg('H1', 'DATOS_AUTORIZADOS');
+    $est = $svc()->estado($h);
+    $ver('F17-04', 'Histórica DATOS_AUTORIZADOS: autorización reconocida (sin fecha ni evidencia fabricadas) y cuenta habilitada', $est['estado'] === 'historica' && $est['fecha'] === null && $h->datosAutorizados() && $h->cuentaHabilitada());
+    $ver('F17-05', 'Histórica: datos BLOQUEADOS para edición', (function () use ($h) { try { app(ExpedienteSolicitante::class)->actualizarDomicilioYTelefonos($h, ['calle' => 'X']); return false; } catch (ValidationException) { return true; } })());
+    $svc()->autorizar($h);
+    $ver('F17-06', 'Histórica: autorizar de nuevo es idempotente; el valor no se convierte ni se modifica y no se crea JSON', Cuenta::find($h->usua_id_usuario)->usua_estatus === 'DATOS_AUTORIZADOS' && !$almacen->existe(AutorizacionDatos::DIRECTORIO.'/p'.$h->usua_id_persona.'.json'));
+    $ver('F17-07', 'Escaneo: ningún código de aplicación escribe DATOS_AUTORIZADOS', (function () {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path('app'))) as $f) {
+            if ($f->isFile() && str_ends_with($f->getFilename(), '.php')) {
+                foreach (preg_split('/\R/', (string) file_get_contents($f->getPathname())) as $l) {
+                    if (preg_match("/usua_estatus'\s*=>\s*(self::estatusAutorizado|config\('anfeca_8088\.estatus_usuario\.AUTORIZADO'\)|'DATOS_AUTORIZADOS')/", $l)) { return false; }
+                }
+            }
+        }
+        return true;
+    })());
+    foreach ($creadas as $c) { $limpiar($c); }
+    $uids = array_map(fn ($c) => $c->usua_id_usuario, $creadas); $pids = array_map(fn ($c) => $c->usua_id_persona, $creadas);
+    DB::table('usuario')->whereIn('usua_id_usuario', $uids)->delete(); DB::table('persona')->whereIn('pers_id_persona', $pids)->delete();
+    echo "RESUMEN F17 (bandera INACTIVA): $total verificaciones, $fallos fallas\n";
+    exit($fallos ? 1 : 0);
+}
 $svc()->autorizar($a);
 $a->refresh(); $b = Cuenta::find($a->usua_id_usuario);
-if (!$activa) {
-    $ver('F17-02', 'Bandera apagada: se conserva el comportamiento anterior (estatus DATOS_AUTORIZADOS)', $b->usua_estatus === 'DATOS_AUTORIZADOS' && $b->datosAutorizados() && $svc()->estado($b)['estado'] === 'historica');
-    $ver('F17-03', 'Bandera apagada: no se escribe evidencia JSON', !$almacen->existe(AutorizacionDatos::DIRECTORIO.'/p'.$b->usua_id_persona.'.json'));
-} else {
+{
     $est = $svc()->estado($b);
     $ver('F17-02', 'Bandera activa: el estatus de la cuenta NO cambia (sigue ACTIVO) y la autorización consta como evidencia confirmada', $b->usua_estatus === 'ACTIVO' && $b->datosAutorizados() && $est['estado'] === 'confirmada' && $est['origen'] === 'nueva', json_encode($est));
     $ver('F17-03', 'La evidencia no contiene CURP, RFC, contraseña ni correo (solo identificadores)', (function () use ($almacen, $b) {

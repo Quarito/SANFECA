@@ -21,3 +21,6 @@ La autorización técnica usa RSA-SHA256 con `openssl_*` (sin `sodium`, sin depe
 4. Diagnóstico del caso real del superusuario (`anfeca:acceso <identificador>`).
 5. Decisión de conciliación de datos (documento 04) y de los 4 certificados históricos sin evaluación (documento 09).
 6. Confirmar `MAIL_MAILER` real y la configuración de sesión/cookie frente a `APP_URL`.
+7. Fijar `ANFECA_AUTORIZACION_JSON=true` (con testigo de commit disponible) **antes** de recibir autorizaciones nuevas de datos personales: sin ello se rechazan (no hay recurso a PostgreSQL). Es decisión del responsable institucional; el código no cambia interruptores.
+8. Confirmar que 8097 conserva las asignaciones `rol_privilegio` confirmadas (superusuario→1,2,3; coordinador→1,2; admin→4): si faltan, el acceso se deniega (`SIN_PRIVILEGIO_ASIGNADO`).
+9. Definiciones institucionales pendientes: privilegio `admin_usuarios`, asignación del participante (solicitante), futuro de los 5 solicitantes con `DATOS_AUTORIZADOS`, catálogos NO_DISPONIBLES (`18_MATRIZ_DOMINIOS.md`), `espr_estado`.

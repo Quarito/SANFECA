@@ -10,7 +10,7 @@ set -u
 cd "$(dirname "$0")/../../.." || exit 1
 BASE=$(grep -E '^DB_DATABASE=' .env | cut -d= -f2)
 case "$BASE" in *lab*) ;; *) echo "DETENIDO: la base '$BASE' no es de laboratorio"; exit 1;; esac
-PLANTILLA=${PLANTILLA:-certificacion_anfeca_lab_inst4}
+PLANTILLA=${PLANTILLA:-certificacion_anfeca_lab_inst4p}
 HOST=${DB_HOST:-127.0.0.1}; PORT=${DB_PORT:-54329}
 P="psql -h $HOST -p $PORT -U postgres -q"
 APP_ROL=anfeca_app_lab; APP_CLAVE=lab-fixture-no-secreta
@@ -67,7 +67,7 @@ HASH0=$(sha256sum database/referencia_institucional/catalogos_referencia.json | 
 rm -f "$T/antes.json"; art anfeca:auditar-catalogos --exportar="$T/antes.json" >/dev/null
 sal=$(art anfeca:verificar-liberacion --antes="$T/antes.json"); rc=$?
 # L1, L4, L5, L6 verificados; L2 NO VERIFICABLE por la referencia institucional pendiente → código 0 o 4, nunca 1
-if [[ "$PLANTILLA" == *_inst || "$PLANTILLA" == *_inst4 ]]; then   # Escenario A: catálogos institucionales sin valores artificiales
+if [[ "$PLANTILLA" == *_inst || "$PLANTILLA" == *_inst4 || "$PLANTILLA" == *_inst4p ]]; then   # Escenario A: catálogos institucionales sin valores artificiales
   { [ "$rc" -eq 0 ] || [ "$rc" -eq 4 ]; } && ! echo "$sal" | grep -q "FALLA" && ok "P3-sin-cambios" "escenario A: código $rc y sin FALLA" || mal "P3-sin-cambios" "falso positivo (código $rc)" "$sal"
 else   # Escenario B: la plantilla CONTIENE valores históricos/no institucionales: el control debe REPORTARLOS (L2) sin que el código ni la estructura fallen
   [ "$rc" -eq 1 ] && echo "$sal" | grep -q "L1  OK" && echo "$sal" | grep -q "L4  OK" && echo "$sal" | grep -q "L5  OK" && echo "$sal" | grep -q "L2  FALLA" && ok "P3-sin-cambios" "escenario B: se reportan los valores históricos (L2) y estructura, integridad y código quedan OK" || mal "P3-sin-cambios" "resultado inesperado (código $rc)" "$sal"

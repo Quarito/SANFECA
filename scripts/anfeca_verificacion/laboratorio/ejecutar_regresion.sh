@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../.." || exit 1
 BASE=$(grep -E '^DB_DATABASE=' .env | cut -d= -f2)
 case "$BASE" in *lab*) ;; *) echo "DETENIDO: la base '$BASE' no es de laboratorio"; exit 1;; esac
 P="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-54329} -U postgres -q"
-nueva() { $P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4}" || exit 1; }
+nueva() { $P -c "DROP DATABASE IF EXISTS $BASE" -c "CREATE DATABASE $BASE TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4p}" || exit 1; }
 # Pruebas que SOLO son alcanzables con una estructura NO institucional (certificado.cert_id_evaluacion nulable): el modelo oficial es NOT NULL y NO se altera. Bajo la estructura
 # institucional el código se detiene con «impedimento_estructural» (verificado por C5-01/AUD06-2); el camino de transferencia se prueba en la VARIANTE de laboratorio (más abajo).
 NA_IDS='C5-02|C5-03|C5-04|C5-58|C5-70|C5-71|C5-72|C5-73|C5-74|C5-75|C5-76|C5-77|AUD06-4|AUD06-5|AUD06-6|AUD06-7|AUD06-8|AUD06-9|AUD06-10|AUD06-11|AUD06-12|AUD06-13|AUD06-14|AUD06-15|AUD06-16|TT-1|TT-2|TT-3|TT-4|TT-5|TT-6'
@@ -45,6 +45,9 @@ nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172a" php scripts/anfeca_veri
 nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172s" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_seguridad_final.php | solo_res || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172f" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_auditoria.php | solo_res || rc=1
 nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172r" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_rol_admin.php | solo_res || rc=1
+nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" ANFECA_AUTORIZACION_JSON=true APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172p" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_privilegios.php | solo_res || rc=1
+echo "######## H-20 · evidencia de no regresión frente a f88fa54 (diff de componentes protegidos)"
+bash scripts/operacion/auditoria/no_regresion_h20.sh f88fa54 || rc=1
 echo "######## Fase 17.2 · H protección de catálogos (rol PostgreSQL de solo lectura sobre catálogos; el control de liberación falla ante alteraciones)"
 bash scripts/anfeca_verificacion/laboratorio/pruebas_f172_proteccion_catalogos.sh | solo_res || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17in" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_inicializacion.php | solo_res || rc=1
