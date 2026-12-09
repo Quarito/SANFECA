@@ -6,7 +6,7 @@ const BASE = 'http://127.0.0.1:8099'; const SIM = process.env.SIM || '/tmp/claud
 const AUT = 'responsable.tecnico@lab.invalid'; const LOG = SIM + '/storage/logs/laravel.log'; const ALM = SIM + '/storage/app/private/anfeca/admin_inicializacion';
 const q = (sql) => execSync(`psql -h 127.0.0.1 -p 54329 -U postgres -d ${DB} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c ? 'OK   ' : 'FALLA'} | ${id.padEnd(8)} | [${MODO}] ${n}${d ? ' | ' + String(d).slice(0, 170) : ''}`); };
-const enlaces = () => { const t = (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '').replace(/=\r?\n/g, '').replace(/=3D/g, '='); return [...t.matchAll(/activacion-admin\/completar#t=([A-Za-z0-9_-]{43})&(?:amp;)?e=([^\s"<&]+)/g)].map(m => [m[1], m[2]]); };
+const enlaces = () => { const t = (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '').replace(/=\r?\n/g, '').replace(/=3D/g, '='); const vistos = new Map(); for (const m of t.matchAll(/activacion-admin\/completar#t=([A-Za-z0-9_-]{43})&(?:amp;)?e=([^\s"<&]+)/g)) { vistos.set(m[1], [m[1], m[2]]); } return [...vistos.values()]; };
 (async () => {
   execSync('mkdir -p ' + OUT);
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'es-MX' }); const p = await ctx.newPage();

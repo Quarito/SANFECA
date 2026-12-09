@@ -50,7 +50,7 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
     await p.click('.ev-tabla .ev-guardar'); await p.waitForSelector('dialog[open]');
     ok('F14-N14', 'Guardar pide confirmación antes de persistir', (await p.innerText('dialog[open]')).includes('2,350') || (await p.innerText('dialog[open]')).includes('2 350') || (await p.innerText('dialog[open]')).includes('2350'), (await p.innerText('dialog[open]')).replace(/\s+/g, ' ').slice(0, 100));
     ok('F14-N15', 'Antes de confirmar no hay evaluación en PostgreSQL', q(`select count(*) from evaluacion where eval_id_solicitud=${folio}`) === '0');
-    await p.click('dialog[open] button:has-text("Confirmar")'); await p.waitForSelector('.ev-puntos');
+    await Promise.all([p.waitForResponse(r => /\/coordinacion\/evaluaciones\/\d+/.test(r.url()) && r.request().method() === 'POST'), p.click('dialog[open] button:has-text("Confirmar")')]); await p.waitForSelector('.ev-puntos');   // espera la respuesta del servidor (con una fila ya evaluada, .ev-puntos existe antes de guardar)
     ok('F14-N16', 'Tras confirmar se persiste en PostgreSQL con la puntuación exacta', q(`select eval_puntuacion from evaluacion where eval_id_solicitud=${folio}`) === '2350');
     await p.reload(); await p.waitForSelector('.ev-puntos');
     ok('F14-N17', 'Al recargar se muestra el dato real (2,350 · Aprobado) y la fila deja de ser editable', (await p.innerText('.ev-puntos')).replace(/\D/g, '') === '2350' && (await p.innerText('.ev-resultado')).trim() === 'Aprobado' && (await p.$$(`tr:has(td:text-is("${folio}")) .ev-entrada`)).length === 0);
