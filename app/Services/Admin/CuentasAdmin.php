@@ -166,7 +166,7 @@ final class CuentasAdmin
     {
         abort_if((int) $r->user()->usua_id_usuario === $id, 403, 'No puede modificar su propia cuenta desde este módulo.');
         $c = Cuenta::findOrFail($id);
-        abort_unless(in_array($c->rol, self::PERFILES_GESTIONADOS, true), 403, 'Solo se gestionan cuentas de superusuario y de coordinador regional.');
+        abort_unless(in_array($c->rol, self::PERFILES_GESTIONADOS, true) && !AutorizacionTecnica::registrada($c), 403, 'Solo se gestionan cuentas de superusuario académico y de coordinador regional (las cuentas técnicas y de solicitantes no se gestionan desde este módulo).');
 
         return $c;
     }

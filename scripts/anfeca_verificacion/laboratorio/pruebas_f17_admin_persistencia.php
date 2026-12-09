@@ -1,12 +1,13 @@
 <?php
 // ANFECA · Fase 17 · Simplificación · Pruebas REALES (kernel de Laravel + PostgreSQL de LABORATORIO, datos ficticios): la cuenta Admin NO es solicitante
 // (no aparece en indicadores ni seguimiento, no genera solicitudes, expedientes, estados ni certificaciones) y el sistema es AUTOGESTIONABLE
-// (el superusuario y los coordinadores operan sin depender del Admin). El rol `admin` y sus privilegios son FIXTURES de la copia de laboratorio.
+// (el superusuario y los coordinadores operan sin depender del Admin). Fase 17.2: el Admin es un superusuario con autorización firmada (llave de laboratorio); no hay roles ni privilegios artificiales.
 use App\Models\Cuenta;
 use App\Services\Anfeca\Catalogo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+require getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_admin_tecnico.php';
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
 arnes_arrancar();
 $fallos = 0; $total = 0;
@@ -17,9 +18,7 @@ $ver = function (string $id, string $nombre, bool $ok, string $detalle = '') use
 $limpiar = function () {
     $p = DB::table('usuario')->where('usua_nombre', 'like', 'f17ap.%')->pluck('usua_id_persona')->all();
     DB::table('comunicacion')->whereIn('comu_id_persona', $p)->delete(); DB::table('usuario')->where('usua_nombre', 'like', 'f17ap.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $p)->delete();
-    $r = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
-    if ($r) { DB::table('rol_privilegio')->where('ropr_id_rol', $r)->delete(); DB::table('rol')->where('rol_id_rol', $r)->delete(); }
-    DB::table('privilegio')->whereIn('priv_nombre', ['admin_tecnico', 'admin_usuarios'])->delete();
+    lab_limpiar_tecnicos();
 };
 $limpiar();
 $tablasAcademicas = ['solicitud', 'estado_solicitud', 'evaluacion', 'certificado', 'refrendo_certificado', 'historico_certificado', 'solicitud_documento', 'estado_solicitud_documento', 'pago', 'estudio_profesional', 'persona_estudio_profesional', 'domicilio', 'dictamen', 'acta', 'c_estado_solicitud', 'documento', 'estado_documento', 'area_certificacion', 'tipo_personal_academico', 'convocatoria', 'institucion'];
@@ -32,16 +31,8 @@ $urlsOrd = ['/coordinacion', '/coordinacion/seguimiento', '/coordinacion/solicit
 $pantAntes = collect($urlsOrd)->mapWithKeys(fn ($u) => [$u => arnes_llamar($sup, 'GET', $u)['estado']])->all();   // línea base SIN Admin (en laboratorio /evaluaciones puede ser 409 por el catálogo documental de la copia)
 $usuariosSolicitantes = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', 'solicitante')->count();
 
-// ---- Fixture de laboratorio: rol admin + privilegios + una cuenta Admin (persona + comunicación)
-foreach ([['rol', 'rol_id_rol'], ['privilegio', 'priv_id_privilegio'], ['rol_privilegio', 'ropr_id_rol_privilegio']] as [$t, $c]) { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); }
-$rolAdmin = DB::table('rol')->insertGetId(['rol_nombre' => 'admin'], 'rol_id_rol');
-$pT = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_tecnico', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio');
-$pU = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_usuarios', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio');
-DB::table('rol_privilegio')->insert([['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pT], ['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pU]]);
-$p = DB::table('persona')->insertGetId(['pers_nombre' => 'F17AP', 'pers_apellido_paterno' => 'Admin', 'pers_curp' => 'FAPA900101HDFXXX01', 'pers_rfc' => 'FAPA900101AB1', 'pers_activo' => true], 'pers_id_persona');
-$uid = DB::table('usuario')->insertGetId(['usua_id_persona' => $p, 'usua_id_rol' => $rolAdmin, 'usua_nombre' => 'f17ap.admin@lab.invalid', 'usua_contrasenia' => Hash::make('Secreta#2026-Lab'), 'usua_estatus' => 'ACTIVO'], 'usua_id_usuario');
-DB::table('comunicacion')->insert(['comu_id_persona' => $p, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => 'f17ap.admin@lab.invalid', 'comu_visible' => true]);
-$admin = Cuenta::findOrFail($uid);
+// ---- Fixture de laboratorio: una cuenta técnica (superusuario + autorización firmada); sin roles ni privilegios artificiales
+$admin = lab_admin_tecnico('f17ap.admin@lab.invalid'); $uid = (int) $admin->usua_id_usuario; $p = (int) $admin->usua_id_persona;
 
 echo "== El Admin no es solicitante\n";
 $ver('F17P-01', 'La cuenta Admin no es solicitante ni coordinador (roles independientes)', $admin->esAdminTecnico() && !$admin->esCoordinador() && $admin->rol !== Cuenta::ROL_SOLICITANTE);
@@ -63,7 +54,7 @@ $ver('F17P-09', 'La Auditoría reporta cuentas administrativas con solicitudes (
 echo "== Autogestión: el superusuario y los coordinadores no dependen del Admin\n";
 $zona = DB::table('institucion')->whereNotNull('inst_zona')->get(['inst_id_institucion', 'inst_zona'])->map(fn ($i) => ['id' => (int) $i->inst_id_institucion, 'zona' => app(App\Services\Zonas\ZonasAnfeca::class)->resolver(null, null, null, $i->inst_zona)->numero])->first(fn ($i) => $i['zona']);
 DB::table('usuario')->where('usua_id_usuario', $uid)->update(['usua_estatus' => 'INACTIVO']);      // sin Admin operativo
-DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin)->delete();                          // y sin sus privilegios
+App\Services\Admin\AutorizacionTecnica::revocar($uid, 'prueba');                                    // y con su autorización técnica revocada
 $ra = arnes_llamar($sup, 'POST', '/coordinacion/coordinadores', ['nombre' => 'Auto', 'paterno' => 'Gestion', 'curp' => 'AUGE900101HDFRRN01', 'rfc' => 'AUGE900101AB1', 'correo' => 'f17ap.coord@lab.invalid', 'zona' => $zona['zona'], 'institucion' => $zona['id'], 'confirmacion' => 1]);
 $ver('F17P-10', 'Sin ningún Admin operativo, el superusuario da de alta un coordinador regional por su pantalla ordinaria (201)', $ra['estado'] === 201, (string) $ra['estado'].' '.substr($ra['cuerpo'], 0, 80));
 $cid = (int) DB::table('usuario')->where('usua_nombre', 'f17ap.coord@lab.invalid')->value('usua_id_usuario');

@@ -8,6 +8,7 @@ use App\Services\Anfeca\EtapasSolicitud;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+require getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_admin_tecnico.php';
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
 arnes_arrancar();
 $E = filter_var(env('ANFECA_ETAPAS_JSON', false), FILTER_VALIDATE_BOOLEAN); $A = filter_var(env('ANFECA_AUTORIZACION_JSON', false), FILTER_VALIDATE_BOOLEAN); $comb = 'E='.($E ? 'true' : 'false').' A='.($A ? 'true' : 'false');
@@ -18,12 +19,8 @@ $ver = function (string $id, string $nombre, bool $ok, string $detalle = '') use
 };
 $hashDir = function (string $d) { if (!is_dir($d)) { return 'sin_directorio'; } $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS)); $h = []; foreach ($it as $f) { $h[] = $f->getPathname().':'.sha1_file($f->getPathname()); } sort($h); return sha1(implode('|', $h)); };
 $ruta = rtrim((string) config('anfeca_8088.almacen_privado'), '/');
-$rolAdmin = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol'); $creoAdmin = false;
-if (!$rolAdmin) { $rolAdmin = DB::table('rol')->insertGetId(['rol_nombre' => 'admin'], 'rol_id_rol'); foreach ([['admin_tecnico', 'lab'], ['admin_usuarios', 'lab']] as [$n, $d]) { $pi = DB::table('privilegio')->insertGetId(['priv_nombre' => $n, 'priv_descripcion' => $d], 'priv_id_privilegio'); DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pi]); } $creoAdmin = true; }
-DB::table('usuario')->where('usua_nombre', 'like', 'f17js.%')->delete(); DB::table('persona')->where('pers_nombre', 'F17JS')->delete();
-$pa = DB::table('persona')->insertGetId(['pers_nombre' => 'F17JS', 'pers_apellido_paterno' => 'Admin', 'pers_curp' => 'FJSA900101HDFXXX01', 'pers_rfc' => 'FJSA900101AB1', 'pers_activo' => true], 'pers_id_persona');
-DB::table('usuario')->insert(['usua_id_persona' => $pa, 'usua_id_rol' => $rolAdmin, 'usua_nombre' => 'f17js.admin@lab.invalid', 'usua_contrasenia' => Hash::make('x'), 'usua_estatus' => 'ACTIVO']);
-$adm = Cuenta::where('usua_nombre', 'f17js.admin@lab.invalid')->first();
+$pids0 = DB::table('usuario')->where('usua_nombre', 'like', 'f17js.%')->pluck('usua_id_persona')->all(); DB::table('comunicacion')->whereIn('comu_id_persona', $pids0)->delete(); DB::table('usuario')->where('usua_nombre', 'like', 'f17js.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $pids0)->delete();
+$adm = lab_admin_tecnico('f17js.admin@lab.invalid');   // perfil técnico = superusuario + autorización firmada (sin rol admin ni privilegios)
 $rolSol = DB::table('rol')->where('rol_nombre', 'solicitante')->value('rol_id_rol');
 $ps = DB::table('persona')->insertGetId(['pers_nombre' => 'F17JS', 'pers_apellido_paterno' => 'Sol', 'pers_curp' => 'FJSS900101HDFXXX02', 'pers_rfc' => 'FJSS900101AB2', 'pers_activo' => true], 'pers_id_persona');
 DB::table('usuario')->insert(['usua_id_persona' => $ps, 'usua_id_rol' => $rolSol, 'usua_nombre' => 'f17js.sol@lab.invalid', 'usua_contrasenia' => Hash::make('x'), 'usua_estatus' => 'ACTIVO']);
@@ -50,7 +47,7 @@ $sinTestigo = json_encode(app(PanelTecnico::class)->auditoria($adm), JSON_UNESCA
 $ver('F17J-07', 'Con la bandera encendida y sin testigo, la efectiva es «inactiva» y el Admin lo señala como aviso (configurada ≠ efectiva)', (!$E || (!EtapasSolicitud::activa() && str_contains($sinTestigo, 'activa → inactiva'))) && (!$A || (!AutorizacionDatos::activa() && str_contains($sinTestigo, 'activa → inactiva'))));
 AutorizacionDatos::olvidarSondeo(); EtapasSolicitud::olvidarSondeo();
 
-DB::table('usuario')->where('usua_nombre', 'like', 'f17js.%')->delete(); DB::table('persona')->where('pers_nombre', 'F17JS')->delete(); @unlink($arch); @unlink($arch.'.lock');
-if ($creoAdmin) { DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin)->delete(); DB::table('rol')->where('rol_id_rol', $rolAdmin)->delete(); DB::table('privilegio')->whereIn('priv_nombre', ['admin_tecnico', 'admin_usuarios'])->delete(); }
+$pids = DB::table('usuario')->where('usua_nombre', 'like', 'f17js.%')->pluck('usua_id_persona')->all(); DB::table('comunicacion')->whereIn('comu_id_persona', $pids)->delete(); DB::table('usuario')->where('usua_nombre', 'like', 'f17js.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $pids)->delete(); @unlink($arch); @unlink($arch.'.lock');
+lab_limpiar_tecnicos([(int) $adm->usua_id_usuario]);
 echo "\nRESUMEN F17-JSON-EFECTIVO[$comb]: $total verificaciones, $fallos fallas\n";
 exit($fallos ? 1 : 0);

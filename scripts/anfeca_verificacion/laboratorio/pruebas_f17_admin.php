@@ -1,14 +1,17 @@
 <?php
 // ANFECA · Fase 17 · F17-02 · Pruebas REALES (kernel de Laravel + PostgreSQL de LABORATORIO, datos ficticios) del módulo técnico `admin`:
 // acceso, separación de perfiles, seguridad de rutas, reautenticación, gestión de cuentas, protecciones y auditoría. Solo laboratorio.
-// El rol `admin` y sus privilegios NO existen en el modelo institucional: esta suite los crea en la copia de laboratorio y los retira al terminar.
+// Fase 17.2: el perfil técnico es un SUPERUSUARIO con autorización firmada por cuenta (llave de laboratorio ficticia); no se crean roles, privilegios ni asignaciones.
 use App\Models\Cuenta;
+use App\Services\Admin\AutorizacionTecnica;
+use App\Services\Anfeca\AlmacenPrivado;
 use App\Services\Admin\AutorizacionAdmin;
 use App\Services\Admin\CuentasAdmin;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+require getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_admin_tecnico.php';
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
 arnes_arrancar();
 $fallos = 0; $total = 0;
@@ -20,22 +23,13 @@ $limpiar = function () {
     $personas = DB::table('usuario')->where('usua_nombre', 'like', 'f17ad.%')->pluck('usua_id_persona')->merge(DB::table('persona')->where('pers_nombre', 'F17AD')->pluck('pers_id_persona'))->unique()->all();
     DB::table('comunicacion')->whereIn('comu_id_persona', $personas)->delete();
     DB::table('usuario')->where('usua_nombre', 'like', 'f17ad.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $personas)->delete();
-    $r = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
-    if ($r) { DB::table('rol_privilegio')->where('ropr_id_rol', $r)->delete(); DB::table('rol')->where('rol_id_rol', $r)->delete(); }
-    DB::table('privilegio')->whereIn('priv_nombre', ['admin_tecnico', 'admin_usuarios'])->delete();
+    lab_limpiar_tecnicos();
 };
 $limpiar();
 $t0 = DB::table('information_schema.tables')->where('table_schema', 'public')->orderBy('table_name')->pluck('table_name')->all();
 
-// ---- Fixture de laboratorio (la institución debe autorizar estos registros reales; ver la propuesta documentada).
-// Las secuencias del laboratorio pueden estar detrás de los ID sembrados: se alinean (solo copia de laboratorio).
-foreach ([['rol', 'rol_id_rol'], ['privilegio', 'priv_id_privilegio'], ['rol_privilegio', 'ropr_id_rol_privilegio']] as [$t, $c]) {
-    DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))");
-}
-$rolAdmin = DB::table('rol')->insertGetId(['rol_nombre' => 'admin'], 'rol_id_rol');
-$pT = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_tecnico', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio');
-$pU = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_usuarios', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio');
-DB::table('rol_privilegio')->insert([['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pT], ['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pU]]);
+// ---- Fixtures de laboratorio: SOLO cuentas (el rol superusuario es institucional; no se crean roles, privilegios ni asignaciones).
+$rolAdmin = DB::table('rol')->where('rol_nombre', 'superusuario')->value('rol_id_rol');
 $clave = 'Secreta#2026-Lab'; $hash = Hash::make($clave);
 $cuenta = function (string $k, int $rol, string $estatus = 'ACTIVO', bool $persona = true, ?string $correo = null) use ($hash) {
     $p = DB::table('persona')->insertGetId(['pers_nombre' => 'F17AD', 'pers_apellido_paterno' => $k, 'pers_curp' => 'FADX900101HDFXXX0'.substr(md5($k), 0, 1), 'pers_rfc' => 'FADX900101'.strtoupper(substr(md5($k), 1, 3)), 'pers_activo' => $persona], 'pers_id_persona');
@@ -44,8 +38,8 @@ $cuenta = function (string $k, int $rol, string $estatus = 'ACTIVO', bool $perso
     return Cuenta::findOrFail($u);
 };
 $rolDe = fn (string $n) => DB::table('rol')->where('rol_nombre', $n)->value('rol_id_rol');
-$admin = $cuenta('admin', $rolAdmin);
-$adminSoloLectura = $cuenta('adminl', $rolAdmin);
+$admin = lab_admin_tecnico('f17ad.admin@lab.invalid');
+$adminSoloLectura = lab_admin_tecnico('f17ad.adminl@lab.invalid', ['tecnico']);   // solo la facultad técnica (sin gestión de cuentas)
 $sup = Cuenta::where('usua_nombre', 'nacional@lab.invalid')->firstOrFail();
 $reg = Cuenta::where('usua_nombre', 'regZ5@lab.invalid')->first();
 $sol = $cuenta('sol', $rolDe('solicitante'));
@@ -65,7 +59,7 @@ $rs = $GET($admin, '/registro/certificacion');
 $ver('F17B-07', 'El admin NO usa el flujo de solicitantes (se redirige a su módulo)', $rs['estado'] === 302 && str_contains((string) $rs['ubicacion'], '/admin'), (string) $rs['ubicacion']);
 $ev = arnes_llamar($admin, 'POST', '/coordinacion/evaluaciones/1', ['puntuacion' => 2500, 'confirmacion' => 1]);
 $ver('F17B-08', 'El admin NO puede registrar evaluaciones (POST negado)', $ev['estado'] !== 200 && $ev['estado'] !== 201, (string) $ev['estado']);
-$ver('F17B-09', 'Admin sin el privilegio admin_tecnico: acceso negado', (function () use ($rolAdmin, $pT, $admin, $GET) { DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin)->where('ropr_id_privilegio', $pT)->delete(); $x = $GET(Cuenta::find($admin->usua_id_usuario), '/admin')['estado'] !== 200; DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pT]); return $x; })());
+$ver('F17B-09', 'Admin con la autorización técnica REVOCADA: acceso negado de inmediato (y no se convierte en coordinación nacional)', (function () use ($admin, $GET) { AutorizacionTecnica::revocar((int) $admin->usua_id_usuario, 'prueba de laboratorio'); $c = Cuenta::find($admin->usua_id_usuario); $x = $GET($c, '/admin')['estado'] !== 200 && $GET($c, '/coordinacion')['estado'] !== 200 && !$c->esCoordinador(); @unlink(app(AlmacenPrivado::class)->ruta(AutorizacionTecnica::REVOCACIONES)); AutorizacionTecnica::olvidar(); return $x; })());
 $ver('F17B-10', 'Admin INACTIVO: acceso negado', (function () use ($admin, $GET) { DB::table('usuario')->where('usua_id_usuario', $admin->usua_id_usuario)->update(['usua_estatus' => 'INACTIVO']); $x = $GET(Cuenta::find($admin->usua_id_usuario), '/admin')['estado'] !== 200; DB::table('usuario')->where('usua_id_usuario', $admin->usua_id_usuario)->update(['usua_estatus' => 'ACTIVO']); return $x; })());
 $ver('F17B-11', 'Admin con persona inactiva: acceso negado', (function () use ($admin, $GET) { DB::table('persona')->where('pers_id_persona', $admin->usua_id_persona)->update(['pers_activo' => false]); $x = $GET(Cuenta::find($admin->usua_id_usuario), '/admin')['estado'] !== 200; DB::table('persona')->where('pers_id_persona', $admin->usua_id_persona)->update(['pers_activo' => true]); return $x; })());
 $ver('F17B-12', 'Sin la huella de credencial en la sesión (sesión no iniciada por el acceso técnico) se niega aun con rol y privilegios', (function () use ($admin) {
@@ -91,14 +85,14 @@ $ver('F17C-03b', 'No existen rutas /admin/sistema ni /admin/incidencias (secció
 $ver('F17C-04', 'Todas las rutas del módulo exigen auth + admin; las de escritura exigen además reautenticación', $rutasAdmin->every(fn ($x) => in_array('auth', $x->middleware(), true) && in_array('admin', $x->middleware(), true))
     && $rutasAdmin->filter(fn ($x) => in_array('POST', $x->methods(), true) && $x->uri() !== 'admin/reautenticar')->every(fn ($x) => in_array('admin.reauth', $x->middleware(), true)), (string) $rutasAdmin->count().' rutas');
 $sg = app(App\Services\Coordinacion\SeguimientoRegistros::class);
-$ver('F17C-05', 'Seguimiento técnico: igual cálculo que el nacional (mismo número de registros) y solo con privilegio admin_tecnico', $sg->filasTecnicas($admin)->count() === $sg->filas($sup)->count()
+$ver('F17C-05', 'Seguimiento técnico: igual cálculo que el nacional (mismo número de registros) y solo con autorización técnica', $sg->filasTecnicas($admin)->count() === $sg->filas($sup)->count()
     && (function () use ($sg, $sol) { try { $sg->filasTecnicas($sol); return false; } catch (Throwable $e) { return str_contains(get_class($e), 'HttpException'); } })());
 $ver('F17C-06', 'AlcanceZona::esNacional NO se concede al admin (sin facultades académicas)', !app(App\Services\Coordinacion\AlcanceZona::class)->esNacional($admin));
 $json = $GET($admin, '/admin/usuarios/datos?por_pagina=50');
 $d = json_decode($json['cuerpo'], true);
 $ver('F17C-07', 'Listado de usuarios: JSON sin contraseña ni datos personales sensibles y con cuentas de todos los perfiles', $json['estado'] === 200 && !str_contains($json['cuerpo'], 'contrasenia') && !str_contains($json['cuerpo'], 'curp') && !empty($d['datos']) && collect($d['datos'])->pluck('rol')->unique()->count() >= 3);
 $det = json_decode($GET($admin, '/admin/usuarios/'.$sup->usua_id_usuario.'/detalle')['cuerpo'], true);
-$ver('F17C-08', 'Detalle de cuenta: privilegios efectivos y diagnóstico de acceso sin secretos', in_array('alcance_nacional', $det['privilegios'] ?? [], true) && isset($det['diagnostico']['causas']) && !str_contains(json_encode($det), '$2y$'));
+$ver('F17C-08', 'Detalle de cuenta: registros de privilegio (solo informativos), autorización técnica y diagnóstico de acceso sin secretos', isset($det['privilegios_nota'], $det['tecnica']) && isset($det['diagnostico']['causas']) && !str_contains(json_encode($det), '$2y$'));
 $props = function (string $u) use ($GET, $admin) { preg_match('/data-props="([^"]*)"/', $GET($admin, $u)['cuerpo'], $m); return json_encode(json_decode(html_entity_decode($m[1], ENT_QUOTES), true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); };
 $dg = $props('/admin/diagnostico'); $au = $props('/admin/auditoria'); $sg = $props('/admin/seguimiento');
 $ver('F17C-09', 'Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, recursos Vue/Vite, almacenamiento privado, documentos y acuses', collect(['Aplicación', 'Autenticación', 'Sesiones', 'PostgreSQL', 'Recursos Vue/Vite', 'Almacenamiento privado', 'Documentos y acuses'])->every(fn ($k) => str_contains($dg, $k)));
@@ -135,7 +129,7 @@ $l = $login('f17ad.nuevo@lab.invalid', 'Nueva#Clave2026x');
 $ver('F17D-05', 'La cuenta recién creada inicia sesión efectivamente en Coordinación Nacional', $l['estado'] === 302 && str_contains((string) $l['ubicacion'], '/coordinacion'), (string) $l['ubicacion']);
 $ver('F17D-06', 'La contraseña se guarda solo como hash $2y$ y existe la fila de COMUNICACION del correo', str_starts_with((string) DB::table('usuario')->where('usua_nombre', 'f17ad.nuevo@lab.invalid')->value('usua_contrasenia'), '$2y$') && DB::table('comunicacion')->where('comu_valor', 'f17ad.nuevo@lab.invalid')->exists());
 $ver('F17D-07', 'Contraseña débil: 422 sin crear cuenta', ($x = $llamar('POST', '/admin/usuarios', ['correo' => 'f17ad.debil@lab.invalid', 'password' => 'abc', 'password_confirmation' => 'abc'] + $alta))['estado'] === 422 && !DB::table('usuario')->where('usua_nombre', 'f17ad.debil@lab.invalid')->exists(), (string) $x['estado']);
-$ver('F17D-08', 'Correo, CURP y RFC duplicados se rechazan (422)', $llamar('POST', '/admin/usuarios', $alta)['estado'] === 422 && ($llamar('POST', '/admin/usuarios', ['correo' => 'f17ad.otro@lab.invalid'] + $alta)['estado'] === 422));
+$ver('F17D-08', 'Correo duplicado, CURP con otro RFC y RFC con otra CURP se rechazan (422); la misma persona (CURP+RFC) NO se duplica (coexistencia)', $llamar('POST', '/admin/usuarios', $alta)['estado'] === 422 && ($llamar('POST', '/admin/usuarios', ['correo' => 'f17ad.otro@lab.invalid', 'rfc' => 'ZZZZ900101ZZ9'] + $alta)['estado'] === 422) && ($llamar('POST', '/admin/usuarios', ['correo' => 'f17ad.otro2@lab.invalid', 'curp' => 'ZZZZ900101HDFRRN09'] + $alta)['estado'] === 422));
 $ver('F17D-09', 'Manipulación de parámetros: no se puede dar de alta un perfil admin ni solicitante por la interfaz (422)', $llamar('POST', '/admin/usuarios', ['perfil' => 'admin', 'correo' => 'f17ad.m1@lab.invalid', 'curp' => 'MAAA900101HDFRRN01', 'rfc' => 'MAAA900101AB1'] + $alta)['estado'] === 422
     && $llamar('POST', '/admin/usuarios', ['perfil' => 'solicitante', 'correo' => 'f17ad.m2@lab.invalid', 'curp' => 'MBBB900101HDFRRN01', 'rfc' => 'MBBB900101AB1'] + $alta)['estado'] === 422);
 $nuevoId = (int) DB::table('usuario')->where('usua_nombre', 'f17ad.nuevo@lab.invalid')->value('usua_id_usuario');
@@ -154,7 +148,7 @@ $ver('F17D-12', 'Editar datos administrativos (nombre y apellidos) del superusua
 $ver('F17D-13', 'No se modifica la propia cuenta (403)', $llamar('POST', '/admin/usuarios/'.$admin->usua_id_usuario.'/desactivar')['estado'] === 403);
 $ver('F17D-14', 'No se gestionan cuentas admin ni de solicitantes desde la interfaz (403)', $llamar('POST', '/admin/usuarios/'.$adminSoloLectura->usua_id_usuario.'/desactivar')['estado'] === 403 && $llamar('POST', '/admin/usuarios/'.$sol->usua_id_usuario.'/restablecer', ['password' => 'Otra#Clave2026yz', 'password_confirmation' => 'Otra#Clave2026yz'])['estado'] === 403);
 $ver('F17D-15', 'Operación desconocida o identificador no numérico: 404', $llamar('POST', "/admin/usuarios/$nuevoId/borrar")['estado'] === 404 && $llamar('POST', '/admin/usuarios/abc/desactivar')['estado'] === 404);
-$ver('F17D-16', 'Sin el privilegio admin_usuarios no se gestionan cuentas (403) aunque el acceso técnico exista', (function () use ($rolAdmin, $pU, $llamar, $nuevoId) { DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin)->where('ropr_id_privilegio', $pU)->delete(); $x = $llamar('POST', "/admin/usuarios/$nuevoId/desactivar")['estado'] === 403; DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pU]); return $x; })());
+$ver('F17D-16', 'Sin la facultad «usuarios» no se gestionan cuentas (403) aunque el acceso técnico exista', (function () use ($admin, $llamar, $nuevoId) { lab_autorizar_cuenta($admin, ['tecnico']); $x = $llamar('POST', "/admin/usuarios/$nuevoId/desactivar")['estado'] === 403; lab_autorizar_cuenta($admin, ['tecnico', 'usuarios']); return $x; })());
 $ver('F17D-17', 'No se deja al sistema sin superusuario activo: la última cuenta activa no se desactiva (409)', (function () use ($admin, $rolDe) {
     DB::beginTransaction();
     try {
@@ -181,25 +175,24 @@ $entradas = preg_match_all('/admin\.auditoria[^\n]*/', $log, $m) ? $m[0] : [];
 $ver('F17E-01', 'Las operaciones sensibles dejan registro de auditoría (actor, acción, objetivo, resultado)', count($entradas) >= 6 && str_contains(implode("\n", $entradas), 'alta_cuenta') && str_contains(implode("\n", $entradas), 'restablecer_contrasena') && str_contains(implode("\n", $entradas), 'desactivar_cuenta'), (string) count($entradas));
 $ver('F17E-02', 'El registro de auditoría no contiene contraseñas, hashes ni tokens', !preg_match('/Nueva#Clave|Otra#Clave|Tercera#Clave|Secreta#|\$2y\$/', implode("\n", $entradas)));
 
-echo "== Alta inicial y recuperación por Artisan\n";
+echo "== Recuperación excepcional por Artisan (la alta de cuentas técnicas ya no existe: se crean por la activación firmada)\n";
 $dir = sys_get_temp_dir().'/f17ad_'.bin2hex(random_bytes(4)); mkdir($dir, 0700); $arch = "$dir/cred.txt";
-$args = ['correo' => 'f17ad.tecnica@lab.invalid', '--nombre' => 'Tecnica', '--apellido' => 'Responsable', '--curp' => 'TERE900101MDFRRN01', '--rfc' => 'TERE900101AB1', '--credenciales' => $arch];
-$c1 = Artisan::call('anfeca:admin-alta', $args); $cl = $c1 === 0 && is_file($arch) ? trim(explode("\t", trim(file_get_contents($arch)))[1] ?? '') : '';
-$ver('F17F-01', 'Alta inicial del admin: la cuenta ingresa efectivamente a su módulo', $c1 === 0 && $cl !== '' && str_contains((string) $login('f17ad.tecnica@lab.invalid', $cl)['ubicacion'], '/admin'), (string) $c1);
+$tec = lab_admin_tecnico('f17ad.tecnica@lab.invalid');
+$c1 = Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.tecnica@lab.invalid', '--credenciales' => $arch]); $cl = $c1 === 0 && is_file($arch) ? trim(explode("\t", trim(file_get_contents($arch)))[1] ?? '') : '';
+$ver('F17F-01', 'Recuperación de una cuenta técnica con autorización vigente: contraseña nueva y la cuenta ingresa efectivamente a su módulo', $c1 === 0 && $cl !== '' && str_contains((string) $login('f17ad.tecnica@lab.invalid', $cl)['ubicacion'], '/admin'), (string) $c1);
 $ver('F17F-02', 'La contraseña va a un archivo 0600 y nunca a la salida del comando', (fileperms($arch) & 0777) === 0600 && !str_contains(Artisan::output(), $cl));
-$ver('F17F-03', 'No se duplica la cuenta ni se convierten cuentas de otros perfiles', Artisan::call('anfeca:admin-alta', $args) !== 0 && Artisan::call('anfeca:admin-alta', ['correo' => 'nacional@lab.invalid', '--credenciales' => $arch, '--restablecer' => true]) !== 0);
-DB::table('usuario')->where('usua_nombre', 'f17ad.tecnica@lab.invalid')->update(['usua_estatus' => 'INACTIVO']);
-$c2 = Artisan::call('anfeca:admin-alta', ['correo' => 'f17ad.tecnica@lab.invalid', '--credenciales' => $arch, '--restablecer' => true, '--reactivar' => true]);
+$ver('F17F-03', 'No crea cuentas ni convierte otras: un identificador inexistente o una cuenta SIN autorización técnica (superusuario académico, solicitante) se rechaza', Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.noexiste@lab.invalid', '--credenciales' => $arch]) !== 0 && Artisan::call('anfeca:admin-alta', ['identificador' => 'nacional@lab.invalid', '--credenciales' => $arch]) !== 0 && Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.sol@lab.invalid', '--credenciales' => $arch]) !== 0);
+DB::table('usuario')->where('usua_nombre', 'f17ad.tecnica@lab.invalid')->update(['usua_estatus' => 'INACTIVO']); AutorizacionTecnica::olvidar();
+$c2 = Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.tecnica@lab.invalid', '--credenciales' => $arch, '--reactivar' => true]);
 $cl2 = trim(explode("\t", trim(explode("\n", trim(file_get_contents($arch)))[1] ?? ''))[1] ?? '');
-$ver('F17F-04', 'Recuperación (--restablecer --reactivar): contraseña nueva, cuenta reactivada y acceso verificado', $c2 === 0 && $cl2 !== '' && $cl2 !== $cl && str_contains((string) $login('f17ad.tecnica@lab.invalid', $cl2)['ubicacion'], '/admin') && str_contains((string) ($login('f17ad.tecnica@lab.invalid', $cl)['errores']['default'][0] ?? ''), 'incorrectos'));
-$ver('F17F-05', 'El comando exige un archivo de credenciales fuera del proyecto', Artisan::call('anfeca:admin-alta', ['correo' => 'f17ad.x@lab.invalid', '--nombre' => 'X', '--apellido' => 'Y', '--curp' => 'XXXX900101HDFRRN01', '--rfc' => 'XXXX900101AB1', '--credenciales' => base_path('storage/c.txt')]) !== 0);
-DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin)->where('ropr_id_privilegio', $pT)->delete();
-$ver('F17F-06', 'Sin el privilegio admin_tecnico en el rol, el alta se rechaza (no crea cuentas inoperantes)', Artisan::call('anfeca:admin-alta', ['correo' => 'f17ad.y@lab.invalid', '--nombre' => 'X', '--apellido' => 'Y', '--curp' => 'YYYY900101HDFRRN01', '--rfc' => 'YYYY900101AB1', '--credenciales' => $arch]) !== 0);
-DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pT]);
+$ver('F17F-04', 'Recuperación con --reactivar: contraseña nueva, cuenta reactivada y acceso verificado; la contraseña anterior ya no sirve', $c2 === 0 && $cl2 !== '' && $cl2 !== $cl && str_contains((string) $login('f17ad.tecnica@lab.invalid', $cl2)['ubicacion'], '/admin') && str_contains((string) ($login('f17ad.tecnica@lab.invalid', $cl)['errores']['default'][0] ?? ''), 'incorrectos'));
+$ver('F17F-05', 'El comando exige un archivo de credenciales fuera del proyecto', Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.tecnica@lab.invalid', '--credenciales' => base_path('storage/c.txt')]) !== 0);
+AutorizacionTecnica::revocar((int) $tec->usua_id_usuario, 'prueba'); $c3 = Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.tecnica@lab.invalid', '--credenciales' => $arch]);
+$ver('F17F-06', 'Con la autorización técnica REVOCADA la recuperación se rechaza (no reactiva cuentas sin autorización vigente)', $c3 !== 0); @unlink(app(AlmacenPrivado::class)->ruta(AutorizacionTecnica::REVOCACIONES)); AutorizacionTecnica::olvidar();
 @unlink($arch); @rmdir($dir);
 
 echo "== Invariantes\n";
 $limpiar();
-$ver('F17Z-01', 'Ninguna tabla nueva (el rol y los privilegios de prueba se retiraron)', DB::table('information_schema.tables')->where('table_schema', 'public')->orderBy('table_name')->pluck('table_name')->all() === $t0);
+$ver('F17Z-01', 'Ninguna tabla nueva y NINGÚN rol, privilegio o asignación creado por la aplicación', DB::table('information_schema.tables')->where('table_schema', 'public')->orderBy('table_name')->pluck('table_name')->all() === $t0);
 echo "RESUMEN F17-ADMIN: $total verificaciones, $fallos fallas\n";
 exit($fallos ? 1 : 0);

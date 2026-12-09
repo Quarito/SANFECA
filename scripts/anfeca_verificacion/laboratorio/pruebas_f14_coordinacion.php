@@ -65,7 +65,9 @@ if ($elegida) {
     $disco->put($rutaB, $PDF);
     if ($regA && $regB) {
         $est = [arnes_llamar($regA, 'GET', $url)['estado'], arnes_llamar($regB, 'GET', $url)['estado']];
-        $ver('F14-11', 'Cuentas regionales de laboratorio SIN privilegio de consulta no acceden al documento (redirección/403/404); el alcance por zona se prueba en R04 (ZON-*)', !in_array(200, $est, true), implode('/', $est));
+        $cons = app(App\Services\Coordinacion\ConsultaSolicitudes::class);
+        $okA = $est[0] !== 200 || $cons->permite($regA, $idB); $okB = $est[1] !== 200 || $cons->permite($regB, $idB);
+        $ver('F14-11', 'Cuentas regionales: solo acceden al documento si la solicitud entra en su alcance por zona (modelo institucional, sin privilegios)', $okA && $okB, implode('/', $est));
     }
     $sinSesion = arnes_llamar(null, 'GET', $url);
     $ver('F14-12', 'Sin sesión no se accede al documento', in_array($sinSesion['estado'], [302, 401, 403], true), (string) $sinSesion['estado']);
@@ -130,9 +132,10 @@ $ver('F14-28', 'Las etapas no aplicables al trámite no cuentan como incompletas
 $jc = arnes_llamar($nac, 'GET', '/coordinacion/seguimiento/'.(int) DB::table('usuario')->where('usua_id_persona', DB::table('solicitud')->where('soli_id_solicitud', $completada)->value('soli_id_persona'))->value('usua_id_usuario').'/json', [], [], ['Accept' => 'application/json']);
 $ver('F14-29', 'Una solicitud con CO aparece como «Completada»', (json_decode($jc['cuerpo'], true)['estado_administrativo'] ?? '') === 'Completada', $jc['cuerpo']);
 if ($regA) {
+    $enAlcance = function ($c, int $u) { $ids = DB::table('solicitud')->where('soli_id_persona', DB::table('usuario')->where('usua_id_usuario', $u)->value('usua_id_persona'))->pluck('soli_id_solicitud'); foreach ($ids as $i) { if (app(App\Services\Coordinacion\ConsultaSolicitudes::class)->permite($c, (int) $i)) { return true; } } return false; };
     $jr = arnes_llamar($regA, 'GET', "/coordinacion/seguimiento/$uid/json", [], [], ['Accept' => 'application/json']);
     $jr2 = $regB ? arnes_llamar($regB, 'GET', "/coordinacion/seguimiento/$uid/json", [], [], ['Accept' => 'application/json']) : ['estado' => 404];
-    $ver('F14-30', 'Las cuentas regionales de laboratorio (sin privilegio/zona) no obtienen el seguimiento (403/404, nunca 200)', !in_array(200, [$jr['estado'], $jr2['estado']], true), $jr['estado'].'/'.$jr2['estado']);
+    $ver('F14-30', 'Las cuentas regionales solo obtienen el seguimiento de personas con solicitudes de su zona (nunca fuera de alcance)', ($jr['estado'] !== 200 || $enAlcance($regA, $uid)) && ($jr2['estado'] !== 200 || ($regB && $enAlcance($regB, $uid))), $jr['estado'].'/'.$jr2['estado']);
 }
 $sj2 = arnes_llamar($sol('r02_ref_pendiente'), 'GET', "/coordinacion/seguimiento/$uid/json", [], [], ['Accept' => 'application/json']);
 $ver('F14-31', 'Un solicitante no accede al seguimiento de coordinación', in_array($sj2['estado'], [302, 403, 404], true), (string) $sj2['estado']);

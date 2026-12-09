@@ -20,15 +20,7 @@ $nac = $u('nacional');
 $suf = (string) random_int(100000, 999999);
 arnes_llamar($nac, 'POST', '/coordinacion/coordinadores', ['nombre' => 'Coordinadora', 'paterno' => 'Prueba', 'materno' => 'Prueba', 'curp' => "COPC{$suf}MDFRRR09", 'rfc' => "COPC{$suf}AB1", 'telefono' => '5512345678', 'correo' => "coord.c5.$suf@lab.invalid", 'zona' => '7', 'numero_afiliacion' => 'LAB0002', 'confirmacion' => '1'], [], $json);
 $reg = Cuenta::where('usua_nombre', "coord.c5.$suf@lab.invalid")->firstOrFail();
-// SIMULACIÓN DE LABORATORIO (igual que en R04): se concede al rol regional el privilegio de consulta solo durante la prueba.
-$rolId = (int) DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
-$privId = (int) DB::table('privilegio')->where('priv_nombre', 'consultar_solicitudes')->value('priv_id_privilegio');
-$rpId = null;
-if (!DB::table('rol_privilegio')->where(['ropr_id_rol' => $rolId, 'ropr_id_privilegio' => $privId])->exists()) {
-    $rpId = (int) DB::table('rol_privilegio')->max('ropr_id_rol_privilegio') + 1;
-    DB::table('rol_privilegio')->insert(['ropr_id_rol_privilegio' => $rpId, 'ropr_id_rol' => $rolId, 'ropr_id_privilegio' => $privId]);
-}
-register_shutdown_function(function () use ($rpId) { if ($rpId) { DB::table('rol_privilegio')->where('ropr_id_rol_privilegio', $rpId)->delete(); } });
+// Modelo institucional: el acceso del regional al módulo se deriva del rol (sin privilegios simulados).
 $ver('C5-29', 'Regional ficticio creado y con acceso al módulo (descarta falso 403/302)', arnes_llamar($reg, 'GET', '/coordinacion')['estado'] === 200);
 // Autónoma: siembra un titular ficticio y transfiere su antecedente a la evidencia privada de ESTA corrida.
 if (DB::selectOne("select is_nullable n from information_schema.columns where table_name='certificado' and column_name='cert_id_evaluacion'")->n === 'NO') {

@@ -273,10 +273,6 @@ final class InicializacionAdmin
                 if (!$cuenta || !(new ProveedorCuentas(app('hash'), Cuenta::class))->validateCredentials($cuenta, ['password' => $d['password']]) || !AutorizacionAdmin::puedeAcceder($cuenta)) {
                     throw new \RuntimeException('verificacion_de_acceso_fallida');
                 }
-                if (DB::table('solicitud')->where('soli_id_persona', $cuenta->usua_id_persona)->exists()) {
-                    throw new \RuntimeException('el_admin_no_puede_tener_solicitudes');
-                }
-
                 return null;
             });
         } catch (\DomainException $rechazo) {

@@ -29,7 +29,7 @@ final class AutorizacionTecnica
 
     public const REVOCACIONES = 'admin_tecnico/revocaciones.json';
 
-    /** @var array<string, array> caché por proceso (clave = cuenta + marcas de tiempo de los archivos) */
+    /** @var array<string, array> caché por petición (clave = aplicación + solicitud + cuenta + marcas de tiempo de los archivos) */
     private static array $cache = [];
 
     public static function olvidar(): void
@@ -137,7 +137,8 @@ final class AutorizacionTecnica
         $id = (int) $c->usua_id_usuario;
         try {
             $ruta = $a->ruta(self::archivoCuenta($id));
-            $clave = $id.'|'.$c->usua_id_rol.'|'.$c->usua_estatus.'|'.(is_file($ruta) ? filemtime($ruta).filesize($ruta) : '0').'|'.(is_file($a->ruta(self::REVOCACIONES)) ? filemtime($a->ruta(self::REVOCACIONES)) : '0');
+            // La caché vive SOLO durante una petición (aplicación + solicitud): una revocación o un cambio de estatus surten efecto en la petición siguiente.
+            $clave = spl_object_id(app()).'|'.(app()->bound('request') ? spl_object_id(app('request')) : 0).'|'.$id.'|'.$c->usua_id_rol.'|'.$c->usua_estatus.'|'.(is_file($ruta) ? filemtime($ruta).filesize($ruta) : '0').'|'.(is_file($a->ruta(self::REVOCACIONES)) ? filemtime($a->ruta(self::REVOCACIONES)) : '0');
         } catch (\Throwable) {
             return self::res(false, 'almacen_privado_no_disponible');
         }

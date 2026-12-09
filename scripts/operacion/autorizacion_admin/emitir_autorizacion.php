@@ -1,16 +1,21 @@
 <?php
 /**
- * ANFECA · Herramienta INSTITUCIONAL (fuera de línea) para emitir y verificar la autorización inicial firmada del Admin técnico.
+ * ANFECA · Herramienta INSTITUCIONAL (fuera de línea) para emitir y verificar autorizaciones firmadas del Admin técnico (Fase 17.2).
  * Se ejecuta en la máquina de la institución al EMPAQUETAR (no en el servidor ni por quien despliega). Requiere solo PHP con openssl.
  *
- *   php emitir_autorizacion.php claves   --privada=/ruta/segura/privada.pem --publica=/ruta/salida/llave_publica.pem
- *   php emitir_autorizacion.php firmar   --privada=/ruta/segura/privada.pem --publica=/ruta/salida/llave_publica.pem --salida=/ruta/autorizacion_admin
+ *   php emitir_autorizacion.php claves   --privada=/ruta/segura/privada.pem --publica=/ruta/salida/llave_publica_admin.pem
+ *       (la llave PÚBLICA se coloca en config/institucional/llave_publica_admin.pem del código; la privada NUNCA sale de la institución)
+ *   php emitir_autorizacion.php firmar   --privada=/ruta/segura/privada.pem --salida=/ruta/autorizacion_admin
  *                                        --id=<id único> --ambiente=pruebas-8097|produccion --puertos=8097 [--hosts=host1,host2] [--horas=24]
- *                                        [--no-despues=2026-12-31T23:59:59-06:00] [--autoriza-catalogo]
- *   php emitir_autorizacion.php verificar --dir=/ruta/autorizacion_admin [--app-url=https://host:8097] [--probar-correo]
+ *                                        --facultades=tecnico,usuarios [--no-despues=2026-12-31T23:59:59-06:00]
+ *       (autorización INICIAL: habilita la activación de UNA cuenta con rol institucional superusuario; no crea roles ni privilegios)
+ *   php emitir_autorizacion.php autorizar-cuenta --privada=... --salida=/ruta/cuenta_<id>.json --id=<id único> --ambiente=... --puertos=... --facultades=tecnico
+ *                                        --usuario-id=<n> --persona-id=<n> [--vence=2027-06-30T23:59:59-06:00]
+ *       (autorización firmada para una cuenta superusuario YA existente; se coloca en el almacén privado: admin_tecnico/cuenta_<id>.json)
+ *   php emitir_autorizacion.php verificar --publica=/ruta/llave_publica_admin.pem --dir=/ruta/autorizacion_admin [--app-url=https://host:8097] [--probar-correo]
  *
  * El correo institucional se pide por la entrada estándar (sin eco) o por la variable de entorno indicada en --correo-env: NUNCA por argumento ni se imprime.
- * La llave privada debe guardarse FUERA del repositorio y del paquete. --autoriza-catalogo es la autorización EXPRESA de las cinco filas de catálogo del perfil admin.
+ * La llave privada debe guardarse FUERA del repositorio y del paquete. Ya no existe autorización de catálogo: la aplicación nunca inserta roles ni privilegios.
  */
 require __DIR__.'/../../../app/Services/Admin/AutorizacionInicialAdmin.php';
 
@@ -28,11 +33,28 @@ function leerCorreo(): string
 
     return $c;
 }
-function catalogoSha(): string
+function facultades(): array
 {
-    $filas = ['rol' => ['rol_nombre' => 'admin'], 'privilegio' => [['admin_tecnico', 'Acceso al módulo técnico (consultas de solo lectura)'], ['admin_usuarios', 'Gestión de cuentas administrativas (superusuario y coordinador regional)']]];
+    $f = array_values(array_filter(array_map('trim', explode(',', mb_strtolower((string) opcion('facultades', ''))))));
+    if ($f === [] || array_diff($f, A::FACULTADES) !== []) { alto('Indique --facultades= con valores de: '.implode(', ', A::FACULTADES).'.'); }
 
-    return hash('sha256', A::canonico($filas));
+    return $f;
+}
+function origen(): array
+{
+    $puertos = array_values(array_filter(array_map('intval', explode(',', (string) opcion('puertos', '')))));
+    $hosts = array_values(array_filter(array_map('trim', explode(',', mb_strtolower((string) opcion('hosts', ''))))));
+    if ($puertos === [] && $hosts === []) { alto('Indique --puertos= y/o --hosts= (origen del ambiente).'); }
+
+    return array_filter(['puertos' => $puertos, 'hosts' => $hosts]);
+}
+function firmar(array $payload): string
+{
+    $priv = opcion('privada') ?? alto('Indique --privada=');
+    $k = openssl_pkey_get_private((string) file_get_contents($priv)) ?: alto('No se pudo leer la llave privada.');
+    openssl_sign(A::canonico($payload), $firma, $k, OPENSSL_ALGO_SHA256);
+
+    return json_encode(['payload' => $payload, 'firma' => base64_encode($firma)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 }
 
 $orden = $argv[1] ?? '';
@@ -44,34 +66,41 @@ if ($orden === 'claves') {
     file_put_contents($pub, openssl_pkey_get_details($k)['key']); chmod($pub, 0644);
     echo "Llave privada (0600, GUÁRDELA fuera del repositorio y del paquete): $priv\nLlave pública (va en el paquete): $pub\n";
 } elseif ($orden === 'firmar') {
-    $priv = opcion('privada') ?? alto('Indique --privada='); $salida = rtrim(opcion('salida') ?? alto('Indique --salida='), '/');
+    $salida = rtrim(opcion('salida') ?? alto('Indique --salida='), '/');
     $id = (string) opcion('id'); $amb = (string) opcion('ambiente');
-    $puertos = array_values(array_filter(array_map('intval', explode(',', (string) opcion('puertos', '')))));
-    $hosts = array_values(array_filter(array_map('trim', explode(',', mb_strtolower((string) opcion('hosts', ''))))));
     $horas = (int) opcion('horas', '24');
-    if ($puertos === [] && $hosts === []) { alto('Indique --puertos= y/o --hosts= (origen del ambiente).'); }
     if ($horas < 1 || $horas > A::MAX_HORAS) { alto('--horas debe estar entre 1 y '.A::MAX_HORAS.'.'); }
+    $fac = facultades(); $origen = origen();
     $correo = A::normalizarCorreo(leerCorreo());
     if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) { alto('El correo no es válido.'); }
     $salt = random_bytes(24); $it = 600000;
-    $payload = ['version' => A::VERSION, 'id' => $id, 'ambiente' => $amb, 'origen' => array_filter(['puertos' => $puertos, 'hosts' => $hosts]), 'ventana_horas' => $horas,
-        'correo_kdf' => ['salt' => base64_encode($salt), 'iteraciones' => $it, 'hash' => A::kdf($correo, $salt, $it)],
-        'catalogo' => ['autoriza' => opcion('autoriza-catalogo') === '1', 'sha256' => catalogoSha()], 'emitido' => gmdate('c')];
+    $payload = ['version' => A::VERSION, 'id' => $id, 'ambiente' => $amb, 'origen' => $origen, 'ventana_horas' => $horas, 'facultades' => $fac,
+        'correo_kdf' => ['salt' => base64_encode($salt), 'iteraciones' => $it, 'hash' => A::kdf($correo, $salt, $it)], 'emitido' => gmdate('c')];
     if ($nd = opcion('no-despues')) { if (strtotime($nd) === false) { alto('--no-despues no es una fecha válida.'); } $payload['no_despues'] = $nd; }
-    $k = openssl_pkey_get_private((string) file_get_contents($priv)) ?: alto('No se pudo leer la llave privada.');
-    openssl_sign(A::canonico($payload), $firma, $k, OPENSSL_ALGO_SHA256);
+    $doc = firmar($payload);
     if (!is_dir($salida) && !mkdir($salida, 0755, true)) { alto('No se pudo crear la carpeta de salida.'); }
-    file_put_contents("$salida/autorizacion.json", json_encode(['payload' => $payload, 'firma' => base64_encode($firma)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-    if ($pub = opcion('publica')) { copy($pub, "$salida/llave_publica.pem"); }
-    chmod("$salida/autorizacion.json", 0644);
-    echo "Autorización emitida (id $id, ambiente $amb, ventana {$horas} h, catálogo ".($payload['catalogo']['autoriza'] ? 'AUTORIZADO' : 'NO autorizado').") en $salida. El correo no se guarda en claro.\n";
+    file_put_contents("$salida/autorizacion.json", $doc); chmod("$salida/autorizacion.json", 0644);
+    echo "Autorización inicial emitida (id $id, ambiente $amb, ventana {$horas} h, facultades ".implode('+', $fac).") en $salida. El correo no se guarda en claro. La llave pública NO se copia aquí: vive en config/institucional/.\n";
+} elseif ($orden === 'autorizar-cuenta') {
+    $salida = opcion('salida') ?? alto('Indique --salida=');
+    $uid = (int) opcion('usuario-id'); $pid = (int) opcion('persona-id');
+    if ($uid < 1 || $pid < 1) { alto('Indique --usuario-id= y --persona-id= (cuenta superusuario existente).'); }
+    $correo = A::normalizarCorreo(leerCorreo());
+    if (!filter_var($correo, FILTER_VALIDATE_EMAIL) && !preg_match('/^[a-z0-9._-]{3,}$/', $correo)) { alto('El identificador de la cuenta no es válido.'); }
+    $payload = ['version' => A::VERSION, 'tipo' => 'cuenta', 'id' => (string) opcion('id'), 'ambiente' => (string) opcion('ambiente'), 'origen' => origen(), 'facultades' => facultades(),
+        'usuario_id' => $uid, 'persona_id' => $pid, 'correo_sha256' => hash('sha256', $correo), 'emitido' => gmdate('c')];
+    if ($v = opcion('vence')) { if (strtotime($v) === false) { alto('--vence no es una fecha válida.'); } $payload['vence'] = $v; }
+    $doc = json_decode(firmar($payload), true);
+    $reg = ['tipo' => 'cuenta', 'usuario_id' => $uid, 'persona_id' => $pid, 'autorizacion' => $doc, 'vinculado' => gmdate('c')];
+    file_put_contents($salida, json_encode($reg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)); chmod($salida, 0600);
+    echo "Autorización de cuenta emitida (usuario $uid, persona $pid, facultades ".implode('+', $payload['facultades']).") en $salida. Colóquela en admin_tecnico/cuenta_$uid.json del almacén privado.\n";
 } elseif ($orden === 'verificar') {
-    $dir = opcion('dir') ?? alto('Indique --dir=');
-    $r = (new A($dir))->cargar();
+    $dir = opcion('dir') ?? alto('Indique --dir='); $pub = opcion('publica') ?? alto('Indique --publica=');
+    $r = (new A($dir, (string) @file_get_contents($pub)))->cargar();
     if (!$r['ok']) { alto('Autorización NO válida: '.$r['motivo']); }
-    $p = $r['payload']; echo "Firma y estructura VÁLIDAS · id {$p['id']} · ambiente {$p['ambiente']} · ventana {$p['ventana_horas']} h · catálogo ".($p['catalogo']['autoriza'] ? 'autorizado' : 'no autorizado').(($p['catalogo']['sha256'] ?? '') === catalogoSha() ? ' (huella de las 5 filas coincide)' : ' (HUELLA DE CATÁLOGO NO COINCIDE)')."\n";
+    $p = $r['payload']; echo "Firma y estructura VÁLIDAS · id {$p['id']} · ambiente {$p['ambiente']} · ventana {$p['ventana_horas']} h · facultades ".implode('+', $p['facultades'])."\n";
     if ($u = opcion('app-url')) { echo 'Origen frente a '.parse_url($u, PHP_URL_HOST).':'.(parse_url($u, PHP_URL_PORT) ?: '(por defecto)').': '.(A::origenCoincide($p, $u) ? 'COINCIDE' : 'NO COINCIDE')."\n"; }
     if (opcion('probar-correo') === '1') { echo 'Identidad: '.(A::identidadCoincide($p, leerCorreo()) ? 'COINCIDE' : 'NO coincide')."\n"; }
 } else {
-    alto('Orden desconocida: use claves | firmar | verificar (ver el encabezado del archivo).');
+    alto('Orden desconocida: use claves | firmar | autorizar-cuenta | verificar (ver el encabezado del archivo).');
 }

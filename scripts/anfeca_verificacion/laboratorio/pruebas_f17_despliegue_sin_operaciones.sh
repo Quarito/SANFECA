@@ -8,7 +8,7 @@ export PGPASSWORD=$(grep ^DB_PASSWORD "$LAB/.env" | cut -d= -f2); BD=$(grep ^DB_
 case "$BD" in *lab*) ;; *) echo "DETENIDO: la base no es de laboratorio"; exit 1;; esac
 ok() { printf "%-5s | %-9s | %s\n" "$1" "$2" "$3"; }
 chk() { [ "$1" = 0 ] && ok OK "$2" "$3" || { ok FALLA "$2" "$3"; FALLAS=$((FALLAS+1)); }; }; FALLAS=0
-$P -c "DROP DATABASE IF EXISTS $BD" -c "CREATE DATABASE $BD TEMPLATE certificacion_anfeca_lab"
+$P -c "DROP DATABASE IF EXISTS $BD" -c "CREATE DATABASE $BD TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst}"
 CATAL0=$($P -d $BD -Atc "select (select count(*) from rol)||'/'||(select count(*) from privilegio)||'/'||(select count(*) from rol_privilegio)")
 for t in rol privilegio rol_privilegio persona usuario comunicacion; do :; done
 $P -d $BD -c "select setval(pg_get_serial_sequence('rol','rol_id_rol'),(select max(rol_id_rol) from rol))" -c "select setval(pg_get_serial_sequence('privilegio','priv_id_privilegio'),(select max(priv_id_privilegio) from privilegio))" -c "select setval(pg_get_serial_sequence('rol_privilegio','ropr_id_rol_privilegio'),(select max(ropr_id_rol_privilegio) from rol_privilegio))" -c "select setval(pg_get_serial_sequence('persona','pers_id_persona'),(select max(pers_id_persona) from persona))" -c "select setval(pg_get_serial_sequence('usuario','usua_id_usuario'),(select max(usua_id_usuario) from usuario))" -c "select setval(pg_get_serial_sequence('comunicacion','comu_id_comunicacion'),(select max(comu_id_comunicacion) from comunicacion))" >/dev/null   # laboratorio: secuencias de la plantilla (no es parte del procedimiento)

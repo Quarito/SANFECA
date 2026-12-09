@@ -22,16 +22,16 @@ class CoordinadoresCompatibilidadAnfeca extends Command
     public function handle(ZonasAnfeca $zonas): int
     {
         $rolVigente = DB::table('rol')->where('rol_nombre', Cuenta::ROL_COORDINADOR_REGIONAL)->value('rol_id_rol');
+        // Fase 17.2: la capacidad se decide por el ROL institucional; los registros de PRIVILEGIO no se consultan para operar (solo se informan).
         $privilegiosVigente = $rolVigente ? DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->where('rp.ropr_id_rol', $rolVigente)->pluck('p.priv_nombre')->all() : [];
-        $requeridos = ['consultar_solicitudes', 'consultar_expedientes'];
         $cuentas = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->join('persona as p', 'p.pers_id_persona', '=', 'u.usua_id_persona')->leftJoin('institucion as i', 'i.inst_id_institucion', '=', 'p.pers_id_institucion')
             ->where(fn ($q) => $q->where('r.rol_nombre', 'like', Cuenta::PREFIJO_COORDINADOR_ZONA.'%')->orWhere('r.rol_nombre', Cuenta::ROL_COORDINADOR_REGIONAL))
             ->orderBy('u.usua_id_usuario')->get(['u.usua_id_usuario as id', 'r.rol_nombre as rol', 'u.usua_estatus as estatus', 'p.pers_activo as persona_activa', 'i.inst_zona as zona_inst']);
-        $filas = $cuentas->map(function ($c) use ($zonas, $rolVigente, $privilegiosVigente, $requeridos) {
+        $filas = $cuentas->map(function ($c) use ($zonas, $rolVigente) {
             $zonaInst = $zonas->resolver(null, null, null, $c->zona_inst);
             $legado = str_starts_with($c->rol, Cuenta::PREFIJO_COORDINADOR_ZONA);
             $zonaRol = $legado ? (int) substr($c->rol, strlen(Cuenta::PREFIJO_COORDINADOR_ZONA)) : null;
-            $privFaltan = $legado ? ['(rol heredado: no reconocido)'] : array_values(array_diff($requeridos, $privilegiosVigente));
+            $privFaltan = $legado ? ['(rol heredado: no reconocido)'] : [];   // sin dependencia de privilegios: solo el rol heredado impide operar
 
             return [
                 'usuario_id' => (int) $c->id, 'rol' => $c->rol, 'perfil' => $legado ? 'HEREDADO (no reconocido como coordinador)' : 'vigente', 'estatus' => $c->estatus,
@@ -39,10 +39,10 @@ class CoordinadoresCompatibilidadAnfeca extends Command
                 'coincide_zona' => $zonaRol === null ? null : ($zonaInst->clasificada() ? (int) $zonaInst->numero === $zonaRol : false),
                 'opera_hoy' => !$legado && $privFaltan === [] && Cuenta::estatusHabilitado((string) $c->estatus) && $c->persona_activa !== false && $zonaInst->clasificada(),
                 'faltan' => $privFaltan,
-                'accion_propuesta' => $legado ? 'Decisión institucional por cuenta: asignar el rol «coordinador» y la institución de adscripción (ver PROPUESTA_ROLES_REGIONALES.md); no se convierte automáticamente' : ($privFaltan !== [] ? 'Registrar los privilegios del rol «coordinador» (propuesta institucional)' : ($zonaInst->clasificada() ? 'ninguna' : 'Asignar institución con zona válida')),
+                'accion_propuesta' => $legado ? 'Decisión institucional por cuenta: asignar el rol «coordinador» y la institución de adscripción (ver PROPUESTA_ROLES_REGIONALES.md); no se convierte automáticamente' : ($zonaInst->clasificada() ? 'ninguna' : 'Asignar institución con zona válida'),
             ];
         })->all();
-        $r = ['rol_vigente_existe' => (bool) $rolVigente, 'privilegios_del_rol_vigente' => $privilegiosVigente, 'privilegios_requeridos' => $requeridos, 'cuentas' => $filas,
+        $r = ['rol_vigente_existe' => (bool) $rolVigente, 'privilegios_del_rol_vigente_informativo' => $privilegiosVigente, 'cuentas' => $filas,
             'nota' => 'Compatibilidad: el perfil regional vigente es «coordinador»; la zona sale de la institución. Sin conversión automática de cuentas históricas.'];
         $this->line(json_encode($r, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 

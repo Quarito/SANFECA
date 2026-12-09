@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+require getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_admin_tecnico.php';
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
 arnes_arrancar();
 $fallos = 0; $total = 0;
@@ -27,17 +28,13 @@ $limpiar = function () {
     DB::table('solicitud')->whereIn('soli_id_persona', $p)->delete();
     DB::table('comunicacion')->whereIn('comu_id_persona', $p)->delete(); DB::table('usuario')->where('usua_nombre', 'like', 'f17rg.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $p)->delete();
     DB::table('institucion')->where('inst_nombre', 'like', 'F17RG %')->delete();
-    $r = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
-    if ($r) { DB::table('rol_privilegio')->where('ropr_id_rol', $r)->delete(); DB::table('rol')->where('rol_id_rol', $r)->delete(); }
-    DB::table('privilegio')->whereIn('priv_nombre', ['admin_tecnico', 'admin_usuarios'])->delete();
-    DB::table('rol_privilegio')->where('ropr_id_rol_privilegio', '>', 0)->where('ropr_id_rol', DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol'))->whereIn('ropr_id_privilegio', DB::table('privilegio')->whereIn('priv_nombre', ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos'])->pluck('priv_id_privilegio'))->delete();
+    lab_limpiar_tecnicos();
+    DB::table('rol')->where('rol_nombre', 'coordinador_zona_3')->where('rol_id_rol', '>', 3)->delete();   // fixture del rol HEREDADO (solo laboratorio)
 };
 $limpiar();
-foreach ([['rol', 'rol_id_rol'], ['privilegio', 'priv_id_privilegio'], ['rol_privilegio', 'ropr_id_rol_privilegio'], ['institucion', 'inst_id_institucion']] as [$t, $c]) { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); }
+foreach ([['rol', 'rol_id_rol'], ['institucion', 'inst_id_institucion']] as [$t, $c]) { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); }
 $rolCoord = DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
-$antes = DB::table('rol_privilegio')->where('ropr_id_rol', $rolCoord)->pluck('ropr_id_privilegio')->all();
-$ver('F17G-01', 'Condición de partida del laboratorio: el rol «coordinador» NO tiene privilegios (H-F17-10); los fixtures los asignan solo en esta copia', $antes === [], json_encode($antes));
-foreach (['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos'] as $n) { DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rolCoord, 'ropr_id_privilegio' => DB::table('privilegio')->where('priv_nombre', $n)->value('priv_id_privilegio')]); }
+$ver('F17G-01', 'Fase 17.2: el catálogo ROL solo tiene los tres roles institucionales y el rol «coordinador» NO tiene privilegios asignados: el regional opera por su ROL', DB::table('rol')->pluck('rol_nombre')->sort()->values()->all() === ['coordinador', 'solicitante', 'superusuario'] && DB::table('rol_privilegio')->count() === 0, json_encode(DB::table('rol')->pluck('rol_nombre')->all()));
 
 // ---- Instituciones por zona (las zonas 1–4 no existen en el laboratorio) y un solicitante con solicitud por zona
 $inst = [];
@@ -70,14 +67,7 @@ foreach ([3, 4] as $z) {   // Interfaz (RegistroCoordinador del superusuario)
     $cuentas[$z] = ['correo' => "f17rg.int$z@lab.invalid", 'clave' => $pw, 'via' => 'Interfaz', 'cod' => isset($r['id']) ? 0 : 1];
 }
 foreach ([5, 6, 7] as $z) {   // Módulo Admin
-    $a = $z === 5 ? (function () use ($limpiar) {
-        $rol = DB::table('rol')->insertGetId(['rol_nombre' => 'admin'], 'rol_id_rol'); $t = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_tecnico', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio'); $u = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_usuarios', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio');
-        DB::table('rol_privilegio')->insert([['ropr_id_rol' => $rol, 'ropr_id_privilegio' => $t], ['ropr_id_rol' => $rol, 'ropr_id_privilegio' => $u]]);
-        $p = DB::table('persona')->insertGetId(['pers_nombre' => 'F17RG', 'pers_apellido_paterno' => 'Admin', 'pers_curp' => 'FRGX900101HDFXXX01', 'pers_rfc' => 'FRGX900101AB1', 'pers_activo' => true], 'pers_id_persona');
-        $id = DB::table('usuario')->insertGetId(['usua_id_persona' => $p, 'usua_id_rol' => $rol, 'usua_nombre' => 'f17rg.admin@lab.invalid', 'usua_contrasenia' => Hash::make('x'), 'usua_estatus' => 'ACTIVO'], 'usua_id_usuario');
-
-        return Cuenta::find($id);
-    })() : Cuenta::where('usua_nombre', 'f17rg.admin@lab.invalid')->first();
+    $a = $z === 5 ? lab_admin_tecnico('f17rg.admin@lab.invalid') : Cuenta::where('usua_nombre', 'f17rg.admin@lab.invalid')->first();
     $req = Illuminate\Http\Request::create('/x', 'POST'); $req->setUserResolver(fn () => $a);
     $r = app(CuentasAdmin::class)->alta($req, ['perfil' => 'coordinador', 'nombre' => 'Regional', 'paterno' => "Admin$z", 'materno' => '', 'curp' => 'FRGM9001'.sprintf('%02d', $z).'HDFRRN0'.$z, 'rfc' => 'FRGM9001'.sprintf('%02d', $z).'AB'.$z, 'correo' => "f17rg.adm$z@lab.invalid", 'zona' => $z, 'institucion' => $inst[$z]], $pw);
     $cuentas[$z] = ['correo' => "f17rg.adm$z@lab.invalid", 'clave' => $pw, 'via' => 'Admin', 'cod' => isset($r['id']) ? 0 : 1];
@@ -110,7 +100,7 @@ $ver('F17G-40', 'El superusuario conserva el alcance nacional: ve los siete soli
 $ver('F17G-41', 'Middleware: ningún regional (zonas 1–7) accede a las pantallas exclusivas del superusuario (coordinadores, certificados, antecedentes)', collect(range(1, 7))->every(fn ($z) => collect(['/coordinacion/coordinadores', '/coordinacion/certificados', '/coordinacion/seguimiento/antecedentes-pendientes'])->every(fn ($u) => !in_array(arnes_llamar($tabla[$z]['cuenta'], 'GET', $u)['estado'], [200], true))));
 
 echo "== Compatibilidad con roles heredados y privilegios\n";
-$rolLeg = DB::table('rol')->where('rol_nombre', 'coordinador_zona_3')->value('rol_id_rol');
+$rolLeg = DB::table('rol')->where('rol_nombre', 'coordinador_zona_3')->value('rol_id_rol') ?: DB::table('rol')->insertGetId(['rol_nombre' => 'coordinador_zona_3'], 'rol_id_rol');   // FIXTURE de laboratorio: simula la cuenta heredada; se retira al terminar
 $p = DB::table('persona')->insertGetId(['pers_nombre' => 'F17RG', 'pers_apellido_paterno' => 'Legado', 'pers_curp' => 'FRGL900101HDFRRN01', 'pers_rfc' => 'FRGL900101AB1', 'pers_id_institucion' => $inst[3], 'pers_activo' => true], 'pers_id_persona');
 DB::table('usuario')->insert(['usua_id_persona' => $p, 'usua_id_rol' => $rolLeg, 'usua_nombre' => 'f17rg.legado@lab.invalid', 'usua_contrasenia' => Hash::make($pw), 'usua_estatus' => 'ACTIVO']);
 $leg = Cuenta::whereRaw('lower(usua_nombre)=?', ['f17rg.legado@lab.invalid'])->first();
@@ -121,12 +111,10 @@ Artisan::call('anfeca:coordinadores-compatibilidad'); $comp = json_decode(Artisa
 $fl = collect($comp['cuentas'])->firstWhere('usuario_id', $leg->usua_id_usuario);
 $ver('F17G-52', 'El diagnóstico de compatibilidad (solo lectura) lista la cuenta heredada con su zona implícita, la zona por institución y la acción propuesta, y las siete cuentas vigentes operan', $fl !== null && $fl['perfil'] === 'HEREDADO (no reconocido como coordinador)' && $fl['zona_implicita_en_rol'] === 3 && $fl['coincide_zona'] === true && $fl['opera_hoy'] === false
     && collect($comp['cuentas'])->where('perfil', 'vigente')->filter(fn ($c) => str_starts_with((string) DB::table('usuario')->where('usua_id_usuario', $c['usuario_id'])->value('usua_nombre'), 'f17rg.'))->every(fn ($c) => $c['opera_hoy'] === true));
-DB::table('rol_privilegio')->where('ropr_id_rol', $rolCoord)->delete();
 $sinPriv = arnes_llamar($tabla[1]['cuenta'], 'GET', '/coordinacion');
-$ver('F17G-53', 'Sin los privilegios del rol «coordinador» el regional NO opera (H-F17-10): acceso negado y el diagnóstico de compatibilidad lo informa', $sinPriv['estado'] !== 200 && (Artisan::call('anfeca:coordinadores-compatibilidad') === 0) && collect(json_decode(Artisan::output(), true)['cuentas'])->where('perfil', 'vigente')->contains(fn ($c) => $c['faltan'] !== []));
-$ver('F17G-54', 'No se crearon roles nuevos (solo existen los del laboratorio) ni se modificaron cuentas históricas', DB::table('rol')->count() === 10 + 0 || DB::table('rol')->whereNotIn('rol_nombre', ['solicitante', 'coordinador', 'superusuario', 'admin', 'coordinador_zona_1', 'coordinador_zona_2', 'coordinador_zona_3', 'coordinador_zona_4', 'coordinador_zona_5', 'coordinador_zona_6', 'coordinador_zona_7'])->doesntExist());
+$ver('F17G-53', 'Sin NINGÚN registro de privilegio el regional OPERA (capacidades por rol): Coordinación 200 y el diagnóstico de compatibilidad no exige privilegios', $sinPriv['estado'] === 200 && (Artisan::call('anfeca:coordinadores-compatibilidad') === 0) && collect(json_decode(Artisan::output(), true)['cuentas'])->where('perfil', 'vigente')->every(fn ($c) => $c['faltan'] === []));
+$ver('F17G-54', 'La aplicación no creó roles: el catálogo conserva los tres institucionales (más el fixture del rol heredado, retirado al terminar) y no se modificaron cuentas históricas', DB::table('rol')->whereNotIn('rol_nombre', ['solicitante', 'coordinador', 'superusuario', 'coordinador_zona_3'])->doesntExist());
 
 $limpiar();
-foreach ($antes as $idp) { /* el laboratorio de partida no tenía privilegios para «coordinador»: nada que restaurar */ }
 echo "RESUMEN F17-REGIONALES: $total verificaciones, $fallos fallas\n";
 exit($fallos ? 1 : 0);

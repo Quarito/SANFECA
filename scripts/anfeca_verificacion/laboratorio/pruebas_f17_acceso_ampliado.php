@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
+require getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_admin_tecnico.php';
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
 arnes_arrancar();
 $fallos = 0; $total = 0;
@@ -20,13 +21,12 @@ $ver = function (string $id, string $nombre, bool $ok, string $detalle = '') use
 $limpiar = function () {
     $p = DB::table('usuario')->where('usua_nombre', 'like', 'f17am.%')->pluck('usua_id_persona')->all();
     DB::table('comunicacion')->whereIn('comu_id_persona', $p)->delete(); DB::table('usuario')->where('usua_nombre', 'like', 'f17am.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $p)->delete();
-    DB::table('rol')->where('rol_nombre', 'coordinador_nacional')->delete();
+    lab_limpiar_tecnicos();
 };
 $limpiar();
-DB::statement("select setval(pg_get_serial_sequence('rol', 'rol_id_rol'), greatest((select coalesce(max(rol_id_rol), 1) from rol), 1))");
 $n = 0;
 $alta = function (string $k, string $rol, string $estatus = 'ACTIVO', bool $personaActiva = true) use (&$n) {
-    $n++; $rolId = DB::table('rol')->where('rol_nombre', $rol)->value('rol_id_rol') ?? DB::table('rol')->insertGetId(['rol_nombre' => $rol], 'rol_id_rol');
+    $n++; $rolId = DB::table('rol')->where('rol_nombre', $rol)->value('rol_id_rol') ?? throw new RuntimeException("El rol «$rol» no existe en el catálogo institucional: las pruebas NO crean roles");
     $p = DB::table('persona')->insertGetId(['pers_nombre' => 'F17AM', 'pers_apellido_paterno' => $k, 'pers_curp' => 'FAMX9001010DFXXX0'.$n, 'pers_rfc' => 'FAMX900101A'.$n.'1', 'pers_activo' => $personaActiva], 'pers_id_persona');
     DB::table('usuario')->insert(['usua_id_persona' => $p, 'usua_id_rol' => $rolId, 'usua_nombre' => "f17am.$k@lab.invalid", 'usua_contrasenia' => Hash::make('Secreta#2026-Lab'), 'usua_estatus' => $estatus]);
 
@@ -37,16 +37,16 @@ $codigos = fn (array $d) => array_column($d['causas'], 'codigo');
 
 echo "== C03 · Superusuario: factores distintos de la contraseña\n";
 $d = $diag->de('nacional@lab.invalid');
-$ver('F17M-01', 'Superusuario sano: sin causas graves; expone rol, estatus, persona, privilegios, destino tras el acceso y configuración de sesión', collect($d['causas'])->where('gravedad', 'alta')->isEmpty() && ($d['datos']['destino_tras_acceso'] ?? '') === 'coordinacion.inicio' && $d['datos']['privilegios_faltantes'] === [] && isset($d['datos']['configuracion_sesion']['driver']), json_encode($codigos($d)));
-$sin = $alta('sinpriv', 'superusuario'); $rolSup = DB::table('rol')->where('rol_nombre', 'superusuario')->value('rol_id_rol');
-$d1 = $diag->de($alta('inact', 'superusuario', 'INACTIVO')); $d2 = $diag->de($alta('perinact', 'superusuario', 'ACTIVO', false)); $d3 = $diag->de($alta('rolraro', 'coordinador_nacional')); $d4 = $diag->de($alta('minus', 'superusuario', 'activo'));
-$ver('F17M-02', 'Estatus INACTIVO, persona inactiva, rol no reconocido («coordinador_nacional») y estatus «activo» en minúsculas se detectan con su causa', in_array('CUENTA_INACTIVA', $codigos($d1), true) && in_array('PERSONA_INACTIVA', $codigos($d2), true) && in_array('ROL_NO_RECONOCIDO', $codigos($d3), true) && in_array('ESTATUS_FUERA_DE_CATALOGO', $codigos($d4), true),
-    json_encode([$codigos($d1), $codigos($d2), $codigos($d3), $codigos($d4)]));
-$ver('F17M-03', 'Un rol no reconocido no tiene destino tras el acceso (el diagnóstico lo indica) y no se le conceden privilegios', str_contains($d3['datos']['destino_tras_acceso'], 'sin destino'));
-$dSinPriv = $diag->de($sin); $rolNuevo = DB::table('rol')->where('rol_nombre', 'coordinador_nacional')->value('rol_id_rol');
-$ver('F17M-04', 'Un superusuario con los privilegios del rol asignados no reporta faltantes; el diagnóstico lista los faltantes cuando el rol carece de ellos (rol «coordinador» en el laboratorio)', $dSinPriv['datos']['privilegios_faltantes'] === [] && ($diag->de($alta('regsin', 'coordinador'))['datos']['privilegios_faltantes'] ?? []) !== []);
-$sinSolic = $diag->de($alta('regsin2', 'coordinador'));
-$ver('F17M-05', 'Coordinador regional sin privilegios: causa SIN_PRIVILEGIO_CONSULTAR_SOLICITUDES (alta) y destino coordinacion.inicio', in_array('SIN_PRIVILEGIO_CONSULTAR_SOLICITUDES', $codigos($sinSolic), true));
+$ver('F17M-01', 'Superusuario académico sano: sin causas graves; expone rol, estatus, persona, capacidades por rol (los privilegios son solo informativos), destino tras el acceso y configuración de sesión', collect($d['causas'])->where('gravedad', 'alta')->isEmpty() && ($d['datos']['destino_tras_acceso'] ?? '') === 'coordinacion.inicio' && !array_key_exists('privilegios_faltantes', $d['datos']) && ($d['datos']['capacidades_por_rol']['alcance_nacional'] ?? null) === true && isset($d['datos']['configuracion_sesion']['driver']), json_encode($codigos($d)));
+$d1 = $diag->de($alta('inact', 'superusuario', 'INACTIVO')); $d2 = $diag->de($alta('perinact', 'superusuario', 'ACTIVO', false)); $d4 = $diag->de($alta('minus', 'superusuario', 'activo'));
+$ver('F17M-02', 'Estatus INACTIVO (informativo: decisión administrativa, no error técnico), persona inactiva y estatus «activo» en minúsculas se detectan con su causa y gravedad', in_array('CUENTA_INACTIVA', $codigos($d1), true) && collect($d1['causas'])->where('codigo', 'CUENTA_INACTIVA')->first()['gravedad'] === 'info' && in_array('PERSONA_INACTIVA', $codigos($d2), true) && in_array('ESTATUS_FUERA_DE_CATALOGO', $codigos($d4), true),
+    json_encode([$codigos($d1), $codigos($d2), $codigos($d4)]));
+$tec = lab_admin_tecnico('f17am.tecnica@lab.invalid'); $dT = $diag->de($tec->usua_nombre);
+$ver('F17M-03', 'Cuenta técnica vigente (superusuario + autorización firmada): destino admin.inicio, autorización vigente con sus facultades y sin facultades académicas (no es coordinador nacional)', ($dT['datos']['destino_tras_acceso'] ?? '') === 'admin.inicio' && ($dT['datos']['es_admin_tecnico'] ?? false) === true && ($dT['datos']['autorizacion_tecnica']['vigente'] ?? false) === true && !$tec->esCoordinadorNacional(), json_encode($dT['datos']['autorizacion_tecnica'] ?? null));
+lab_limpiar_tecnicos([(int) $tec->usua_id_usuario]); $dT2 = $diag->de($tec->usua_nombre);
+$ver('F17M-04', 'Sin autorización vigente el superusuario vuelve a ser académico y la cuenta NO ve el módulo técnico (denegación por defecto)', ($dT2['datos']['es_admin_tecnico'] ?? true) === false && ($dT2['datos']['destino_tras_acceso'] ?? '') === 'coordinacion.inicio');
+$sinZona = $diag->de($alta('regsin', 'coordinador')); $sol = $diag->de($alta('solic', 'solicitante'));
+$ver('F17M-05', 'Coordinador regional sin zona resoluble: causa ALCANCE_DE_ZONA_NO_RESUELTO (alta); el solicitante no tiene capacidades de consulta (se deciden por rol, no por privilegios)', in_array('ALCANCE_DE_ZONA_NO_RESUELTO', $codigos($sinZona), true) && ($sol['datos']['capacidades_por_rol']['consultar_solicitudes'] ?? null) === false, json_encode([$codigos($sinZona), $sol['datos']['capacidades_por_rol'] ?? null]));
 
 echo "== C03 · Sesión/cookie frente a la URL institucional\n";
 $prueba = function (array $cfg) use ($diag) { config($cfg); $c = $diag->configuracionSesion(); return array_column($c['causas'], 0); };
@@ -57,11 +57,9 @@ $ver('F17M-08', 'HTTPS sin cookie segura → aviso; configuración coherente (ht
 config(['app.url' => 'http://localhost', 'session.secure' => null, 'session.domain' => null]);
 
 echo "== C03 · El panel Diagnóstico del Admin expone estos factores sin información sensible\n";
-$rolAdmin = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
-if (!$rolAdmin) { $rolAdmin = DB::table('rol')->insertGetId(['rol_nombre' => 'admin'], 'rol_id_rol'); foreach ([['admin_tecnico', 'lab'], ['admin_usuarios', 'lab']] as [$pn, $pd]) { $pi = DB::table('privilegio')->insertGetId(['priv_nombre' => $pn, 'priv_descripcion' => $pd], 'priv_id_privilegio'); DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pi]); } $creoAdmin = true; }
-$adm = Cuenta::whereRaw('lower(usua_nombre)=?', [$alta('admin', 'admin')])->first();
+$adm = lab_admin_tecnico('f17am.panel@lab.invalid'); $alta('coordsin', 'coordinador');
 $pan = app(PanelTecnico::class)->diagnostico($adm); $txt = json_encode($pan, JSON_UNESCAPED_UNICODE);
-$ver('F17M-09', 'El diagnóstico del Admin incluye la coherencia cookie/URL, el transporte de correo y, por cuenta administrativa, el destino y los privilegios faltantes', str_contains($txt, 'coherencia de la cookie') && str_contains($txt, 'Transporte de correo') && str_contains($txt, 'destino coordinacion.inicio') && str_contains($txt, 'faltan privilegios'));
+$ver('F17M-09', 'El diagnóstico del Admin incluye la coherencia cookie/URL, el transporte de correo y, por cuenta administrativa, el destino (sin privilegios)', str_contains($txt, 'coherencia de la cookie') && str_contains($txt, 'Transporte de correo') && str_contains($txt, 'destino coordinacion.inicio') && !str_contains($txt, 'faltan privilegios'));
 $ver('F17M-10', 'Sin información sensible: ni contraseñas, ni hashes bcrypt, ni APP_KEY, ni correos de solicitantes, ni la URL institucional', !preg_match('/\$2[aby]\$/', $txt) && !str_contains($txt, 'Secreta#2026') && !str_contains($txt, (string) config('app.key')) && !str_contains($txt, 'base64:') && !str_contains($txt, 'http://localhost'));
 
 echo "== C07 · Exposición de enlaces y tokens en registros\n";
@@ -84,6 +82,6 @@ $msgs = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
 $ver('F17M-13', 'La recuperación entrega el enlace SOLO por el transporte de correo (con el token en el fragmento) y no lo escribe en el registro de la aplicación', $msgs->count() === 1 && preg_match('~restablecer(=\s*)?#t=~', str_replace(["=\r\n", "=\n"], '', $cuerpo)) && !str_contains((string) @file_get_contents($ruta), '#t='));
 $ver('F17M-14', 'El Admin distingue correo simulado (log/array) de efectivo: el diagnóstico lo marca (error en producción)', str_contains(json_encode(app(PanelTecnico::class)->diagnostico($adm), JSON_UNESCAPED_UNICODE), 'SIMULADO'));
 @unlink($ruta);
-$limpiar(); if (!empty($creoAdmin)) { DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin)->delete(); DB::table('rol')->where('rol_id_rol', $rolAdmin)->delete(); DB::table('privilegio')->whereIn('priv_nombre', ['admin_tecnico', 'admin_usuarios'])->delete(); }
+$limpiar();
 echo "\nRESUMEN F17-ACCESO-AMPLIADO: $total verificaciones, $fallos fallas\n";
 exit($fallos ? 1 : 0);

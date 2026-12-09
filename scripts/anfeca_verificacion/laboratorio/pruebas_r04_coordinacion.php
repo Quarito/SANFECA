@@ -160,19 +160,8 @@ $ver('017f', 'Edición de coordinador por clave (zona coherente): 200 y adscripc
 $p = arnes_llamar($sol('cedA_flujo_pv'), 'POST', '/coordinacion/coordinadores', $alta, [], $json);
 $ver('016', 'Solicitante no puede registrar coordinadores (403)', $p['estado'] === 403);
 
-echo "== Separación de zonas y restricción al superusuario (SIMULACIÓN DE LABORATORIO: privilegios del rol «coordinador» insertados y retirados dentro de la prueba)\n";
-$rolId = (int) DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
-$privs = DB::table('privilegio')->whereIn('priv_nombre', ['consultar_solicitudes', 'consultar_expedientes'])->pluck('priv_id_privilegio')->all();
-$privAntes = DB::table('rol_privilegio')->where('ropr_id_rol', $rolId)->count();
-$insertados = [];
-try {
-    foreach ($privs as $i => $priv) {
-        if (!DB::table('rol_privilegio')->where(['ropr_id_rol' => $rolId, 'ropr_id_privilegio' => $priv])->exists()) {
-            $nuevoId = (int) DB::table('rol_privilegio')->max('ropr_id_rol_privilegio') + 1;
-            DB::table('rol_privilegio')->insert(['ropr_id_rol_privilegio' => $nuevoId, 'ropr_id_rol' => $rolId, 'ropr_id_privilegio' => $priv]);
-            $insertados[] = $nuevoId;
-        }
-    }
+echo "== Separación de zonas y restricción al superusuario (acceso por rol institucional; sin privilegios)\n";
+{
     $regional = Cuenta::find($uidCoord);   // coordinador creado arriba: adscrito a la institución LAB0003 (zona 6)
     $g6 = arnes_llamar($regional, 'GET', "/coordinacion/solicitudes/$pv");
     $ver('ZON-1', 'Regional de la zona 6 no consulta un expediente de la zona 5 (404)', $g6['estado'] === 404, "HTTP {$g6['estado']}");
@@ -188,10 +177,7 @@ try {
     $e3 = arnes_llamar($regional5, 'POST', '/coordinacion/coordinadores', $alta, [], $json);
     $ver('ACU-15', 'El coordinador regional NO accede al acuse actualizado ni a su historial (solo superusuario)', arnes_llamar($regional5, 'GET', "/coordinacion/solicitudes/$pv/acuse")['estado'] === 403 && arnes_llamar($regional5, 'GET', "/coordinacion/solicitudes/$pv/acuse/historial")['estado'] === 403);
     $ver('ZON-4', 'Acciones administrativas del regional rechazadas (formación, modalidad, coordinadores): solo superusuario', in_array($e1['estado'], [403], true) && $e2['estado'] === 403 && $e3['estado'] === 403, "HTTP {$e1['estado']}/{$e2['estado']}/{$e3['estado']}");
-} finally {
-    foreach ($insertados as $idRetirado) { DB::table('rol_privilegio')->where('ropr_id_rol_privilegio', $idRetirado)->delete(); }
 }
-$ver('ZON-5', 'Los privilegios simulados se retiraron del laboratorio (catálogo de roles intacto)', DB::table('rol_privilegio')->where('ropr_id_rol', $rolId)->count() === $privAntes, "filas del rol: $privAntes");
 
 echo "== Acuses: generador nativo, versionado y protección (solicitud con folio y fecha originales)\n";
 $pa = app(App\Services\Anfeca\PublicacionAcuse::class);

@@ -3,11 +3,12 @@
 // recorre TODAS las rutas web con cada perfil (invitado, solicitante A, solicitante B, coordinador regional zona 5, superusuario, admin técnico),
 // registra el código de respuesta y comprueba accesos permitidos y prohibidos, IDOR, separación de perfiles y almacenamiento.
 // Uso: F17_MATRIZ=/ruta/MATRIZ.md php pruebas_f17_seguridad.php   (escribe la matriz de rutas × perfiles)
-// El rol `admin` y los privilegios del rol `coordinador` de laboratorio son FIXTURES de esta copia (no existen en el modelo institucional).
+// Fase 17.2: sin roles ni privilegios artificiales; el admin técnico es un superusuario con autorización firmada (llave de laboratorio ficticia).
 use App\Models\Cuenta;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+require getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_admin_tecnico.php';
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
 arnes_arrancar();
 $fallos = 0; $total = 0;
@@ -18,30 +19,10 @@ $ver = function (string $id, string $nombre, bool $ok, string $detalle = '') use
 $limpiar = function () {
     $personas = DB::table('usuario')->where('usua_nombre', 'like', 'f17se.%')->pluck('usua_id_persona')->all();
     DB::table('comunicacion')->whereIn('comu_id_persona', $personas)->delete(); DB::table('usuario')->where('usua_nombre', 'like', 'f17se.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $personas)->delete();
-    $r = DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
-    if ($r) { DB::table('rol_privilegio')->where('ropr_id_rol', $r)->delete(); DB::table('rol')->where('rol_id_rol', $r)->delete(); }
-    DB::table('privilegio')->whereIn('priv_nombre', ['admin_tecnico', 'admin_usuarios'])->delete();
-    DB::table('rol_privilegio')->where('ropr_id_rol', DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol'))->where('ropr_id_rol_privilegio', '>', 100000)->delete();
+    lab_limpiar_tecnicos();
 };
 $limpiar();
-foreach ([['rol', 'rol_id_rol'], ['privilegio', 'priv_id_privilegio'], ['rol_privilegio', 'ropr_id_rol_privilegio']] as [$t, $c]) { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); }
-$rolAdmin = DB::table('rol')->insertGetId(['rol_nombre' => 'admin'], 'rol_id_rol');
-$pT = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_tecnico', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio');
-$pU = DB::table('privilegio')->insertGetId(['priv_nombre' => 'admin_usuarios', 'priv_descripcion' => 'laboratorio'], 'priv_id_privilegio');
-DB::table('rol_privilegio')->insert([['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pT], ['ropr_id_rol' => $rolAdmin, 'ropr_id_privilegio' => $pU]]);
-// El rol «coordinador» (regional vigente) no tiene privilegios en el modelo del laboratorio: se asignan SOLO en esta copia para auditar su alcance.
-$rolCoord = DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
-$privsCoord = [];
-foreach (['consultar_solicitudes', 'consultar_expedientes', 'alcance_zona_5', 'revisar_documentos'] as $n) {
-    $id = DB::table('privilegio')->where('priv_nombre', $n)->value('priv_id_privilegio');
-    if ($id && !DB::table('rol_privilegio')->where('ropr_id_rol', $rolCoord)->where('ropr_id_privilegio', $id)->exists()) { $privsCoord[] = DB::table('rol_privilegio')->insertGetId(['ropr_id_rol' => $rolCoord, 'ropr_id_privilegio' => $id], 'ropr_id_rol_privilegio'); }
-}
-$admin = (function () use ($rolAdmin) {
-    $p = DB::table('persona')->insertGetId(['pers_nombre' => 'F17SE', 'pers_apellido_paterno' => 'Admin', 'pers_curp' => 'FSEA900101HDFXXX01', 'pers_rfc' => 'FSEA900101AB1', 'pers_activo' => true], 'pers_id_persona');
-    $u = DB::table('usuario')->insertGetId(['usua_id_persona' => $p, 'usua_id_rol' => $rolAdmin, 'usua_nombre' => 'f17se.admin@lab.invalid', 'usua_contrasenia' => Hash::make('x'), 'usua_estatus' => 'ACTIVO'], 'usua_id_usuario');
-
-    return Cuenta::findOrFail($u);
-})();
+$admin = lab_admin_tecnico('f17se.admin@lab.invalid');
 $perfiles = [
     'invitado' => null,
     'solicitante A (zona 5)' => Cuenta::where('usua_nombre', 'solZ5@lab.invalid')->firstOrFail(),
@@ -140,6 +121,5 @@ if (($m = getenv('F17_MATRIZ')) !== false && $m !== '') {
     file_put_contents($m, $md);
 }
 $limpiar();
-foreach ($privsCoord as $id) { DB::table('rol_privilegio')->where('ropr_id_rol_privilegio', $id)->delete(); }
 echo "RESUMEN F17-SEGURIDAD: $total verificaciones, $fallos fallas\n";
 exit($fallos ? 1 : 0);
