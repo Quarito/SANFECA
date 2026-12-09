@@ -27,7 +27,9 @@ $conteo = fn () => collect($tablasAcademicas)->mapWithKeys(fn ($t) => [$t => DB:
 $sup = Cuenta::where('usua_nombre', 'nacional@lab.invalid')->firstOrFail();
 $JSON = fn (string $uri) => json_decode(arnes_llamar($sup, 'GET', $uri)['cuerpo'], true);
 $antes = ['conteo' => $conteo(), 'indicadores' => $JSON('/coordinacion/api/indicadores'), 'seguimiento' => app(App\Services\Coordinacion\SeguimientoRegistros::class)->filas($sup)->pluck('usuario_id')->sort()->values()->all(),
-    'bandeja' => arnes_llamar($sup, 'GET', '/coordinacion/solicitudes')['cuerpo']];
+    'bandeja' => preg_replace('/\b[A-Za-z0-9]{40}\b/', 'T', arnes_llamar($sup, 'GET', '/coordinacion/solicitudes')['cuerpo'])];
+$urlsOrd = ['/coordinacion', '/coordinacion/seguimiento', '/coordinacion/solicitudes', '/coordinacion/evaluaciones', '/coordinacion/coordinadores', '/coordinacion/certificados'];
+$pantAntes = collect($urlsOrd)->mapWithKeys(fn ($u) => [$u => arnes_llamar($sup, 'GET', $u)['estado']])->all();   // línea base SIN Admin (en laboratorio /evaluaciones puede ser 409 por el catálogo documental de la copia)
 $usuariosSolicitantes = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', 'solicitante')->count();
 
 // ---- Fixture de laboratorio: rol admin + privilegios + una cuenta Admin (persona + comunicación)
@@ -46,7 +48,7 @@ $ver('F17P-01', 'La cuenta Admin no es solicitante ni coordinador (roles indepen
 foreach (['/admin/usuarios', '/admin/seguimiento', '/admin/diagnostico', '/admin/auditoria'] as $u) { arnes_llamar($admin, 'GET', $u); }
 arnes_llamar($admin, 'POST', '/registro/certificacion', ['certificacion' => 'ANFECA']); arnes_llamar($admin, 'POST', '/mis-datos/autorizar', ['confirmacion_datos' => 1]); arnes_llamar($admin, 'GET', '/registro/datos-personales');
 $despues = ['conteo' => $conteo(), 'indicadores' => $JSON('/coordinacion/api/indicadores'), 'seguimiento' => app(App\Services\Coordinacion\SeguimientoRegistros::class)->filas($sup)->pluck('usuario_id')->sort()->values()->all(),
-    'bandeja' => arnes_llamar($sup, 'GET', '/coordinacion/solicitudes')['cuerpo']];
+    'bandeja' => preg_replace('/\b[A-Za-z0-9]{40}\b/', 'T', arnes_llamar($sup, 'GET', '/coordinacion/solicitudes')['cuerpo'])];
 $ver('F17P-02', 'Tras crear la cuenta Admin y recorrer su módulo e intentar el flujo de solicitantes, NO cambia ninguna fila de las tablas académicas ni de catálogos', $antes['conteo'] === $despues['conteo'], json_encode(array_diff_assoc($despues['conteo'], $antes['conteo'])));
 $ver('F17P-03', 'El Admin no genera solicitudes, expedientes (domicilio, estudios, documentos), estados de solicitud ni certificaciones', DB::table('solicitud')->where('soli_id_persona', $p)->doesntExist() && DB::table('domicilio')->where('domi_id_persona', $p)->doesntExist() && DB::table('persona_estudio_profesional')->where('pees_id_persona', $p)->doesntExist());
 $ver('F17P-04', 'Los indicadores nacionales de Coordinación son idénticos con y sin la cuenta Admin (no se cuenta como usuario solicitante)', $antes['indicadores'] === $despues['indicadores'] && $antes['indicadores'] !== null, 'solicitantes='.$usuariosSolicitantes);
@@ -67,7 +69,8 @@ $ver('F17P-10', 'Sin ningún Admin operativo, el superusuario da de alta un coor
 $cid = (int) DB::table('usuario')->where('usua_nombre', 'f17ap.coord@lab.invalid')->value('usua_id_usuario');
 $rd = arnes_llamar($sup, 'POST', "/coordinacion/coordinadores/$cid/administrar", ['operacion' => 'desactivar', 'motivo' => 'Prueba de autogestión del sistema', 'confirmacion' => 1]);
 $ver('F17P-11', 'Sin Admin, el superusuario administra (desactiva) al coordinador regional', $rd['estado'] === 200, (string) $rd['estado'].' '.substr($rd['cuerpo'], 0, 80));
-$ver('F17P-12', 'Sin Admin, el superusuario conserva sus pantallas ordinarias (seguimiento, solicitudes, evaluaciones, coordinadores)', collect(['/coordinacion', '/coordinacion/seguimiento', '/coordinacion/solicitudes', '/coordinacion/evaluaciones', '/coordinacion/coordinadores'])->every(fn ($u) => arnes_llamar($sup, 'GET', $u)['estado'] === 200));
+$pant = collect($urlsOrd)->mapWithKeys(fn ($u) => [$u => arnes_llamar($sup, 'GET', $u)['estado']])->all();
+$ver('F17P-12', 'Sin Admin, el superusuario conserva exactamente las mismas respuestas en sus pantallas ordinarias que antes de que existiera el Admin (ninguna 5xx)', $pant === $pantAntes && collect($pant)->every(fn ($c) => $c < 500), json_encode($pant));
 $ver('F17P-13', 'El Admin no participa en ninguna autorización de solicitudes, documentos, evaluaciones ni dictámenes (el código ordinario no lo referencia)', (function () {
     $permitidos = ['Services/Admin', 'Http/Controllers/Admin', 'Http/Middleware/AccesoAdmin.php', 'Http/Middleware/ReautenticacionAdmin.php', 'Http/Middleware/SoloSolicitantes.php', 'Http/Controllers/Auth/LoginController.php', 'Console/Commands/AdminAltaAnfeca.php', 'Models/Cuenta.php', 'Services/Coordinacion/AdministracionCoordinador.php', 'Services/Coordinacion/SeguimientoRegistros.php', 'Services/Anfeca/Autenticacion/DiagnosticoAcceso.php'];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path('app')));

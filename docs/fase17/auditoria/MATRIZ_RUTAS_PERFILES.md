@@ -87,14 +87,13 @@ Perfiles: solicitante A = zona 5; solicitante B = zona 7; regional = coordinador
 | POST | `/coordinacion/solicitudes/{solicitud}/documentos/{campo}/sustituir` | auth, coordinacion, throttle:15,1 | 302 → /login | 302 → /login | 302 → /login | 403 | 302 →  | 302 → /login |
 | GET | `/coordinacion/dictamenes-demo` | auth, coordinacion | 302 → /login | 302 → /login | 302 → /login | 404 | 404 | 302 → /login |
 | GET | `/coordinacion/dictamenes-demo/{formato}/pdf` | auth, coordinacion, throttle:30,1 | 302 → /login | 302 → /login | 302 → /login | 404 | 404 | 302 → /login |
-| GET | `/admin` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
+| GET | `/admin` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /admin/usuarios |
 | GET | `/admin/usuarios` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
 | GET | `/admin/usuarios/datos` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
 | GET | `/admin/usuarios/{id}/detalle` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 404 |
 | GET | `/admin/seguimiento` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
 | GET | `/admin/diagnostico` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
-| GET | `/admin/sistema` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
-| GET | `/admin/incidencias` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
+| GET | `/admin/auditoria` | auth, admin | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 200 |
 | POST | `/admin/reautenticar` | auth, admin, throttle:reautenticacion | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 →  |
 | POST | `/admin/usuarios` | auth, admin, admin.reauth, throttle:30,1 | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 423 |
 | POST | `/admin/usuarios/{id}/{op}` | auth, admin, admin.reauth, throttle:30,1 | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 302 → /login | 423 |
