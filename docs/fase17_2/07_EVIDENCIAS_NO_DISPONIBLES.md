@@ -10,3 +10,13 @@ Las siguientes evidencias de AUD005 (rutas del servidor institucional) **no est�
 | Los 4 certificados históricos sin evaluación | NO VERIFICABLE | Se documenta el comportamiento del código (véase `09_CERTIFICADOS_HISTORICOS_SIN_EVALUACION.md`); no existen datos de laboratorio equivalentes y no se inventan evaluaciones. | Consulta institucional de solo lectura (plantilla incluida en el documento 09). |
 | Caso real del superusuario en producción | NO VERIFICABLE | Matriz de causas posibles con pruebas (02). | Panel Diagnóstico / consultas de solo lectura. |
 | Versiones PHP 8.3.37, 8.5.12 y PostgreSQL 18.6 | NO DISPONIBLES en el laboratorio | Se registra la versión **realmente probada** (véase 06) y la validación pendiente. | Ejecutar la suite en el entorno institucional con esas versiones. |
+
+## Pendientes institucionales adicionales (cierre de validación)
+| Pendiente | Qué se necesita |
+|---|---|
+| Ejecución en PHP 8.5.12, luego PHP 8.3.37, y PostgreSQL 18.6 | Correr `ejecutar_regresion.sh`, `ejecutar_navegadores.sh` y `pruebas_f172_proteccion_catalogos.sh` en el ambiente institucional (laboratorio: PHP 8.3.6 / PostgreSQL 16.15). |
+| Catálogo documental real de 8097 (documentos 6/7 y estado 9) | Consulta de solo lectura; `RecepcionDocumental` espera «Fotografías físicas» y «Comprobante de pago original» en los ids 6 y 7. |
+| Estructura de `certificado.cert_id_evaluacion` y los 4 certificados históricos | Decisión estructural institucional; la aplicación no altera la nulabilidad (variante de laboratorio documentada). |
+| Procedencia de los privilegios 1–5 y sus asignaciones | Confirmar origen (documento 04). |
+| Llave pública institucional real y emisión de autorizaciones | La institución coloca `config/institucional/llave_publica_admin.pem` y firma las autorizaciones. |
+| Diagnóstico del caso real del superusuario | Comandos de solo lectura (documento 16 §5); **la causa no está confirmada**. |

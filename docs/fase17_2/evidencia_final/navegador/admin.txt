@@ -24,7 +24,7 @@ OK    | F17N-24  | Restablecimiento válido: contraseña distinta (bcrypt $2y$) 
 OK    | F17N-25  | Cancelar la desactivación cierra el modal y la cuenta sigue ACTIVA
 OK    | F17N-26  | Desactivación: la cuenta queda INACTIVA y la fila ofrece «Activar»
 OK    | F17N-27  | Reactivación (con nueva contraseña): la cuenta vuelve a ACTIVO
-# fila reg: 403 f17nav.reg@lab.invalid Nav Cuenta36047 coordinador ACTIVO Zona 5 - Centro Sur Permisos y diagnóstico Editar Restablecer contraseña Desactivar Nueva liga
+# fila reg: 403 f17nav.reg@lab.invalid Nav Cuenta23226 coordinador ACTIVO Zona 5 - Centro Sur Permisos y diagnóstico Editar Restablecer contraseña Desactivar Nueva liga
 OK    | F17N-28  | Coordinador regional: «Nueva liga» responde con aviso visible (éxito o error claro), sin cerrar sesión
 OK    | F17N-29  | Seguimiento: estados BO/EN/CO, zonas, once etapas e incidencias operativas (solo lectura)
 OK    | F17N-30  | Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, Vue/Vite, almacenamiento privado, documentos y acuses

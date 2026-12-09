@@ -1,5 +1,5 @@
 despliegue simulado en /tmp/claude-0/despliegue_sim (autorización firmada incluida; .env intacto: 808d52ca1a2a)
-OK    | F17A-01  | [activacion] Tras el despliegue la pantalla ofrece la solicitud de enlace y muestra el vencimiento de la ventana de 24 h | La ventana de activación vence el 10/12/2026 12:59 (hora 
+OK    | F17A-01  | [activacion] Tras el despliegue la pantalla ofrece la solicitud de enlace y muestra el vencimiento de la ventana de 24 h | La ventana de activación vence el 10/12/2026 13:55 (hora 
 OK    | F17A-02  | [activacion] Un correo no autorizado recibe la MISMA pantalla de confirmación y no se emite ningún enlace
 OK    | F17A-03  | [activacion] El correo autorizado recibe la misma pantalla y UN enlace (titularidad del buzón por correo)
 OK    | F17A-04  | [activacion] Reenvío inmediato: se limita la frecuencia (no se emite un segundo enlace en menos de 1 minuto) con la misma pantalla

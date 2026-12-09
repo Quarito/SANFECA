@@ -22,4 +22,4 @@ Se autorizó modificar el componente **exclusivamente** para la adecuación sem�
 El backend conserva `privilegios` y `privilegios_nota` en la respuesta solo como dato informativo (no se muestran como permisos).
 
 ## 3. Evidencia
-Navegador Admin: 44/44 (`evidencia_navegador/admin.txt`, capturas en `evidencia_navegador/capturas_admin/`), incluidos F17N-06…F17N-10 sobre la nueva sección.
+Navegador Admin: 44/44 (`evidencia_final/navegador/admin.txt`, capturas en `evidencia_final/navegador/capturas_admin/`), incluidos F17N-06…F17N-10 sobre la nueva sección.

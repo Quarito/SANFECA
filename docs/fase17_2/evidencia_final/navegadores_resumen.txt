@@ -1,0 +1,263 @@
+######## NAVEGADOR · admin
+OK    | F17N-01  | Sin sesión, /admin redirige al acceso | http://127.0.0.1:8099/login
+OK    | F17N-02  | El admin inicia sesión y llega a su módulo (Usuarios; sin dashboard propio; no a Coordinación ni a Solicitantes) | http://127.0.0.1:8099/admin/usuarios
+OK    | F17N-03  | Menú propio con EXACTAMENTE cuatro secciones: Usuarios, Seguimiento, Diagnóstico y Auditoría | Usuarios|Seguimiento|Diagnóstico|Auditoría
+OK    | F17N-05  | Usuarios: tabla de cuentas con filtros y acción «Nueva cuenta»
+OK    | F17N-06  | Superusuario nacional: «Permisos y facultades efectivas» (no «Privilegios efectivos») con rol institucional, estado de cuenta/persona, alcance NACIONAL y facultad técnica NO concedida (sin escalamiento) | Identificación de la cuenta Cu
+OK    | F17N-07  | El modal distingue facultades funcionales, causas de bloqueo y diagnóstico de acceso, y aclara que NO son registros del catálogo PRIVILEGIO
+OK    | F17N-08  | El botón «Cerrar» cierra el modal de permisos
+OK    | F17N-09  | La tecla Esc también cierra el modal
+OK    | F17N-10  | Cuenta técnica: autorización técnica VIGENTE con sus facultades, facultades técnicas concedidas y NINGUNA facultad académica (sin escalamiento) | Identificación de la cuenta Cuenta #398 Perfil superusuario Estatus ACTIVO Permisos y fac
+OK    | F17N-11  | Autoasignación imposible: en la fila de la propia cuenta técnica no hay Editar, Desactivar ni Restablecer
+OK    | F17N-12  | Alta vacía: el navegador bloquea el envío (campos obligatorios) y el modal sigue abierto sin ninguna petición
+OK    | F17N-13  | La operación sensible pide reautenticación (contraseña propia) antes de ejecutarse y no crea nada
+OK    | F17N-14  | Contraseña de reautenticación incorrecta: mensaje visible y la operación NO se ejecuta
+OK    | F17N-15  | Cancelar la reautenticación cierra el diálogo sin ejecutar ni crear cuentas
+OK    | F17N-16  | Contraseña débil: el servidor responde 422 con el mensaje bajo el campo; el modal sigue abierto y no se crea la cuenta | The password field must be at least 12 characters. The password field must contain at least one uppercase and one lowe
+OK    | F17N-17  | Confirmación de contraseña distinta: se informa el error y no se crea la cuenta
+OK    | F17N-18  | Correo ya usado por otra cuenta (solicitante): se rechaza sin duplicar identificador ni persona
+OK    | F17N-19  | Cuenta válida: se crea (rol institucional superusuario) y se informa el resultado
+OK    | F17N-20  | La cuenta recién creada NO adquiere facultades técnicas automáticamente (superusuario sin autorización firmada)
+OK    | F17N-21  | Edición con el nombre vacío: el navegador bloquea el guardado (campo obligatorio)
+OK    | F17N-22  | Edición válida: datos administrativos actualizados y modal cerrado
+OK    | F17N-23  | Restablecer con confirmación distinta: error visible y la contraseña NO cambia
+OK    | F17N-24  | Restablecimiento válido: contraseña distinta (bcrypt $2y$) y se informa que las sesiones abiertas dejan de ser válidas
+OK    | F17N-25  | Cancelar la desactivación cierra el modal y la cuenta sigue ACTIVA
+OK    | F17N-26  | Desactivación: la cuenta queda INACTIVA y la fila ofrece «Activar»
+OK    | F17N-27  | Reactivación (con nueva contraseña): la cuenta vuelve a ACTIVO
+OK    | F17N-28  | Coordinador regional: «Nueva liga» responde con aviso visible (éxito o error claro), sin cerrar sesión
+OK    | F17N-29  | Seguimiento: estados BO/EN/CO, zonas, once etapas e incidencias operativas (solo lectura)
+OK    | F17N-30  | Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, Vue/Vite, almacenamiento privado, documentos y acuses
+OK    | F17N-31  | Auditoría: modelo, integridad, estados, H-20, autorización de datos y evidencias
+OK    | F17N-32  | No hay botones de escritura en Diagnóstico ni Auditoría (solo lectura)
+OK    | F17N-33  | El técnico no accede a Coordinación por URL directa (sin facultades académicas) | http://127.0.0.1:8099/login
+OK    | F17N-34  | El técnico no accede al módulo de Solicitantes | http://127.0.0.1:8099/solicitante/inicio
+OK    | F17N-35  | Técnico con SOLO la facultad «tecnico»: ve Usuarios en consulta, sin «Nueva cuenta» ni acciones de gestión
+OK    | F17N-36  | Autorización diferenciada validada en el BACKEND: el técnico sin «usuarios» recibe 403/423 al intentar crear cuentas por la API | 423
+OK    | F17N-37  | Superusuario nacional (sin autorización técnica) NO accede al módulo Admin | http://127.0.0.1:8099/login
+OK    | F17N-38  | El superusuario nacional conserva Coordinación (facultades académicas) y, al intentar /admin, la denegación cierra su sesión técnica de forma segura | http://127.0.0.1:8099/login
+OK    | F17N-39  | Coordinador regional NO accede al módulo Admin | http://127.0.0.1:8099/login
+OK    | F17N-40  | Solicitante NO accede al módulo Admin | http://127.0.0.1:8099/login
+OK    | F17N-41  | Revocación efectiva: tras anfeca:admin-revocar la sesión ya abierta pierde el acceso al módulo Admin de inmediato | 0 http://127.0.0.1:8099/login
+OK    | F17N-42  | La cuenta con autorización revocada NO adquiere facultades académicas | http://127.0.0.1:8099/login
+OK    | F17N-43  | NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después) | rol/privilegio/rol_privilegio: 3/0/0
+OK    | F17N-90  | Recursos de /build sin respuestas ≥ 400
+OK    | F17N-91  | Sin errores de consola ni excepciones de página (salvo las respuestas HTTP de rechazo esperadas) |  http://127.0.0.1:8099/solicitante/inicio
+TOTAL 44 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+######## NAVEGADOR · f14
+evaluable=397 completado=396 evaluacion="No aprobado"
+OK    | F14-N01  | Menú: exactamente 6 opciones, sin «Pendiente» ni las 7 opciones retiradas | ⌂ Inicio | ◔ Seguimiento de registros | ☰ Solicitudes | ✎ Evaluaciones | ▤ Certificados y refrendos | ♙ Coordinadores de zona
+OK    | F14-N02  | Menú ampliado (≥ 280 px) y textos completos sin recortes ni desplazamiento horizontal | ancho=280
+OK    | F14-N03  | Filtro Estado de la bandeja: En borrador, Enviada y Completada (sin estados nuevos) | Todos|En borrador|Enviada|Completada|Todas|Primera vez|Refrendo|Todas|ANFECA|CACECA|CACSLA|Todas en su alcance|Zona 1 - Noroeste|Zona 2 - Norte|Zona 3 - Ce
+OK    | F14-N04  | Resumen con En borrador / Enviadas / Completadas | Resultados: 32 Mostrando 1–25 de 32 En borrador: 21 Enviadas: 9 Completadas: 2
+OK    | F14-N05  | La tabla distingue Completada de Enviada y En borrador | En borrador|Completada|Enviada
+OK    | F14-N06  | Tabla de Evaluaciones: Núm. al inicio, columnas Evaluación y Resultado | Núm.|Folio|Solicitante / Institución|Trámite|Evaluación|Resultado|Acciones
+OK    | F14-N07  | Filtro Estado: Todos, Pendientes de evaluación, Con evaluación | Todos|Pendientes de evaluación|Con evaluación
+OK    | F14-N08  | La captura es numérica: no hay selectores Cumple/No cumple ni Aprobado/No aprobado
+OK    | F14-N09  | Decimal: se rechaza con mensaje, sin transformarlo en silencio
+OK    | F14-N10  | Negativo, notación científica, letras y fuera de rango muestran error y bloquean Guardar
+OK    | F14-N11  | 1999 → resultado «No aprobado» (calculado en pantalla, no capturado)
+OK    | F14-N12  | 2000 → «Aprobado»
+OK    | F14-N13  | Vacío → «Pendiente» (distinto de cero)
+OK    | F14-N14  | Guardar pide confirmación antes de persistir | Confirmar evaluación Folio 397: puntuación 2,350 (Aprobado). Una vez registrada no podrá modificarse
+OK    | F14-N15  | Antes de confirmar no hay evaluación en PostgreSQL
+OK    | F14-N16  | Tras confirmar se persiste en PostgreSQL con la puntuación exacta
+OK    | F14-N17  | Al recargar se muestra el dato real (2,350 · Aprobado) y la fila deja de ser editable
+OK    | F14-N18  | No se emitieron dictámenes ni certificados por aprobar
+OK    | F152-O01a | OBS-01: columna «Estado de solicitud» y filtro «Situación del registro» | Núm.|Folio|Solicitante|Correo electrónico|Institución|Zona|Tipo de trámite|Organismo de certificación|Avance|Fecha de registro ▼|Último avance registrado
+OK    | F152-O01b | OBS-01: insignias solo del estado general (En borrador / Enviado / Completado / Sin solicitud) | En borrador|Completado|Enviado
+OK    | F152-O04 | OBS-04: encabezado/acciones/botones/insignias homologados (coord-tabla, coord-boton, coord-insignia) | {"raiz":true,"tabla":true,"botones":2,"insignia":true}
+OK    | F14-N90  | Sin errores de consola ni excepciones de página
+TOTAL 22 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+######## NAVEGADOR · f16
+evaluable=397 completado=396 evaluacion="No aprobado"
+OK    | F16-N01  | Sin sesión se redirige al acceso (no se muestra Dictámenes) | http://127.0.0.1:8099/login
+OK    | F16-N02  | Menú: «Dictámenes» inmediatamente después de Evaluaciones, una sola vez | Inicio|Seguimiento de registros|Solicitudes|Evaluaciones|Dictámenes|Certificados y refrendos|Coordinadores de zona
+OK    | F16-N03  | La interfaz Vue de Dictámenes se monta (sin «Cargando…»)
+OK    | F16-N04  | Aviso de datos ficticios y emisión bloqueada visibles
+OK    | F16-N05  | Tarjetas: Favorable 3, No favorable 2, Improcedencia 1 | Favorable 3|No favorable 2|Improcedencia 1
+OK    | F16-N06  | Seis formatos en la tabla
+OK    | F16-N07  | El filtro por tarjeta deja DIC-02 y DIC-05
+OK    | F16-N08  | El selector «Todos» restablece los seis formatos
+OK    | F16-N09  | Las seis vistas previas apuntan a un PDF válido | 6/6
+OK    | F16-N10  | La vista previa se cierra
+OK    | F16-N11  | Regresión: Evaluaciones sigue montando con la capa homologada (OBS-04)
+OK    | F16-N12  | Regresión: Seguimiento muestra «Estado de solicitud» (OBS-01)
+OK    | F16-N13  | Recursos de public/build sin respuestas ≥ 400
+OK    | F16-N90  | Sin errores de consola ni excepciones de página
+TOTAL 14 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+######## NAVEGADOR · h20
+OK    | H20-N01  | Documentos probatorios guardados desde la interfaz (avanza a Compromiso) | http://127.0.0.1:8099/registro/compromiso
+OK    | H20-N02  | DP queda como evidencia JSON confirmada (con la bandera activa en el servidor) | DP
+OK    | H20-N03  | CA queda como evidencia JSON confirmada y la barra de pasos refleja el avance
+OK    | H20-N04  | Sin filas nuevas DP/CA en ESTADO_SOLICITUD
+OK    | H20-N05  | Cierre y reapertura: tras volver a entrar, el compromiso consta aceptado (lectura del JSON)
+OK    | H20-N90  | Sin errores de consola ni excepciones
+TOTAL 6 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+######## NAVEGADOR · s2
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+1
+fixture documental ok
+solicitante ui_conf listo
+OK    | NAV-01   | El expediente monta sus componentes Vue (solicitud, formación, recepción, campana)
+OK    | NAV-02   | Sin controles de edición visibles antes de pulsar el lápiz
+OK    | NAV-03   | El lápiz habilita los campos DENTRO de la ficha (tipo, organismo, área, núm. certificado, tipo de personal)
+OK    | NAV-04   | Guardar está deshabilitado sin cambios
+OK    | NAV-05   | Un cambio directo marca el campo y habilita Guardar
+OK    | NAV-06   | Mezclar un cambio directo con una corrección de certificado se bloquea con aviso en español
+OK    | NAV-07   | Guardar el cambio directo persiste en PostgreSQL y muestra el aviso del servidor | 1→2
+OK    | NAV-08   | Cambiar el tipo de trámite pide liga de evidencias, motivo y confirmación (y oculta el número de certificado)
+OK    | NAV-09   | Sin motivo/liga/confirmación el guardado está bloqueado
+OK    | NAV-10   | El rechazo del servidor se muestra dentro de la ficha y no cambia la solicitud (el botón se recupera)
+OK    | NAV-11   | Cancelar restaura todos los campos y cierra la edición
+OK    | NAV-12   | La ficha de formación habilita las cédulas y la clave de afiliación dentro de la ficha
+OK    | NAV-13   | Validación de cédula (solo alfanumérica, sin espacios; no trunca en silencio)
+OK    | NAV-14   | Guardar formación exige la casilla de confirmación
+OK    | NAV-15   | La cédula editada queda guardada | 0100999
+OK    | NAV-16   | En la corrección de estudio, nivel y ÁREA aparecen antes que el título profesional | Nivel de origen:|Área académica:|Título profesional|Número de cédula p
+OK    | NAV-17   | Búsqueda sin coincidencias muestra aviso en español
+OK    | NAV-18   | Elegir un título fija nivel y área (atributos del catálogo)
+OK    | NAV-19   | Con título, cédula, ambos PDF, motivo y confirmación se habilita Guardar | pdfs=2
+OK    | NAV-20   | La corrección de estudio (FormData con cédula y ambos PDF) se procesa: se aplica y recarga, o se rechaza con un mensaje claro en español | aplicada y recargada
+OK    | NAV-21   | Recepción física: dos tarjetas y contador «de 2 requisitos»
+OK    | NAV-22   | Confirmar está deshabilitado hasta marcar ambos documentos y la confirmación
+OK    | NAV-23   | La recepción se confirma sin recargar: «completada», 2 de 2 y se registra el estado Completado (ID 9) sin crear evaluación
+  name: 'TimeoutError'
+CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+PARCIAL (estructura institucional): NAV-01..23 verdes; NAV-24+ (corrección de certificados transferidos) requieren una estructura NO institucional y se ejercen en la suite s2var
+######## NAVEGADOR · s2var
+(VARIANTE DE LABORATORIO: nulabilidad de certificado.cert_id_evaluacion relajada en la base desechable; NO es el modelo institucional)
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+1
+fixture documental ok
+solicitante ui_conf listo
+OK    | NAV-01   | El expediente monta sus componentes Vue (solicitud, formación, recepción, campana)
+OK    | NAV-02   | Sin controles de edición visibles antes de pulsar el lápiz
+OK    | NAV-03   | El lápiz habilita los campos DENTRO de la ficha (tipo, organismo, área, núm. certificado, tipo de personal)
+OK    | NAV-04   | Guardar está deshabilitado sin cambios
+OK    | NAV-05   | Un cambio directo marca el campo y habilita Guardar
+OK    | NAV-06   | Mezclar un cambio directo con una corrección de certificado se bloquea con aviso en español
+OK    | NAV-07   | Guardar el cambio directo persiste en PostgreSQL y muestra el aviso del servidor | 1→2
+OK    | NAV-08   | Cambiar el tipo de trámite pide liga de evidencias, motivo y confirmación (y oculta el número de certificado)
+OK    | NAV-09   | Sin motivo/liga/confirmación el guardado está bloqueado
+OK    | NAV-10   | El rechazo del servidor se muestra dentro de la ficha y no cambia la solicitud (el botón se recupera)
+OK    | NAV-11   | Cancelar restaura todos los campos y cierra la edición
+OK    | NAV-12   | La ficha de formación habilita las cédulas y la clave de afiliación dentro de la ficha
+OK    | NAV-13   | Validación de cédula (solo alfanumérica, sin espacios; no trunca en silencio)
+OK    | NAV-14   | Guardar formación exige la casilla de confirmación
+OK    | NAV-15   | La cédula editada queda guardada | 0100999
+OK    | NAV-16   | En la corrección de estudio, nivel y ÁREA aparecen antes que el título profesional | Nivel de origen:|Área académica:|Título profesional|Número de cédula p
+OK    | NAV-17   | Búsqueda sin coincidencias muestra aviso en español
+OK    | NAV-18   | Elegir un título fija nivel y área (atributos del catálogo)
+OK    | NAV-19   | Con título, cédula, ambos PDF, motivo y confirmación se habilita Guardar | pdfs=2
+OK    | NAV-20   | La corrección de estudio (FormData con cédula y ambos PDF) se procesa: se aplica y recarga, o se rechaza con un mensaje claro en español | aplicada y recargada
+OK    | NAV-21   | Recepción física: dos tarjetas y contador «de 2 requisitos»
+OK    | NAV-22   | Confirmar está deshabilitado hasta marcar ambos documentos y la confirmación
+OK    | NAV-23   | La recepción se confirma sin recargar: «completada», 2 de 2 y se registra el estado Completado (ID 9) sin crear evaluación
+OK    | NAV-24   | Certificados: la corrección se monta en Vue y los años están bloqueados hasta «Editar datos»
+OK    | NAV-25   | Al editar se habilitan folio y años, y se calcula el próximo año/periodicidad
+OK    | NAV-26   | Un año futuro/no cronológico muestra error y bloquea el guardado
+OK    | NAV-27   | La corrección se guarda, abre la consulta actualizada con el folio nuevo y deja evidencia en el almacén privado
+OK    | NAV-28   | Las solicitudes vinculadas (si existen) se señalan para revisión y no se cancelan
+OK    | NAV-29   | La bandeja muestra la incidencia con enlace al certificado y la campana indica 1
+OK    | NAV-30   | Atender cambia a «En atención» sin recargar y pide evidencia para resolver
+OK    | NAV-31   | Al resolver con evidencia la bandeja se vacía y, al recargar, la campana indica 0
+OK    | NAV-32   | Coordinadores: lista, tarjetas y botón de alta montados en Vue
+OK    | NAV-33   | El diálogo de alta se abre centrado (modal homologado) | {"dx":0,"dy":0}
+OK    | NAV-34   | El nombre se normaliza a nombre propio y la CURP inválida muestra error en español | Maria de los Angeles
+OK    | NAV-35   | Con datos incompletos o inválidos NO se envía: aparecen errores en español y no se crea ninguna cuenta
+OK    | NAV-36   | La clave de afiliación propone la zona de la institución | 7
+OK    | NAV-37   | El alta informa la liga de activación (24 h, un solo uso) y NUNCA muestra una contraseña | Coordinador registrado. Se envió una liga de activación a su correo (vigente 24 horas, un solo uso).
+OK    | NAV-38   | Se creó la cuenta ACTIVA con rol coordinador
+OK    | NAV-39   | La ficha del solicitante habilita 13 campos de captura con las reglas de Coordinación
+OK    | NAV-40   | El teléfono se filtra a dígitos mientras se escribe y no se trunca en silencio
+OK    | NAV-41   | Una CURP inválida muestra el error en español y bloquea Guardar
+OK    | NAV-42   | Cambiar el domicilio exige validarlo con SEPOMEX (código postal, municipio y colonia)
+OK    | NAV-43   | El historial de acuses se abre en un modal Vue y lista las versiones | Historial de acuses Cerrar × Solicitud 397. Las versiones anteriores se conservan sin modificaciones
+OK    | NAV-44   | Ver PDF carga el acuse en un visor del mismo origen
+OK    | NAV-45   | La liga válida se verifica en Vue (POST), se retira del historial y muestra el formulario de contraseña
+OK    | NAV-46   | Contraseñas distintas muestran el aviso «no coinciden»
+OK    | NAV-47   | Una liga inválida muestra el mensaje y el enlace para solicitar otra
+OK    | NAV-90   | Sin errores de consola ni excepciones de página (salvo los rechazos HTTP esperados de las pruebas)
+TOTAL 48 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+######## NAVEGADOR · s2sol
+OK    | SOL-01   | Un folio no verificado muestra un mensaje genérico (sin revelar existencia ni titularidad)
+OK    | SOL-02   | El flujo real Vue ofrece «Notificar a Coordinación» aunque no haya verificación ni solicitud
+OK    | SOL-03   | El aviso aparece solo tras persistir la notificación (mensaje del servidor) y no se crea solicitud ni correo
+OK    | SOL-04   | Con el certificado propio aparece la confirmación Sí/No SIN valor predeterminado
+OK    | SOL-05   | «No» exige observación (contador /300), muestra «Notificar a Coordinación» y bloquea avanzar
+OK    | SOL-06   | Notificar registra la incidencia y mantiene el bloqueo hasta que Coordinación la atienda
+OK    | SOL-07   | Datos de refrendo de una solicitud enviada: «Refrendo solicitado» (no «Próximo refrendo») y nota de número calculado | Refrendo solicitado Número calculado a partir de los antecedentes de certificación; no es un dato congelado al env
+OK    | SOL-08   | Sin prefijo numérico delante de un mensaje de error o revisión
+OK    | SOL-09   | La consulta es de solo lectura (campos deshabilitados) y se puede continuar a Formación sin redirección final
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/certificacion (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/formacion-academica (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/documentos-probatorios (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/compromiso (HTTP 200, sin redirección automática)
+OK    | SOL-10   | Navegación de solicitud enviada: /registro/completado (HTTP 200, sin redirección automática)
+OK    | SOL-90   | Sin errores de consola ni excepciones de página
+TOTAL 15 · FALLAS 0
+CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+######## NAVEGADOR · autdatos
+OK    | F17D-01  | [json=false] Solicitante ACTIVO sin autorización: tras iniciar sesión llega a «Mis datos» | http://127.0.0.1:8099/mis-datos
+OK    | F17D-02  | [json=false] Mis datos ofrece la confirmación y la autorización (aún no autorizada; no se infiere de campos completos)
+OK    | F17D-03  | [json=false] Bloqueo previo: sin autorizar no se accede a la certificación (redirige a Mis datos) | http://127.0.0.1:8099/mis-datos
+OK    | F17D-03b | [json=false] Al autorizar, el trámite continúa hacia la certificación | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-04  | [json=false] Tras autorizar se muestra «Tus datos personales se encuentran autorizados»
+OK    | F17D-05  | [json=false] En la base el estatus de la CUENTA permanece ACTIVO (la autorización ya no se mezcla con el estatus) | DATOS_AUTORIZADOS
+OK    | F17D-06  | [json=false] Con ANFECA_AUTORIZACION_JSON=false se conserva el comportamiento legado (sin JSON; DATOS_AUTORIZADOS en la cuenta)
+OK    | F17D-07  | [json=false] Bloqueo de edición: «Modificar datos» ya no está disponible para datos autorizados
+OK    | F17D-08  | [json=false] Un intento directo de modificar los datos autorizados no los modifica (se rechaza o se ignora) | estado 0
+OK    | F17D-09  | [json=false] Continuación del trámite: «Siguiente» lleva al paso de certificación (ya no regresa a Mis datos) | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-10  | [json=false] Cierre de sesión: regresa al acceso y /mis-datos exige autenticación
+OK    | F17D-11  | [json=false] Nuevo ingreso: la autorización se CONSERVA y no se vuelve a pedir
+OK    | F17D-12  | [json=false] Nuevo ingreso: el trámite continúa (certificación accesible sin pasar por Mis datos) | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-13  | [json=false] Seguimiento (coordinación): el solicitante aparece y su etapa «Autorización de datos» figura completa | api=200 url=http://127.0.0.1:8099/coordinacion {"num":1,"folio":null,"clave":398,"solicitante":"F17DN Solicitante","corr
+OK    | F17D-14  | [json=false] T3 NO se ejecutó: los registros históricos DATOS_AUTORIZADOS de cuentas administrativas/regionales no cambiaron (mismo conjunto y estatus) | 4 cuentas
+OK    | F17D-15  | [json=false] Sin errores de consola ni de página
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=false]: 16 verificaciones, 0 fallas
+CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+OK    | F17D-01  | [json=true] Solicitante ACTIVO sin autorización: tras iniciar sesión llega a «Mis datos» | http://127.0.0.1:8099/mis-datos
+OK    | F17D-02  | [json=true] Mis datos ofrece la confirmación y la autorización (aún no autorizada; no se infiere de campos completos)
+OK    | F17D-03  | [json=true] Bloqueo previo: sin autorizar no se accede a la certificación (redirige a Mis datos) | http://127.0.0.1:8099/mis-datos
+OK    | F17D-03b | [json=true] Al autorizar, el trámite continúa hacia la certificación | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-04  | [json=true] Tras autorizar se muestra «Tus datos personales se encuentran autorizados»
+OK    | F17D-05  | [json=true] En la base el estatus de la CUENTA permanece ACTIVO (la autorización ya no se mezcla con el estatus) | ACTIVO
+OK    | F17D-06  | [json=true] Con ANFECA_AUTORIZACION_JSON=true existe la evidencia privada de la persona (JSON con testigo) sin datos personales
+OK    | F17D-07  | [json=true] Bloqueo de edición: «Modificar datos» ya no está disponible para datos autorizados
+OK    | F17D-08  | [json=true] Un intento directo de modificar los datos autorizados no los modifica (se rechaza o se ignora) | estado 0
+OK    | F17D-09  | [json=true] Continuación del trámite: «Siguiente» lleva al paso de certificación (ya no regresa a Mis datos) | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-10  | [json=true] Cierre de sesión: regresa al acceso y /mis-datos exige autenticación
+OK    | F17D-11  | [json=true] Nuevo ingreso: la autorización se CONSERVA y no se vuelve a pedir
+OK    | F17D-12  | [json=true] Nuevo ingreso: el trámite continúa (certificación accesible sin pasar por Mis datos) | http://127.0.0.1:8099/registro/certificacion
+OK    | F17D-13  | [json=true] Seguimiento (coordinación): el solicitante aparece y su etapa «Autorización de datos» figura completa | api=200 url=http://127.0.0.1:8099/coordinacion {"num":1,"folio":null,"clave":398,"solicitante":"F17DN Solicitante","corre
+OK    | F17D-14  | [json=true] T3 NO se ejecutó: los registros históricos DATOS_AUTORIZADOS de cuentas administrativas/regionales no cambiaron (mismo conjunto y estatus) | 4 cuentas
+OK    | F17D-15  | [json=true] Sin errores de consola ni de página
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=true]: 16 verificaciones, 0 fallas
+CATALOGOS_PROTEGIDOS antes=31da563ad0c10c4e despues=31da563ad0c10c4e SIN_CAMBIOS
+######## NAVEGADOR · activacion
+OK    | F17A-01  | [activacion] Tras el despliegue la pantalla ofrece la solicitud de enlace y muestra el vencimiento de la ventana de 24 h | La ventana de activación vence el 10/12/2026 13:55 (hora 
+OK    | F17A-02  | [activacion] Un correo no autorizado recibe la MISMA pantalla de confirmación y no se emite ningún enlace
+OK    | F17A-03  | [activacion] El correo autorizado recibe la misma pantalla y UN enlace (titularidad del buzón por correo)
+OK    | F17A-04  | [activacion] Reenvío inmediato: se limita la frecuencia (no se emite un segundo enlace en menos de 1 minuto) con la misma pantalla
+OK    | F17A-05  | [activacion] Un enlace manipulado muestra «inválido» y no ofrece el formulario
+OK    | F17A-06  | [activacion] Con el enlace válido se muestra el formulario y el token se retira de la barra de direcciones | http://127.0.0.1:8099/activacion-admin/completar
+OK    | F17A-07  | [activacion] Contraseñas distintas: aviso visible y botón deshabilitado; CURP y RFC se normalizan
+OK    | F17A-08  | [activacion] Intento fallido: mensaje claro con indicación de reintentar; no se creó el Admin ni se consumió la activación | La CURP, el RFC o el correo ya están registrados. V
+OK    | F17A-09  | [activacion] Reintento: el MISMO enlace sigue vigente tras el fallo (no se consumió)
+OK    | F17A-10  | [activacion] La activación redirige al inicio de sesión habitual con el mensaje de éxito | http://127.0.0.1:8099/login
+OK    | F17A-11  | [activacion] En la base: una cuenta con rol institucional superusuario y correo registrado; sin solicitudes; NINGUNA escritura en catálogos (rol 3, privilegio 0, rol_privilegio 0);
+OK    | F17A-12  | [activacion] Login habitual → dashboard Admin con las CUATRO secciones | Usuarios|Seguimiento|Diagnóstico|Auditoría
+OK    | F17A-13  | [activacion] Admin → Diagnóstico muestra el estado de la activación inicial sin la identidad
+OK    | F17A-14  | [activacion] El mismo enlace ya no sirve (uso único tras activar)
+OK    | F17A-15  | [activacion] La activación queda cerrada de forma persistente
+OK    | F17A-16  | [activacion] Con el Admin INACTIVO la activación NO se reabre
+OK    | F17A-99  | [activacion] Sin errores de consola ni de página
+RESUMEN F17-ACTIVACION-NAVEGADOR[activacion]: 17 verificaciones, 0 fallas
+NAVEGADORES rc=0
+FIN rc=0

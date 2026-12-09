@@ -1,0 +1,2 @@
+f54cde84bf55ae81763815c2a0c5ab39cfa1ca59b1a9db924267343e55ef8e50  /tmp/claude-0/ctrl/antes_A.json
+a7de39fba219a354381c072cc0c43223a15a5757b8b0199a7f9dd2504412da75  /tmp/claude-0/ctrl/antes_B.json

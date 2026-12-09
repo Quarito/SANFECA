@@ -39,3 +39,4 @@ Call log:
 
 Node.js v22.23.5
 CATALOGOS_PROTEGIDOS antes=0cbe72f731226de2 despues=0cbe72f731226de2 SIN_CAMBIOS
+PARCIAL (estructura institucional): NAV-01..23 verdes; NAV-24+ (corrección de certificados transferidos) requieren una estructura NO institucional y se ejercen en la suite s2var
