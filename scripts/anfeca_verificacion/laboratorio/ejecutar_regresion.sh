@@ -29,6 +29,7 @@ nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17ad" php scripts/anfeca_veri
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17ap" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_admin_persistencia.php | grep -E "^FALLA|RESUMEN" || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17se" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_seguridad.php | grep -E "^FALLA|RESUMEN" || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17rc" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_recuperacion.php | grep -E "^FALLA|RESUMEN" || rc=1
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f17rg" php scripts/anfeca_verificacion/laboratorio/pruebas_f17_regionales.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## H-20 · matriz de fallos y recuperación (kill -9, concurrencia, restauración)"
 nueva; ANFECA_ETAPAS_JSON=true APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/h20f" php scripts/anfeca_verificacion/laboratorio/pruebas_h20_fallos.php | grep -E "^FALLA|RESUMEN" || rc=1
 echo "######## H-20 · aceptación sobre el flujo HTTP real con etapas JSON activas"

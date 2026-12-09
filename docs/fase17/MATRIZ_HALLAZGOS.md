@@ -7,14 +7,14 @@ Estados: **Resuelto** (corregido en código y probado en laboratorio), **Mitigad
 | F17-01-A | F17-01 | Crítica | Hash bcrypt `$2a$/$2b$` (alta SQL con pgcrypto) → HTTP 500 sin mensaje; texto plano/ilegible igual | **Resuelto** (verificación con `password_verify`, normalización a `$2y$`, nunca excepción) | `DIAGNOSTICO_AUTENTICACION.md`, `pruebas_f17_acceso.php` 19/19, reproducción HTTP |
 | F17-01-B | F17-01 | Alta | Sesión de Coordinación inválida / límite de intentos sin mensaje visible; el formulario no mostraba errores de contraseña | **Resuelto** | idem |
 | F17-01-C | F17-01 | Abierto — verificación | La causa en **producción** no se pudo confirmar (sin acceso): ejecutar `anfeca:acceso <correo>` allí | Abierto — verificación | procedimiento |
-| H-F17-01 | F17-01/04 | Alta | `anfeca:coordinador-alta … coordinador_zona` crea roles `coordinador_zona_N` no reconocidos como regional | Abierto — decisión | `AUDITORIA_MODELO.md` |
+| H-F17-01 | F17-01/04 | Alta | `anfeca:coordinador-alta … coordinador_zona` crea roles `coordinador_zona_N` no reconocidos como regional | Resuelto en laboratorio (C02) — pendiente validación institucional | `PROPUESTA_ROLES_REGIONALES.md` |
 | H-F17-02 | F17-04 | Alta | `certificado.cert_id_evaluacion` NOT NULL vs código que persiste antecedentes con NULL (bloqueado por compuerta estructural; el 8097 permitía NULL; pruebas relajan la columna solo en la copia de laboratorio) | Abierto — decisión | idem |
 | H-F17-03 | F17-03 | Media | `usua_estatus` mezclaba cuenta y autorización de datos | **Resuelto con transición** (bandera apagada) | ADR-003, `pruebas_f17_autorizacion.php` 20/37 |
 | H-F17-04 | F17-04/OBS-JSON | Media | Con `ANFECA_ETAPAS_JSON=false` las etapas se escriben en `estado_solicitud` con IDs 1–6 (no institucionales) | Abierto — verificación del estado efectivo | Admin → Estado del sistema |
 | H-F17-05 | F17-04 | Media | La aplicación inserta en el catálogo `estudio_profesional`; clases `*Anuies*` | Abierto — decisión | inventario de escrituras |
 | H-F17-06 | F17-04 | Alta | La aplicación escribe ampliaciones no autorizadas (A-04, A-08, A-10) | Abierto — decisión | idem |
 | H-F17-07..09, 11 | F17-04 | Baja | Reutilización de adscripción, `usua_nombre` sin unicidad, folio de evaluación no escrito, seeder de laboratorio excluido | Documentado | `AUDITORIA_MODELO.md` |
-| H-F17-10 | F17-04/06 | Media | El rol regional `coordinador` no tiene privilegios en `rol_privilegio` (cuentas creadas por interfaz bloqueadas) | Abierto — decisión | `PROPUESTA_ROL_ADMIN_Y_PRIVILEGIOS.md` |
+| H-F17-10 | F17-04/06 | Media | El rol regional `coordinador` no tiene privilegios en `rol_privilegio` (cuentas creadas por interfaz bloqueadas) | Pendiente de autorización (privilegios del rol `coordinador`) | `PROPUESTA_ROLES_REGIONALES.md` |
 | H-F17-12 | F17-05 | Alta | `MAIL_MAILER=log` en `.env.example`: sin correo real y token en el registro | Abierto — verificación | `RECUPERACION_CONTRASENAS.md` |
 | H-F17-13 | F17-05 | Media | Alta SQL sin COMUNICACION/CURP no puede recuperar contraseña | Abierto (procedimiento) | idem |
 | H-F17-14..17 | F17-05 | Media/Baja | Liga de activación solo regional; enlaces simultáneos; saludo; política de contraseña desigual | Documentado / decisión | idem |

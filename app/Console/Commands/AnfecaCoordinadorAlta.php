@@ -20,8 +20,9 @@ use Illuminate\Support\Str;
  */
 #[Signature('anfeca:coordinador-alta
     {correo : Correo de la cuenta}
-    {rol : superusuario | coordinador_zona}
+    {rol : superusuario | coordinador_zona (perfil regional vigente: rol «coordinador»)}
     {--zona= : Número de zona 1 a 7 (solo coordinador_zona)}
+    {--institucion= : ID de la institución de adscripción (solo coordinador_zona): define la zona y debe corresponder a --zona}
     {--nombre= : Nombre(s)}
     {--apellido= : Apellido paterno}
     {--apellido-materno= : Apellido materno}
@@ -34,6 +35,7 @@ class AnfecaCoordinadorAlta extends Command
 {
     public function handle(): int
     {
+        $institucionId = 0;
         $correo = mb_strtolower(trim((string) $this->argument('correo')));
         $tipo = (string) $this->argument('rol');
         $zona = $this->option('zona');
@@ -49,7 +51,18 @@ class AnfecaCoordinadorAlta extends Command
             if (!preg_match('/^[1-7]$/', (string) $zona)) {
                 return $this->fallo('Indique --zona con un número de 1 a 7.');
             }
-            $rol = Cuenta::PREFIJO_COORDINADOR_ZONA.$zona;
+            // F17.1 (H-F17-01): el perfil regional vigente es el rol «coordinador» (igual que el alta por interfaz); la zona NO está en el
+            // nombre del rol, la determina la institución de adscripción de la persona (PERSONA.PERS_ID_INSTITUCION → INSTITUCION.INST_ZONA).
+            $institucionId = (int) $this->option('institucion');
+            $institucion = $institucionId > 0 ? DB::table('institucion')->where('inst_id_institucion', $institucionId)->first() : null;
+            if (!$institucion) {
+                return $this->fallo('Indique --institucion con el ID de la institución de adscripción (define la zona del coordinador regional).');
+            }
+            $resolucion = app(\App\Services\Zonas\ZonasAnfeca::class)->resolver(null, null, null, $institucion->inst_zona);
+            if (!$resolucion->clasificada() || !empty($resolucion->advertencias) || (int) $resolucion->numero !== (int) $zona) {
+                return $this->fallo('La institución no corresponde a la zona indicada.');
+            }
+            $rol = Cuenta::ROL_COORDINADOR_REGIONAL;
         } else {
             return $this->fallo('Rol no permitido. Use superusuario o coordinador_zona.');
         }
@@ -79,7 +92,7 @@ class AnfecaCoordinadorAlta extends Command
         }
 
         $contrasena = $generar ? Str::password(20) : null;
-        DB::transaction(function () use ($existente, $correo, $rol, $contrasena) {
+        DB::transaction(function () use ($existente, $correo, $rol, $contrasena, $institucionId) {
             $rolId = Catalogo::rol($rol);
             if ($existente) {
                 $cambios = ['usua_id_rol' => $rolId];
@@ -87,10 +100,14 @@ class AnfecaCoordinadorAlta extends Command
                     $cambios['usua_contrasenia'] = Hash::make($contrasena);
                 }
                 DB::table('usuario')->where('usua_id_usuario', $existente->usua_id_usuario)->update($cambios);
+                if ($rol === Cuenta::ROL_COORDINADOR_REGIONAL && $institucionId > 0) {
+                    DB::table('persona')->where('pers_id_persona', $existente->usua_id_persona)->update(['pers_id_institucion' => $institucionId]);
+                }
 
                 return;
             }
             $persona = DB::table('persona')->insertGetId([
+                'pers_id_institucion' => $institucionId > 0 ? $institucionId : null,
                 'pers_nombre' => trim((string) $this->option('nombre')),
                 'pers_apellido_paterno' => $this->option('apellido') ?: null,
                 'pers_apellido_materno' => $this->option('apellido-materno') ?: null,

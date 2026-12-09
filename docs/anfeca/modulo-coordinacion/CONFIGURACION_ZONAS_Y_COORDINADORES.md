@@ -52,8 +52,13 @@ install -d -m 700 ~/ANFECA_CREDENCIALES
 php artisan anfeca:coordinador-alta coordinador.nacional@anfeca.test coordinador_nacional \
     --nombre="Coordinación Nacional (prueba)" --credenciales=$HOME/ANFECA_CREDENCIALES/coordinacion.tsv
 php artisan anfeca:coordinador-alta coordinador.zona3@anfeca.test coordinador_zona \
-    --nombre="Coordinación Zona 3 (prueba)" --zona=<SIGLAS_ZONA_3> --credenciales=$HOME/ANFECA_CREDENCIALES/coordinacion.tsv
+    --nombre="Coordinación Zona 3 (prueba)" --zona=3 --institucion=<ID_INSTITUCION_DE_LA_ZONA_3> \
+    --credenciales=$HOME/ANFECA_CREDENCIALES/coordinacion.tsv
 ```
+
+> **Fase 17.1 (C02).** `coordinador_zona` ya **no** crea el rol `coordinador_zona_N`: crea una cuenta con el
+> rol vigente `coordinador` y la zona se deriva de la institución (`--institucion`, cuya zona debe coincidir con
+> `--zona`). Ver `docs/fase17/PROPUESTA_ROLES_REGIONALES.md`.
 
 Sin `--zona`, un coordinador de zona queda **sin asignación** y no ve ningún expediente. Para agregar
 su zona más tarde, repita el comando con `--zona`; la contraseña se conserva salvo que use `--restablecer`.
