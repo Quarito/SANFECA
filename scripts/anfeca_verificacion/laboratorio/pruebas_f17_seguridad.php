@@ -88,7 +88,7 @@ $por = fn (callable $filtro) => array_values(array_filter($resultados, $filtro))
 
 echo "== Módulo técnico (/admin)\n";
 $adm = $por(fn ($f) => str_starts_with($f['uri'], '/admin'));
-$ver('F17S-01', 'Rutas /admin: solo el admin técnico obtiene respuesta exitosa en las consultas GET', collect($adm)->filter(fn ($f) => $f['metodo'] === 'GET')->every(fn ($f) => (str_contains($f['uri'], '{') ? in_array((int) $cod($f, 'admin técnico'), [200, 404], true) : $exito($cod($f, 'admin técnico'))) && !collect($f['codigos'])->except('admin técnico')->contains(fn ($c) => $exito($c))), count($adm).' rutas');
+$ver('F17S-01', 'Rutas /admin: solo el admin técnico obtiene respuesta exitosa en las consultas GET', collect($adm)->filter(fn ($f) => $f['metodo'] === 'GET')->every(fn ($f) => ($f['uri'] === '/admin' ? str_starts_with($cod($f, 'admin técnico'), '302 → /admin/usuarios') : (str_contains($f['uri'], '{') ? in_array((int) $cod($f, 'admin técnico'), [200, 404], true) : $exito($cod($f, 'admin técnico')))) && !collect($f['codigos'])->except('admin técnico')->contains(fn ($c) => $exito($c))), count($adm).' rutas');
 $ver('F17S-02', 'Rutas /admin de escritura: ningún otro perfil las alcanza (invitado, solicitantes, regional y superusuario nunca 2xx/422)', collect($adm)->filter(fn ($f) => $f['metodo'] !== 'GET')->every(fn ($f) => !collect($f['codigos'])->except('admin técnico')->contains(fn ($c) => preg_match('/^(2\d\d|422)/', $c))));
 $ver('F17S-03', 'Rutas /admin de escritura: el admin sin reautenticación recibe 423 (no ejecuta)', collect($adm)->filter(fn ($f) => $f['metodo'] === 'POST' && $f['uri'] !== '/admin/reautenticar')->every(fn ($f) => str_starts_with($cod($f, 'admin técnico'), '423')));
 

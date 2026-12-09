@@ -53,8 +53,9 @@ $GET = fn (?Cuenta $u, string $uri) => arnes_llamar($u, 'GET', $uri);
 $denegado = fn (array $r) => $r['estado'] !== 200;
 
 echo "== Acceso y separación de perfiles\n";
-$r = $GET($admin, '/admin');
-$ver('F17B-01', 'El perfil admin con privilegios accede a /admin (200) y la página monta el componente Vue', $r['estado'] === 200 && str_contains($r['cuerpo'], 'data-vue="AdminInicio"'), (string) $r['estado']);
+$r = $GET($admin, '/admin/usuarios'); $ini = $GET($admin, '/admin');
+$ver('F17B-01', 'El perfil admin con privilegios accede a su módulo (Usuarios, 200, componente Vue); /admin solo redirige (sin dashboard propio)', $r['estado'] === 200 && str_contains($r['cuerpo'], 'data-vue="AdminUsuarios"') && $ini['estado'] === 302 && str_contains((string) $ini['ubicacion'], '/admin/usuarios'), (string) $r['estado'].' '.(string) $ini['ubicacion']);
+$ver('F17B-00', 'El menú del Admin tiene EXACTAMENTE cuatro secciones: Usuarios, Seguimiento, Diagnóstico y Auditoría', array_column(config('anfeca_admin.menu'), 'etiqueta') === ['Usuarios', 'Seguimiento', 'Diagnóstico', 'Auditoría']);
 $ver('F17B-02', 'Invitado: /admin redirige al acceso', ($g = arnes_llamar(null, 'GET', '/admin'))['estado'] === 302 && str_contains((string) $g['ubicacion'], 'login'), (string) $g['estado']);
 $ver('F17B-03', 'El superusuario nacional NO accede al módulo técnico', $denegado($GET($sup, '/admin')));
 $ver('F17B-04', 'El coordinador regional NO accede al módulo técnico', $reg ? $denegado($GET($reg, '/admin')) : true);
@@ -78,14 +79,15 @@ $ver('F17B-12', 'Sin la huella de credencial en la sesión (sesión no iniciada 
 
 echo "== Páginas técnicas (solo lectura, sin información sensible)\n";
 $todas = ''; $ok = true; $det = [];
-foreach (['/admin' => 'AdminInicio', '/admin/usuarios' => 'AdminUsuarios', '/admin/seguimiento' => 'AdminSeguimiento', '/admin/diagnostico' => 'AdminPanelDiagnostico', '/admin/sistema' => 'AdminPanelDiagnostico', '/admin/incidencias' => 'AdminIncidencias'] as $u => $comp) {
+foreach (['/admin/usuarios' => 'AdminUsuarios', '/admin/seguimiento' => 'AdminSeguimiento', '/admin/diagnostico' => 'AdminPanelDiagnostico', '/admin/auditoria' => 'AdminPanelDiagnostico'] as $u => $comp) {
     $x = $GET($admin, $u); $todas .= $x['cuerpo']; $ok = $ok && $x['estado'] === 200 && str_contains($x['cuerpo'], 'data-vue="'.$comp.'"') && str_contains((string) $x['respuesta']->headers->get('Cache-Control'), 'no-store'); $det[] = $u.':'.$x['estado'];
 }
-$ver('F17C-01', 'Inicio, Usuarios, Seguimiento, Diagnóstico, Estado del sistema e Incidencias responden 200 con su componente Vue y no-store', $ok, implode(' ', $det));
+$ver('F17C-01', 'Usuarios, Seguimiento, Diagnóstico y Auditoría responden 200 con su componente Vue y no-store; las secciones retiradas (inicio, sistema, incidencias) ya no existen', $ok, implode(' ', $det));
 $ver('F17C-02', 'Ninguna página expone hashes, contraseñas, CURP/RFC ni tokens', !preg_match('/\$2[aby]\$|usua_contrasenia|Secreta#|FADX9001|"curp"|"rfc"/', html_entity_decode($todas)));
 $ver('F17C-03', 'No existe terminal web, SQL arbitrario, ejecución de comandos, edición de JSON/.env ni suplantación en las rutas del módulo',
     collect(app('router')->getRoutes()->getRoutes())->filter(fn ($x) => str_starts_with($x->uri(), 'admin'))->every(fn ($x) => !preg_match('#terminal|sql|shell|exec|comando|impersonar|suplant|env|json-edit#i', $x->uri())));
 $rutasAdmin = collect(app('router')->getRoutes()->getRoutes())->filter(fn ($x) => str_starts_with($x->uri(), 'admin'));
+$ver('F17C-03b', 'No existen rutas /admin/sistema ni /admin/incidencias (sección retirada)', !app('router')->has('admin.sistema') && !app('router')->has('admin.incidencias'));
 $ver('F17C-04', 'Todas las rutas del módulo exigen auth + admin; las de escritura exigen además reautenticación', $rutasAdmin->every(fn ($x) => in_array('auth', $x->middleware(), true) && in_array('admin', $x->middleware(), true))
     && $rutasAdmin->filter(fn ($x) => in_array('POST', $x->methods(), true) && $x->uri() !== 'admin/reautenticar')->every(fn ($x) => in_array('admin.reauth', $x->middleware(), true)), (string) $rutasAdmin->count().' rutas');
 $sg = app(App\Services\Coordinacion\SeguimientoRegistros::class);
@@ -97,8 +99,12 @@ $d = json_decode($json['cuerpo'], true);
 $ver('F17C-07', 'Listado de usuarios: JSON sin contraseña ni datos personales sensibles y con cuentas de todos los perfiles', $json['estado'] === 200 && !str_contains($json['cuerpo'], 'contrasenia') && !str_contains($json['cuerpo'], 'curp') && !empty($d['datos']) && collect($d['datos'])->pluck('rol')->unique()->count() >= 3);
 $det = json_decode($GET($admin, '/admin/usuarios/'.$sup->usua_id_usuario.'/detalle')['cuerpo'], true);
 $ver('F17C-08', 'Detalle de cuenta: privilegios efectivos y diagnóstico de acceso sin secretos', in_array('alcance_nacional', $det['privilegios'] ?? [], true) && isset($det['diagnostico']['causas']) && !str_contains(json_encode($det), '$2y$'));
-$sis = json_decode(preg_replace('/^.*data-props="([^"]*)".*$/s', '$1', html_entity_decode($GET($admin, '/admin/sistema')['cuerpo'], ENT_QUOTES)) ?: '{}', true);
-$ver('F17C-09', 'Estado del sistema informa PHP, PostgreSQL, almacén privado, recursos Vite y H-20 / autorización: configurado y efectivo', (function () use ($GET, $admin) { preg_match('/data-props="([^"]*)"/', $GET($admin, '/admin/sistema')['cuerpo'], $m); $t = json_encode(json_decode(html_entity_decode($m[1], ENT_QUOTES), true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); foreach (['PHP', 'PostgreSQL', 'Almacenamiento privado', 'Recursos Vue/Vite', 'configurada', 'Autorización de datos en JSON', 'Correspondencia'] as $k) { if (!str_contains($t, $k)) { return false; } } return true; })());
+$props = function (string $u) use ($GET, $admin) { preg_match('/data-props="([^"]*)"/', $GET($admin, $u)['cuerpo'], $m); return json_encode(json_decode(html_entity_decode($m[1], ENT_QUOTES), true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); };
+$dg = $props('/admin/diagnostico'); $au = $props('/admin/auditoria'); $sg = $props('/admin/seguimiento');
+$ver('F17C-09', 'Diagnóstico: aplicación, autenticación, sesiones, PostgreSQL, recursos Vue/Vite, almacenamiento privado, documentos y acuses', collect(['Aplicación', 'Autenticación', 'Sesiones', 'PostgreSQL', 'Recursos Vue/Vite', 'Almacenamiento privado', 'Documentos y acuses'])->every(fn ($k) => str_contains($dg, $k)));
+$ver('F17C-10', 'Auditoría: modelo, integridad, estados de usuario y de solicitud, H-20 (configurada y efectiva), autorización de datos y JSON pendientes/ambiguos/corruptos', collect(['Correspondencia con el modelo', 'Integridad de datos', 'Estados de usuario', 'Estados de solicitud', 'H-20', 'configurada', 'Autorización de datos personales', 'Evidencias de etapas', 'Evidencias de autorización'])->every(fn ($k) => str_contains($au, $k)));
+$ver('F17C-11', 'Seguimiento: indicadores nacionales, zonas, estados BO/EN/CO, once etapas e incidencias operativas', collect(['por_estado', 'por_zona', 'etapas', 'incidencias', 'acuses'])->every(fn ($k) => str_contains($sg, '"'.$k.'"')) && substr_count($sg, 'creacion') + substr_count($sg, 'Creación de cuenta') >= 1);
+$ver('F17C-12', 'Diagnóstico y Auditoría son de solo lectura: ninguna ruta POST/PUT/DELETE en esas secciones', collect(app('router')->getRoutes()->getRoutes())->filter(fn ($x) => preg_match('#^admin/(diagnostico|auditoria|seguimiento)#', $x->uri()))->every(fn ($x) => $x->methods() === ['GET', 'HEAD']));
 
 echo "== Reautenticación y gestión de cuentas\n";
 $post = fn (?Cuenta $u, string $uri, array $d = []) => arnes_llamar($u, 'POST', $uri, $d);
