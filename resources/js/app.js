@@ -10,6 +10,7 @@ import FormacionAcademica from './components/FormacionAcademica.vue';
 import DocumentosProbatorios from './components/DocumentosProbatorios.vue';
 import RecuperarPassword from './components/RecuperarPassword.vue';
 import NuevaPassword from './components/NuevaPassword.vue';
+import AdminActivacion from './components/admin/AdminActivacion.vue';
 
 // PANTALLA 1: DATOS PERSONALES
 const contenedorDatos = document.getElementById('vue-datos-personales');
@@ -342,4 +343,15 @@ import DictamenesDemo from './components/coordinacion/DictamenesDemo.vue';
 const contenedorDictamenesDemo = document.getElementById('vue-dictamenes-demo');
 if (contenedorDictamenesDemo) {
     createApp(DictamenesDemo, { filas: JSON.parse(contenedorDictamenesDemo.dataset.filas) }).mount(contenedorDictamenesDemo);
+}
+
+// C01 · Activación inicial del perfil técnico
+const contenedorActivacionAdmin = document.getElementById('vue-admin-activacion');
+
+if (contenedorActivacionAdmin) {
+    const d = contenedorActivacionAdmin.dataset;
+    createApp(AdminActivacion, {
+        modo: d.modo || 'solicitud', abierta: d.abierta !== '0', urlSolicitar: d.urlSolicitar || '', urlValidar: d.urlValidar || '',
+        urlGuardar: d.urlGuardar || '', urlLogin: d.urlLogin || '', csrf: d.csrf || ''
+    }).mount(contenedorActivacionAdmin);
 }

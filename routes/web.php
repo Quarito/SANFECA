@@ -673,6 +673,16 @@ if (app()->environment('local')) {
 // Dictámenes (prototipo con datos ficticios; solo accesible con ANFECA_DICTAMENES_DEMO=true).
 require __DIR__.'/dictamenes-demo.php';
 
+// C01 · Activación inicial del perfil técnico (pública, sin privilegios por sí misma; ver InicializacionAdmin). Solo invitados.
+Route::middleware('guest')->prefix('activacion-admin')->name('admin.activacion')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'inicio'])->name('');
+    Route::post('/solicitar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'solicitar'])->middleware('throttle:recuperacion')->name('.solicitar');
+    Route::get('/enviada', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'enviada'])->name('.enviada');
+    Route::get('/completar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'completar'])->name('.completar');
+    Route::post('/validar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'validar'])->middleware('throttle:restablecer')->name('.validar');
+    Route::post('/completar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'guardar'])->middleware('throttle:restablecer')->name('.guardar');
+});
+
 // F17-02 · Módulo técnico independiente (perfil `admin`): rutas propias, autorización en el backend y reautenticación en operaciones sensibles.
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\PanelAdminController::class, 'inicio'])->name('inicio');
