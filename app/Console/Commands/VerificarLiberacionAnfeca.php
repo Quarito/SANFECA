@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  *   2. Contenido COMPLETO de los catálogos frente a la referencia institucional y, con --antes=<exportación>, frente al contenido de ANTES (altas, bajas, cambios: ninguno permitido).
  *   3. Ausencia de roles, privilegios y asignaciones no institucionales (parte de 2).
  *   4. Integridad referencial: ninguna llave foránea con registros huérfanos.
- *   5. Ausencia de escrituras de la APLICACIÓN sobre catálogos protegidos (análisis estático de app/ y database/seeders: Query Builder, SQL crudo, tablas dinámicas).
+ *   5. Ausencia de escrituras de la APLICACIÓN sobre catálogos protegidos (análisis estático de app/, database/seeders y database/migrations: Query Builder, SQL crudo, tablas dinámicas).
  *   6. Permisos efectivos del rol de base de datos de la aplicación sobre los catálogos (informativo).
  * Códigos de salida: 0 = todo verificado y sin hallazgos · 1 = hallazgos (se detallan) · 2 = sin conexión · 4 = sin hallazgos pero con catálogos NO VERIFICABLES (referencia pendiente).
  * Nunca regenera la referencia ni modifica datos; una estructura o un catálogo alterado NO se «corrige»: se reporta.
@@ -128,7 +128,8 @@ class VerificarLiberacionAnfeca extends Command
                 $archivos[] = $f->getPathname();
             }
         }
-        foreach (glob(database_path('seeders/*.php')) ?: [] as $f) {
+        // Seeders y MIGRACIONES: una migración operativa que escriba en un catálogo protegido (o cree objetos de catálogo) debe detener la liberación.
+        foreach (array_merge(glob(database_path('seeders/*.php')) ?: [], glob(database_path('migrations/*.php')) ?: []) as $f) {
             $archivos[] = $f;
         }
         foreach ($archivos as $ruta) {
