@@ -8,11 +8,5 @@ TOTAL 48 · FALLAS 0
 TOTAL 15 · FALLAS 0
 RESUMEN F17-AUTORIZACION-NAVEGADOR[json=false]: 6 verificaciones, 0 fallas
 RESUMEN F17-AUTORIZACION-NAVEGADOR[json=true]: 16 verificaciones, 0 fallas
-FALLA | F17A-11  | [activacion] En la base: una cuenta con rol institucional admin (ID 4) y correo registrado; sin solicitudes; NINGUNA escritura en catálogos (rol 4, privilegio 0, rol_privilegio 0);
-RESUMEN F17-ACTIVACION-NAVEGADOR[activacion]: 17 verificaciones, 1 fallas
-FIN rc=1
---- repetición de la activación tras corregir F17A-11 (plantillas A y B) ---
-[certificacion_anfeca_lab_inst4p]
 RESUMEN F17-ACTIVACION-NAVEGADOR[activacion]: 17 verificaciones, 0 fallas
-[certificacion_anfeca_lab4p]
-RESUMEN F17-ACTIVACION-NAVEGADOR[activacion]: 17 verificaciones, 0 fallas
+FIN rc=0

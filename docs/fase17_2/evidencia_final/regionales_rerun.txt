@@ -1,0 +1,4 @@
+######## pruebas_f17_regionales (corregida) · certificacion_anfeca_lab_inst4p
+RESUMEN F17-REGIONALES: 33 verificaciones, 0 fallas
+######## pruebas_f17_regionales (corregida) · certificacion_anfeca_lab4p
+RESUMEN F17-REGIONALES: 33 verificaciones, 0 fallas

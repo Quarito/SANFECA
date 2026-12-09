@@ -6,7 +6,7 @@
 - Sin migraciones, sin seeders institucionales, sin DDL, sin reinicio de secuencias, sin cambios de permisos PostgreSQL, sin `composer update` ni dependencias nuevas.
 - La aplicación no inserta, actualiza ni elimina filas de los 15 catálogos protegidos (matriz de 38 tablas, control de liberación L5 y pruebas preventivas con rol PostgreSQL de solo lectura sobre catálogos: `42501` en los 15).
 - La activación del Admin técnico usa el rol institucional **`admin` (ID 4) existente** (en 8097 ya existe; en otros ambientes lo registra la institución); si no existiera, se niega (`rol_admin_no_existe`) en lugar de crearlo.
-- Los valores no autorizados que ya existan en 8097 (privilegios 1–5, 7 asignaciones, 3 organismos duplicados; el rol 4 admin SÍ está autorizado) son **hallazgos de datos** con propuesta separada (documento 04); no bloquean la instalación.
+- Los valores no autorizados o pendientes que ya existan en 8097 (privilegio `admin_usuarios`, asignación del participante, organismos duplicados 4–6; los privilegios 1–4, sus asignaciones confirmadas y el rol 4 admin SÍ están autorizados) son **hallazgos de datos** con propuesta separada (documento 04); no bloquean la instalación.
 
 ## 2. Requisitos exactos de la llave pública institucional
 | Requisito | Valor |
@@ -50,3 +50,10 @@ Consultas SQL de solo lectura: véase el documento 04 §5 y, para el superusuari
 
 ## 6. Limitaciones declaradas
 Versiones institucionales (PHP 8.5.12, PostgreSQL 18.6 y, después, PHP 8.3.37) **no probadas aquí** (laboratorio: PHP 8.3.6, PostgreSQL 16.15): la validación es institucional. La causa real del incidente del superusuario **no está confirmada**.
+
+## 7. Cierre diferencial: configuración, lista permitida y verificación de no regresión
+- **Configuración necesaria:** `ANFECA_AUTORIZACION_JSON=true` (lo fija el responsable institucional; el código no cambia interruptores) con almacenamiento privado persistente y respaldado; sin ella las nuevas autorizaciones de datos se rechazan (no hay recurso a PostgreSQL). Lectura de los 5 casos históricos `DATOS_AUTORIZADOS`: sin cambios.
+- **Asignaciones requeridas en `rol_privilegio`** (solo lectura previa con `anfeca:auditar-catalogos`): superusuario→1,2,3; coordinador→1,2; admin→4. Sin ellas, acceso denegado (`anfeca:acceso <identificador>` → `SIN_PRIVILEGIO_ASIGNADO`).
+- **No regresión de H-20 (solo lectura, desde el repositorio Git):** `bash scripts/operacion/auditoria/no_regresion_h20.sh f88fa54` → «H-20 INTACTO». Evidencia: `evidencia_final/no_regresion_h20.txt`.
+- **Lista permitida de empaquetado:** `scripts/operacion/paquete/LISTA_PERMITIDA.txt` (sin cambios en esta continuación). Código operativo modificado que viaja: `app/Console/Commands/{AuditarCatalogosAnfeca,AutorizacionAnfeca}.php`, `app/Models/Cuenta.php`, `app/Services/Admin/{AutorizacionAdmin,CuentasAdmin,PanelTecnico}.php`, `app/Services/Anfeca/AutorizacionDatos.php`, `app/Services/Anfeca/Autenticacion/DiagnosticoAcceso.php`, `app/Services/Coordinacion/AdministracionCoordinador.php`, `config/anfeca_8088.php`, `database/referencia_institucional/catalogos_referencia.json`. No viajan (la lista los excluye): `scripts/`, `docs/`, pruebas, fixtures, llaves, `.env`, SQL.
+- **Reversión de esta continuación:** restaurar los archivos listados desde el respaldo (la base no se modifica). Las autorizaciones JSON ya registradas se conservan (evidencia): tras restaurar una copia de la base, `php artisan anfeca:autorizacion tras-restauracion`.

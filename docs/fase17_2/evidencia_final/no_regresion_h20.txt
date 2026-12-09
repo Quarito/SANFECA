@@ -1,4 +1,4 @@
-Referencia: f88fa54 (f88fa54)   Candidato: 6ef1841
+Referencia: f88fa54 (f88fa54)   Candidato: ec4fd52
 IDÉNTICO  app/Services/Anfeca/EtapasSolicitud.php  sha256=3aa6eaaed1dc7cd2
 IDÉNTICO  app/Services/Anfeca/EstadoSolicitud.php  sha256=32e4523fe0982f94
 IDÉNTICO  app/Services/Anfeca/AlmacenPrivado.php  sha256=8d97c3b400a53270

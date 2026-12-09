@@ -47,20 +47,20 @@ RESUMEN F16 (bandera INACTIVA): 10 verificaciones, 0 fallas
 RESUMEN F16 (bandera ACTIVA): 18 verificaciones, 0 fallas
 ######## Fase 17 · autorización de datos personales independiente del estatus de la cuenta (bandera apagada y activa)
 RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
 ######## Fase 17 · acceso de cuentas administrativas (altas por SQL, Artisan; mensajes visibles), módulo Admin técnico, seguridad de rutas × perfiles y recuperación de contraseñas
 RESUMEN F17-ACCESO: 19 verificaciones, 0 fallas
 RESUMEN F17-ADMIN: 56 verificaciones, 0 fallas
 RESUMEN F17-ADMIN-PERSISTENCIA: 15 verificaciones, 0 fallas
 RESUMEN F17-SEGURIDAD: 21 verificaciones, 0 fallas
 RESUMEN F17-RECUPERACION: 19 verificaciones, 0 fallas
+FALLA | sin-resumen | la suite terminó sin línea RESUMEN: 
 ######## Fase 17.2 · A autenticación (identificador local, ambigüedad, multicuenta, recuperación) · F auditoría operativa, revocación y versión verificable
 RESUMEN F172-AUTENTICACION: 16 verificaciones, 0 fallas
 RESUMEN F172-SEGURIDAD-FINAL: 24 verificaciones, 0 fallas
 RESUMEN F172-AUDITORIA: 11 verificaciones, 0 fallas
 RESUMEN F172-ROL-ADMIN: 22 verificaciones, 0 fallas
-FALLA | F172P-01 | ROL_PRIVILEGIO: superusuario → 1,2,3; coordinador → 1,2; admin → 4; solicitante sin asignación (pendiente de definición: no se inventa) | 
-FALLA | F172P-05 | Solicitante: sin capacidades de coordinación ni de administración; NO depende de privilegios (su acceso es solo a sus propios registros) | 
-RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 2 fallas
+RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 0 fallas
 ######## H-20 · evidencia de no regresión frente a f88fa54 (diff de componentes protegidos)
 ######## Fase 17.2 · H protección de catálogos (rol PostgreSQL de solo lectura sobre catálogos; el control de liberación falla ante alteraciones)
 RESUMEN F172-PROTECCION-CATALOGOS: 34 verificaciones, 0 fallas
@@ -68,15 +68,19 @@ RESUMEN F17-INICIALIZACION: 37 verificaciones, 0 fallas
 RESUMEN F17-ACCESO-AMPLIADO: 14 verificaciones, 0 fallas
 ######## Fase 17.1 · C06 · las cuatro combinaciones ANFECA_ETAPAS_JSON × ANFECA_AUTORIZACION_JSON
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=false
+RESUMEN F17-JSON-EFECTIVO[E=false A=false]: 7 verificaciones, 0 fallas
 RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=false · ANFECA_AUTORIZACION_JSON=true
 RESUMEN F17-JSON-EFECTIVO[E=false A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
 RESUMEN F14: 31 verificaciones, 0 fallas
 RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=false
+RESUMEN F17-JSON-EFECTIVO[E=true A=false]: 7 verificaciones, 0 fallas
 RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
 ######## COMBINACIÓN ANFECA_ETAPAS_JSON=true · ANFECA_AUTORIZACION_JSON=true
 RESUMEN F17-JSON-EFECTIVO[E=true A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
 RESUMEN F14: 31 verificaciones, 0 fallas
 RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
 RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas

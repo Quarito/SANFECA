@@ -1,12 +1,8 @@
 ######## pruebas_f172_privilegios · plantilla certificacion_anfeca_lab_inst4p
-OK    | F172P-17 | Diagnóstico de la cuenta histórica: informa ESTATUS_HISTORICO_DATOS_AUTORIZADOS (nivel info) y no la trata como error      | 
 RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 0 fallas
 ######## pruebas_f172_privilegios · plantilla certificacion_anfeca_lab4p
-OK    | F172P-17 | Diagnóstico de la cuenta histórica: informa ESTATUS_HISTORICO_DATOS_AUTORIZADOS (nivel info) y no la trata como error      | 
 RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 0 fallas
 ######## pruebas_f17_autorizacion · ANFECA_AUTORIZACION_JSON=false
-OK    | F17-02   | Almacenamiento JSON NO disponible: la autorización se RECHAZA con error claro                               | 
 RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
 ######## pruebas_f17_autorizacion · ANFECA_AUTORIZACION_JSON=true
-OK    | F17-24   | Alcance del coordinador regional con valor histórico no se anula por el estatus (sin zona asignada devuelve [] por otra regla, nunca error) | 
-OK    | F17-38   | Concurrencia (4 procesos): una sola autorización confirmada, sin corrupción, sin errores                   | fallidos=0
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas

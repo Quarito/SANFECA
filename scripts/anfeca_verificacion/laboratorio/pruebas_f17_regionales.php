@@ -29,12 +29,14 @@ $limpiar = function () {
     DB::table('comunicacion')->whereIn('comu_id_persona', $p)->delete(); DB::table('usuario')->where('usua_nombre', 'like', 'f17rg.%')->delete(); DB::table('persona')->whereIn('pers_id_persona', $p)->delete();
     DB::table('institucion')->where('inst_nombre', 'like', 'F17RG %')->delete();
     lab_limpiar_tecnicos();
+    DB::table('rol_privilegio')->whereIn('ropr_id_rol', DB::table('rol')->where('rol_nombre', 'coordinador_zona_3')->where('rol_id_rol', '>', 3)->pluck('rol_id_rol'))->delete();   // plantilla histórica: asignaciones heredadas del fixture (solo laboratorio)
     DB::table('rol')->where('rol_nombre', 'coordinador_zona_3')->where('rol_id_rol', '>', 3)->delete();   // fixture del rol HEREDADO (solo laboratorio)
 };
 $limpiar();
 foreach ([['rol', 'rol_id_rol'], ['institucion', 'inst_id_institucion']] as [$t, $c]) { DB::statement("select setval(pg_get_serial_sequence('$t', '$c'), greatest((select coalesce(max($c), 1) from $t), 1))"); }
 $rolCoord = DB::table('rol')->where('rol_nombre', 'coordinador')->value('rol_id_rol');
-$ver('F17G-01', 'Fase 17.2: el catálogo ROL tiene los cuatro roles institucionales autorizados (solicitante, coordinador, superusuario, admin) y el rol «coordinador» tiene exactamente los privilegios institucionales confirmados (consultar_solicitudes, consultar_expedientes): el regional opera por ROL + privilegio', DB::table('rol')->pluck('rol_nombre')->sort()->values()->all() === ['admin', 'coordinador', 'solicitante', 'superusuario'] && DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->join('rol as r', 'r.rol_id_rol', '=', 'rp.ropr_id_rol')->where('r.rol_nombre', 'coordinador')->orderBy('p.priv_id_privilegio')->pluck('p.priv_nombre')->all() === ['consultar_solicitudes', 'consultar_expedientes'], json_encode(DB::table('rol')->pluck('rol_nombre')->all()));
+$roles0 = DB::table('rol')->pluck('rol_nombre')->sort()->values()->all();   // conjunto inicial (en la plantilla histórica incluye roles heredados de laboratorio)
+$ver('F17G-01', 'Fase 17.2: el catálogo ROL contiene los cuatro roles institucionales autorizados (solicitante, coordinador, superusuario, admin; en la plantilla histórica, además, los heredados que ya existían) y el rol «coordinador» tiene exactamente los privilegios institucionales confirmados (consultar_solicitudes, consultar_expedientes): el regional opera por ROL + privilegio', array_diff(['admin', 'coordinador', 'solicitante', 'superusuario'], $roles0) === [] && DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->join('rol as r', 'r.rol_id_rol', '=', 'rp.ropr_id_rol')->where('r.rol_nombre', 'coordinador')->orderBy('p.priv_id_privilegio')->pluck('p.priv_nombre')->all() === ['consultar_solicitudes', 'consultar_expedientes'], json_encode(DB::table('rol')->pluck('rol_nombre')->all()));
 
 // ---- Instituciones por zona (las zonas 1–4 no existen en el laboratorio) y un solicitante con solicitud por zona
 $inst = [];
@@ -113,7 +115,7 @@ $ver('F17G-52', 'El diagnóstico de compatibilidad (solo lectura) lista la cuent
     && collect($comp['cuentas'])->where('perfil', 'vigente')->filter(fn ($c) => str_starts_with((string) DB::table('usuario')->where('usua_id_usuario', $c['usuario_id'])->value('usua_nombre'), 'f17rg.'))->every(fn ($c) => $c['opera_hoy'] === true));
 $sinPriv = arnes_llamar($tabla[1]['cuenta'], 'GET', '/coordinacion');
 $ver('F17G-53', 'Sin NINGÚN registro de privilegio el regional OPERA (capacidades por rol): Coordinación 200 y el diagnóstico de compatibilidad no exige privilegios', $sinPriv['estado'] === 200 && (Artisan::call('anfeca:coordinadores-compatibilidad') === 0) && collect(json_decode(Artisan::output(), true)['cuentas'])->where('perfil', 'vigente')->every(fn ($c) => $c['faltan'] === []));
-$ver('F17G-54', 'La aplicación no creó roles: el catálogo conserva los cuatro institucionales (más el fixture del rol heredado, retirado al terminar) y no se modificaron cuentas históricas', DB::table('rol')->whereNotIn('rol_nombre', ['solicitante', 'coordinador', 'superusuario', 'admin', 'coordinador_zona_3'])->doesntExist());
+$ver('F17G-54', 'La aplicación no creó roles: el catálogo conserva los cuatro institucionales (más el fixture del rol heredado, retirado al terminar) y no se modificaron cuentas históricas', DB::table('rol')->whereNotIn('rol_nombre', array_merge($roles0, ['coordinador_zona_3']))->doesntExist());
 
 $limpiar();
 echo "RESUMEN F17-REGIONALES: $total verificaciones, $fallos fallas\n";

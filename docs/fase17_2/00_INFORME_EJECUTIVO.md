@@ -1,4 +1,4 @@
-# ANFECA · Fase 17.2 · Informe ejecutivo — adecuación por autorización institucional del rol `admin`
+# ANFECA · Fase 17.2 · Informe ejecutivo — continuación controlada y cierre diferencial (incluye la adecuación del rol `admin`)
 
 Rama `integracion/anfeca-fase17-2-integral` · referencia previa `f88fa54c5da17062101e9adfe17194bb8ee597b8`. **Sin TAR, sin PR, sin merge; sin tocar 8097 ni producción; sin correcciones sobre PostgreSQL institucional.**
 
@@ -21,3 +21,11 @@ Se autoriza el rol `admin` (ID 4) **exclusivamente** para Administración técni
 
 ## Pendientes reales
 Validación institucional en PHP 8.5.12 → 8.3.37 y PostgreSQL 18.6 · autorizar (o no) las cuentas admin existentes en 8097 con autorización firmada · conciliación de privilegios/asignaciones/organismos · catálogo documental real (docs 6/7) · decisión sobre certificados históricos sin evaluación · la **causa real del incidente del superusuario no está confirmada**.
+
+## Cierre diferencial (esta continuación; sobre `2e7c318`, sin repetir lo ya entregado)
+- **Privilegios institucionales 1–4 integrados** al mecanismo efectivo (`Cuenta::tienePrivilegio`), con denegación por defecto; **un solo privilegio técnico** (`admin_tecnico`); **sin dependencia de `admin_usuarios`**; el solicitante no depende de privilegios. Matriz: `17_MATRIZ_AUTORIZACION.md`.
+- **Estado de cuenta ACTIVO/INACTIVO:** `DATOS_AUTORIZADOS` ya no se escribe en ninguna operación (se retiró el modo legado y `exportar-a-legado`); sigue leyéndose para los 5 casos históricos (acceso + bloqueo); desactivar esas cuentas se rechaza. `pers_activo` NULL/false es fail-closed.
+- **Autorización de datos:** solo el JSON de `AutorizacionDatos`; sin almacenamiento disponible se **rechaza** (nunca PostgreSQL). Requiere `ANFECA_AUTORIZACION_JSON=true` fijado por el responsable institucional.
+- **H-20 intacto** (idéntico a `f88fa54`; `scripts/operacion/auditoria/no_regresion_h20.sh`).
+- **Catálogos:** referencia institucional con privilegios 1–4 y asignaciones confirmadas; clases `PENDIENTE_DE_DEFINICION` (`admin_usuarios`, asignación del solicitante) y `FALTANTE`. Matriz de dominios: `18_MATRIZ_DOMINIOS.md`; auditoría de escrituras: `19_AUDITORIA_DE_ESCRITURAS.md`; propuesta de conciliación independiente (organismos 4–6, `admin_usuarios`, asignación del solicitante): `04`.
+- Resultados con categorías separadas: `15_RESULTADOS_PRUEBAS.md` (las 25 NA no se cuentan como aprobadas).
