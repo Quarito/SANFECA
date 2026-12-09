@@ -36,6 +36,7 @@ final class ExpedienteSolicitante
             ->where('d.domi_id_persona', $persona->pers_id_persona)
             ->orderByDesc('d.domi_id_domicilio')->first();
         $contacto = $this->comunicaciones((int) $persona->pers_id_persona);
+        $autorizacion = app(AutorizacionDatos::class)->estado($usuario);
 
         return new Fluent([
             'id' => (int) $persona->pers_id_persona,
@@ -59,7 +60,9 @@ final class ExpedienteSolicitante
             'correo_electronico' => $contacto['CORREO'] ?? $usuario->usua_nombre,
             'telefono_particular' => $contacto['TEL_PARTICULAR'] ?? null,
             'telefono_celular' => $contacto['TEL_CELULAR'] ?? null,
-            'datos_autorizados' => $usuario->datosAutorizados(),
+            'datos_autorizados' => $autorizacion['estado'] === 'historica' || $autorizacion['estado'] === 'confirmada',
+            // Solo existe para autorizaciones NUEVAS; la histórica no tiene fecha y no se inventa una.
+            'fecha_autorizacion' => $autorizacion['fecha'] !== null ? $autorizacion['fecha'].' '.$autorizacion['hora'] : null,
             'institucion_id' => $persona->pers_id_institucion !== null ? (int) $persona->pers_id_institucion : null,
         ]);
     }
@@ -154,7 +157,8 @@ final class ExpedienteSolicitante
     {
         DB::transaction(function () use ($cuenta, $datos) {
             $usuario = DB::table('usuario')->where('usua_id_usuario', $cuenta->usua_id_usuario)->lockForUpdate()->first();
-            if ($usuario->usua_estatus === config('anfeca_8088.estatus_usuario.AUTORIZADO')) {
+            $cuentaBloqueo = Cuenta::findOrFail($usuario->usua_id_usuario);
+            if (app(AutorizacionDatos::class)->datosBloqueados($cuentaBloqueo)) {
                 throw ValidationException::withMessages(['datos' => 'Los datos personales ya fueron autorizados y no pueden modificarse.']);
             }
             $this->guardarDomicilio((int) $usuario->usua_id_persona, $datos);
@@ -165,9 +169,8 @@ final class ExpedienteSolicitante
 
     public function autorizar(Cuenta $cuenta): void
     {
-        DB::table('usuario')->where('usua_id_usuario', $cuenta->usua_id_usuario)
-            ->update(['usua_estatus' => config('anfeca_8088.estatus_usuario.AUTORIZADO')]);
-        $cuenta->usua_estatus = config('anfeca_8088.estatus_usuario.AUTORIZADO');
+        // Fase 17: la autorización es evidencia independiente (AutorizacionDatos); con la bandera apagada conserva el comportamiento anterior.
+        app(AutorizacionDatos::class)->autorizar($cuenta);
     }
 
     /** Institución de afiliación de la persona (PERSONA.PERS_ID_INSTITUCION), capturada en Formación académica. */

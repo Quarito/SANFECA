@@ -29,13 +29,7 @@ final class RecepcionDocumental
             && $usuario->tienePrivilegio(
                 'consultar_expedientes'
             )
-            && in_array(
-                (string) $usuario->usua_estatus,
-                array_filter($usuario->esCoordinadorNacional()
-                    ? [config('anfeca_8088.estatus_usuario.ACTIVO'), config('anfeca_8088.estatus_usuario.AUTORIZADO')]
-                    : [config('anfeca_8088.estatus_usuario.ACTIVO')]),
-                true
-            )
+            && $usuario->cuentaHabilitada()
             && DB::table('persona')
                 ->where(
                     'pers_id_persona',

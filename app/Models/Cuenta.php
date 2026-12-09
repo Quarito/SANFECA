@@ -12,7 +12,8 @@ use Illuminate\Notifications\Notifiable;
  *  - correo de acceso      → USUA_NOMBRE (también registrado en COMUNICACION tipo «Correo electrónico»)
  *  - contraseña (hash)     → USUA_CONTRASENIA
  *  - perfil                → USUA_ID_ROL → ROL.ROL_NOMBRE (solicitante, coordinador_nacional, coordinador_zona_N)
- *  - autorización de datos → USUA_ESTATUS = DATOS_AUTORIZADOS
+ *  - habilitación de la cuenta → USUA_ESTATUS = ACTIVO | INACTIVO (DATOS_AUTORIZADOS: valor histórico, cuenta habilitada)
+ *  - autorización de datos → AutorizacionDatos (histórica por DATOS_AUTORIZADOS o evidencia JSON privada por persona)
  * Sin «recordarme»: el modelo no tiene columna para el token persistente.
  */
 class Cuenta extends Usuario implements AuthenticatableContract
@@ -66,9 +67,28 @@ class Cuenta extends Usuario implements AuthenticatableContract
         return $this->rol()->value('rol_nombre');
     }
 
+    /**
+     * ¿Están autorizados los datos personales de la persona? (histórica por DATOS_AUTORIZADOS o evidencia JSON confirmada).
+     * Es independiente de que la cuenta esté habilitada: el acceso se decide con cuentaHabilitada().
+     */
     public function datosAutorizados(): bool
     {
-        return $this->usua_estatus === config('anfeca_8088.estatus_usuario.AUTORIZADO');
+        return app(\App\Services\Anfeca\AutorizacionDatos::class)->vigente($this);
+    }
+
+    /** USUA_ESTATUS = ACTIVO o el valor histórico DATOS_AUTORIZADOS (cuenta habilitada). INACTIVO y cualquier otro valor: no. */
+    public static function estatusHabilitado(?string $estatus): bool
+    {
+        return $estatus !== null && in_array($estatus, [
+            (string) config('anfeca_8088.estatus_usuario.ACTIVO'),
+            (string) config('anfeca_8088.estatus_usuario.AUTORIZADO'),
+        ], true) && $estatus !== '';
+    }
+
+    /** Cuenta habilitada para ingresar, sin depender de la autorización de datos personales (aplica por igual a coordinadores). */
+    public function cuentaHabilitada(): bool
+    {
+        return self::estatusHabilitado((string) $this->usua_estatus);
     }
 
     public function esCoordinador(): bool

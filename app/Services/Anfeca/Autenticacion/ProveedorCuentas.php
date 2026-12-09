@@ -8,7 +8,7 @@ use Illuminate\Auth\EloquentUserProvider;
 /**
  * Proveedor de cuentas sobre public.usuario. El correo de acceso es USUA_NOMBRE (sin distinguir mayúsculas).
  * El SQL oficial no impone unicidad: ante dos cuentas con el mismo correo se rechaza el acceso.
- * Solo acceden cuentas ACTIVO o DATOS_AUTORIZADOS cuya persona no esté inactiva.
+ * Solo acceden cuentas habilitadas (ACTIVO, o el valor histórico DATOS_AUTORIZADOS) cuya persona no esté inactiva.
  */
 final class ProveedorCuentas extends EloquentUserProvider
 {
@@ -30,8 +30,7 @@ final class ProveedorCuentas extends EloquentUserProvider
 
     private function activa(?Cuenta $cuenta): ?Cuenta
     {
-        $permitidos = [config('anfeca_8088.estatus_usuario.ACTIVO'), config('anfeca_8088.estatus_usuario.AUTORIZADO')];
-
-        return $cuenta && in_array($cuenta->usua_estatus, $permitidos, true) && $cuenta->persona?->pers_activo !== false ? $cuenta : null;
+        // Solo importa que la cuenta esté habilitada; la autorización de datos personales NO interviene en el acceso.
+        return $cuenta && $cuenta->cuentaHabilitada() && $cuenta->persona?->pers_activo !== false ? $cuenta : null;
     }
 }

@@ -58,8 +58,11 @@ return [
 
     // USUARIO.USUA_ESTATUS (VARCHAR 20)
     'estatus_usuario' => [
-        'ACTIVO' => 'ACTIVO',                       // cuenta registrada, datos sin autorizar
-        'AUTORIZADO' => 'DATOS_AUTORIZADOS',        // datos personales autorizados (bloqueados)
+        // Fase 17: USUA_ESTATUS expresa solo si la cuenta está habilitada (ACTIVO / INACTIVO). DATOS_AUTORIZADOS es un valor
+        // HISTÓRICO: se reconoce (la cuenta está habilitada y los datos autorizados) pero ya no es una etapa funcional nueva
+        // cuando ANFECA_AUTORIZACION_JSON está activa; la autorización pasa a evidencia independiente (AutorizacionDatos).
+        'ACTIVO' => 'ACTIVO',                       // cuenta habilitada
+        'AUTORIZADO' => 'DATOS_AUTORIZADOS',        // HISTÓRICO: cuenta habilitada con datos personales autorizados (bloqueados)
         'INACTIVO' => 'INACTIVO',
     ],
 
@@ -101,6 +104,13 @@ return [
     // institucional (conservación del almacenamiento privado). Si el testigo no está disponible se desactiva sola.
     'etapas_json' => [
         'activa' => (bool) env('ANFECA_ETAPAS_JSON', false),
+    ],
+
+    // Fase 17 · Autorización de datos personales como evidencia JSON privada POR PERSONA (independiente de USUA_ESTATUS).
+    // Desactivada por omisión (se conserva el comportamiento anterior: USUA_ESTATUS = DATOS_AUTORIZADOS). Se activa con
+    // ANFECA_AUTORIZACION_JSON=true tras la aceptación institucional; si el testigo de commit no está disponible se desactiva sola.
+    'autorizacion_datos_json' => [
+        'activa' => (bool) env('ANFECA_AUTORIZACION_JSON', false),
     ],
 
     // DOCUMENTO.DOCU_DESCRIPCION (VARCHAR 150): campo de la aplicación => descripción

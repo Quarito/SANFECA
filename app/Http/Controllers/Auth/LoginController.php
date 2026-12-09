@@ -36,23 +36,9 @@ class LoginController extends Controller
 
             $usuario = $request->user();
 
-            $estadoActivo = config(
-                'anfeca_8088.estatus_usuario.ACTIVO'
-            );
-
-            $estadoAutorizado = config(
-                'anfeca_8088.estatus_usuario.AUTORIZADO'
-            );
-
-            $estadosPermitidos = $usuario->esCoordinadorNacional()
-                ? array_filter([$estadoActivo, $estadoAutorizado])
-                : array_filter([$estadoActivo]);
-
-            if (!in_array(
-                $usuario->usua_estatus,
-                $estadosPermitidos,
-                true
-            )) {
+            // Fase 17: el acceso depende solo de que la cuenta esté habilitada, igual para coordinadores nacionales y regionales;
+            // la autorización de datos personales (propia de los solicitantes) no interviene.
+            if (!$usuario->cuentaHabilitada()) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();

@@ -24,18 +24,6 @@ class AccesoCoordinacion
 
         if ($usuario && $usuario->esCoordinador()) {
 
-            $estadoActivo = config(
-                'anfeca_8088.estatus_usuario.ACTIVO'
-            );
-
-            $estadoAutorizado = config(
-                'anfeca_8088.estatus_usuario.AUTORIZADO'
-            );
-
-            $estadosPermitidos = $usuario->esCoordinadorNacional()
-                ? array_filter([$estadoActivo, $estadoAutorizado])
-                : array_filter([$estadoActivo]);
-
             $huella = hash_hmac(
                 'sha256',
                 (string) $usuario->getAuthPassword(),
@@ -46,11 +34,7 @@ class AccesoCoordinacion
                 'anfeca_coordinacion_credencial'
             );
 
-            if (!in_array(
-                    $usuario->usua_estatus,
-                    $estadosPermitidos,
-                    true
-                )
+            if (!$usuario->cuentaHabilitada()
                 || !is_string($sesion)
                 || !hash_equals($huella, $sesion)) {
 

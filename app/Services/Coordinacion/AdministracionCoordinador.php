@@ -173,7 +173,7 @@ final class AdministracionCoordinador
                                     Hash::make($nueva),
                             ]);
 
-                        if ($usuario->usua_estatus === $activo) {
+                        if (Cuenta::estatusHabilitado((string) $usuario->usua_estatus)) {
                             $emitirLiga = true;   // el alcance cambió: se revocan sesiones y se envía liga nueva
                         }
                     }
@@ -184,7 +184,7 @@ final class AdministracionCoordinador
                 case 'nueva_liga':
 
                     abort_unless(
-                        $usuario->usua_estatus === $activo,
+                        Cuenta::estatusHabilitado((string) $usuario->usua_estatus),
                         409,
                         'La cuenta debe estar activa.'
                     );
@@ -205,7 +205,7 @@ final class AdministracionCoordinador
                 case 'desactivar':
 
                     abort_unless(
-                        $usuario->usua_estatus === $activo,
+                        Cuenta::estatusHabilitado((string) $usuario->usua_estatus),
                         409,
                         'La cuenta no se encuentra activa.'
                     );

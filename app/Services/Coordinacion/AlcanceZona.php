@@ -36,10 +36,7 @@ class AlcanceZona
             return [];
         }
 
-        $activo = config('anfeca_8088.estatus_usuario.ACTIVO');
-
-        if ($activo === null
-            || (string) $usuario->usua_estatus !== (string) $activo) {
+        if (!$usuario->cuentaHabilitada()) {
             return [];
         }
 
