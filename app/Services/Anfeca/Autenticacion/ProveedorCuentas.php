@@ -6,21 +6,31 @@ use App\Models\Cuenta;
 use Illuminate\Auth\EloquentUserProvider;
 
 /**
- * Proveedor de cuentas sobre public.usuario. El correo de acceso es USUA_NOMBRE (sin distinguir mayúsculas).
- * El SQL oficial no impone unicidad: ante dos cuentas con el mismo correo se rechaza el acceso.
+ * Proveedor de cuentas sobre public.usuario. El identificador de acceso se resuelve con ResolucionIdentificador (correo completo para solicitantes; identificador
+ * local o correo completo para perfiles administrativos). El SQL oficial no impone unicidad: ante coincidencias múltiples no se elige arbitrariamente.
  * Solo acceden cuentas habilitadas (ACTIVO, o el valor histórico DATOS_AUTORIZADOS) cuya persona no esté inactiva.
  */
 final class ProveedorCuentas extends EloquentUserProvider
 {
     public function retrieveByCredentials(#[\SensitiveParameter] array $credentials)
     {
-        $correo = $credentials['email'] ?? null;
-        if (!is_string($correo) || trim($correo) === '' || array_diff_key($credentials, ['email' => true, 'password' => true])) {
+        $identificador = $credentials['email'] ?? null;
+        if (!is_string($identificador) || trim($identificador) === '' || array_diff_key($credentials, ['email' => true, 'password' => true])) {
             return null;
         }
-        $coincidencias = $this->newModelQuery()->whereRaw('lower(usua_nombre) = lower(?)', [trim($correo)])->limit(2)->get();
+        $habilitadas = ResolucionIdentificador::habilitadas(ResolucionIdentificador::candidatas($identificador));
+        if ($habilitadas->count() === 1) {
+            return $habilitadas->first();
+        }
+        // Coincidencia múltiple: NUNCA se elige arbitrariamente. Solo si exactamente UNA cuenta habilitada verifica la contraseña se selecciona esa cuenta;
+        // con cero o varias, el acceso se rechaza con el mensaje genérico (no se revela que existan cuentas).
+        if ($habilitadas->count() > 1 && is_string($credentials['password'] ?? null) && $credentials['password'] !== '') {
+            $validas = $habilitadas->filter(fn (Cuenta $c) => $this->validateCredentials($c, ['password' => $credentials['password']]));
 
-        return $this->activa($coincidencias->count() === 1 ? $coincidencias->first() : null);
+            return $validas->count() === 1 ? $validas->first() : null;
+        }
+
+        return null;
     }
 
     /**

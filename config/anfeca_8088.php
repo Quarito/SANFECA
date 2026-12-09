@@ -226,33 +226,10 @@ return [
         'vigente_desde' => env('ANFECA_COMPROMISO_VIGENTE_DESDE'),
     ],
 
-    // ROL / PRIVILEGIO / ROL_PRIVILEGIO
-    'roles' => [
-        'solicitante' => ['solicitar_certificacion'],
-        'superusuario' => ['consultar_solicitudes', 'consultar_expedientes', 'alcance_nacional'],
-        'coordinador_zona_1' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_1'],
-        'coordinador_zona_2' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_2'],
-        'coordinador_zona_3' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_3'],
-        'coordinador_zona_4' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_4'],
-        'coordinador_zona_5' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_5'],
-        'coordinador_zona_6' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_6'],
-        'coordinador_zona_7' => ['consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_zona_7'],
-    ],
-
-    'privilegios' => [
-        'solicitar_certificacion' => 'Registrar y enviar solicitudes de certificación propias',
-        'consultar_solicitudes' => 'Consultar la bandeja de solicitudes dentro de su alcance',
-        'consultar_expedientes' => 'Consultar expedientes y documentos dentro de su alcance',
-        'revisar_documentos' => 'Registrar la revisión documental dentro de su alcance',
-        'alcance_nacional' => 'Alcance de coordinación nacional (todas las zonas)',
-        'alcance_zona_1' => 'Alcance de coordinación regional: Zona 1',
-        'alcance_zona_2' => 'Alcance de coordinación regional: Zona 2',
-        'alcance_zona_3' => 'Alcance de coordinación regional: Zona 3',
-        'alcance_zona_4' => 'Alcance de coordinación regional: Zona 4',
-        'alcance_zona_5' => 'Alcance de coordinación regional: Zona 5',
-        'alcance_zona_6' => 'Alcance de coordinación regional: Zona 6',
-        'alcance_zona_7' => 'Alcance de coordinación regional: Zona 7',
-    ],
+    // ROLES: el catálogo institucional ROL contempla EXCLUSIVAMENTE solicitante (1), coordinador (2) y superusuario (3). La aplicación NO crea roles, privilegios ni
+    // asignaciones (AUD005-02/06/07): no hay roles por zona ni privilegios sembrados. La zona del coordinador regional la da la institución de su persona y las
+    // capacidades se definen por ROL en el código (Cuenta). El perfil técnico es un superusuario con autorización firmada (AutorizacionTecnica).
+    'roles_institucionales' => ['solicitante', 'coordinador', 'superusuario'],
 
     // Periodicidad del refrendo (años) y número máximo de refrendos del histórico.
     'periodicidad_refrendo' => 3,

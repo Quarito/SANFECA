@@ -7,9 +7,9 @@ use App\Services\Zonas\ZonasAnfeca;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Alcance de la coordinación según ROL → ROL_PRIVILEGIO → PRIVILEGIO del modelo oficial:
- *  - alcance_nacional: todas las zonas (incluidas las solicitudes sin zona determinable).
- *  - alcance_zona_N:   solo la zona N (1 a 7). La zona de cada solicitud es la de la institución de la persona.
+ * Alcance de la coordinación según el ROL institucional (sin registros de PRIVILEGIO):
+ *  - superusuario (académico): todas las zonas (incluidas las solicitudes sin zona determinable).
+ *  - coordinador (regional):   solo la zona de la institución de su persona (1 a 7). La zona de cada solicitud es la de la institución de la persona.
  * El alcance lo concede únicamente el rol asignado a la cuenta; un dato capturado nunca lo amplía.
  */
 class AlcanceZona
@@ -19,7 +19,7 @@ class AlcanceZona
 
     public function esNacional(?Cuenta $usuario): bool
     {
-        return $usuario?->esCoordinadorNacional() === true && $usuario->tienePrivilegio('alcance_nacional');
+        return $usuario?->tieneAlcanceNacional() === true;
     }
 
     /** @return list<int>|null números de zona autorizados; null = todas */
@@ -32,11 +32,7 @@ class AlcanceZona
             return [];
         }
 
-        if (!$usuario->tienePrivilegio('consultar_solicitudes')) {
-            return [];
-        }
-
-        if (!$usuario->cuentaHabilitada()) {
+        if (!$usuario->puedeConsultarSolicitudes()) {
             return [];
         }
 

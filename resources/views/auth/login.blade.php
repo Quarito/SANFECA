@@ -88,8 +88,12 @@
 	          method="POST">
         @csrf
 
-                <label for="email">Usuario (correo electrónico)</label>
-                <input type="email"
+                <label for="email">Usuario (correo electrónico o identificador)</label>
+                <input type="text"
+                       inputmode="email"
+                       maxlength="150"
+                       autocapitalize="none"
+                       spellcheck="false"
                        id="email"
                        name="email"
                        value="{{ old('email') }}"

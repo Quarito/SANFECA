@@ -3,6 +3,7 @@
 namespace App\Services\Anfeca\Autenticacion;
 
 use App\Models\Cuenta;
+use App\Services\Admin\AutorizacionTecnica;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -12,33 +13,37 @@ use Illuminate\Support\Facades\Gate;
  */
 final class DiagnosticoAcceso
 {
-    /** @return array{encontrada:bool,causas:list<array{codigo:string,gravedad:string,mensaje:string}>,datos:array} */
-    public function de(string $correo): array
+    /**
+     * @param string $identificador correo completo o identificador local (misma resolución que el acceso)
+     * @return array{encontrada:bool,causas:list<array{codigo:string,gravedad:string,mensaje:string}>,datos:array}
+     */
+    public function de(string $identificador): array
     {
-        $correo = trim($correo);
-        $cuentas = Cuenta::query()->whereRaw('lower(usua_nombre) = lower(?)', [$correo])->limit(3)->get();
+        $identificador = trim($identificador);
+        $coincidencias = ResolucionIdentificador::candidatas($identificador);
         $causas = [];
         $causa = function (string $c, string $g, string $m) use (&$causas): void { $causas[] = ['codigo' => $c, 'gravedad' => $g, 'mensaje' => $m]; };
 
-        if ($cuentas->isEmpty()) {
-            $causa('SIN_CUENTA', 'alta', 'No existe una cuenta con ese correo (USUARIO.USUA_NOMBRE). Revise mayúsculas, espacios y el formato.');
+        if ($coincidencias->isEmpty()) {
+            $causa('SIN_CUENTA', 'alta', 'No existe una cuenta que coincida con ese identificador (USUARIO.USUA_NOMBRE: correo completo o, en perfiles administrativos, identificador local). Revise mayúsculas, espacios y el formato.');
 
-            return ['encontrada' => false, 'causas' => $causas, 'datos' => ['correo_valido' => (bool) filter_var($correo, FILTER_VALIDATE_EMAIL)]];
+            return ['encontrada' => false, 'causas' => $causas, 'datos' => ['formato_valido' => ResolucionIdentificador::esFormatoValido($identificador)]];
         }
-        if ($cuentas->count() > 1) {
-            $causa('CORREO_DUPLICADO', 'alta', 'Hay más de una cuenta con ese correo: el acceso se rechaza por seguridad.');
+        $habilitadas = ResolucionIdentificador::habilitadas($coincidencias);
+        if ($coincidencias->count() > 1) {
+            $causa('IDENTIFICADOR_AMBIGUO', $habilitadas->count() > 1 ? 'alta' : 'media', 'Hay '.$coincidencias->count().' cuentas que coinciden con ese identificador ('.$habilitadas->count().' habilitadas): el acceso no elige una cuenta arbitrariamente; solo ingresa si exactamente una verifica la contraseña. Use el correo completo o corrija la duplicidad.');
         }
         /** @var Cuenta $c */
-        $c = $cuentas->first();
+        $c = $habilitadas->count() === 1 ? $habilitadas->first() : $coincidencias->first();
         $rol = (string) $c->rol;
         $persona = $c->persona;
-        $privilegios = $c->privilegios();
+        $esAdministrativa = in_array($rol, [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL], true);
 
-        if ($correo !== trim($c->usua_nombre) || $c->usua_nombre !== trim($c->usua_nombre)) {
-            $causa('CORREO_CON_ESPACIOS', 'media', 'El correo almacenado tiene espacios al inicio o al final.');
+        if ($rol === Cuenta::ROL_SOLICITANTE && !filter_var(trim((string) $c->usua_nombre), FILTER_VALIDATE_EMAIL)) {
+            $causa('CORREO_NO_VALIDO', 'alta', 'USUARIO.USUA_NOMBRE de un solicitante no es un correo válido: el solicitante ingresa con su correo completo.');
         }
-        if (!filter_var(trim($c->usua_nombre), FILTER_VALIDATE_EMAIL)) {
-            $causa('CORREO_NO_VALIDO', 'alta', 'USUARIO.USUA_NOMBRE no es un correo válido: el formulario de acceso no lo admite.');
+        if ($c->usua_nombre !== trim((string) $c->usua_nombre)) {
+            $causa('IDENTIFICADOR_CON_ESPACIOS', 'media', 'El identificador almacenado tiene espacios al inicio o al final.');
         }
         $hash = (string) $c->usua_contrasenia;
         $claseHash = match (true) {
@@ -55,68 +60,70 @@ final class DiagnosticoAcceso
         if (!in_array((string) $c->usua_estatus, ['ACTIVO', 'INACTIVO', 'DATOS_AUTORIZADOS'], true)) {
             $causa('ESTATUS_FUERA_DE_CATALOGO', 'alta', 'USUARIO.USUA_ESTATUS = «'.addcslashes((string) $c->usua_estatus, "\0..\37").'» no es ACTIVO, INACTIVO ni DATOS_AUTORIZADOS (la comparación es exacta, con mayúsculas).');
         } elseif ((string) $c->usua_estatus === 'INACTIVO') {
-            $causa('CUENTA_INACTIVA', 'alta', 'La cuenta está INACTIVA.');
+            // Una cuenta administrativa INACTIVA suele ser una decisión deliberada: se informa, NO es un error técnico.
+            $causa('CUENTA_INACTIVA', 'info', 'La cuenta está INACTIVA (decisión administrativa; no es una falla técnica).');
         }
         if ($persona === null) {
             $causa('SIN_PERSONA', 'alta', 'La cuenta no tiene PERSONA asociada.');
         } elseif ($persona->pers_activo === false) {
-            $causa('PERSONA_INACTIVA', 'alta', 'La persona asociada está inactiva (PERSONA.PERS_ACTIVO = false).');
+            $causa('PERSONA_INACTIVA', 'media', 'La persona asociada está inactiva (PERSONA.PERS_ACTIVO = false).');
         }
         if ($rol === '') {
             $causa('SIN_ROL', 'alta', 'El rol de la cuenta no existe en ROL.');
-        } elseif (!in_array($rol, [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_SOLICITANTE, Cuenta::ROL_ADMIN], true)) {
-            $causa('ROL_NO_RECONOCIDO', 'media', "El rol «{$rol}» no es reconocido por la aplicación (roles: superusuario, coordinador, solicitante, admin).");
+        } elseif ($rol === Cuenta::ROL_HEREDADO_ADMIN) {
+            $causa('ROL_HEREDADO_ADMIN', 'alta', 'El rol «admin» NO pertenece al catálogo institucional (solicitante, coordinador, superusuario). Esta cuenta no tiene perfil operativo: el perfil técnico es un superusuario con autorización firmada. Conciliación sujeta a autorización institucional.');
+        } elseif (str_starts_with($rol, Cuenta::PREFIJO_COORDINADOR_ZONA)) {
+            $causa('ROL_HEREDADO_COORDINADOR_ZONA_N', 'alta', "El rol «{$rol}» (alta antigua) no es institucional: el regional es el rol «coordinador» y su zona la da la institución de su persona.");
+        } elseif (!in_array($rol, [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_SOLICITANTE], true)) {
+            $causa('ROL_NO_RECONOCIDO', 'media', "El rol «{$rol}» no es reconocido por la aplicación (roles institucionales: solicitante, coordinador, superusuario).");
         }
-        if ($c->esCoordinador()) {
-            if (!in_array('consultar_solicitudes', $privilegios, true)) {
-                $causa('SIN_PRIVILEGIO_CONSULTAR_SOLICITUDES', 'alta', 'El rol no tiene el privilegio consultar_solicitudes en ROL_PRIVILEGIO: Coordinación negará el acceso.');
-            }
-            if ($c->esCoordinadorNacional() && !in_array('alcance_nacional', $privilegios, true)) {
-                $causa('SIN_ALCANCE_NACIONAL', 'media', 'El superusuario no tiene el privilegio alcance_nacional en ROL_PRIVILEGIO.');
-            }
-            if ($c->esCoordinadorZona() && !$c->esCoordinadorNacional()) {
-                $zonas = app(\App\Services\Coordinacion\AlcanceZona::class)->zonasAutorizadas($c);
-                if (!is_array($zonas) || count($zonas) !== 1) {
-                    $causa('ALCANCE_DE_ZONA_NO_RESUELTO', 'alta', 'No se resuelve exactamente una zona para el coordinador regional (institución/zona de su persona).');
-                }
+        if ($c->esCoordinadorZona()) {
+            $zonas = app(\App\Services\Coordinacion\AlcanceZona::class)->zonasAutorizadas($c);
+            if (!is_array($zonas) || count($zonas) !== 1) {
+                $causa('ALCANCE_DE_ZONA_NO_RESUELTO', 'alta', 'No se resuelve exactamente una zona para el coordinador regional (institución/zona de su persona).');
             }
         }
-        if (str_starts_with($rol, Cuenta::PREFIJO_COORDINADOR_ZONA)) {
-            $causa('ROL_HEREDADO_COORDINADOR_ZONA_N', 'alta', "El rol «{$rol}» (alta por Artisan antigua) no es reconocido como coordinador regional: el rol vigente es «coordinador».");
+        $tecnica = null;
+        if ($rol === Cuenta::ROL_COORDINADOR_NACIONAL) {
+            $tecnica = AutorizacionTecnica::evaluar($c);
+            if (AutorizacionTecnica::registrada($c) && !$tecnica['ok']) {
+                $causa('AUTORIZACION_TECNICA_NO_VIGENTE', 'media', 'La cuenta tiene registro de autorización técnica pero no está vigente ('.$tecnica['motivo'].'): no tiene acceso técnico ni facultades académicas.');
+            }
         }
-        $acceso = $c->esCoordinador() ? Gate::forUser($c)->allows('acceder-coordinacion') : null;
-
-        // C03 · Factores que NO son la contraseña: privilegios mínimos por perfil, destino tras el acceso y coherencia sesión/cookie con la URL institucional.
-        $faltan = match (true) {
-            $c->esAdminTecnico() => array_values(array_diff(['admin_tecnico'], $privilegios)),
-            $c->esCoordinador() => array_values(array_diff(['consultar_solicitudes', 'consultar_expedientes'], $privilegios)),
-            default => [],
-        };
-        if ($c->esCoordinador() && !in_array('consultar_expedientes', $privilegios, true) && in_array('consultar_solicitudes', $privilegios, true)) {
-            $causa('SIN_PRIVILEGIO_CONSULTAR_EXPEDIENTES', 'media', 'El rol no tiene consultar_expedientes: Coordinación abre pero los expedientes se negarán.');
-        }
-        if ($c->esAdminTecnico() && $faltan !== []) {
-            $causa('SIN_PRIVILEGIO_ADMIN_TECNICO', 'alta', 'El rol admin no tiene el privilegio admin_tecnico en ROL_PRIVILEGIO: el módulo técnico negará el acceso.');
+        // Coexistencia y cuentas administrativas ligadas a personas solicitantes
+        if ($persona !== null) {
+            $cuentasPersona = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('u.usua_id_persona', $persona->pers_id_persona)->get(['u.usua_id_usuario as id', 'r.rol_nombre as rol']);
+            if ($cuentasPersona->count() > 1) {
+                $causa('PERSONA_CON_VARIAS_CUENTAS', 'info', 'La persona tiene '.$cuentasPersona->count().' cuentas ('.$cuentasPersona->pluck('rol')->implode(', ').'): coexistencia de perfiles. Cada cuenta conserva su propio identificador, credencial y facultades.');
+            }
+            if ($esAdministrativa && ($cuentasPersona->contains('rol', Cuenta::ROL_SOLICITANTE) || DB::table('solicitud')->where('soli_id_persona', $persona->pers_id_persona)->exists())) {
+                $causa('CUENTA_ADMINISTRATIVA_DE_PERSONA_SOLICITANTE', 'info', 'La persona también es solicitante o tiene solicitudes: la cuenta administrativa es independiente y no opera sobre esos expedientes.');
+            }
         }
         $config = $this->configuracionSesion();
         foreach ($config['causas'] as [$cod, $grav, $msg]) {
             $causa($cod, $grav, $msg);
         }
         $destino = match (true) {
-            $c->esCoordinador() => 'coordinacion.inicio',
             $c->esAdminTecnico() => 'admin.inicio',
-            $c->rol === Cuenta::ROL_SOLICITANTE => 'flujo del solicitante (SolicitudActiva::rutaInicio)',
-            default => 'sin destino (rol no reconocido: el acceso se rechaza)',
+            $c->esCoordinador() => 'coordinacion.inicio',
+            $rol === Cuenta::ROL_SOLICITANTE => 'flujo del solicitante (SolicitudActiva::rutaInicio)',
+            default => 'sin destino (el acceso se rechaza con el mensaje genérico)',
         };
+        $acceso = $c->esCoordinador() ? Gate::forUser($c)->allows('acceder-coordinacion') : null;
 
         return [
             'encontrada' => true,
             'causas' => $causas,
             'datos' => [
                 'usuario_id' => (int) $c->usua_id_usuario, 'rol' => $rol, 'estatus' => (string) $c->usua_estatus, 'cuenta_habilitada' => $c->cuentaHabilitada(),
-                'clase_hash' => $claseHash, 'persona_activa' => $persona?->pers_activo, 'privilegios' => $privilegios,
-                'es_coordinador' => $c->esCoordinador(), 'acceso_a_coordinacion' => $acceso, 'cuentas_con_ese_correo' => $cuentas->count(),
-                'privilegios_faltantes' => $faltan, 'destino_tras_acceso' => $destino, 'configuracion_sesion' => $config['datos'],
+                'clase_hash' => $claseHash, 'persona_activa' => $persona?->pers_activo, 'es_coordinador' => $c->esCoordinador(), 'acceso_a_coordinacion' => $acceso,
+                'es_admin_tecnico' => $c->esAdminTecnico(), 'autorizacion_tecnica' => $tecnica === null ? null : ['vigente' => $tecnica['ok'], 'motivo' => $tecnica['motivo'], 'facultades' => $tecnica['facultades']],
+                'coincidencias' => $coincidencias->map(fn (Cuenta $x) => ['usuario_id' => (int) $x->usua_id_usuario, 'rol' => (string) $x->rol, 'habilitada' => $x->cuentaHabilitada()])->all(),
+                // PRIVILEGIO/ROL_PRIVILEGIO: SOLO informativo. La autorización NO los consulta (se decide por rol institucional y, en el perfil técnico, por la autorización firmada).
+                'privilegios_catalogo_informativo' => $c->privilegios(),
+                'capacidades_por_rol' => ['consultar_solicitudes' => $c->puedeConsultarSolicitudes(), 'consultar_expedientes' => $c->puedeConsultarExpedientes(), 'alcance_nacional' => $c->tieneAlcanceNacional()],
+                'destino_tras_acceso' => $destino, 'configuracion_sesion' => $config['datos'],
             ],
         ];
     }

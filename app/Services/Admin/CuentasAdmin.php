@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 /**
- * F17-02 · Gestión de CUENTAS ADMINISTRATIVAS por el perfil técnico. Solo administra los perfiles `superusuario` y `coordinador` (regional);
- * las cuentas `admin` y de solicitantes son de consulta/diagnóstico. Reutiliza ZonasAnfeca, Catalogo, DiagnosticoAcceso y, para las operaciones
+ * Gestión de CUENTAS ADMINISTRATIVAS por el perfil técnico (superusuario con autorización firmada). Solo administra los roles INSTITUCIONALES `superusuario` y
+ * `coordinador` (regional); las cuentas técnicas y de solicitantes son de consulta/diagnóstico. NO crea roles ni privilegios; reutiliza la persona (coexistencia). Reutiliza ZonasAnfeca, Catalogo, DiagnosticoAcceso y, para las operaciones
  * del coordinador regional (editar, activar, desactivar, nueva liga), AdministracionCoordinador. Nunca guarda ni registra contraseñas en claro.
  * Garantías: no se desactiva ni se degrada la última cuenta superusuario ACTIVA; no se modifica la propia cuenta; los restablecimientos cambian
  * el hash (las sesiones abiertas de esa cuenta dejan de ser válidas).
@@ -36,6 +36,24 @@ final class CuentasAdmin
         [$local, $dominio] = array_pad(explode('@', $correo, 2), 2, '');
 
         return mb_substr($local, 0, 1).'***'.($dominio !== '' ? '@'.$dominio : '');
+    }
+
+    /**
+     * Identificador de acceso (USUA_NOMBRE) disponible para un correo: el correo completo; si ya lo usa otra cuenta (p. ej. el solicitante de la misma persona), su PARTE LOCAL
+     * (identificador administrativo). null si el identificador o su parte local ya están en uso por otra cuenta administrativa (sería ambiguo).
+     */
+    public static function identificadorLibre(string $correo): ?string
+    {
+        $correo = mb_strtolower(trim($correo));
+        $local = explode('@', $correo, 2)[0];
+        $admin = DB::table('rol')->whereIn('rol_nombre', [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL])->pluck('rol_id_rol')->all();
+        $colisionLocal = fn (string $l) => $admin !== [] && DB::table('usuario')->whereIn('usua_id_rol', $admin)->whereRaw("lower(split_part(usua_nombre, '@', 1)) = ?", [$l])->exists();
+        $usado = fn (string $n) => DB::table('usuario')->whereRaw('lower(usua_nombre) = ?', [$n])->exists();
+        if (!$usado($correo) && !$colisionLocal($local)) {
+            return $correo;
+        }
+
+        return str_contains($correo, '@') && !$usado($local) && !$colisionLocal($local) ? $local : null;
     }
 
     // ------------------------------------------------------------------------------------------------ consulta
@@ -65,7 +83,7 @@ final class CuentasAdmin
             'id' => (int) $x->id, 'correo' => $x->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar((string) $x->correo) : $x->correo, 'estatus' => $x->estatus, 'rol' => $x->rol,
             'nombre' => $x->rol === Cuenta::ROL_SOLICITANTE ? '(solicitante)' : trim($x->nombre.' '.$x->paterno), 'persona_activa' => $x->persona_activa, 'habilitada' => Cuenta::estatusHabilitado((string) $x->estatus),
             'zona' => $x->zona, 'institucion' => $x->institucion,
-            'gestionable' => in_array($x->rol, self::PERFILES_GESTIONADOS, true),
+            'gestionable' => in_array($x->rol, self::PERFILES_GESTIONADOS, true) && !($x->rol === Cuenta::ROL_COORDINADOR_NACIONAL && \App\Services\Admin\AutorizacionTecnica::vigente(Cuenta::find($x->id))),
         ])->all();
 
         return ['datos' => $datos, 'meta' => ['total' => $total, 'pagina' => $pagina, 'por_pagina' => $porPagina, 'ultima_pagina' => (int) max(1, ceil($total / $porPagina))]];
@@ -76,7 +94,7 @@ final class CuentasAdmin
     {
         $c = Cuenta::findOrFail($id);
 
-        return ['id' => $id, 'correo' => $c->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar($c->usua_nombre) : $c->usua_nombre, 'rol' => (string) $c->rol, 'estatus' => (string) $c->usua_estatus, 'privilegios' => $c->privilegios(),
+        return ['id' => $id, 'correo' => $c->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar($c->usua_nombre) : $c->usua_nombre, 'rol' => (string) $c->rol, 'estatus' => (string) $c->usua_estatus, 'privilegios' => $c->privilegios(), 'privilegios_nota' => 'Registros de PRIVILEGIO del rol (solo informativo): la autorización se decide por rol institucional y, en el perfil técnico, por la autorización firmada.', 'tecnica' => AutorizacionTecnica::evaluar($c),
             'diagnostico' => (new DiagnosticoAcceso)->de($c->usua_nombre)];
     }
 
@@ -93,33 +111,47 @@ final class CuentasAdmin
             DB::statement('LOCK TABLE persona IN SHARE ROW EXCLUSIVE MODE');
             DB::statement('LOCK TABLE usuario IN SHARE ROW EXCLUSIVE MODE');
             DB::statement('LOCK TABLE comunicacion IN SHARE ROW EXCLUSIVE MODE');
+            $rol = DB::table('rol')->where('rol_nombre', $d['perfil'])->value('rol_id_rol');
+            abort_unless($rol, 409, 'El rol institucional «'.$d['perfil'].'» no existe en el catálogo ROL: la aplicación no lo crea.');
+            // COEXISTENCIA: una persona (CURP/RFC) puede tener más de una cuenta (el modelo no impone unicidad sobre USUARIO.USUA_ID_PERSONA); se REUTILIZA la persona sin
+            // modificar sus datos, su cuenta ni su historial. La unicidad de identificadores es política de la aplicación.
+            $persona = DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->first();
+            if ($persona !== null) {
+                if (!$persona->pers_activo || mb_strtoupper((string) $persona->pers_rfc) !== $rfc) {
+                    throw ValidationException::withMessages(['curp' => 'La CURP ya está registrada con otros datos o la persona está inactiva: no se modifica.']);
+                }
+            } elseif (DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists()) {
+                throw ValidationException::withMessages(['rfc' => 'El RFC ya está registrado con otra CURP.']);
+            }
             $institucion = null;
             if ($esRegional) {
                 $institucion = DB::table('institucion')->where('inst_id_institucion', (int) ($d['institucion'] ?? 0))->first();
                 abort_unless($institucion, 422, 'Institución no encontrada.');
                 $zona = $this->zonas->resolver(null, null, null, $institucion->inst_zona);
                 abort_unless($zona->clasificada() && $zona->numero === (int) ($d['zona'] ?? 0) && empty($zona->advertencias), 422, 'La institución no corresponde a la zona seleccionada.');
+                // La zona del regional sale de la institución de su PERSONA. Una persona existente conserva la suya: solo se admite si ya corresponde a la zona (no se altera su adscripción).
+                abort_if($persona !== null && (int) $persona->pers_id_institucion !== (int) $institucion->inst_id_institucion, 422,
+                    'La persona ya existe con otra adscripción: el modelo deriva la zona de PERSONA.PERS_ID_INSTITUCION y no se modifica. Use una persona con la adscripción de la zona.');
             }
-            if (DB::table('usuario')->whereRaw('lower(usua_nombre) = ?', [$correo])->exists()
-                || DB::table('comunicacion')->whereIn('comu_id_tipo_comunicacion', Catalogo::tiposComunicacion('CORREO'))->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
-                throw ValidationException::withMessages(['correo' => 'El correo ya está registrado.']);
+            if (DB::table('comunicacion')->whereIn('comu_id_tipo_comunicacion', Catalogo::tiposComunicacion('CORREO'))->whereRaw('lower(comu_valor) = ?', [$correo])
+                ->when($persona !== null, fn ($q) => $q->where('comu_id_persona', '<>', $persona->pers_id_persona))->exists()) {
+                throw ValidationException::withMessages(['correo' => 'El correo ya está registrado en otra persona.']);
             }
-            if (DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->exists()) {
-                throw ValidationException::withMessages(['curp' => 'La CURP ya está registrada.']);
+            $identificador = self::identificadorLibre($correo);
+            if ($identificador === null) {
+                throw ValidationException::withMessages(['correo' => 'El correo o su identificador local ya están en uso por otra cuenta: no se admite una cuenta ambigua.']);
             }
-            if (DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists()) {
-                throw ValidationException::withMessages(['rfc' => 'El RFC ya está registrado.']);
-            }
-            $rol = Catalogo::rol($d['perfil']);
-            $persona = DB::table('persona')->insertGetId([
+            $personaId = $persona !== null ? (int) $persona->pers_id_persona : DB::table('persona')->insertGetId([
                 'pers_nombre' => trim($d['nombre']), 'pers_apellido_paterno' => trim($d['paterno']), 'pers_apellido_materno' => filled($d['materno'] ?? null) ? trim($d['materno']) : null,
                 'pers_curp' => $curp, 'pers_rfc' => $rfc, 'pers_id_institucion' => $institucion ? (int) $institucion->inst_id_institucion : null, 'pers_activo' => true,
             ], 'pers_id_persona');
             $usuario = DB::table('usuario')->insertGetId([
-                'usua_id_persona' => $persona, 'usua_id_rol' => $rol, 'usua_nombre' => $correo,
+                'usua_id_persona' => $personaId, 'usua_id_rol' => $rol, 'usua_nombre' => $identificador,
                 'usua_contrasenia' => Hash::make($contrasena), 'usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO'),
             ], 'usua_id_usuario');
-            DB::table('comunicacion')->insert(['comu_id_persona' => $persona, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => $correo, 'comu_visible' => true]);
+            if (!DB::table('comunicacion')->where('comu_id_persona', $personaId)->whereIn('comu_id_tipo_comunicacion', Catalogo::tiposComunicacion('CORREO'))->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
+                DB::table('comunicacion')->insert(['comu_id_persona' => $personaId, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => $correo, 'comu_visible' => true]);
+            }
 
             return $usuario;
         });

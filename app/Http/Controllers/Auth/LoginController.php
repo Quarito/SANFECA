@@ -18,8 +18,13 @@ class LoginController extends Controller
     // Procesar inicio de sesión
     public function login(Request $request)
     {
+        // Una sola pantalla: correo completo (solicitantes) o identificador local / correo completo (perfiles administrativos).
         $datos = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:150', function ($atributo, $valor, $fallo) {
+                if (!\App\Services\Anfeca\Autenticacion\ResolucionIdentificador::esFormatoValido((string) $valor)) {
+                    $fallo('Indique su correo electrónico o su identificador de usuario.');
+                }
+            }],
             'password' => ['required', 'string'],
         ]);
 
@@ -75,7 +80,7 @@ class LoginController extends Controller
             return redirect()->route('coordinacion.inicio');
         }
 
-        // F17-02: perfil técnico independiente (rol `admin`): su propio módulo; nunca el flujo de solicitantes ni Coordinación.
+        // Perfil técnico (superusuario con autorización firmada): su propio módulo; nunca el flujo de solicitantes ni Coordinación.
         if ($request->user()->esAdminTecnico()) {
             $usuario = $request->user();
             if (!$usuario->cuentaHabilitada() || !\App\Services\Admin\AutorizacionAdmin::puedeAcceder($usuario)) {
@@ -89,6 +94,17 @@ class LoginController extends Controller
             \App\Services\Admin\AutorizacionAdmin::auditar($request, 'inicio_sesion', null, 'correcta');
 
             return redirect()->route('admin.inicio');
+        }
+
+        // Solo el rol institucional `solicitante` entra al flujo de solicitantes. Un rol sin perfil operativo (superusuario con autorización técnica revocada, roles
+        // heredados como `admin` o `coordinador_zona_N`) NO se trata como solicitante: se cierra la sesión con el mensaje genérico (el diagnóstico explica la causa).
+        if ($request->user()->rol !== \App\Models\Cuenta::ROL_SOLICITANTE) {
+            \Illuminate\Support\Facades\Log::notice('acceso.rol_sin_perfil_operativo', ['usuario_id' => (int) $request->user()->usua_id_usuario]);
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            throw ValidationException::withMessages(['email' => 'Usuario o contraseña incorrectos.']);
         }
 
         return redirect()->route(app(\App\Services\Anfeca\SolicitudActiva::class)

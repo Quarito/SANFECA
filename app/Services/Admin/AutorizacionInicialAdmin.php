@@ -7,22 +7,24 @@ namespace App\Services\Admin;
  * Sin dependencias del framework (la usa también la herramienta de emisión fuera de línea).
  *
  * Archivos (directorio `autorizacion_admin/` de la aplicación; los produce la institución al empaquetar, NO están en el repositorio):
- *   llave_publica.pem   llave PÚBLICA RSA de la institución (no es un secreto). La privada nunca sale de la institución.
+ *   (la llave PÚBLICA institucional vive en config/institucional/llave_publica_admin.pem, en el árbol de código; la privada nunca sale de la institución)
  *   autorizacion.json   {"payload": {...}, "firma": "<base64 RSA-SHA256 del payload canónico>"}
- * Payload: version, id (identifica la autorización), ambiente (etiqueta: pruebas-8097 / produccion…), origen {puertos[], hosts[]} (se compara con
- * APP_URL: una autorización de pruebas no abre producción), correo_kdf {salt, iteraciones, hash} (la identidad NO está en claro: PBKDF2-SHA256),
- * ventana_horas (≤ 24), no_despues (límite absoluto opcional), catalogo {autoriza, sha256} (autorización EXPRESA, y solo para las cinco filas exactas), emitido.
+ * Payload (versión 2): id, ambiente, origen {puertos[], hosts[]} (se compara con APP_URL), correo_kdf {salt, iteraciones, hash} (PBKDF2-SHA256; la identidad no está
+ * en claro), ventana_horas (≤ 24), no_despues (opcional), facultades (subconjunto de tecnico|usuarios: autorización EXPLÍCITA y diferenciada), emitido.
+ * Ya NO existe autorización de catálogo: la aplicación no inserta roles, privilegios ni asignaciones (el rol `superusuario` es institucional).
  * La coincidencia de correo por sí sola no concede nada: solo habilita el envío del enlace de titularidad del buzón.
  */
 final class AutorizacionInicialAdmin
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
+
+    public const FACULTADES = ['tecnico', 'usuarios'];
 
     public const MAX_HORAS = 24;
 
     public const MIN_ITERACIONES = 200000;
 
-    public function __construct(private readonly string $directorio)
+    public function __construct(private readonly string $directorio, private readonly ?string $llavePublicaPem = null)
     {
     }
 
@@ -59,12 +61,15 @@ final class AutorizacionInicialAdmin
     public function cargar(): array
     {
         $archivo = rtrim($this->directorio, '/').'/autorizacion.json';
-        $llave = rtrim($this->directorio, '/').'/llave_publica.pem';
-        if (!is_file($archivo) || !is_file($llave)) {
+        if (!is_file($archivo)) {
             return ['ok' => false, 'motivo' => 'sin_autorizacion_en_el_paquete', 'payload' => null];
         }
+        // La confianza la da la llave pública INSTITUCIONAL ubicada en el árbol de código (config/institucional), NO una llave junto a la autorización.
+        if ($this->llavePublicaPem === null || $this->llavePublicaPem === '') {
+            return ['ok' => false, 'motivo' => 'sin_llave_publica_institucional', 'payload' => null];
+        }
         $doc = json_decode((string) @file_get_contents($archivo), true);
-        $pem = (string) @file_get_contents($llave);
+        $pem = $this->llavePublicaPem;
         if (!is_array($doc) || !is_array($doc['payload'] ?? null) || !is_string($doc['firma'] ?? null) || $pem === '') {
             return ['ok' => false, 'motivo' => 'autorizacion_invalida', 'payload' => null];
         }
@@ -74,8 +79,20 @@ final class AutorizacionInicialAdmin
             return ['ok' => false, 'motivo' => 'autorizacion_invalida', 'payload' => null];
         }
 
-        return ($m = $this->estructura($doc['payload'])) === null ? ['ok' => true, 'motivo' => null, 'payload' => $doc['payload']]
+        return $this->estructura($doc['payload']) === null ? ['ok' => true, 'motivo' => null, 'payload' => $doc['payload']]
             : ['ok' => false, 'motivo' => 'autorizacion_invalida', 'payload' => null];
+    }
+
+    /** Verifica SOLO la firma RSA-SHA256 de un documento {payload, firma} con la llave pública indicada. @return ?array payload si la firma es válida */
+    public static function payloadFirmado(array $doc, string $pem): ?array
+    {
+        if (!is_array($doc['payload'] ?? null) || !is_string($doc['firma'] ?? null) || $pem === '') {
+            return null;
+        }
+        $clave = @openssl_pkey_get_public($pem);
+        $firma = base64_decode($doc['firma'], true);
+
+        return $clave !== false && $firma !== false && @openssl_verify(self::canonico($doc['payload']), $firma, $clave, OPENSSL_ALGO_SHA256) === 1 ? $doc['payload'] : null;
     }
 
     /** @return ?string motivo del rechazo de la estructura (null = válida) */
@@ -90,7 +107,7 @@ final class AutorizacionInicialAdmin
             && is_int($kdf['iteraciones'] ?? null) && $kdf['iteraciones'] >= self::MIN_ITERACIONES && is_string($kdf['hash'] ?? null) && preg_match('/^[a-f0-9]{64}$/', $kdf['hash'])
             && is_int($horas) && $horas >= 1 && $horas <= self::MAX_HORAS
             && is_array($p['origen'] ?? null) && (!empty($p['origen']['puertos']) || !empty($p['origen']['hosts']))
-            && is_array($p['catalogo'] ?? null) && is_bool($p['catalogo']['autoriza'] ?? null);
+            && is_array($p['facultades'] ?? null) && $p['facultades'] !== [] && array_diff($p['facultades'], self::FACULTADES) === [];
 
         return $ok ? null : 'estructura';
     }

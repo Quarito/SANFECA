@@ -222,7 +222,7 @@ class ExpedienteController extends Controller
         if (
             $modelo->estado === 'enviado'
             && $usuario->esCoordinador()
-            && $usuario->tienePrivilegio('consultar_expedientes')
+            && $usuario->puedeConsultarExpedientes()
             && Gate::forUser($usuario)->allows('acceder-coordinacion')
         ) {
             try {

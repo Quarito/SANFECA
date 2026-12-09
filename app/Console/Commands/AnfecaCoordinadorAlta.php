@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Alta idempotente de una cuenta de coordinación en PERSONA + USUARIO + ROL (36 tablas oficiales).
- *  - Nacional: ROL coordinador_nacional (privilegio alcance_nacional).
- *  - Regional: ROL coordinador_zona_N (privilegio alcance_zona_N), N = 1…7.
+ * Alta de una cuenta de coordinación en PERSONA + USUARIO (+ COMUNICACION) con los roles INSTITUCIONALES existentes (no crea roles ni privilegios).
+ *  - Nacional: ROL superusuario (coordinación nacional académica).
+ *  - Regional: ROL coordinador; la zona la da la institución de la persona (--institucion).
+ * Coexistencia: una persona existente se reutiliza sin modificarla (sin duplicar CURP/RFC); su cuenta de solicitante no se toca.
  * La contraseña se genera aleatoriamente y SOLO se anexa a un archivo fuera del proyecto con permisos 0600.
  * Nunca convierte cuentas de solicitantes ni personas con solicitudes.
  */
@@ -69,7 +70,8 @@ class AnfecaCoordinadorAlta extends Command
 
         $existente = Cuenta::query()->whereRaw('lower(usua_nombre) = ?', [$correo])->first();
         if ($existente && !$existente->esCoordinador()) {
-            return $this->fallo('El correo pertenece a una cuenta que no es de coordinación: no se modifica.');
+            // Otra cuenta (p. ej. de solicitante) usa ese correo: NO se toca ni se convierte. Se creará una cuenta independiente (coexistencia) con el identificador local.
+            $existente = null;
         }
         if ($existente && DB::table('solicitud')->where('soli_id_persona', $existente->usua_id_persona)->exists()) {
             return $this->fallo('La persona tiene solicitudes de certificación: no se modifica.');
@@ -92,6 +94,7 @@ class AnfecaCoordinadorAlta extends Command
         }
 
         $contrasena = $generar ? Str::password(20) : null;
+        try {
         DB::transaction(function () use ($existente, $correo, $rol, $contrasena, $institucionId) {
             $rolId = Catalogo::rol($rol);
             if ($existente) {
@@ -106,22 +109,40 @@ class AnfecaCoordinadorAlta extends Command
 
                 return;
             }
-            $persona = DB::table('persona')->insertGetId([
+            // COEXISTENCIA: si la persona ya existe (p. ej. como solicitante) se REUTILIZA sin modificarla; se agrega solo la cuenta. No se duplican CURP ni RFC.
+            $curp = mb_strtoupper(trim((string) $this->option('curp')));
+            $rfc = mb_strtoupper(trim((string) $this->option('rfc')));
+            $previa = DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->first();
+            if ($previa !== null && (!$previa->pers_activo || mb_strtoupper((string) $previa->pers_rfc) !== $rfc
+                || ($rol === Cuenta::ROL_COORDINADOR_REGIONAL && (int) $previa->pers_id_institucion !== $institucionId))) {
+                throw new \RuntimeException('La persona ya existe con otro RFC, inactiva o con otra adscripción: no se modifica (la zona del regional sale de PERSONA.PERS_ID_INSTITUCION).');
+            }
+            if ($previa === null && DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists()) {
+                throw new \RuntimeException('El RFC ya está registrado con otra CURP.');
+            }
+            $identificador = \App\Services\Admin\CuentasAdmin::identificadorLibre($correo);
+            if ($identificador === null) {
+                throw new \RuntimeException('El correo o su identificador local ya están en uso: no se admite una cuenta ambigua.');
+            }
+            $persona = $previa !== null ? (int) $previa->pers_id_persona : DB::table('persona')->insertGetId([
                 'pers_id_institucion' => $institucionId > 0 ? $institucionId : null,
                 'pers_nombre' => trim((string) $this->option('nombre')),
                 'pers_apellido_paterno' => $this->option('apellido') ?: null,
                 'pers_apellido_materno' => $this->option('apellido-materno') ?: null,
-                'pers_curp' => mb_strtoupper(trim((string) $this->option('curp'))),
-                'pers_rfc' => mb_strtoupper(trim((string) $this->option('rfc'))),
+                'pers_curp' => $curp,
+                'pers_rfc' => $rfc,
                 'pers_activo' => true,
             ], 'pers_id_persona');
             DB::table('usuario')->insert([
                 'usua_id_persona' => $persona,
                 'usua_id_rol' => $rolId,
-                'usua_nombre' => $correo,
+                'usua_nombre' => $identificador,
                 'usua_contrasenia' => Hash::make($contrasena),
                 'usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO'),
             ]);
+            if (DB::table('comunicacion')->where('comu_id_persona', $persona)->whereIn('comu_id_tipo_comunicacion', Catalogo::tiposComunicacion('CORREO'))->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
+                return;
+            }
             DB::table('comunicacion')->insert([
                 'comu_id_persona' => $persona,
                 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'),
@@ -129,6 +150,9 @@ class AnfecaCoordinadorAlta extends Command
                 'comu_visible' => true,
             ]);
         });
+        } catch (\RuntimeException $e) {
+            return $this->fallo($e->getMessage());
+        }
         if ($contrasena) {
             file_put_contents($archivo, "{$correo}\t{$contrasena}\n", FILE_APPEND | LOCK_EX);
             chmod($archivo, 0600);

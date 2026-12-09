@@ -15,6 +15,12 @@ return [
 
     // Inicialización del primer Admin técnico desde el navegador. NO hay variables de .env: la autorización inicial viene FIRMADA en el paquete
     // (directorio `autorizacion_admin/`, producido por la institución al empaquetar). Ver docs/fase17/INICIALIZACION_ADMIN_C01.md.
+    // Llave PÚBLICA institucional (ancla de confianza de las autorizaciones técnicas). Vive en el árbol de código, no junto a los datos de autorización. La institución la
+    // aporta al empaquetar; sin ella nadie es administrador técnico (denegación por defecto). La privada nunca sale de la institución.
+    'llave_publica' => base_path('config/institucional/llave_publica_admin.pem'),
+    // SOLO local/testing: llave de laboratorio. Se ignora en cualquier otro ambiente.
+    'llave_publica_laboratorio' => env('ANFECA_LLAVE_PUBLICA_LAB'),
+
     'inicializacion' => [
         // ANFECA_AUTORIZACION_ADMIN_DIR es OPCIONAL y solo para el laboratorio (pruebas con una llave ficticia); en el despliegue no se define.
         'directorio' => env('ANFECA_AUTORIZACION_ADMIN_DIR', base_path('autorizacion_admin')),

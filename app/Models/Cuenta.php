@@ -11,7 +11,8 @@ use Illuminate\Notifications\Notifiable;
  * Cuenta de acceso sobre public.usuario (modelo oficial). No agrega columnas:
  *  - correo de acceso      → USUA_NOMBRE (también registrado en COMUNICACION tipo «Correo electrónico»)
  *  - contraseña (hash)     → USUA_CONTRASENIA
- *  - perfil                → USUA_ID_ROL → ROL.ROL_NOMBRE (solicitante, coordinador_nacional, coordinador_zona_N)
+ *  - perfil                → USUA_ID_ROL → ROL.ROL_NOMBRE: solo los TRES roles institucionales (solicitante, coordinador, superusuario). La zona del coordinador
+ *                            regional la da la institución de su persona; el perfil técnico es un superusuario con autorización firmada (AutorizacionTecnica).
  *  - habilitación de la cuenta → USUA_ESTATUS = ACTIVO | INACTIVO (DATOS_AUTORIZADOS: valor histórico, cuenta habilitada)
  *  - autorización de datos → AutorizacionDatos (histórica por DATOS_AUTORIZADOS o evidencia JSON privada por persona)
  * Sin «recordarme»: el modelo no tiene columna para el token persistente.
@@ -24,9 +25,10 @@ class Cuenta extends Usuario implements AuthenticatableContract
     public const ROL_COORDINADOR_NACIONAL = 'superusuario';
 
     public const ROL_COORDINADOR_REGIONAL = 'coordinador';
-    /** F17-02: perfil técnico independiente (no es coordinador ni superusuario; no adquiere facultades académicas). */
-    public const ROL_ADMIN = 'admin';
+    /** Prefijo de roles HEREDADOS por zona (ya no existen en el flujo operativo; solo se reconocen para diagnosticarlos). */
     public const PREFIJO_COORDINADOR_ZONA = 'coordinador_zona_';
+    /** Rol heredado de la Fase 17 (no está en el catálogo institucional): solo para diagnosticarlo. */
+    public const ROL_HEREDADO_ADMIN = 'admin';
 
     protected $hidden = ['usua_contrasenia'];
 
@@ -98,14 +100,39 @@ class Cuenta extends Usuario implements AuthenticatableContract
         return $this->esCoordinadorNacional() || $this->esCoordinadorZona();
     }
 
+    /** Superusuario ACADÉMICO (coordinación nacional): rol superusuario SIN registro de autorización técnica. La cuenta técnica (vigente o revocada) no tiene facultades académicas. */
     public function esCoordinadorNacional(): bool
     {
-        return $this->rol === self::ROL_COORDINADOR_NACIONAL;
+        return $this->rol === self::ROL_COORDINADOR_NACIONAL && !\App\Services\Admin\AutorizacionTecnica::registrada($this);
     }
 
+    /** Perfil técnico: rol superusuario + autorización firmada vigente (AutorizacionTecnica), verificada en cada llamada (con caché por proceso). */
     public function esAdminTecnico(): bool
     {
-        return $this->rol === self::ROL_ADMIN;
+        return $this->rol === self::ROL_COORDINADOR_NACIONAL && \App\Services\Admin\AutorizacionTecnica::vigente($this);
+    }
+
+    /**
+     * CAPACIDADES por ROL institucional (sin depender de registros de PRIVILEGIO/ROL_PRIVILEGIO, que no forman parte de la referencia institucional):
+     *  · coordinador regional y superusuario nacional (académico): consultar solicitudes y expedientes, cada uno dentro de su alcance (AlcanceZona);
+     *  · solicitante y perfil técnico: ninguna capacidad de coordinación.
+     * Exigen cuenta habilitada y persona activa.
+     */
+    public function puedeConsultarSolicitudes(): bool
+    {
+        return ($this->esCoordinadorNacional() || $this->esCoordinadorZona()) && $this->cuentaHabilitada()
+            && \Illuminate\Support\Facades\DB::table('persona')->where('pers_id_persona', $this->usua_id_persona)->where('pers_activo', true)->exists();
+    }
+
+    public function puedeConsultarExpedientes(): bool
+    {
+        return $this->puedeConsultarSolicitudes();
+    }
+
+    /** Alcance nacional: solo el superusuario académico. */
+    public function tieneAlcanceNacional(): bool
+    {
+        return $this->esCoordinadorNacional() && $this->puedeConsultarSolicitudes();
     }
 
         public function esCoordinadorZona(): bool
@@ -113,7 +140,10 @@ class Cuenta extends Usuario implements AuthenticatableContract
         return $this->rol === self::ROL_COORDINADOR_REGIONAL;
     }
 
-    /** Privilegios efectivos (ROL → ROL_PRIVILEGIO → PRIVILEGIO). */
+    /**
+     * Registros de PRIVILEGIO asignados al rol en ROL_PRIVILEGIO: SOLO INFORMATIVO (diagnóstico). Ninguna autorización los consulta.
+     * @return list<string>
+     */
     public function privilegios(): array
     {
         return \Illuminate\Support\Facades\DB::table('rol_privilegio as rp')
@@ -122,8 +152,4 @@ class Cuenta extends Usuario implements AuthenticatableContract
             ->pluck('p.priv_nombre')->all();
     }
 
-    public function tienePrivilegio(string $privilegio): bool
-    {
-        return in_array($privilegio, $this->privilegios(), true);
-    }
 }

@@ -18,7 +18,7 @@ class SolicitudCertificacionPolicy
 
     public function consultarComoCoordinacion(User $usuario, SolicitudCertificacion $solicitud): bool
     {
-        return $usuario->esCoordinador() && $usuario->tienePrivilegio('consultar_expedientes')
+        return $usuario->esCoordinador() && $usuario->puedeConsultarExpedientes()
             && $this->consulta->permite($usuario, (int) $solicitud->id);
     }
 

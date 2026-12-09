@@ -26,9 +26,7 @@ final class RecepcionDocumental
             $usuario->esCoordinador()
             && Gate::forUser($usuario)
                 ->allows('acceder-coordinacion')
-            && $usuario->tienePrivilegio(
-                'consultar_expedientes'
-            )
+            && $usuario->puedeConsultarExpedientes()
             && $usuario->cuentaHabilitada()
             && DB::table('persona')
                 ->where(

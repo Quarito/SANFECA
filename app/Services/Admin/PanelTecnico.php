@@ -100,8 +100,12 @@ final class PanelTecnico
         $diag = new DiagnosticoAcceso; $acceso = [];
         foreach ($cuentas as $c) {
             $d = $diag->de($c->correo);
-            $acceso[] = $fila("#{$c->id} · {$c->rol}", "estatus {$c->estatus}; persona ".($c->persona_activa === false ? 'inactiva' : 'activa').'; hash '.($d['datos']['clase_hash'] ?? '—').'; destino '.($d['datos']['destino_tras_acceso'] ?? '—').($d['datos']['privilegios_faltantes'] ?? [] ? '; faltan privilegios: '.implode(', ', $d['datos']['privilegios_faltantes']) : ''),
-                collect($d['causas'])->where('gravedad', 'alta')->isNotEmpty() ? 'error' : (collect($d['causas'])->isNotEmpty() ? 'aviso' : 'ok'), collect($d['causas'])->pluck('codigo')->implode(', ') ?: null);
+            $graves = collect($d['causas'])->where('gravedad', 'alta')->isNotEmpty();
+            $avisos = collect($d['causas'])->whereIn('gravedad', ['media'])->isNotEmpty();
+            $informativas = collect($d['causas'])->where('gravedad', 'info')->pluck('codigo')->implode(', ');
+            // Las causas INFORMATIVAS (p. ej. cuenta administrativa inactiva por decisión, coexistencia de perfiles) NO son errores técnicos.
+            $acceso[] = $fila("#{$c->id} · {$c->rol}", "estatus {$c->estatus}; persona ".($c->persona_activa === false ? 'inactiva' : 'activa').'; hash '.($d['datos']['clase_hash'] ?? '—').'; destino '.($d['datos']['destino_tras_acceso'] ?? '—'),
+                $graves ? 'error' : ($avisos ? 'aviso' : 'ok'), collect($d['causas'])->whereIn('gravedad', ['alta', 'media'])->pluck('codigo')->implode(', ') ?: ($informativas !== '' ? 'informativo: '.$informativas : null));
         }
         $autenticacion = array_merge([
             $fila('Hashing (driver)', (string) config('hashing.driver'), config('hashing.driver') === 'bcrypt' ? 'ok' : 'aviso'),

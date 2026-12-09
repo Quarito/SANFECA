@@ -77,10 +77,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(5)->by('recuperacion-correo:'.$correo($r)),
         ]);
 
-        // Módulo de coordinación: perfiles con ROL de coordinación y privilegio de consulta (ROL_PRIVILEGIO).
+        // Módulo de coordinación: perfiles con ROL institucional de coordinación (regional o superusuario académico), cuenta habilitada y persona activa.
         Gate::define('acceder-coordinacion', function (Cuenta $u) {
-            if (!$u->esCoordinador()
-                || !$u->tienePrivilegio('consultar_solicitudes')) {
+            // Capacidades por ROL institucional (sin depender de registros de PRIVILEGIO): ver Cuenta::puedeConsultarSolicitudes().
+            if (!$u->esCoordinador() || !$u->puedeConsultarSolicitudes()) {
                 return false;
             }
 

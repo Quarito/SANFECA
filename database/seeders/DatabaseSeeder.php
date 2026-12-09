@@ -6,7 +6,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
 
 /**
- * ANFECA sobre las 36 tablas oficiales: los catálogos se cargan con «php artisan anfeca:catalogos».
+ * ANFECA sobre las 38 tablas del modelo vigente: los catálogos son INSTITUCIONALES; «anfeca:catalogos» solo los VERIFICA (solo lectura). Este seeder no escribe nada.
  * No se crean usuarios de prueba ni estructuras.
  */
 class DatabaseSeeder extends Seeder

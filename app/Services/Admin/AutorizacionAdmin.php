@@ -8,18 +8,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * F17-02 · Autorización del perfil técnico `admin` (backend). El perfil se reconoce SOLO por el rol de USUARIO → ROL y por privilegios de
- * ROL_PRIVILEGIO; nunca por correos escritos en el código. No concede facultades académicas: ninguna ruta de Coordinación ni de Solicitantes
+ * Autorización del perfil técnico (backend). Rol institucional `superusuario` + AUTORIZACIÓN FIRMADA por cuenta (AutorizacionTecnica); nunca por correos
+ * escritos en el código ni por registros de PRIVILEGIO. No concede facultades académicas: ninguna ruta de Coordinación ni de Solicitantes
  * reconoce este rol.
  *   admin_tecnico  → acceso al módulo y a las consultas técnicas (solo lectura).
  *   admin_usuarios → gestión de cuentas administrativas (superusuario y coordinador regional).
- * Los registros de ROL/PRIVILEGIO/ROL_PRIVILEGIO NO los crea la aplicación: ver docs/fase17/PROPUESTA_ROL_ADMIN_Y_PRIVILEGIOS.md.
+ * La aplicación NO crea roles, privilegios ni asignaciones.
  */
 final class AutorizacionAdmin
 {
-    public const PRIVILEGIO_TECNICO = 'admin_tecnico';
+    /** Facultades (autorización FIRMADA por cuenta, no registros de PRIVILEGIO): `tecnico` = módulo técnico; `usuarios` = gestión de cuentas administrativas. */
+    public const PRIVILEGIO_TECNICO = 'tecnico';
 
-    public const PRIVILEGIO_USUARIOS = 'admin_usuarios';
+    public const PRIVILEGIO_USUARIOS = 'usuarios';
 
     /** Minutos de validez de la reautenticación para operaciones sensibles. */
     public const MINUTOS_REAUTENTICACION = 10;
@@ -30,13 +31,13 @@ final class AutorizacionAdmin
 
     public static function puedeAcceder(?Cuenta $u): bool
     {
-        return $u !== null && $u->esAdminTecnico() && $u->cuentaHabilitada() && $u->tienePrivilegio(self::PRIVILEGIO_TECNICO)
-            && DB::table('persona')->where('pers_id_persona', $u->usua_id_persona)->where('pers_activo', true)->exists();
+        return $u !== null && $u->esAdminTecnico() && in_array(AutorizacionInicialAdmin::FACULTADES[0], AutorizacionTecnica::facultades($u), true)
+            && $u->cuentaHabilitada() && DB::table('persona')->where('pers_id_persona', $u->usua_id_persona)->where('pers_activo', true)->exists();
     }
 
     public static function administraUsuarios(?Cuenta $u): bool
     {
-        return self::puedeAcceder($u) && $u->tienePrivilegio(self::PRIVILEGIO_USUARIOS);
+        return self::puedeAcceder($u) && in_array(AutorizacionInicialAdmin::FACULTADES[1], AutorizacionTecnica::facultades($u), true);
     }
 
     public static function exigir(?Cuenta $u, string $privilegio = self::PRIVILEGIO_TECNICO): void

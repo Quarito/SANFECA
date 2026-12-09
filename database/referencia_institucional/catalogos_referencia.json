@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "descripcion": "Referencia INSTITUCIONAL de catálogos para la auditoría de solo lectura (anfeca:auditar-catalogos). Solo contiene lo que la institución ha confirmado por escrito; todo lo demás figura como NO_DISPONIBLE (resultado NO VERIFICABLE). NO se regenera a partir de una base de datos ni de config/anfeca_8088.php.",
+  "procedencia_general": "Instrucciones institucionales ANFECA Fase 17.2 (secciones 4.1, 6 AUD005-01/03 y 10) y respaldo histórico certificacion_anfeca_catalogos.sql del 29/11/2026 (SHA-256 bbe0c378145e2843140a71de9dc4afc3a272127f154564f1d08141abbc100505; el archivo completo NO está disponible en este repositorio: solo se usan las cantidades informadas).",
+  "catalogos": {
+    "rol": {
+      "estado": "AUTORIZADA", "completa": true,
+      "fuente": "Fase 17.2 §4.1: el catálogo ROL contempla exclusivamente 1 solicitante, 2 coordinador, 3 superusuario.",
+      "campos": ["rol_id_rol", "rol_nombre"],
+      "filas": [[1, "solicitante"], [2, "coordinador"], [3, "superusuario"]],
+      "incorporado_por_desarrollo": {"rol_nombre": ["admin", "coordinador_zona_1", "coordinador_zona_2", "coordinador_zona_3", "coordinador_zona_4", "coordinador_zona_5", "coordinador_zona_6", "coordinador_zona_7"]}
+    },
+    "privilegio": {
+      "estado": "NO_DISPONIBLE", "completa": false,
+      "nota": "El respaldo del 29/11 tiene 0 filas, pero no es referencia definitiva. No existe referencia institucional autorizada de privilegios: la aplicación no depende de ellos.",
+      "campos": ["priv_id_privilegio", "priv_nombre"], "conteo_historico_29_11": 0,
+      "incorporado_por_desarrollo": {"priv_nombre": ["solicitar_certificacion", "consultar_solicitudes", "consultar_expedientes", "revisar_documentos", "alcance_nacional", "alcance_zona_1", "alcance_zona_2", "alcance_zona_3", "alcance_zona_4", "alcance_zona_5", "alcance_zona_6", "alcance_zona_7", "admin_tecnico", "admin_usuarios"]}
+    },
+    "rol_privilegio": {
+      "estado": "NO_DISPONIBLE", "completa": false,
+      "nota": "Sin referencia institucional autorizada; 0 filas en el respaldo del 29/11 (no definitivo). Toda asignación se clasifica como incorporada por el desarrollo si sus dos extremos lo son.",
+      "campos": ["ropr_id_rol_privilegio", "ropr_id_rol", "ropr_id_privilegio"], "conteo_historico_29_11": 0
+    },
+    "organismo_accede_certificacion": {
+      "estado": "AUTORIZADA", "completa": true,
+      "fuente": "Fase 17.2 AUD005-03: IDs 1, 2 y 3 = ANFECA, CACECA y CACSLA (los IDs 4, 5 y 6 son duplicados aparentes).",
+      "campos": ["orac_id_organismo_accede_certificacion", "orac_siglas"],
+      "filas": [[1, "ANFECA"], [2, "CACECA"], [3, "CACSLA"]]
+    },
+    "c_estado_solicitud": {
+      "estado": "AUTORIZADA", "completa": true,
+      "fuente": "Fase 17.2 AUD005-01: estados generales autorizados 7 En borrador, 8 Enviado, 9 Completado; los IDs 1 a 6 son HISTÓRICOS incorporados por el desarrollo (conservados por referencias).",
+      "campos": ["ceso_id_c_estado_solicitud", "ceso_estado_solicitud"],
+      "filas": [[7, "En borrador"], [8, "Enviado"], [9, "Completado"]],
+      "historicas": [[1, "Datos de refrendo registrados"], [2, "Formación académica autorizada"], [3, "Enviada"], [4, "Documentos probatorios registrados"], [5, "Borrador"], [6, "Compromiso de entrega aceptado"]],
+      "historicas_alternas": [[1, "Borrador"], [2, "Datos de refrendo registrados"], [3, "Formación académica autorizada"], [4, "Documentos probatorios registrados"], [5, "Compromiso de entrega aceptado"], [6, "Enviada"]]
+    },
+    "documento": {"estado": "NO_DISPONIBLE", "campos": ["docu_id_documento", "docu_descripcion"], "conteo_historico_29_11": 7},
+    "estado_documento": {"estado": "NO_DISPONIBLE", "campos": ["esdo_id_estado_documento", "esdo_estado_documento"], "conteo_historico_29_11": 3},
+    "nivel_profesional": {"estado": "NO_DISPONIBLE", "campos": ["nipr_id_nivel_profesional", "nipr_nivel_profesional"], "conteo_historico_29_11": 4},
+    "area_certificacion": {"estado": "NO_DISPONIBLE", "campos": ["area_id_area_certificacion", "area_descripcion"], "conteo_historico_29_11": 5},
+    "articulo_subindice": {"estado": "NO_DISPONIBLE", "campos": ["arce_id_articulo", "arce_subindice"], "conteo_historico_29_11": 5},
+    "tipo_convocatoria": {"estado": "NO_DISPONIBLE", "campos": ["tico_id_tipo_convocatoria", "tico_siglas"], "conteo_historico_29_11": 4},
+    "tipo_comunicacion": {"estado": "NO_DISPONIBLE", "campos": ["tico_id_tipo_comunicacion", "tico_tipo_comunicacion"], "conteo_historico_29_11": 3},
+    "tipo_dictamen": {"estado": "NO_DISPONIBLE", "campos": ["tidi_id_tipo_dictamen", "tidi_tipo_dictamen"], "conteo_historico_29_11": 0},
+    "tipo_personal_academico": {"estado": "NO_DISPONIBLE", "campos": ["tipa_id_tipo_personal_academico", "tipa_descripcion"], "conteo_historico_29_11": 3}
+  }
+}

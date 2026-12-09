@@ -23,19 +23,12 @@ use Illuminate\Support\Facades\Notification;
  * Ventana de 24 h: se inicia con la PRIMERA solicitud web tras el despliegue autorizado y se guarda en el almacén privado (persiste a reinicios y a
  * despliegues; solo una autorización firmada DISTINTA —otro id— abre otra ventana: es la recuperación excepcional). Se cierra: al activarse, al vencer,
  * o si existe cualquier cuenta con rol `admin`. No se reabre porque el Admin quede inactivo. Un intento fallido no consume la autorización.
- * Catálogo: si faltan el rol/privilegios solo se registran con autorización EXPRESA FIRMADA y exactamente las cinco filas aprobadas.
- * Sin tablas, columnas, llaves, índices ni secuencias nuevas.
+ * PERSISTENCIA (Fase 17.2): NO inserta ni modifica catálogos. La cuenta técnica usa el rol institucional EXISTENTE `superusuario` (persona/usuario/comunicación); su
+ * autorización técnica (AutorizacionTecnica, vínculo con la autorización firmada) vive en el almacén privado. Si el rol no existe, la activación se niega.
+ * Sin tablas, columnas, llaves, índices ni secuencias nuevas; ni roles, privilegios ni asignaciones.
  */
 final class InicializacionAdmin
 {
-    public const FILAS_CATALOGO = [
-        'rol' => ['rol_nombre' => Cuenta::ROL_ADMIN],
-        'privilegio' => [
-            [AutorizacionAdmin::PRIVILEGIO_TECNICO, 'Acceso al módulo técnico (consultas de solo lectura)'],
-            [AutorizacionAdmin::PRIVILEGIO_USUARIOS, 'Gestión de cuentas administrativas (superusuario y coordinador regional)'],
-        ],
-    ];
-
     private const MAX_ENLACES_POR_HORA = 5;
 
     private const SEGUNDOS_ENTRE_ENLACES = 60;
@@ -46,12 +39,6 @@ final class InicializacionAdmin
     {
     }
 
-    /** Huella de las cinco filas de catálogo que la institución puede autorizar (va dentro de la autorización firmada). */
-    public static function catalogoSha256(): string
-    {
-        return hash('sha256', AutorizacionInicialAdmin::canonico(self::FILAS_CATALOGO));
-    }
-
     private function ruta(string $clave): string
     {
         return (string) config('anfeca_admin.inicializacion.'.$clave);
@@ -60,7 +47,7 @@ final class InicializacionAdmin
     /** @return array{ok: bool, motivo: ?string, payload: ?array} */
     public function autorizacion(): array
     {
-        return $this->autorizacion ??= (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio')))->cargar();
+        return $this->autorizacion ??= (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio'), AutorizacionTecnica::llavePublica()))->cargar();
     }
 
     // ------------------------------------------------------------------------------------------------ ventana de 24 h
@@ -104,14 +91,13 @@ final class InicializacionAdmin
         }
     }
 
-    /** @return array{abierta: bool, motivo: ?string, ambiente: ?string, vence: ?int, cerrada: bool, catalogo: bool, catalogo_autorizado: bool, correo_real: bool, autorizacion_id: ?string} */
+    /** @return array{abierta: bool, motivo: ?string, ambiente: ?string, vence: ?int, cerrada: bool, rol_superusuario: bool, correo_real: bool, autorizacion_id: ?string} */
     public function estado(): array
     {
         $a = $this->autorizacion();
         $p = $a['payload'];
         $cerrada = $this->cerrada();
-        $catalogo = $this->catalogoCompleto();
-        $autorizaCatalogo = $p !== null && ($p['catalogo']['autoriza'] ?? false) === true && ($p['catalogo']['sha256'] ?? '') === self::catalogoSha256();
+        $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->exists();
         $real = $this->correoEfectivo();
         $v = $p !== null ? $this->ventana() : null;
         $ahora = now()->getTimestamp();
@@ -122,13 +108,13 @@ final class InicializacionAdmin
             $cerrada !== false => 'inicializacion_cerrada',
             $v === null => 'ventana_no_iniciada',
             $ahora >= (int) $v['expira'] => 'ventana_vencida',
-            !$catalogo && !$autorizaCatalogo => 'catalogo_admin_no_registrado',
+            !$rol => 'rol_superusuario_no_existe',
             !$real => 'correo_simulado_en_produccion',
             default => null,
         };
 
         return ['abierta' => $motivo === null, 'motivo' => $motivo, 'ambiente' => $p['ambiente'] ?? null, 'vence' => $v['expira'] ?? null, 'cerrada' => $cerrada !== false,
-            'catalogo' => $catalogo, 'catalogo_autorizado' => $autorizaCatalogo, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
+            'rol_superusuario' => $rol, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
     }
 
     /** Cierre persistente: marca privada o cualquier cuenta con rol admin (cualquier estatus). @return false|string false = abierta; 'cierre'|'cuenta'; 'almacen' si no responde (falla cerrado) */
@@ -142,19 +128,8 @@ final class InicializacionAdmin
             return 'almacen';
         }
 
-        return DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_ADMIN)->exists() ? 'cuenta' : false;
-    }
-
-    public function catalogoCompleto(): bool
-    {
-        $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->value('rol_id_rol');
-        if (!$rol) {
-            return false;
-        }
-        $tiene = DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')
-            ->where('rp.ropr_id_rol', $rol)->pluck('p.priv_nombre')->all();
-
-        return array_diff([AutorizacionAdmin::PRIVILEGIO_TECNICO, AutorizacionAdmin::PRIVILEGIO_USUARIOS], $tiene) === [];
+        // Cierre derivado: cualquier autorización técnica vinculada, o una cuenta con el rol HEREDADO `admin` (Fase 17; no pertenece al catálogo institucional).
+        return AutorizacionTecnica::existeAlguna() || DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_HEREDADO_ADMIN)->exists() ? 'cuenta' : false;
     }
 
     /** En producción el enlace nunca se «envía» a un transporte simulado (log/array): el token quedaría en un archivo. */
@@ -264,35 +239,37 @@ final class InicializacionAdmin
                 }
                 $curp = mb_strtoupper(trim($d['curp']));
                 $rfc = mb_strtoupper(trim($d['rfc']));
-                $existente = Cuenta::query()->whereRaw('lower(usua_nombre) = ?', [$correo])->first();
-                // Primero TODAS las validaciones; cualquier rechazo lanza DomainException y la transacción se revierte completa (catálogo incluido).
-                if ($existente) {
-                    $persona = DB::table('persona')->where('pers_id_persona', $existente->usua_id_persona)->first();
-                    if ($existente->rol !== Cuenta::ROL_SOLICITANTE || !$persona || mb_strtoupper((string) $persona->pers_curp) !== $curp
-                        || DB::table('solicitud')->where('soli_id_persona', $existente->usua_id_persona)->exists()) {
-                        throw new \DomainException('cuenta_existente_no_reutilizable');
-                    }
-                } elseif (DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->exists() || DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists()
-                    || DB::table('comunicacion')->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
+                $rolId = DB::table('rol')->where('rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->value('rol_id_rol');
+                if (!$rolId) {
+                    throw new \DomainException('rol_superusuario_no_existe');   // el rol institucional debe EXISTIR: la activación no crea roles
+                }
+                // COEXISTENCIA: la persona (CURP/RFC) se REUTILIZA si ya existe (p. ej. como solicitante) sin modificar sus datos ni su cuenta; se agrega una cuenta nueva.
+                // Una cuenta existente nunca se convierte (ni se cambia su rol, credencial o identificador).
+                $persona = DB::table('persona')->whereRaw('upper(pers_curp) = ?', [$curp])->first();
+                if ($persona !== null && (!$persona->pers_activo || mb_strtoupper((string) $persona->pers_rfc) !== $rfc)) {
+                    throw new \DomainException('datos_duplicados');   // CURP existente con RFC distinto o persona inactiva: no se toca
+                }
+                if ($persona === null && (DB::table('persona')->whereRaw('upper(pers_rfc) = ?', [$rfc])->exists())) {
                     throw new \DomainException('datos_duplicados');
                 }
-                $rolId = $this->asegurarCatalogo();
-                if ($existente) {
-                    // Reutilización SOLO si es una cuenta de solicitante sin trámite alguno y la CURP coincide con la persona.
-                    DB::table('usuario')->where('usua_id_usuario', $existente->usua_id_usuario)
-                        ->update(['usua_id_rol' => $rolId, 'usua_contrasenia' => Hash::make($d['password']), 'usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO')]);
-                } else {
-                    $personaId = DB::table('persona')->insertGetId([
-                        'pers_nombre' => trim($d['nombre']), 'pers_apellido_paterno' => trim($d['apellido']), 'pers_apellido_materno' => ($d['apellido_materno'] ?? null) ?: null,
-                        'pers_curp' => $curp, 'pers_rfc' => $rfc, 'pers_activo' => true,
-                    ], 'pers_id_persona');
-                    DB::table('usuario')->insert(['usua_id_persona' => $personaId, 'usua_id_rol' => $rolId, 'usua_nombre' => $correo,
-                        'usua_contrasenia' => Hash::make($d['password']), 'usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO')]);
-                    DB::table('comunicacion')->insert(['comu_id_persona' => $personaId, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'),
-                        'comu_valor' => $correo, 'comu_visible' => true]);
+                $identificador = CuentasAdmin::identificadorLibre($correo);   // correo completo o, si ya lo usa otra cuenta, su parte local (identificador administrativo)
+                if ($identificador === null) {
+                    throw new \DomainException('identificador_no_disponible');
                 }
+                $personaId = $persona !== null ? (int) $persona->pers_id_persona : DB::table('persona')->insertGetId([
+                    'pers_nombre' => trim($d['nombre']), 'pers_apellido_paterno' => trim($d['apellido']), 'pers_apellido_materno' => ($d['apellido_materno'] ?? null) ?: null,
+                    'pers_curp' => $curp, 'pers_rfc' => $rfc, 'pers_activo' => true,
+                ], 'pers_id_persona');
+                $usuarioId = DB::table('usuario')->insertGetId(['usua_id_persona' => $personaId, 'usua_id_rol' => $rolId, 'usua_nombre' => $identificador,
+                    'usua_contrasenia' => Hash::make($d['password']), 'usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO')], 'usua_id_usuario');
+                if (!DB::table('comunicacion')->where('comu_id_persona', $personaId)->whereIn('comu_id_tipo_comunicacion', Catalogo::tiposComunicacion('CORREO'))->whereRaw('lower(comu_valor) = ?', [$correo])->exists()) {
+                    DB::table('comunicacion')->insert(['comu_id_persona' => $personaId, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => $correo, 'comu_visible' => true]);
+                }
+                // Autorización técnica (vínculo con la autorización FIRMADA de la institución): se escribe DENTRO de la transacción; si falla, todo se revierte.
+                $documento = json_decode((string) @file_get_contents(rtrim((string) config('anfeca_admin.inicializacion.directorio'), '/').'/autorizacion.json'), true);
+                AutorizacionTecnica::vincular($usuarioId, $personaId, is_array($documento) ? $documento : []);
                 // Verificación efectiva ANTES de confirmar: la cuenta debe poder entrar (credencial, estatus, persona, rol y privilegio).
-                $cuenta = Cuenta::query()->whereRaw('lower(usua_nombre) = ?', [$correo])->first();
+                $cuenta = Cuenta::query()->where('usua_id_usuario', $usuarioId)->first();
                 if (!$cuenta || !(new ProveedorCuentas(app('hash'), Cuenta::class))->validateCredentials($cuenta, ['password' => $d['password']]) || !AutorizacionAdmin::puedeAcceder($cuenta)) {
                     throw new \RuntimeException('verificacion_de_acceso_fallida');
                 }
@@ -321,26 +298,5 @@ final class InicializacionAdmin
         Log::info('admin.inicializacion', ['accion' => 'activacion', 'resultado' => $resultado ?? 'activada', 'motivo' => $resultado]);
 
         return $resultado;
-    }
-
-    /** Devuelve el id del rol admin; registra las cinco filas SOLO con autorización EXPRESA FIRMADA y exactamente esas filas (dentro de la transacción). */
-    private function asegurarCatalogo(): int
-    {
-        if (!$this->catalogoCompleto()) {
-            if (!$this->estado()['catalogo_autorizado']) {
-                throw new \RuntimeException('catalogo_admin_no_registrado');
-            }
-            $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->value('rol_id_rol')
-                ?? DB::table('rol')->insertGetId(self::FILAS_CATALOGO['rol'], 'rol_id_rol');
-            foreach (self::FILAS_CATALOGO['privilegio'] as [$nombre, $descripcion]) {
-                $priv = DB::table('privilegio')->where('priv_nombre', $nombre)->value('priv_id_privilegio')
-                    ?? DB::table('privilegio')->insertGetId(['priv_nombre' => $nombre, 'priv_descripcion' => $descripcion], 'priv_id_privilegio');
-                if (!DB::table('rol_privilegio')->where('ropr_id_rol', $rol)->where('ropr_id_privilegio', $priv)->exists()) {
-                    DB::table('rol_privilegio')->insert(['ropr_id_rol' => $rol, 'ropr_id_privilegio' => $priv]);
-                }
-            }
-        }
-
-        return (int) DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->value('rol_id_rol');
     }
 }

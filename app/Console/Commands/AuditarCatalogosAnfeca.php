@@ -6,133 +6,244 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Auditoría de catálogos (Fase 14 · ampliación). SOLO LECTURA: no inserta, modifica ni elimina nada y no usa DDL.
+ * AUDITORÍA DE CATÁLOGOS (SOLO LECTURA; Fase 17.2 · AUD005-05). Reproducible e independiente: compara el contenido COMPLETO de los catálogos institucionales contra una
+ * REFERENCIA con procedencia (database/referencia_institucional/catalogos_referencia.json), nunca contra config/anfeca_8088.php. No inserta, no modifica ni elimina.
  *
- * Para cada catálogo compara el CONTENIDO real de PostgreSQL contra (a) los valores que la aplicación declara/carga
- * en config/anfeca_8088.php (`anfeca:catalogos`) y (b) los registros que la instrucción institucional de la Fase 14
- * confirma como autorizados (documento, estado_documento) o candidatos (c_estado_solicitud). Cuenta las referencias
- * entrantes por llave foránea (dependencias funcionales) leyendo pg_constraint, y clasifica el riesgo.
+ * Clasificación de cada fila: AUTORIZADO · HISTORICO · INCORPORADO_POR_DESARROLLO · DUPLICADO · NO_CLASIFICABLE; y de la referencia: FALTANTE · DIFERENCIA_DE_ID ·
+ * DIFERENCIA_DE_CONTENIDO. Cada fila informa sus dependencias (llaves foráneas que la referencian). Una tabla SIN referencia institucional disponible es NO VERIFICABLE (no se
+ * aprueba automáticamente). Cobertura: las 14 tablas de catálogo + ROL_PRIVILEGIO.
  *
- * Clasificación de cada fila:
- *   autorizado      → coincide con el registro confirmado por la institución.
- *   candidato       → coincide por denominación con el autorizado; falta confirmar el identificador.
- *   incorporado     → lo carga la aplicación (anfeca:catalogos) y NO está en la lista autorizada.
- *   sin_clasificar  → no figura en el código ni en la lista autorizada: requiere confirmación institucional.
+ * Opciones: --exportar=archivo (huellas y contenido completo, p. ej. ANTES de instalar; no sobrescribe) · --comparar=archivo (compara fila por fila con una exportación previa:
+ * cualquier alta, baja o cambio es hallazgo) · --json.
+ * Códigos de salida: 0 = verificable y sin hallazgos · 1 = HALLAZGOS (faltantes, duplicados, no clasificables, incorporados/históricos fuera de lo autorizado o cambios frente a la
+ * exportación previa) · 2 = sin conexión · 3 = referencia ilegible · 4 = sin hallazgos pero con tablas NO VERIFICABLES (referencia institucional pendiente).
  */
 class AuditarCatalogosAnfeca extends Command
 {
-    protected $signature = 'anfeca:auditar-catalogos {--json : Salida JSON}';
+    protected $signature = 'anfeca:auditar-catalogos {--json : Salida JSON} {--referencia= : Ruta de la referencia JSON} {--exportar= : Escribe el contenido y las huellas (no sobrescribe)} {--comparar= : Compara con una exportación previa}';
 
-    protected $description = 'Audita (solo lectura) el contenido de los catálogos: autorizados, incorporados por la aplicación y dependencias.';
+    protected $description = 'Audita (solo lectura) el contenido completo de los catálogos frente a la referencia institucional; NO VERIFICABLE si no hay referencia.';
 
-    /** tabla => [id, descripción, estado|null, config|null, autorizados(desc=>id|null), candidatos] */
-    private function especificacion(): array
-    {
-        $cfg = fn (string $k) => array_values((array) config("anfeca_8088.$k"));
-
-        return [
-            // H-20: autorizados 7 «En borrador», 8 «Enviado», 9 «Completado». Los IDs 1-6 los incorporó el desarrollo (BO=«Borrador»,
-            // EN=«Enviada», RF, FA, DP, CA): se conservan como históricos (referenciados por FK) y NO se escriben con nuevos registros.
-            'c_estado_solicitud' => ['ceso_id_c_estado_solicitud', 'ceso_estado_solicitud', null, array_merge($cfg('estados_solicitud'), ['Borrador', 'Enviada']),
-                ['En borrador' => 7, 'Enviado' => 8, 'Completado' => 9], []],
-            'documento' => ['docu_id_documento', 'docu_descripcion', 'docu_estatus', $cfg('documentos'),
-                ['Constancia de antigüedad' => 1, 'Carta solicitud de refrendo por Art. 14' => 2, 'Constancia de refrendo por Art. 14' => 3,
-                    'Documento probatorio por Art. 14' => 4, 'Comprobante de pago' => 5, 'Fotografías físicas' => 6, 'Comprobante de pago original' => 7], []],
-            'estado_documento' => ['esdo_id_estado_documento', 'esdo_estado_documento', 'esdo_estado', $cfg('estados_documento'),
-                ['Entregado' => 1, 'Rechazado' => 2, 'Validado' => 3], []],
-            'nivel_profesional' => ['nipr_id_nivel_profesional', 'nipr_nivel_profesional', null, $cfg('niveles_profesionales'), [], []],
-            'area_certificacion' => ['area_id_area_certificacion', 'area_descripcion', null, $cfg('areas_certificacion'), [], []],
-            'articulo_subindice' => ['arce_id_articulo', 'arce_subindice', null, array_map('strval', array_keys((array) config('anfeca_8088.articulos_subindice'))), [], []],
-            'tipo_convocatoria' => ['tico_id_tipo_convocatoria', 'tico_siglas', 'tico_estado', array_keys((array) config('anfeca_8088.certificaciones')), [], []],
-            'tipo_comunicacion' => ['tico_id_tipo_comunicacion', 'tico_tipo_comunicacion', 'tico_estado', $cfg('tipos_comunicacion'), [], []],
-            'rol' => ['rol_id_rol', 'rol_nombre', null, array_keys((array) config('anfeca_8088.roles')), [], []],
-            'privilegio' => ['priv_id_privilegio', 'priv_nombre', null, array_keys((array) config('anfeca_8088.privilegios')), [], []],
-            'tipo_dictamen' => ['tidi_id_tipo_dictamen', 'tidi_tipo_dictamen', null, [], [], []],
-            'tipo_personal_academico' => ['tipa_id_tipo_personal_academico', 'tipa_descripcion', null, [], [], []],
-            'organismo_accede_certificacion' => ['orac_id_organismo_accede_certificacion', 'orac_siglas', 'orac_estado', [], [], []],
-        ];
-    }
-
-    /** Referencias entrantes (llaves foráneas) por tabla: [tabla_origen, columna_origen, columna_destino]. */
-    private function referencias(string $tabla): array
-    {
-        return DB::select("
-            select cl.relname as origen, a.attname as columna, af.attname as destino
-            from pg_constraint k
-            join pg_class cl on cl.oid = k.conrelid
-            join pg_class cf on cf.oid = k.confrelid
-            join pg_namespace n on n.oid = cf.relnamespace and n.nspname = 'public'
-            join lateral unnest(k.conkey, k.confkey) as u(c, cf2) on true
-            join pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.c
-            join pg_attribute af on af.attrelid = k.confrelid and af.attnum = u.cf2
-            where k.contype = 'f' and cf.relname = ?", [$tabla]);
-    }
+    /** tabla => [clave primaria, columna de descripción] */
+    private const TABLAS = [
+        'rol' => ['rol_id_rol', 'rol_nombre'], 'privilegio' => ['priv_id_privilegio', 'priv_nombre'], 'rol_privilegio' => ['ropr_id_rol_privilegio', null],
+        'organismo_accede_certificacion' => ['orac_id_organismo_accede_certificacion', 'orac_siglas'], 'c_estado_solicitud' => ['ceso_id_c_estado_solicitud', 'ceso_estado_solicitud'],
+        'documento' => ['docu_id_documento', 'docu_descripcion'], 'estado_documento' => ['esdo_id_estado_documento', 'esdo_estado_documento'],
+        'nivel_profesional' => ['nipr_id_nivel_profesional', 'nipr_nivel_profesional'], 'area_certificacion' => ['area_id_area_certificacion', 'area_descripcion'],
+        'articulo_subindice' => ['arce_id_articulo', 'arce_subindice'], 'tipo_convocatoria' => ['tico_id_tipo_convocatoria', 'tico_siglas'],
+        'tipo_comunicacion' => ['tico_id_tipo_comunicacion', 'tico_tipo_comunicacion'], 'tipo_dictamen' => ['tidi_id_tipo_dictamen', 'tidi_tipo_dictamen'],
+        'tipo_personal_academico' => ['tipa_id_tipo_personal_academico', 'tipa_descripcion'],
+    ];
 
     public function handle(): int
     {
-        $salida = [];
-        foreach ($this->especificacion() as $tabla => [$id, $desc, $estado, $declarados, $autorizados, $candidatos]) {
-            $existe = DB::selectOne("select to_regclass(?) as t", ["public.$tabla"])->t !== null;
-            if (!$existe) {
-                $salida[$tabla] = ['error' => 'La tabla no existe en esta base.'];
-                continue;
+        try {
+            DB::selectOne('select 1');
+        } catch (\Throwable $e) {
+            $this->error('Sin conexión con PostgreSQL: '.$e->getMessage());
+
+            return 2;
+        }
+        $ruta = (string) ($this->option('referencia') ?: database_path('referencia_institucional/catalogos_referencia.json'));
+        $ref = is_file($ruta) ? json_decode((string) file_get_contents($ruta), true) : null;
+        if (!is_array($ref) || !is_array($ref['catalogos'] ?? null)) {
+            $this->error("Referencia institucional ilegible o ausente: {$ruta}.");
+
+            return 3;
+        }
+        $informe = ['referencia' => ['archivo' => basename($ruta), 'sha256' => hash_file('sha256', $ruta)], 'tablas' => []];
+        $snapshot = [];
+        foreach (self::TABLAS as $tabla => [$pk, $desc]) {
+            $filas = DB::table($tabla)->orderBy($pk)->get()->map(fn ($f) => (array) $f)->all();
+            $snapshot[$tabla] = ['filas' => $filas, 'sha256' => hash('sha256', json_encode($filas, JSON_UNESCAPED_UNICODE))];
+            $informe['tablas'][$tabla] = $this->auditarTabla($tabla, $pk, $desc, $filas, $ref['catalogos'][$tabla] ?? ['estado' => 'NO_DISPONIBLE'], $snapshot[$tabla]['sha256']);
+        }
+        if ($archivo = (string) $this->option('exportar')) {
+            if (file_exists($archivo)) {
+                $this->error("No se sobrescribe: {$archivo}.");
+
+                return 1;
             }
-            $refs = $this->referencias($tabla);
-            $filas = [];
-            foreach (DB::table($tabla)->orderBy($id)->get() as $f) {
-                $usos = 0;
-                foreach ($refs as $r) {
-                    $usos += (int) DB::table($r->origen)->where($r->columna, $f->{$id})->count();
-                }
-                $d = (string) $f->{$desc};
-                $clase = match (true) {
-                    isset($autorizados[$d]) && (int) $autorizados[$d] === (int) $f->{$id} => 'autorizado',
-                    isset($autorizados[$d]) => 'autorizado_id_distinto',
-                    in_array($d, $candidatos, true) => 'candidato',
-                    in_array($d, array_map('strval', $declarados), true) => ($autorizados === [] && $candidatos === [] ? 'declarado_por_aplicacion' : 'incorporado'),
-                    default => 'sin_clasificar',
-                };
-                $filas[] = ['id' => (int) $f->{$id}, 'descripcion' => $d, 'estatus' => $estado ? ($f->{$estado} ?? null) : null,
-                    'referencias' => $usos, 'clasificacion' => $clase];
+            file_put_contents($archivo, json_encode(['momento' => now()->toIso8601String(), 'base' => DB::selectOne('select current_database() as b')->b, 'tablas' => $snapshot], JSON_UNESCAPED_UNICODE));
+            @chmod($archivo, 0600);
+        }
+        $cambios = [];
+        if ($prev = (string) $this->option('comparar')) {
+            $antes = is_file($prev) ? json_decode((string) file_get_contents($prev), true) : null;
+            if (!is_array($antes['tablas'] ?? null)) {
+                $this->error("Exportación previa ilegible: {$prev}.");
+
+                return 3;
             }
-            $presentes = array_column($filas, 'descripcion');
-            $faltan = array_values(array_diff(array_keys($autorizados), $presentes));
-            $duplicados = array_keys(array_filter(array_count_values(array_map('mb_strtolower', $presentes)), fn ($n) => $n > 1));
-            $riesgo = 'bajo';
+            foreach (self::TABLAS as $tabla => [$pk]) {
+                $cambios[$tabla] = $this->comparar($pk, $antes['tablas'][$tabla]['filas'] ?? [], $snapshot[$tabla]['filas']);
+            }
+            $informe['cambios_frente_a_exportacion_previa'] = array_filter($cambios);
+        }
+        $hallazgos = collect($informe['tablas'])->sum(fn ($t) => count($t['hallazgos'])) + collect($cambios)->sum(fn ($c) => count($c));
+        $noVerificables = array_keys(array_filter($informe['tablas'], fn ($t) => $t['resultado'] === 'NO_VERIFICABLE'));
+        $informe['resumen'] = ['hallazgos' => $hallazgos, 'no_verificables' => $noVerificables, 'solo_lectura' => true,
+            'resultado' => $hallazgos > 0 ? 'HALLAZGOS' : ($noVerificables !== [] ? 'NO_VERIFICABLE' : 'VERIFICADO')];
+        $this->option('json') ? $this->line(json_encode($informe, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)) : $this->imprimir($informe);
+
+        return $hallazgos > 0 ? 1 : ($noVerificables !== [] ? 4 : 0);
+    }
+
+    private function auditarTabla(string $tabla, string $pk, ?string $desc, array $filas, array $ref, string $huella): array
+    {
+        $r = ['filas' => count($filas), 'sha256' => $huella, 'estado_referencia' => $ref['estado'] ?? 'NO_DISPONIBLE', 'clasificacion' => [], 'hallazgos' => [], 'dependencias' => []];
+        $campos = $ref['campos'] ?? [$pk, $desc];
+        $clasificar = function (array $f, string $clase, ?string $detalle = null) use (&$r, $pk, $tabla) {
+            $r['clasificacion'][$clase] = ($r['clasificacion'][$clase] ?? 0) + 1;
+            $dep = $this->dependencias($tabla, $f[$pk] ?? null);
+            if ($dep > 0) {
+                $r['dependencias'][(string) $f[$pk]] = $dep;
+            }
+            if ($clase === 'HISTORICO') {
+                $r['historicos'][] = ['id' => $f[$pk] ?? null, 'detalle' => $detalle, 'referencias_entrantes' => $dep];   // conocido y conservado por sus referencias: informativo, no es hallazgo
+            } elseif ($clase !== 'AUTORIZADO') {
+                $r['hallazgos'][] = ['id' => $f[$pk] ?? null, 'clase' => $clase, 'detalle' => $detalle, 'referencias_entrantes' => $dep];
+            }
+        };
+        // Duplicados por descripción normalizada (misma descripción en dos IDs)
+        $vistos = [];
+        $dup = [];
+        if ($desc !== null) {
             foreach ($filas as $f) {
-                if (in_array($f['clasificacion'], ['incorporado'], true) && $f['referencias'] > 0) {
-                    $riesgo = 'alto';
-                } elseif (in_array($f['clasificacion'], ['incorporado', 'autorizado_id_distinto'], true) && $riesgo === 'bajo') {
-                    $riesgo = 'medio';
+                $k = mb_strtolower(trim((string) $f[$desc]));
+                if (isset($vistos[$k])) {
+                    $dup[$f[$pk]] = $vistos[$k];
+                } else {
+                    $vistos[$k] = $f[$pk];
                 }
             }
-            $salida[$tabla] = ['filas' => $filas, 'autorizados_faltantes' => $faltan, 'duplicados' => $duplicados, 'riesgo' => $riesgo,
-                'referenciada_por' => array_map(fn ($r) => "$r->origen.$r->columna", $refs)];
         }
-
-        if ($this->option('json')) {
-            $this->line(json_encode($salida, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-
-            return self::SUCCESS;
+        $dev = $ref['incorporado_por_desarrollo'] ?? [];
+        $autorizadas = isset($ref['filas']) ? array_map(fn ($x) => array_combine($campos, $x), $ref['filas']) : [];
+        $historicas = [];
+        foreach (['historicas', 'historicas_alternas'] as $k) {
+            foreach (($ref[$k] ?? []) as $x) {
+                $historicas[] = array_combine($campos, $x);
+            }
         }
-        foreach ($salida as $tabla => $d) {
-            if (isset($d['error'])) {
-                $this->warn("$tabla: {$d['error']}");
+        $encontradasAut = [];
+        foreach ($filas as $f) {
+            $id = $f[$pk];
+            $proy = array_intersect_key($f, array_flip($campos));
+            if (isset($dup[$id])) {
+                $clasificar($f, 'DUPLICADO', "misma descripción que el ID {$dup[$id]}");
                 continue;
             }
-            $this->line("== $tabla · riesgo {$d['riesgo']} · referenciada por: ".implode(', ', $d['referenciada_por']));
-            foreach ($d['filas'] as $f) {
-                $this->line(sprintf('   %3d | %-60s | %-22s | refs %d%s', $f['id'], mb_substr($f['descripcion'], 0, 60), $f['clasificacion'], $f['referencias'],
-                    $f['estatus'] !== null ? " | {$f['estatus']}" : ''));
+            if ($tabla === 'rol_privilegio') {
+                $rolDev = in_array((string) DB::table('rol')->where('rol_id_rol', $f['ropr_id_rol'])->value('rol_nombre'), self::DEV_ROLES, true);
+                $privDev = in_array((string) DB::table('privilegio')->where('priv_id_privilegio', $f['ropr_id_privilegio'])->value('priv_nombre'), self::DEV_PRIVILEGIOS, true);
+                $clasificar($f, $rolDev || $privDev ? 'INCORPORADO_POR_DESARROLLO' : 'NO_CLASIFICABLE', 'asignación rol→privilegio sin referencia institucional');
+                continue;
             }
-            if ($d['autorizados_faltantes']) {
-                $this->warn('   Autorizados ausentes: '.implode('; ', $d['autorizados_faltantes']));
+            $coincide = collect($autorizadas)->first(fn ($a) => $a == $proy);
+            if ($coincide !== null) {
+                $encontradasAut[] = $id;
+                $clasificar($f, 'AUTORIZADO');
+                continue;
             }
-            if ($d['duplicados']) {
-                $this->warn('   Duplicados: '.implode('; ', $d['duplicados']));
+            $mismoId = collect($autorizadas)->first(fn ($a) => (int) $a[$pk] === (int) $id);
+            if ($mismoId !== null) {
+                $clasificar($f, 'DIFERENCIA_DE_CONTENIDO', 'esperado: '.json_encode($mismoId, JSON_UNESCAPED_UNICODE));
+                $encontradasAut[] = $id;
+                continue;
+            }
+            $mismaDesc = $desc !== null ? collect($autorizadas)->first(fn ($a) => mb_strtolower((string) $a[$desc]) === mb_strtolower((string) $f[$desc])) : null;
+            if ($mismaDesc !== null) {
+                $clasificar($f, 'DIFERENCIA_DE_ID', 'la referencia lo registra con ID '.$mismaDesc[$pk]);
+                continue;
+            }
+            if (collect($historicas)->contains(fn ($h) => $h == $proy)) {
+                $clasificar($f, 'HISTORICO', 'valor histórico incorporado por el desarrollo (se conserva por sus referencias; no se escriben registros nuevos con él)');
+                continue;
+            }
+            $conocido = $desc !== null && in_array((string) $f[$desc], $dev[$desc] ?? [], true);
+            $clasificar($f, $conocido ? 'INCORPORADO_POR_DESARROLLO' : 'NO_CLASIFICABLE', $conocido ? 'valor creado por el desarrollo; no figura en la referencia institucional' : 'no figura en ninguna referencia');
+        }
+        if (($ref['completa'] ?? false) === true) {
+            foreach ($autorizadas as $a) {
+                if (!in_array($a[$pk], $encontradasAut, true) && !collect($filas)->contains(fn ($f) => (int) $f[$pk] === (int) $a[$pk])) {
+                    $r['hallazgos'][] = ['id' => $a[$pk], 'clase' => 'FALTANTE', 'detalle' => json_encode($a, JSON_UNESCAPED_UNICODE), 'referencias_entrantes' => 0];
+                    $r['clasificacion']['FALTANTE'] = ($r['clasificacion']['FALTANTE'] ?? 0) + 1;
+                }
+            }
+        }
+        $r['resultado'] = ($ref['estado'] ?? 'NO_DISPONIBLE') === 'NO_DISPONIBLE' && $filas !== [] && collect($r['clasificacion'])->except(['INCORPORADO_POR_DESARROLLO', 'NO_CLASIFICABLE', 'DUPLICADO'])->sum() === count($filas)
+            ? 'NO_VERIFICABLE' : (($ref['estado'] ?? 'NO_DISPONIBLE') === 'NO_DISPONIBLE' ? ($r['hallazgos'] === [] ? 'NO_VERIFICABLE' : 'HALLAZGOS') : ($r['hallazgos'] === [] ? 'VERIFICADO' : 'HALLAZGOS'));
+        if (($ref['estado'] ?? 'NO_DISPONIBLE') === 'NO_DISPONIBLE') {
+            $r['nota'] = 'Referencia institucional no disponible: contenido NO VERIFICABLE'.(isset($ref['conteo_historico_29_11']) ? " (respaldo 29/11: {$ref['conteo_historico_29_11']} fila(s); actual: ".count($filas).')' : '').'.';
+            // Sin referencia, cualquier fila en ROL/PRIVILEGIO/ROL_PRIVILEGIO creada por el desarrollo ya es hallazgo; el resto solo es no verificable.
+            if ($r['hallazgos'] !== [] && !in_array($tabla, ['privilegio', 'rol_privilegio', 'rol'], true)) {
+                $r['hallazgos'] = array_values(array_filter($r['hallazgos'], fn ($h) => in_array($h['clase'], ['DUPLICADO'], true)));
+                $r['resultado'] = $r['hallazgos'] === [] ? 'NO_VERIFICABLE' : 'HALLAZGOS';
             }
         }
 
-        return self::SUCCESS;
+        return $r;
+    }
+
+    private const DEV_ROLES = ['admin', 'coordinador_zona_1', 'coordinador_zona_2', 'coordinador_zona_3', 'coordinador_zona_4', 'coordinador_zona_5', 'coordinador_zona_6', 'coordinador_zona_7'];
+
+    private const DEV_PRIVILEGIOS = ['solicitar_certificacion', 'consultar_solicitudes', 'consultar_expedientes', 'revisar_documentos', 'alcance_nacional', 'alcance_zona_1', 'alcance_zona_2',
+        'alcance_zona_3', 'alcance_zona_4', 'alcance_zona_5', 'alcance_zona_6', 'alcance_zona_7', 'admin_tecnico', 'admin_usuarios'];
+
+    /** Número de filas de otras tablas que referencian la fila (llaves foráneas reales de PostgreSQL). */
+    private function dependencias(string $tabla, mixed $id): int
+    {
+        if ($id === null) {
+            return 0;
+        }
+        $total = 0;
+        foreach (DB::select("select cl.relname as origen, a.attname as columna from pg_constraint c join pg_class cl on cl.oid = c.conrelid join pg_class rf on rf.oid = c.confrelid
+            join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1] where c.contype = 'f' and rf.relname = ? and c.connamespace = 'public'::regnamespace", [$tabla]) as $fk) {
+            $total += (int) DB::table($fk->origen)->where($fk->columna, $id)->count();
+        }
+
+        return $total;
+    }
+
+    private function comparar(string $pk, array $antes, array $despues): array
+    {
+        $a = collect($antes)->keyBy($pk);
+        $d = collect($despues)->keyBy($pk);
+        $c = [];
+        foreach ($d->diffKeys($a) as $id => $f) {
+            $c[] = ['id' => $id, 'cambio' => 'ALTA', 'fila' => $f];
+        }
+        foreach ($a->diffKeys($d) as $id => $f) {
+            $c[] = ['id' => $id, 'cambio' => 'BAJA', 'fila' => $f];
+        }
+        foreach ($a->intersectByKeys($d) as $id => $f) {
+            if ($f != $d[$id]) {
+                $c[] = ['id' => $id, 'cambio' => 'MODIFICACION', 'antes' => $f, 'despues' => $d[$id]];
+            }
+        }
+
+        return $c;
+    }
+
+    private function imprimir(array $i): void
+    {
+        $this->line("Auditoría de catálogos (SOLO LECTURA) · referencia {$i['referencia']['archivo']} (sha256 ".substr($i['referencia']['sha256'], 0, 12).'…)');
+        foreach ($i['tablas'] as $t => $x) {
+            $this->line(sprintf('%-34s %3d fila(s) · %-14s · %s', $t, $x['filas'], $x['resultado'], json_encode($x['clasificacion'], JSON_UNESCAPED_UNICODE)));
+            foreach ($x['historicos'] ?? [] as $h) {
+                $this->line("     · ID {$h['id']} HISTORICO (informativo; conservado) [referencias: {$h['referencias_entrantes']}]");
+            }
+            foreach ($x['hallazgos'] as $h) {
+                $this->line("     · ID {$h['id']} {$h['clase']}".($h['detalle'] ? " — {$h['detalle']}" : '').(($h['referencias_entrantes'] ?? 0) > 0 ? " [referencias: {$h['referencias_entrantes']}]" : ''));
+            }
+            if (isset($x['nota'])) {
+                $this->line('     '.$x['nota']);
+            }
+        }
+        foreach ($i['cambios_frente_a_exportacion_previa'] ?? [] as $t => $c) {
+            $this->error("Cambios en {$t}: ".count($c).' ('.implode(', ', array_map(fn ($x) => $x['cambio'].' ID '.$x['id'], array_slice($c, 0, 8))).')');
+        }
+        $this->line('RESULTADO: '.$i['resumen']['resultado'].($i['resumen']['no_verificables'] ? ' · NO VERIFICABLES (referencia institucional pendiente): '.implode(', ', $i['resumen']['no_verificables']) : ''));
     }
 }

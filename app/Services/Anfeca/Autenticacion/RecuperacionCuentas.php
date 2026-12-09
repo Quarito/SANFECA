@@ -63,6 +63,11 @@ final class RecuperacionCuentas
         }
 
         $email = mb_strtolower((string) $fila->usua_nombre);
+        if (!str_contains($email, '@')) {   // cuenta administrativa almacenada como identificador local: el buzón es el correo registrado en COMUNICACION de su persona
+            $correos = DB::table('comunicacion')->where('comu_id_persona', $fila->usua_id_persona)->where('comu_id_tipo_comunicacion', Catalogo::tipoComunicacion('CORREO'))
+                ->whereRaw("lower(split_part(comu_valor, '@', 1)) = ?", [$email])->pluck('comu_valor')->unique()->all();
+            $email = count($correos) === 1 ? mb_strtolower((string) $correos[0]) : $email;
+        }
         $cuenta = $this->cuentaConCorreoConfirmado($email);
 
         if (!$cuenta || (int) $cuenta->usua_id_usuario !== $usuario || !$cuenta->esCoordinadorZona()) {
@@ -110,7 +115,7 @@ final class RecuperacionCuentas
             return null;
         }
         $fila = DB::table('usuario')->where('usua_id_usuario', (int) $c[1])->when($bloquear, fn ($q) => $q->lockForUpdate())->first();
-        if (!$fila || mb_strtolower((string) $fila->usua_nombre) !== $email) {
+        if (!$fila || !ResolucionIdentificador::coincide((string) $fila->usua_nombre, $this->esAdministrativa((int) $fila->usua_id_rol), $email)) {
             return null;
         }
         $cuenta = Cuenta::find((int) $c[1]);
@@ -145,9 +150,19 @@ final class RecuperacionCuentas
         return Str::startsWith($k, 'base64:') ? base64_decode(substr($k, 7)) : $k;
     }
 
+    private function esAdministrativa(int $rolId): bool
+    {
+        return in_array((string) DB::table('rol')->where('rol_id_rol', $rolId)->value('rol_nombre'), [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL], true);
+    }
+
+    /**
+     * Cuenta CORRECTA del correo: exactamente UNA cuenta habilitada coincide con el identificador (misma resolución que el acceso) y el correo está registrado en
+     * COMUNICACION de SU persona. Con coincidencias múltiples no se elige (respuesta pública idéntica y sin envío).
+     */
     private function cuentaConCorreoConfirmado(string $email): ?Cuenta
     {
-        $cuenta = \Illuminate\Support\Facades\Auth::guard('web')->getProvider()->retrieveByCredentials(['email' => $email]);
+        $habilitadas = ResolucionIdentificador::habilitadas(ResolucionIdentificador::candidatas($email));
+        $cuenta = $habilitadas->count() === 1 ? $habilitadas->first() : null;
         $confirmado = $cuenta && DB::table('comunicacion')->where('comu_id_persona', $cuenta->usua_id_persona)
             ->where('comu_id_tipo_comunicacion', Catalogo::tipoComunicacion('CORREO'))
             ->whereRaw('lower(comu_valor) = ?', [$email])->exists();

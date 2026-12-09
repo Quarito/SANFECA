@@ -10,7 +10,7 @@ use RuntimeException;
  * Catálogos del modelo oficial (36 tablas). Resuelve identificadores por descripción y conserva en
  * memoria lo ya consultado durante la petición. El personal académico se consulta directamente en PostgreSQL.
  *
- * Los catálogos se cargan con «php artisan anfeca:catalogos» (solo datos; nunca crea estructuras).
+ * Los catálogos son INSTITUCIONALES: la aplicación los consulta y no los completa. «php artisan anfeca:catalogos» solo VERIFICA (solo lectura).
  */
 final class Catalogo
 {
@@ -34,7 +34,7 @@ final class Catalogo
     private static function obligatorio(?int $id, string $catalogo, string $valor): int
     {
         if ($id === null) {
-            throw new RuntimeException("Catálogo {$catalogo} sin el valor «{$valor}». Ejecute php artisan anfeca:catalogos.");
+            throw new RuntimeException("Catálogo {$catalogo} sin el valor «{$valor}». El catálogo es institucional y la aplicación no lo completa: verifique con php artisan anfeca:catalogos (solo lectura) y solicite su registro a la institución.");
         }
 
         return $id;
