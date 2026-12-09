@@ -12,7 +12,7 @@ const estados = computed(() => [...new Set(props.seguimiento.filas.map((f) => f.
 
 <template>
     <section class="adm" aria-labelledby="seg-t">
-        <h1 id="seg-t">Seguimiento técnico</h1>
+        <h1 id="seg-t">Seguimiento</h1>
         <p class="adm-nota">{{ seguimiento.nota }}</p>
         <div class="adm-tarjetas">
             <article v-for="(n, k) in seguimiento.por_estado" :key="k" class="adm-tarjeta"><span>{{ etq[k] }}</span><strong :data-seg="k">{{ n }}</strong></article>
@@ -27,6 +27,11 @@ const estados = computed(() => [...new Set(props.seguimiento.filas.map((f) => f.
                 <table class="coord-tabla"><thead><tr><th>Zona</th><th class="numero">Registros</th></tr></thead>
                     <tbody><tr v-for="[z, n] in zonas" :key="z"><td>{{ z }}</td><td class="numero">{{ n }}</td></tr></tbody></table></div>
         </div>
+        <div class="adm-panel adm-ancho" data-bloque="incidencias"><h2>Incidencias operativas ({{ seguimiento.incidencias.datos.length }})</h2>
+            <p class="adm-nota">Se calculan en cada consulta; no hay tickets ni almacenamiento propio. Gravedad: {{ seguimiento.incidencias.resumen.alta }} alta(s), {{ seguimiento.incidencias.resumen.media }} media(s).</p>
+            <div class="adm-scroll"><table class="coord-tabla"><thead><tr><th>Gravedad</th><th>Incidencia</th><th>Evidencia</th><th>Seguimiento sugerido</th></tr></thead>
+                <tbody><tr v-for="(i, n) in seguimiento.incidencias.datos" :key="i.codigo + n" :data-gravedad="i.gravedad"><td>{{ i.gravedad }}</td><td>{{ i.titulo }}</td><td>{{ i.evidencia }}</td><td>{{ i.seguimiento }}</td></tr>
+                    <tr v-if="!seguimiento.incidencias.datos.length"><td colspan="4">Sin incidencias operativas.</td></tr></tbody></table></div></div>
         <div class="adm-panel adm-ancho"><h2>Registros ({{ filas.length }})</h2>
             <label>Estado general <select v-model="filtroEstado"><option value="">Todos</option><option v-for="e in estados" :key="e" :value="e">{{ e }}</option></select></label>
             <div class="adm-scroll"><table class="coord-tabla"><thead><tr><th>Folio</th><th>Cuenta</th><th>Zona</th><th>Trámite</th><th>Estado</th><th>Etapa actual</th><th class="numero">Avance</th></tr></thead>

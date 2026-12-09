@@ -35,26 +35,6 @@ final class PanelTecnico
         }
     }
 
-    // ------------------------------------------------------------------------------------------------ Inicio
-
-    public function inicio(Cuenta $admin): array
-    {
-        AutorizacionAdmin::exigir($admin);
-        $usuarios = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->selectRaw('r.rol_nombre as rol, u.usua_estatus as estatus, count(*) as n')
-            ->groupBy('r.rol_nombre', 'u.usua_estatus')->orderBy('r.rol_nombre')->orderBy('u.usua_estatus')->get()->map(fn ($f) => ['rol' => $f->rol, 'estatus' => $f->estatus, 'cuentas' => (int) $f->n])->all();
-        $seg = $this->seguimiento($admin);
-        $inc = $this->incidencias($admin);
-        $sis = $this->sistema($admin);
-
-        return [
-            'usuarios' => $usuarios,
-            'solicitudes_por_estado' => $seg['por_estado'],
-            'solicitudes_por_zona' => $seg['por_zona'],
-            'incidencias_por_gravedad' => $inc['resumen'],
-            'servicios' => array_map(fn ($s) => ['etiqueta' => $s['etiqueta'], 'estado' => $s['estado']], array_filter($sis['grupos'][0]['filas'] ?? [], fn ($s) => in_array($s['etiqueta'], ['PostgreSQL', 'Almacenamiento privado', 'Recursos Vue/Vite'], true))),
-        ];
-    }
-
     // ------------------------------------------------------------------------------------------------ Seguimiento
 
     public function seguimiento(Cuenta $admin): array
@@ -99,79 +79,119 @@ final class PanelTecnico
                 'folio' => $f['folio'], 'usuario_id' => $f['usuario_id'], 'zona' => $f['zona'], 'tipo' => $f['tipo_tramite_etiqueta'], 'estado' => $f['estado_general']['etiqueta'] ?? 'Sin solicitud',
                 'etapa_actual' => $f['etapa_actual_etiqueta'], 'avance' => $f['avance'], 'completadas' => $f['completadas'], 'total' => $f['total'],
             ])->values()->all(),
+            'incidencias' => $this->incidenciasOperativas($acuses),
             'nota' => 'Solo lectura. Se muestran hasta 300 registros; no se exponen nombres, correos, CURP ni RFC.',
         ];
     }
 
-    // ------------------------------------------------------------------------------------------------ Diagnóstico
+    // ------------------------------------------------------------------------------------------------ Diagnóstico (solo lectura)
 
+    /** Estado técnico de la aplicación: aplicación, autenticación, sesiones, PostgreSQL, recursos Vue/Vite, almacenamiento privado, documentos y acuses. */
     public function diagnostico(Cuenta $admin): array
     {
         AutorizacionAdmin::exigir($admin);
+        $version = $this->seguro(fn () => is_file(base_path('VERSION_CANDIDATO.json')) ? (json_decode((string) file_get_contents(base_path('VERSION_CANDIDATO.json')), true)['version'] ?? 'desconocida') : 'sin VERSION_CANDIDATO.json');
+        $perm = fn (string $ruta) => is_dir($ruta) || is_file($ruta) ? substr(sprintf('%o', fileperms($ruta)), -4) : 'no existe';
+        $fila = fn (string $e, string $v, string $estado = 'ok', ?string $d = null) => ['etiqueta' => $e, 'valor' => $v, 'estado' => $estado] + ($d !== null ? ['detalle' => $d] : []);
+
+        // Autenticación: cuentas administrativas y su acceso efectivo
         $cuentas = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->join('persona as p', 'p.pers_id_persona', '=', 'u.usua_id_persona')
             ->where('r.rol_nombre', '<>', Cuenta::ROL_SOLICITANTE)->orderBy('u.usua_id_usuario')->get(['u.usua_id_usuario as id', 'u.usua_nombre as correo', 'r.rol_nombre as rol', 'u.usua_estatus as estatus', 'p.pers_activo as persona_activa']);
-        $diag = new DiagnosticoAcceso;
-        $filasCuentas = [];
+        $diag = new DiagnosticoAcceso; $acceso = [];
         foreach ($cuentas as $c) {
             $d = $diag->de($c->correo);
-            $filasCuentas[] = ['etiqueta' => "#{$c->id} · {$c->rol}", 'valor' => "estatus {$c->estatus}; persona ".($c->persona_activa === false ? 'inactiva' : 'activa').'; clase de hash '.($d['datos']['clase_hash'] ?? '—'),
-                'estado' => collect($d['causas'])->where('gravedad', 'alta')->isNotEmpty() ? 'error' : (collect($d['causas'])->isNotEmpty() ? 'aviso' : 'ok'), 'detalle' => collect($d['causas'])->pluck('codigo')->implode(', ')];
+            $acceso[] = $fila("#{$c->id} · {$c->rol}", "estatus {$c->estatus}; persona ".($c->persona_activa === false ? 'inactiva' : 'activa').'; hash '.($d['datos']['clase_hash'] ?? '—'),
+                collect($d['causas'])->where('gravedad', 'alta')->isNotEmpty() ? 'error' : (collect($d['causas'])->isNotEmpty() ? 'aviso' : 'ok'), collect($d['causas'])->pluck('codigo')->implode(', ') ?: null);
         }
-        $roles = DB::table('rol as r')->leftJoin('rol_privilegio as rp', 'rp.ropr_id_rol', '=', 'r.rol_id_rol')->leftJoin('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')
-            ->orderBy('r.rol_nombre')->get(['r.rol_nombre as rol', 'p.priv_nombre as privilegio'])->groupBy('rol')
-            ->map(fn ($g, $rol) => ['etiqueta' => $rol, 'valor' => $g->pluck('privilegio')->filter()->implode(', ') ?: '(sin privilegios)', 'estado' => $g->pluck('privilegio')->filter()->isEmpty() ? 'aviso' : 'ok'])->values()->all();
-        $estatus = DB::table('usuario')->selectRaw('usua_estatus as e, count(*) as n')->groupBy('usua_estatus')->orderBy('usua_estatus')->get()
-            ->map(fn ($f) => ['etiqueta' => (string) $f->e, 'valor' => (int) $f->n.' cuenta(s)', 'estado' => in_array($f->e, ['ACTIVO', 'INACTIVO', 'DATOS_AUTORIZADOS'], true) ? 'ok' : 'error'])->all();
-        $personasInactivas = DB::table('persona')->where('pers_activo', false)->count();
-        $autenticacion = [
-            ['etiqueta' => 'Hashing (driver)', 'valor' => (string) config('hashing.driver'), 'estado' => config('hashing.driver') === 'bcrypt' ? 'ok' : 'aviso'],
-            ['etiqueta' => 'Cookie de sesión segura (SESSION_SECURE_COOKIE)', 'valor' => var_export(config('session.secure'), true), 'estado' => config('session.secure') === null ? 'aviso' : 'ok', 'detalle' => 'Con HTTPS en producción debe ser true'],
-            ['etiqueta' => 'SameSite / HttpOnly', 'valor' => config('session.same_site').' / '.var_export(config('session.http_only'), true), 'estado' => 'ok'],
-            ['etiqueta' => 'Vigencia de la sesión (min)', 'valor' => (string) config('session.lifetime'), 'estado' => 'ok'],
-            ['etiqueta' => 'Driver de sesión', 'valor' => (string) config('session.driver'), 'estado' => 'ok'],
-            ['etiqueta' => 'Límite de intentos de acceso', 'valor' => '5 por minuto por IP y 15 por hora por correo', 'estado' => 'ok'],
+        $autenticacion = array_merge([
+            $fila('Hashing (driver)', (string) config('hashing.driver'), config('hashing.driver') === 'bcrypt' ? 'ok' : 'aviso'),
+            $fila('Límite de intentos de acceso', '5 por minuto por IP y 15 por hora por correo'),
+        ], $acceso);
+
+        // Sesiones
+        $dirSes = config('session.driver') === 'file' ? (string) config('session.files') : null;
+        $sesiones = [
+            $fila('Driver de sesión', (string) config('session.driver')),
+            $fila('Vigencia de la sesión (min)', (string) config('session.lifetime')),
+            $fila('Cookie segura (SESSION_SECURE_COOKIE)', var_export(config('session.secure'), true), config('session.secure') === null ? 'aviso' : 'ok', 'Con HTTPS en producción debe ser true'),
+            $fila('SameSite / HttpOnly', config('session.same_site').' / '.var_export(config('session.http_only'), true)),
         ];
-        $persistencia = [];
-        foreach ([['Etapas JSON (H-20)', app(EtapasSolicitud::class)->diagnosticar()], ['Autorización de datos', app(AutorizacionDatos::class)->diagnosticar()]] as [$etq, $d]) {
-            $persistencia[] = ['etiqueta' => $etq, 'valor' => count($d['graves']).' hallazgo(s) grave(s); '.count($d['avisos']).' aviso(s)', 'estado' => $d['graves'] ? 'error' : ($d['avisos'] ? 'aviso' : 'ok'), 'detalle' => json_encode($d['resumen'], JSON_UNESCAPED_UNICODE)];
+        if ($dirSes !== null) {
+            $sesiones[] = $fila('Directorio de sesiones escribible', var_export(is_dir($dirSes) && is_writable($dirSes), true), is_dir($dirSes) && is_writable($dirSes) ? 'ok' : 'error', 'modo '.$perm($dirSes));
+            $sesiones[] = $fila('Sesiones almacenadas', (string) count(glob($dirSes.'/*') ?: []));
         }
 
-        return ['grupos' => [
-            ['titulo' => 'Cuentas administrativas y su acceso', 'filas' => $filasCuentas],
-            ['titulo' => 'Cuentas por estatus', 'filas' => $estatus],
-            ['titulo' => 'Roles y privilegios efectivos (ROL → ROL_PRIVILEGIO)', 'filas' => $roles],
-            ['titulo' => 'Configuración relacionada con la autenticación', 'filas' => $autenticacion],
-            ['titulo' => 'Estatus de personas', 'filas' => [['etiqueta' => 'Personas inactivas', 'valor' => (string) $personasInactivas, 'estado' => 'ok']]],
-            ['titulo' => 'Inconsistencias de persistencia (JSON)', 'filas' => $persistencia],
-        ]];
-    }
+        // PostgreSQL
+        $t0 = microtime(true);
+        $pg = $this->seguro(fn () => (string) DB::selectOne('select version() as v')->v, null);
+        $ms = round((microtime(true) - $t0) * 1000, 1);
+        $conex = $this->seguro(fn () => DB::selectOne('select count(*) as n, current_setting(\'max_connections\')::int as m from pg_stat_activity where datname = current_database()'));
+        $postgres = [
+            $fila('Conexión y versión', $pg ?? 'sin conexión', $pg === null ? 'error' : 'ok'),
+            $fila('Tiempo de respuesta (ms)', (string) $ms, $ms > 500 ? 'aviso' : 'ok'),
+            $fila('Conexiones a esta base / máximo', $conex ? "{$conex->n} / {$conex->m}" : '—', $conex && $conex->n > 0.8 * $conex->m ? 'aviso' : 'ok'),
+        ];
 
-    // ------------------------------------------------------------------------------------------------ Estado del sistema
-
-    public function sistema(Cuenta $admin): array
-    {
-        AutorizacionAdmin::exigir($admin);
-        $version = $this->seguro(fn () => is_file(base_path('VERSION_CANDIDATO.json')) ? (json_decode((string) file_get_contents(base_path('VERSION_CANDIDATO.json')), true)['version'] ?? 'desconocida') : 'sin VERSION_CANDIDATO.json');
-        $pg = $this->seguro(fn () => (string) DB::selectOne('select version() as v')->v, 'sin conexión');
-        $almacen = (string) config('anfeca_8088.almacen_privado'); $real = $almacen !== '' ? realpath($almacen) : false;
-        $dentroPublic = $real !== false && str_starts_with($real.'/', rtrim((string) realpath(public_path()), '/').'/');
-        $perm = fn (string $ruta) => is_dir($ruta) || is_file($ruta) ? substr(sprintf('%o', fileperms($ruta)), -4) : 'no existe';
+        // Recursos Vue/Vite
         $manifest = public_path('build/manifest.json'); $faltan = []; $n = 0;
         if (is_file($manifest)) {
-            $m = json_decode((string) file_get_contents($manifest), true) ?: [];
-            foreach ($m as $v) {
+            foreach (json_decode((string) file_get_contents($manifest), true) ?: [] as $v) {
                 foreach (array_merge([$v['file'] ?? null], $v['css'] ?? [], $v['assets'] ?? []) as $f) {
                     if ($f === null) {
                         continue;
                     }
-                    $n++;
-                    $ruta = public_path('build/'.$f);
+                    $n++; $ruta = public_path('build/'.$f);
                     if (!is_file($ruta) || !is_readable($ruta) || (fileperms($ruta) & 0004) === 0) {
                         $faltan[] = $f;
                     }
                 }
             }
         }
+        $vite = [$fila('Recursos Vue/Vite', is_file($manifest) ? "$n referenciados; ".count($faltan).' ausentes o no legibles por el servidor web' : 'sin manifiesto', is_file($manifest) && $faltan === [] ? 'ok' : 'error', implode(', ', $faltan) ?: null)];
+
+        // Almacenamiento privado
+        $almacen = (string) config('anfeca_8088.almacen_privado'); $real = $almacen !== '' ? realpath($almacen) : false;
+        $dentroPublic = $real !== false && str_starts_with($real.'/', rtrim((string) realpath(public_path()), '/').'/');
+        $privado = [
+            $fila('Almacenamiento privado', $real === false ? 'no existe o no es accesible' : 'existe', $real !== false && !$dentroPublic && is_writable($real) ? 'ok' : 'error', 'Fuera de public: '.var_export(!$dentroPublic, true).'; escribible: '.var_export($real !== false && is_writable($real), true).'; modo '.($real !== false ? $perm($real) : '—')),
+            $fila('storage/ y bootstrap/cache escribibles', var_export(is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')), true), is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')) ? 'ok' : 'error'),
+            $fila('Usuario del proceso web', function_exists('posix_getpwuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? '—') : '—'),
+        ];
+
+        // Documentos y acuses
+        $discoRaiz = config('filesystems.disks.'.config('anfeca_8088.disco').'.root');
+        $acuses = storage_path('app/private/anfeca/acuses');
+        $seg = $this->seguimiento($admin)['acuses'];
+        $docs = [
+            $fila('Disco de expedientes escribible', $discoRaiz ? var_export(is_dir((string) $discoRaiz) && is_writable((string) $discoRaiz), true) : 'no configurado', $discoRaiz && is_dir((string) $discoRaiz) && is_writable((string) $discoRaiz) ? 'ok' : 'error'),
+            $fila('Documentos registrados (SOLICITUD_DOCUMENTO)', (string) DB::table('solicitud_documento')->count()),
+            $fila('Carpeta de acuses', is_dir($acuses) ? count(glob($acuses.'/*') ?: []).' elemento(s)' : 'no existe', is_dir($acuses) ? 'ok' : 'aviso', 'ruta fija (DT-002 #7/#8)'),
+            $fila('Solicitudes enviadas con acuse original', ($seg['con_acuse'] ?? '—').' de '.$seg['enviadas'], ($seg['sin_acuse'] ?? 0) > 0 ? 'error' : 'ok', ($seg['sin_acuse'] ?? 0) > 0 ? $seg['sin_acuse'].' sin acuse' : null),
+        ];
+
+        return ['grupos' => [
+            ['titulo' => 'Aplicación', 'filas' => [
+                $fila('Versión de la aplicación', (string) $version), $fila('Laravel', app()->version()),
+                $fila('PHP', PHP_VERSION, version_compare(PHP_VERSION, '8.3.0', '>=') ? 'ok' : 'error'),
+                $fila('Modo de depuración (APP_DEBUG)', var_export((bool) config('app.debug'), true), config('app.debug') ? 'aviso' : 'ok', 'Debe ser false en producción'),
+                $fila('Ambiente (APP_ENV)', (string) config('app.env')),
+            ]],
+            ['titulo' => 'Autenticación', 'filas' => $autenticacion],
+            ['titulo' => 'Sesiones', 'filas' => $sesiones],
+            ['titulo' => 'PostgreSQL', 'filas' => $postgres],
+            ['titulo' => 'Recursos Vue/Vite', 'filas' => $vite],
+            ['titulo' => 'Almacenamiento privado', 'filas' => $privado],
+            ['titulo' => 'Documentos y acuses', 'filas' => $docs],
+        ]];
+    }
+
+    // ------------------------------------------------------------------------------------------------ Auditoría (solo lectura)
+
+    /** Correspondencia con el modelo, integridad, estados de usuario y de solicitud, H-20, autorización de datos y JSON. */
+    public function auditoria(Cuenta $admin): array
+    {
+        AutorizacionAdmin::exigir($admin);
+        $fila = fn (string $e, string $v, string $estado = 'ok', ?string $d = null) => ['etiqueta' => $e, 'valor' => $v, 'estado' => $estado] + ($d !== null ? ['detalle' => $d] : []);
         $esq = $this->seguro(function () {
             Artisan::call('anfeca:verificar-esquema', ['--referencia' => 'fisica', '--json' => true]);
             $d = json_decode(Artisan::output(), true);
@@ -180,46 +200,106 @@ final class PanelTecnico
         }, ['estado' => 'no disponible', 'dif' => null]);
         $esqOf = $this->seguro(function () {
             Artisan::call('anfeca:verificar-esquema', ['--referencia' => 'oficial', '--json' => true]);
-            $d = json_decode(Artisan::output(), true);
 
-            return count($d['diferencias'] ?? []);
+            return count((json_decode(Artisan::output(), true)['diferencias'] ?? []));
         });
+        $modelo = [
+            $fila('Modelo físico de 38 tablas (referencia institucional)', $esq['estado'].' ('.($esq['dif'] ?? '—').' diferencias)', $esq['estado'] === 'sin_diferencias' ? 'ok' : 'aviso', 'Compatibilidad física; NO es autorización institucional'),
+            $fila('PowerDesigner de 36 tablas (autorizado)', ($esqOf ?? '—').' diferencias documentadas', $esqOf === 0 ? 'ok' : 'aviso', 'Ampliaciones A-01…A-10 pendientes de autorización (AMPLIACIONES_MODELO.md)'),
+        ];
+
+        // Integridad de datos
+        $c = fn (string $sql) => (int) DB::selectOne($sql)->n;
+        $anulableCert = DB::selectOne("select is_nullable as n from information_schema.columns where table_schema='public' and table_name='certificado' and column_name='cert_id_evaluacion'")->n ?? '?';
+        $integridad = [
+            $fila('Cuentas sin persona asociada', (string) ($x = $c('select count(*) as n from usuario u where not exists (select 1 from persona p where p.pers_id_persona = u.usua_id_persona)')), $x ? 'error' : 'ok'),
+            $fila('Cuentas con correo duplicado (sin distinguir mayúsculas)', (string) ($x = $c('select count(*) as n from (select lower(usua_nombre) from usuario group by 1 having count(*) > 1) d')), $x ? 'error' : 'ok'),
+            $fila('Cuentas administrativas sin fila de correo en COMUNICACION', (string) ($x = $c("select count(*) as n from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where r.rol_nombre<>'solicitante' and not exists (select 1 from comunicacion c where c.comu_id_persona=u.usua_id_persona and lower(c.comu_valor)=lower(u.usua_nombre))")), $x ? 'aviso' : 'ok', 'Sin esa fila no pueden recuperar la contraseña'),
+            $fila('certificado.cert_id_evaluacion admite NULL', $anulableCert === 'YES' ? 'sí' : 'no', $anulableCert === 'YES' ? 'aviso' : 'ok', 'El modelo institucional lo define NOT NULL (H-F17-02)'),
+            $fila('Certificados sin evaluación', (string) ($x = $c('select count(*) as n from certificado where cert_id_evaluacion is null')), $x ? 'aviso' : 'ok'),
+            $fila('Solicitudes sin persona o sin convocatoria', (string) ($x = $c('select count(*) as n from solicitud s where not exists (select 1 from persona p where p.pers_id_persona = s.soli_id_persona) or s.soli_id_convocatoria is null')), $x ? 'error' : 'ok'),
+            $fila('Evaluaciones sin solicitud', (string) ($x = $c('select count(*) as n from evaluacion e where not exists (select 1 from solicitud s where s.soli_id_solicitud = e.eval_id_solicitud)')), $x ? 'error' : 'ok'),
+        ];
+
+        // Estados de usuario
+        $estUsu = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->selectRaw('r.rol_nombre as rol, u.usua_estatus as e, count(*) as n')->groupBy('r.rol_nombre', 'u.usua_estatus')->orderBy('r.rol_nombre')->get();
+        $usuarios = $estUsu->map(fn ($f) => $fila("{$f->rol} · {$f->e}", $f->n.' cuenta(s)', in_array($f->e, ['ACTIVO', 'INACTIVO', 'DATOS_AUTORIZADOS'], true) ? 'ok' : 'error', $f->e === 'DATOS_AUTORIZADOS' ? 'valor histórico (ADR-003)' : null))->all();
+        $usuarios[] = $fila('Cuentas administrativas con el valor histórico DATOS_AUTORIZADOS', (string) ($x = $c("select count(*) as n from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where u.usua_estatus='DATOS_AUTORIZADOS' and r.rol_nombre<>'solicitante'")), $x ? 'aviso' : 'ok', 'Decisión pendiente (DECISION_CUENTAS_ADMINISTRATIVAS_HISTORICAS.md)');
+        $usuarios[] = $fila('Cuentas administrativas con solicitudes', (string) ($x = $c("select count(*) as n from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where r.rol_nombre<>'solicitante' and exists (select 1 from solicitud s where s.soli_id_persona=u.usua_id_persona)")), $x ? 'error' : 'ok', 'Una cuenta administrativa no debe tener solicitudes');
+
+        // Estados de solicitud
+        $ev = fn (string $w) => $c("select count(distinct esso_id_solicitud) as n from estado_solicitud where $w");
+        $estSol = [
+            $fila('Solicitudes en total', (string) $c('select count(*) as n from solicitud')),
+            $fila('Con evento BO / EN / CO', $ev("esso_siglas='BO'").' / '.$ev("esso_siglas='EN'").' / '.$ev("esso_siglas='CO'")),
+            $fila('Enviadas (EN) sin borrador (BO)', (string) ($x = $c("select count(*) as n from (select distinct esso_id_solicitud from estado_solicitud where esso_siglas='EN') e where not exists (select 1 from estado_solicitud b where b.esso_id_solicitud=e.esso_id_solicitud and b.esso_siglas='BO')")), $x ? 'aviso' : 'ok', 'Puede ser histórico (BO no siempre se registró)'),
+            $fila('Completadas (CO) sin envío (EN)', (string) ($x = $c("select count(*) as n from (select distinct esso_id_solicitud from estado_solicitud where esso_siglas='CO') e where not exists (select 1 from estado_solicitud b where b.esso_id_solicitud=e.esso_id_solicitud and b.esso_siglas='EN')")), $x ? 'error' : 'ok'),
+            $fila('Estados generales 7/8/9 en el catálogo', (string) ($x = $c('select count(*) as n from c_estado_solicitud where ceso_id_c_estado_solicitud in (7, 8, 9)')).' de 3', $x === 3 ? 'ok' : 'error', 'La aplicación no crea estos registros'),
+            $fila('Eventos de etapa con los IDs 1–6 (histórico / H-20 apagada)', (string) $c('select count(*) as n from estado_solicitud where esso_id_c_estado_solicitud between 1 and 6'), 'ok', 'Con H-20 efectiva las etapas nuevas van a JSON'),
+        ];
+
+        // H-20 y autorización de datos: configurado vs efectivo
         $ec = (bool) config('anfeca_8088.etapas_json.activa'); $ee = EtapasSolicitud::activa();
         $ac = (bool) config('anfeca_8088.autorizacion_datos_json.activa'); $ae = AutorizacionDatos::activa();
         $j = $this->contadoresJson();
+        $dEt = $this->seguro(fn () => app(EtapasSolicitud::class)->diagnosticar(), null);
+        $dAu = $this->seguro(fn () => app(AutorizacionDatos::class)->diagnosticar(), null);
+        $h20 = [
+            $fila('Etapas JSON (H-20): configurada → efectiva', ($ec ? 'activa' : 'apagada').' → '.($ee ? 'ACTIVA' : 'inactiva'), $ec === $ee ? 'ok' : 'aviso', 'ANFECA_ETAPAS_JSON; efectiva solo con testigo de commit (pg_xact_status)'),
+            $fila('Evidencias de etapas', json_encode($j['etapas'], JSON_UNESCAPED_UNICODE), ($j['etapas']['corruptos'] + $j['etapas']['ambiguas']) > 0 ? 'error' : ($j['etapas']['pendientes'] > 0 ? 'aviso' : 'ok')),
+            $fila('Hallazgos graves de etapas', $dEt === null ? 'no se pudo diagnosticar' : (string) count($dEt['graves']), $dEt === null || $dEt['graves'] ? 'error' : 'ok', $dEt ? implode(' | ', array_slice($dEt['graves'], 0, 3)) : null),
+        ];
+        $aut = [
+            $fila('Autorización de datos en JSON: configurada → efectiva', ($ac ? 'activa' : 'apagada').' → '.($ae ? 'ACTIVA' : 'inactiva'), $ac === $ae ? 'ok' : 'aviso', 'ANFECA_AUTORIZACION_JSON'),
+            $fila('Autorizaciones históricas (valor DATOS_AUTORIZADOS)', (string) $c("select count(*) as n from usuario where usua_estatus='DATOS_AUTORIZADOS'")),
+            $fila('Evidencias de autorización (JSON)', json_encode($j['autorizacion'], JSON_UNESCAPED_UNICODE), ($j['autorizacion']['corruptos'] + $j['autorizacion']['ambiguas']) > 0 ? 'error' : ($j['autorizacion']['pendientes'] > 0 ? 'aviso' : 'ok')),
+            $fila('Hallazgos graves de autorización', $dAu === null ? 'no se pudo diagnosticar' : (string) count($dAu['graves']), $dAu === null || $dAu['graves'] ? 'error' : 'ok', $dAu ? implode(' | ', array_slice($dAu['graves'], 0, 3)) : null),
+        ];
 
         return ['grupos' => [
-            ['titulo' => 'Plataforma', 'filas' => [
-                ['etiqueta' => 'Versión de la aplicación', 'valor' => (string) $version, 'estado' => 'ok'],
-                ['etiqueta' => 'Laravel', 'valor' => app()->version(), 'estado' => 'ok'],
-                ['etiqueta' => 'PHP', 'valor' => PHP_VERSION, 'estado' => version_compare(PHP_VERSION, '8.3.0', '>=') ? 'ok' : 'error'],
-                ['etiqueta' => 'PostgreSQL', 'valor' => $pg, 'estado' => str_contains($pg, 'sin conexión') ? 'error' : 'ok'],
-                ['etiqueta' => 'Modo de depuración (APP_DEBUG)', 'valor' => var_export((bool) config('app.debug'), true), 'estado' => config('app.debug') ? 'aviso' : 'ok', 'detalle' => 'Debe ser false en producción'],
-            ]],
-            ['titulo' => 'Almacenamiento y permisos efectivos', 'filas' => [
-                ['etiqueta' => 'Almacenamiento privado', 'valor' => $real === false ? 'no existe o no es accesible' : 'existe', 'estado' => $real !== false && !$dentroPublic && is_writable($real) ? 'ok' : 'error', 'detalle' => 'Fuera de public: '.var_export(!$dentroPublic, true).'; escribible: '.var_export($real !== false && is_writable($real), true).'; modo '.($real !== false ? $perm($real) : '—')],
-                ['etiqueta' => 'storage/ escribible', 'valor' => var_export(is_writable(storage_path()), true), 'estado' => is_writable(storage_path()) ? 'ok' : 'error'],
-                ['etiqueta' => 'bootstrap/cache escribible', 'valor' => var_export(is_writable(base_path('bootstrap/cache')), true), 'estado' => is_writable(base_path('bootstrap/cache')) ? 'ok' : 'error'],
-                ['etiqueta' => 'Usuario del proceso web', 'valor' => function_exists('posix_getpwuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? '—') : '—', 'estado' => 'ok'],
-            ]],
-            ['titulo' => 'Recursos Vue/Vite', 'filas' => [
-                ['etiqueta' => 'Recursos Vue/Vite', 'valor' => is_file($manifest) ? "$n referenciados; ".count($faltan).' ausentes o no legibles' : 'sin manifiesto', 'estado' => is_file($manifest) && $faltan === [] ? 'ok' : 'error', 'detalle' => implode(', ', $faltan)],
-            ]],
-            ['titulo' => 'Funcionalidades: incluida, configurada, efectiva', 'filas' => [
-                ['etiqueta' => 'Etapas JSON (H-20): configurada → efectiva', 'valor' => ($ec ? 'activa' : 'apagada').' → '.($ee ? 'ACTIVA' : 'inactiva'), 'estado' => $ec === $ee ? 'ok' : 'aviso', 'detalle' => 'ANFECA_ETAPAS_JSON; efectiva solo si hay testigo de commit'],
-                ['etiqueta' => 'Autorización de datos en JSON: configurada → efectiva', 'valor' => ($ac ? 'activa' : 'apagada').' → '.($ae ? 'ACTIVA' : 'inactiva'), 'estado' => $ac === $ae ? 'ok' : 'aviso', 'detalle' => 'ANFECA_AUTORIZACION_JSON'],
-                ['etiqueta' => 'Dictámenes demostrativos', 'valor' => config('anfeca_dictamenes.demo') === true ? 'activos' : 'apagados', 'estado' => 'ok'],
-                ['etiqueta' => 'PDM', 'valor' => 'apagado (restricción institucional)', 'estado' => 'ok'],
-            ]],
-            ['titulo' => 'JSON privados: pendientes, ambiguos, corruptos', 'filas' => [
-                ['etiqueta' => 'Etapas JSON', 'valor' => json_encode($j['etapas'], JSON_UNESCAPED_UNICODE), 'estado' => ($j['etapas']['corruptos'] + $j['etapas']['ambiguas']) > 0 ? 'error' : ($j['etapas']['pendientes'] > 0 ? 'aviso' : 'ok')],
-                ['etiqueta' => 'Autorización de datos JSON', 'valor' => json_encode($j['autorizacion'], JSON_UNESCAPED_UNICODE), 'estado' => ($j['autorizacion']['corruptos'] + $j['autorizacion']['ambiguas']) > 0 ? 'error' : ($j['autorizacion']['pendientes'] > 0 ? 'aviso' : 'ok')],
-            ]],
-            ['titulo' => 'Correspondencia con el modelo institucional', 'filas' => [
-                ['etiqueta' => 'Modelo físico de 38 tablas', 'valor' => $esq['estado'].' ('.($esq['dif'] ?? '—').' diferencias)', 'estado' => $esq['estado'] === 'sin_diferencias' ? 'ok' : 'aviso', 'detalle' => 'Compatibilidad física; NO es autorización institucional'],
-                ['etiqueta' => 'PowerDesigner de 36 tablas (autorizado)', 'valor' => ($esqOf ?? '—').' diferencias documentadas (ampliaciones pendientes de autorización)', 'estado' => $esqOf === 0 ? 'ok' : 'aviso'],
-            ]],
+            ['titulo' => 'Correspondencia con el modelo institucional', 'filas' => $modelo],
+            ['titulo' => 'Integridad de datos', 'filas' => $integridad],
+            ['titulo' => 'Estados de usuario', 'filas' => $usuarios],
+            ['titulo' => 'Estados de solicitud', 'filas' => $estSol],
+            ['titulo' => 'Funcionamiento efectivo de H-20 (etapas)', 'filas' => $h20],
+            ['titulo' => 'Autorización de datos personales', 'filas' => $aut],
         ]];
+    }
+
+    /** Incidencias OPERATIVAS (que impiden o ponen en riesgo concluir trámites), calculadas en cada consulta; sin tickets ni almacenamiento propio. */
+    private function incidenciasOperativas(array $acuses): array
+    {
+        $inc = [];
+        $agregar = function (string $codigo, string $gravedad, string $titulo, string $evidencia, string $seguimiento) use (&$inc) {
+            $inc[] = ['codigo' => $codigo, 'gravedad' => $gravedad, 'estado' => 'abierta', 'titulo' => $titulo, 'evidencia' => $evidencia, 'seguimiento' => $seguimiento];
+        };
+        if (($acuses['sin_acuse'] ?? 0) > 0) {
+            $agregar('ENVIADAS_SIN_ACUSE', 'alta', 'Solicitudes enviadas sin acuse original', $acuses['sin_acuse'].' de '.$acuses['enviadas'].' solicitudes enviadas', 'Revisar la carpeta de acuses y el respaldo; no regenerar sin autorización.');
+        }
+        $d = $this->seguro(fn () => app(EtapasSolicitud::class)->diagnosticar(), null);
+        if ($d === null) {
+            $agregar('JSON_ETAPAS_ILEGIBLE', 'alta', 'No se pudo diagnosticar la evidencia de etapas', 'El diagnóstico lanzó una excepción (ver registros).', 'Revisar permisos y existencia del almacén privado.');
+        } else {
+            foreach ($d['graves'] as $g) {
+                $agregar('JSON_ETAPAS_GRAVE', 'alta', 'Evidencia de etapas con hallazgo grave', $g, 'No reconstruir ni editar el JSON; restaurar respaldo coordinado o regularizar por escrito.');
+            }
+            foreach ($d['avisos'] as $a) {
+                $agregar('JSON_ETAPAS_AVISO', 'media', 'Evidencia de etapas pendiente', $a, 'Ejecutar anfeca:etapas recuperar.');
+            }
+        }
+        $a = $this->seguro(fn () => app(AutorizacionDatos::class)->diagnosticar(), null);
+        foreach ($a['graves'] ?? [] as $g) {
+            $agregar('JSON_AUTORIZACION_GRAVE', 'alta', 'Autorización de datos con hallazgo grave', $g, 'No reconstruir ni editar el JSON; regularización administrativa por escrito.');
+        }
+        foreach ($a['avisos'] ?? [] as $x) {
+            $agregar('JSON_AUTORIZACION_AVISO', 'media', 'Autorización de datos pendiente', $x, 'Ejecutar anfeca:autorizacion recuperar.');
+        }
+        $resumen = ['alta' => 0, 'media' => 0, 'baja' => 0];
+        foreach ($inc as $i) {
+            $resumen[$i['gravedad']]++;
+        }
+
+        return ['resumen' => $resumen, 'datos' => $inc];
     }
 
     private function contadoresJson(): array
@@ -228,51 +308,5 @@ final class PanelTecnico
 
         return ['etapas' => $this->seguro(fn () => $c(app(EtapasSolicitud::class)->diagnosticar()), ['archivos' => 0, 'pendientes' => 0, 'ambiguas' => 0, 'corruptos' => 1]),
             'autorizacion' => $this->seguro(fn () => $c(app(AutorizacionDatos::class)->diagnosticar()), ['archivos' => 0, 'pendientes' => 0, 'ambiguas' => 0, 'corruptos' => 1])];
-    }
-
-    // ------------------------------------------------------------------------------------------------ Incidencias
-
-    /** @return array{resumen:array,datos:list<array>} incidencias CALCULADAS (gravedad, estado, evidencia, seguimiento) */
-    public function incidencias(Cuenta $admin): array
-    {
-        AutorizacionAdmin::exigir($admin);
-        $inc = [];
-        $agregar = function (string $codigo, string $gravedad, string $titulo, string $evidencia, string $seguimiento) use (&$inc) {
-            $inc[] = ['codigo' => $codigo, 'gravedad' => $gravedad, 'estado' => 'abierta', 'titulo' => $titulo, 'evidencia' => $evidencia, 'seguimiento' => $seguimiento];
-        };
-        foreach (DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', '<>', Cuenta::ROL_SOLICITANTE)->get(['u.usua_nombre as correo', 'u.usua_id_usuario as id']) as $c) {
-            foreach ((new DiagnosticoAcceso)->de($c->correo)['causas'] as $causa) {
-                if ($causa['gravedad'] === 'alta') {
-                    $agregar('ACCESO_'.$causa['codigo'], 'alta', 'Cuenta administrativa #'.$c->id.' sin acceso efectivo', $causa['mensaje'], 'Diagnóstico → Usuarios; restablecer o corregir el dato indicado.');
-                }
-            }
-        }
-        foreach ([['ETAPAS', 'Etapas JSON', app(EtapasSolicitud::class)], ['AUTORIZACION', 'Autorización de datos', app(AutorizacionDatos::class)]] as [$k, $etq, $svc]) {
-            $d = $this->seguro(fn () => $svc->diagnosticar(), null);
-            if ($d === null) {
-                $agregar("JSON_{$k}_ILEGIBLE", 'alta', "$etq: no se pudo diagnosticar", 'El diagnóstico lanzó una excepción (ver registros de la aplicación).', 'Revisar permisos y existencia del almacén privado.');
-                continue;
-            }
-            foreach ($d['graves'] as $g) {
-                $agregar("JSON_{$k}_GRAVE", 'alta', "$etq: hallazgo grave", $g, 'No reconstruir ni editar el JSON; restaurar respaldo coordinado o regularizar por escrito.');
-            }
-            foreach ($d['avisos'] as $a) {
-                $agregar("JSON_{$k}_AVISO", 'media', "$etq: aviso", $a, 'Ejecutar el comando de recuperación correspondiente.');
-            }
-        }
-        $cuentasHist = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('u.usua_estatus', config('anfeca_8088.estatus_usuario.AUTORIZADO'))->where('r.rol_nombre', 'coordinador')->count();
-        if ($cuentasHist > 0) {
-            $agregar('CUENTA_REGIONAL_VALOR_HISTORICO', 'media', 'Coordinadores regionales con el valor histórico DATOS_AUTORIZADOS', "$cuentasHist cuenta(s): cambió su efecto de acceso en la Fase 17.", 'Decisión institucional (docs/fase17/DECISION_CUENTAS_ADMINISTRATIVAS_HISTORICAS.md).');
-        }
-        $sinPriv = DB::table('rol as r')->whereIn('r.rol_nombre', [Cuenta::ROL_COORDINADOR_REGIONAL])->whereNotExists(fn ($q) => $q->selectRaw('1')->from('rol_privilegio as rp')->whereColumn('rp.ropr_id_rol', 'r.rol_id_rol'))->exists();
-        if ($sinPriv) {
-            $agregar('ROL_COORDINADOR_SIN_PRIVILEGIOS', 'alta', 'El rol «coordinador» no tiene privilegios en ROL_PRIVILEGIO', 'Las cuentas regionales creadas por la interfaz no podrán operar.', 'Autorizar la propuesta de privilegios (docs/fase17/PROPUESTA_ROL_ADMIN_Y_PRIVILEGIOS.md).');
-        }
-        $resumen = ['alta' => 0, 'media' => 0, 'baja' => 0];
-        foreach ($inc as $i) {
-            $resumen[$i['gravedad']]++;
-        }
-
-        return ['resumen' => $resumen, 'datos' => $inc];
     }
 }

@@ -681,8 +681,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/usuarios/{id}/detalle', [\App\Http\Controllers\Admin\PanelAdminController::class, 'usuarioDetalle'])->whereNumber('id')->name('usuarios.detalle');
     Route::get('/seguimiento', [\App\Http\Controllers\Admin\PanelAdminController::class, 'seguimiento'])->name('seguimiento');
     Route::get('/diagnostico', [\App\Http\Controllers\Admin\PanelAdminController::class, 'diagnostico'])->name('diagnostico');
-    Route::get('/sistema', [\App\Http\Controllers\Admin\PanelAdminController::class, 'sistema'])->name('sistema');
-    Route::get('/incidencias', [\App\Http\Controllers\Admin\PanelAdminController::class, 'incidencias'])->name('incidencias');
+    Route::get('/auditoria', [\App\Http\Controllers\Admin\PanelAdminController::class, 'auditoria'])->name('auditoria');
     Route::post('/reautenticar', [\App\Http\Controllers\Admin\PanelAdminController::class, 'reautenticar'])->middleware('throttle:reautenticacion')->name('reautenticar');
     Route::middleware(['admin.reauth', 'throttle:30,1'])->group(function () {
         Route::post('/usuarios', [\App\Http\Controllers\Admin\UsuariosAdminController::class, 'alta'])->name('usuarios.alta');

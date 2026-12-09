@@ -21,9 +21,12 @@ class PanelAdminController extends Controller
         return response()->view($vista, ['titulo' => $titulo, 'props' => $props]);
     }
 
+    /** Sin dashboard propio: el perfil técnico es de intervención excepcional; la entrada es la gestión de cuentas. */
     public function inicio(Request $r)
     {
-        return $this->pagina('admin.inicio', 'Inicio', ['indicadores' => $this->panel->inicio($r->user())]);
+        AutorizacionAdmin::exigir($r->user());
+
+        return redirect()->route('admin.usuarios');
     }
 
     public function usuarios(Request $r)
@@ -66,14 +69,9 @@ class PanelAdminController extends Controller
         return $this->pagina('admin.panel', 'Diagnóstico', ['titulo' => 'Diagnóstico', 'datos' => $this->panel->diagnostico($r->user())]);
     }
 
-    public function sistema(Request $r)
+    public function auditoria(Request $r)
     {
-        return $this->pagina('admin.panel', 'Estado del sistema', ['titulo' => 'Estado del sistema', 'datos' => $this->panel->sistema($r->user())]);
-    }
-
-    public function incidencias(Request $r)
-    {
-        return $this->pagina('admin.incidencias', 'Incidencias', ['incidencias' => $this->panel->incidencias($r->user())]);
+        return $this->pagina('admin.panel', 'Auditoría', ['titulo' => 'Auditoría', 'datos' => $this->panel->auditoria($r->user())]);
     }
 
     /** Reautenticación (contraseña propia) para abrir la ventana de operaciones sensibles. */
