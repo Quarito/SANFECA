@@ -16,7 +16,7 @@ class IniciarVentanaActivacion
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (is_file(rtrim((string) config('anfeca_admin.inicializacion.directorio'), '/').'/autorizacion.json')) {
+        if (InicializacionAdmin::hayAutorizacion()) {
             app(InicializacionAdmin::class)->registrarPrimeraOperacion();
         }
 

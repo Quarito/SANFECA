@@ -45,6 +45,20 @@ final class InicializacionAdmin
     }
 
     /** @return array{ok: bool, motivo: ?string, payload: ?array} */
+    /** Documento firmado (incorporado en la configuración o, como respaldo, el archivo del directorio configurado); null si no hay. */
+    public static function documentoFirmado(): ?array
+    {
+        $doc = (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio'), null))->documento();
+
+        return is_array($doc) && !isset($doc['invalido']) ? $doc : null;
+    }
+
+    /** ¿El paquete trae una autorización inicial (incorporada o en archivo)? */
+    public static function hayAutorizacion(): bool
+    {
+        return (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio'), null))->documento() !== null;
+    }
+
     public function autorizacion(): array
     {
         return $this->autorizacion ??= (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio'), AutorizacionTecnica::llavePublica()))->cargar();
@@ -266,8 +280,8 @@ final class InicializacionAdmin
                     DB::table('comunicacion')->insert(['comu_id_persona' => $personaId, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => $correo, 'comu_visible' => true]);
                 }
                 // Autorización técnica (vínculo con la autorización FIRMADA de la institución): se escribe DENTRO de la transacción; si falla, todo se revierte.
-                $documento = json_decode((string) @file_get_contents(rtrim((string) config('anfeca_admin.inicializacion.directorio'), '/').'/autorizacion.json'), true);
-                AutorizacionTecnica::vincular($usuarioId, $personaId, is_array($documento) ? $documento : []);
+                $documento = self::documentoFirmado();
+                AutorizacionTecnica::vincular($usuarioId, $personaId, $documento ?? []);
                 // Verificación efectiva ANTES de confirmar: la cuenta debe poder entrar (credencial, estatus, persona, rol y privilegio).
                 $cuenta = Cuenta::query()->where('usua_id_usuario', $usuarioId)->first();
                 if (!$cuenta || !(new ProveedorCuentas(app('hash'), Cuenta::class))->validateCredentials($cuenta, ['password' => $d['password']]) || !AutorizacionAdmin::puedeAcceder($cuenta)) {

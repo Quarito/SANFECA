@@ -57,20 +57,42 @@ final class AutorizacionInicialAdmin
         return hash_pbkdf2('sha256', self::normalizarCorreo($correo), $saltBinario, $iteraciones, 0, false);
     }
 
+    /**
+     * Documento firmado disponible: PRIMERO el incorporado en `config/anfeca_institucional.php` (viaja con el código y sobrevive a un despliegue que no conserva
+     * directorios adicionales en la raíz); como respaldo, `autorizacion.json` del directorio configurado (laboratorio / instalaciones previas).
+     *
+     * @return ?array documento {payload, firma} (sin verificar) o null si no hay ninguno
+     */
+    public function documento(): ?array
+    {
+        $b64 = function_exists('config') ? config('anfeca_institucional.autorizacion_inicial_b64') : null;
+        if (is_string($b64) && $b64 !== '') {
+            $doc = json_decode((string) base64_decode($b64, true), true);
+
+            return is_array($doc) ? $doc : ['invalido' => true];
+        }
+        $archivo = rtrim($this->directorio, '/').'/autorizacion.json';
+        if (!is_file($archivo)) {
+            return null;
+        }
+        $doc = json_decode((string) @file_get_contents($archivo), true);
+
+        return is_array($doc) ? $doc : ['invalido' => true];
+    }
+
     /** @return array{ok: bool, motivo: ?string, payload: ?array} */
     public function cargar(): array
     {
-        $archivo = rtrim($this->directorio, '/').'/autorizacion.json';
-        if (!is_file($archivo)) {
+        $doc = $this->documento();
+        if ($doc === null) {
             return ['ok' => false, 'motivo' => 'sin_autorizacion_en_el_paquete', 'payload' => null];
         }
-        // La confianza la da la llave pública INSTITUCIONAL ubicada en el árbol de código (config/institucional), NO una llave junto a la autorización.
+        // La confianza la da la llave pública INSTITUCIONAL (incorporada en la configuración o en config/institucional), NO una llave junto a la autorización.
         if ($this->llavePublicaPem === null || $this->llavePublicaPem === '') {
             return ['ok' => false, 'motivo' => 'sin_llave_publica_institucional', 'payload' => null];
         }
-        $doc = json_decode((string) @file_get_contents($archivo), true);
         $pem = $this->llavePublicaPem;
-        if (!is_array($doc) || !is_array($doc['payload'] ?? null) || !is_string($doc['firma'] ?? null) || $pem === '') {
+        if (!is_array($doc['payload'] ?? null) || !is_string($doc['firma'] ?? null) || $pem === '') {
             return ['ok' => false, 'motivo' => 'autorizacion_invalida', 'payload' => null];
         }
         $clave = @openssl_pkey_get_public($pem);

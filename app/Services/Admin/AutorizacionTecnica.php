@@ -48,7 +48,15 @@ final class AutorizacionTecnica
         if (app()->environment(['local', 'testing']) && ($lab = (string) config('anfeca_admin.llave_publica_laboratorio')) !== '') {
             $ruta = $lab;
         }
-        $pem = is_file($ruta) ? (string) @file_get_contents($ruta) : '';
+        $pem = '';
+        $incorporada = (string) config('anfeca_institucional.llave_publica_b64');
+        if ($ruta === (string) config('anfeca_admin.llave_publica') && $incorporada !== '') {
+            // Llave pública incorporada en la configuración (viaja con el código; no depende de un directorio que el despliegue pueda excluir).
+            $pem = (string) base64_decode($incorporada, true);
+        }
+        if ($pem === '' || @openssl_pkey_get_public($pem) === false) {
+            $pem = is_file($ruta) ? (string) @file_get_contents($ruta) : '';
+        }
 
         return $pem !== '' && @openssl_pkey_get_public($pem) !== false ? $pem : null;
     }
