@@ -161,10 +161,6 @@ class Cuenta extends Usuario implements AuthenticatableContract
     /** Perfil técnico: rol `admin` + privilegio institucional `admin_tecnico` (ROL_PRIVILEGIO) + autorización firmada vigente (AutorizacionTecnica, por cuenta). El rol admin NUNCA tiene facultades académicas. Sin los tres requisitos: denegado. */
     public function esAdminTecnico(): bool
     {
-        if ($this->rol === self::ROL_COORDINADOR_NACIONAL) {
-            return $this->tieneRegistroTecnico() && \App\Services\Admin\AutorizacionTecnica::vigente($this);   // Escenario B: la firma individual es la única fuente
-        }
-
         return $this->rol === self::ROL_ADMIN && $this->tienePrivilegio(self::PRIV_ADMIN_TECNICO) && \App\Services\Admin\AutorizacionTecnica::vigente($this);
     }
 

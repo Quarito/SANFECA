@@ -36,8 +36,10 @@ e=json.load(open(a+'/admin_inicializacion/enlace.json')); e['expira']-=d; json.d
 for f in glob.glob(a+'/admin_tecnico/cuenta_*.json'):
     r=json.load(open(f)); t=datetime.datetime.fromisoformat(r['vinculado'])-datetime.timedelta(seconds=d); r['vinculado']=t.isoformat(); json.dump(r,open(f,'w'))
 PY
-echo "### 2) Autorización original vencida; se prepara la autorización RENOVADA (id nuevo) y se incorpora al TAR 1.1.0"
-printf '%s\n' "$CORREO" | php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" firmar --privada="$U/llaves/privada.pem" --salida="$U/llaves/renovada" --id=prod-renovada-0002 --ambiente=pruebas-lab --puertos=$PORT --facultades=tecnico,usuarios >/dev/null 2>&1
+echo "### 2) Autorización original vencida; se firma la recuperación acotada y se incorpora al TAR 1.1.0"
+mapfile -t VINCULOS < <(find "$ALM/admin_tecnico" -maxdepth 1 -name 'cuenta_*.json' -type f)
+test "${#VINCULOS[@]}" -eq 1
+printf '%s\n' "$CORREO" | php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" firmar --privada="$U/llaves/privada.pem" --salida="$U/llaves/renovada" --id=prod-renovada-0002 --ambiente=pruebas-lab --puertos=$PORT --facultades=tecnico,usuarios --recuperar-vinculo="${VINCULOS[0]}" --recuperar-origen="http://127.0.0.1:$PORT" --recuperar-hasta="$(date -u -d '+12 hours' +%FT%TZ)" >/dev/null 2>&1
 bash "$REPO/scripts/operacion/paquete/incorporar_en_paquete.sh" "$TAR" --llave="$U/llaves/llave_publica_admin.pem" --autorizacion="$U/llaves/renovada/autorizacion.json" --salida="$U/tar_institucional.tar.gz" | tail -1
 echo "### 3) Actualización: se extrae el TAR en un release NUEVO; .env, APP_KEY, PostgreSQL y storage se CONSERVAN (no se tocan)"
 mkdir -p "$U/v110" && tar -xzpf "$U/tar_institucional.tar.gz" -C "$U/v110" && cp -al "$LAB/vendor" "$U/v110/vendor" && rm -rf "$U/v110/storage" && ln -sfn "$U/persist/storage" "$U/v110/storage" && cp "$U/persist/.env" "$U/v110/.env" && mkdir -p "$U/v110/bootstrap/cache"

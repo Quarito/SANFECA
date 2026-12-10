@@ -83,12 +83,55 @@ final class AutorizacionTecnica
         return hash_hmac('sha256', implode('|', ['vinculo', $usuario, $persona, $autorizacionId, implode(',', $facultades)]), self::claveVinculo());
     }
 
-    /** Registra el VÍNCULO de la autorización inicial firmada con la cuenta creada en la activación (la escritura debe ocurrir dentro de la transacción de alta). */
-    public static function vincular(int $usuarioId, int $personaId, array $documentoFirmado, ?string $xid = null): void
+    /** Autentica el testigo junto con el vínculo y el documento institucional completo. */
+    public static function hmacTestigo(array $registro, array $payload): string
     {
-        $p = $documentoFirmado['payload'];
-        app(AlmacenPrivado::class)->escribir(self::archivoCuenta($usuarioId), ['tipo' => 'vinculo', 'usuario_id' => $usuarioId, 'persona_id' => $personaId, 'autorizacion' => $documentoFirmado,
-            'vinculado' => now()->toIso8601String(), 'xid' => $xid, 'hmac' => self::hmacVinculo($usuarioId, $personaId, $p['id'], $p['facultades'])]);
+        return hash_hmac('sha256', AutorizacionInicialAdmin::canonico([
+            'proposito' => 'anfeca:vinculo-activacion', 'version' => $registro['version_vinculo'],
+            'usuario' => $registro['usuario_id'], 'persona' => $registro['persona_id'],
+            'autorizacion' => $payload, 'origen' => $registro['origen'],
+            'vinculado' => $registro['vinculado'], 'xid' => $registro['xid'],
+        ]), self::claveVinculo());
+    }
+
+    public static function esVinculoHistorico(array $registro): bool
+    {
+        return !array_key_exists('version_vinculo', $registro)
+            && !array_key_exists('origen', $registro)
+            && !array_key_exists('xid', $registro);
+    }
+
+    public static function vinculoAutentico(array $registro, array $payload, string $origen): bool
+    {
+        if (!is_int($registro['usuario_id'] ?? null) || !is_int($registro['persona_id'] ?? null)
+            || !is_string($payload['id'] ?? null) || !is_array($payload['facultades'] ?? null)
+            || !is_string($registro['hmac'] ?? null)) {
+            return false;
+        }
+        if (self::esVinculoHistorico($registro)) {
+            return hash_equals(self::hmacVinculo($registro['usuario_id'], $registro['persona_id'], $payload['id'], $payload['facultades']), $registro['hmac']);
+        }
+        // La versión preliminar 1.1.0 usó xid sin autenticar. Nunca se utiliza para recuperar.
+        if (($registro['version_vinculo'] ?? null) !== 2 || ($registro['origen'] ?? null) !== $origen
+            || !is_string($registro['vinculado'] ?? null) || !is_string($registro['xid'] ?? null)
+            || !preg_match('/^[1-9][0-9]{0,19}$/D', $registro['xid'])) {
+            return false;
+        }
+
+        return hash_equals(self::hmacTestigo($registro, $payload), $registro['hmac']);
+    }
+
+    /** El alta escribe el testigo dentro de la misma transacción que crea la cuenta Admin. */
+    public static function vincular(int $usuarioId, int $personaId, array $documentoFirmado, string $xid): void
+    {
+        if (!preg_match('/^[1-9][0-9]{0,19}$/D', $xid)) {
+            throw new \RuntimeException('testigo_transaccional_no_disponible');
+        }
+        $registro = ['tipo' => 'vinculo', 'version_vinculo' => 2, 'usuario_id' => $usuarioId, 'persona_id' => $personaId,
+            'autorizacion' => $documentoFirmado, 'vinculado' => now()->toIso8601String(), 'xid' => $xid,
+            'origen' => rtrim((string) config('app.url'), '/')];
+        $registro['hmac'] = self::hmacTestigo($registro, $documentoFirmado['payload']);
+        app(AlmacenPrivado::class)->escribir(self::archivoCuenta($usuarioId), $registro);
         self::olvidar();
     }
 
@@ -164,8 +207,8 @@ final class AutorizacionTecnica
 
     private static function calcular(Cuenta $c, AlmacenPrivado $a): array
     {
-        // Escenario A: rol institucional `admin`. Escenario B (instalación SIN rol admin): una cuenta de superusuario puede ser PERFIL TÉCNICO solo con una autorización
-        // INDIVIDUAL firmada (tipo «cuenta»); el vínculo de activación (tipo «vinculo») es exclusivo del rol admin. Cualquier otro rol nunca.
+        // Superusuario se admite aquí para identificar registros preliminares supervivientes.
+        // Cuenta::esAdminTecnico solo habilita el rol institucional Admin.
         if ($c->rol !== Cuenta::ROL_ADMIN && $c->rol !== Cuenta::ROL_COORDINADOR_NACIONAL) {
             return self::res(false, 'rol_no_admin');
         }
@@ -203,7 +246,7 @@ final class AutorizacionTecnica
             }
             $f = (array) ($payload['facultades'] ?? []);
             if (($payload['version'] ?? null) !== AutorizacionInicialAdmin::VERSION || array_diff($f, AutorizacionInicialAdmin::FACULTADES) !== [] || $f === []
-                || !hash_equals(self::hmacVinculo((int) $c->usua_id_usuario, (int) $c->usua_id_persona, (string) ($payload['id'] ?? ''), $f), (string) ($reg['hmac'] ?? ''))) {
+                || !self::vinculoAutentico($reg, $payload, rtrim($app, '/'))) {
                 return self::res(false, 'vinculo_alterado');
             }
             if (!AutorizacionInicialAdmin::origenCoincide($payload, $app)) {

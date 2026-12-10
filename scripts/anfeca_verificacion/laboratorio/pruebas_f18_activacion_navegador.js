@@ -3,7 +3,7 @@
 // → nueva liga → activar → login. Sin guardar nada sensible en localStorage/sessionStorage. El servidor lo prepara pruebas_f18_activacion_navegador.sh.
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs');
 const BASE = 'http://127.0.0.1:8099'; const SIM = process.env.SIM || '/tmp/claude-0/despliegue_sim'; const OUT = process.env.OUT || '/tmp/claude-0/f18out/shots_act'; const DB = 'certificacion_anfeca_lab_c5';
-const ROL = process.env.TRES_ROLES ? 'superusuario' : 'admin'; const AUT = 'responsable.tecnico@lab.invalid'; const LOG = SIM + '/storage/logs/laravel.log'; const ALM = SIM + '/storage/app/private/anfeca/admin_inicializacion';
+const ROL = 'admin'; const AUT = 'responsable.tecnico@lab.invalid'; const LOG = SIM + '/storage/logs/laravel.log'; const ALM = SIM + '/storage/app/private/anfeca/admin_inicializacion';
 const q = (sql) => execSync(`psql -h 127.0.0.1 -p 54329 -U postgres -d ${DB} -Atc "${sql.replace(/"/g, '\\"')}"`).toString().trim();
 const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c ? 'OK   ' : 'FALLA'} | ${id.padEnd(8)} | ${n}${d ? ' | ' + String(d).slice(0, 170) : ''}`); };
 const enlaces = () => { const t = (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '').replace(/=\r?\n/g, '').replace(/=3D/g, '='); const vistos = new Map(); for (const m of t.matchAll(/activacion-admin\/completar#t=([A-Za-z0-9_-]{43})&(?:amp;)?e=([^"\s<&]+)/g)) { vistos.set(m[1], decodeURIComponent(m[2])); } return [...vistos.entries()]; };
@@ -13,7 +13,17 @@ const marca = () => JSON.parse(fs.readFileSync(ALM + '/enlace.json', 'utf8'));
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'es-MX' }); const p = await ctx.newPage();
   const errores = []; p.on('console', m => { if (m.type() === 'error') errores.push(m.text()); }); p.on('pageerror', e => errores.push('pageerror: ' + e.message));
   ok('F18N-00', 'Despliegue sin directorios adicionales: no existen autorizacion_admin/autorizacion.json ni config/institucional', !fs.existsSync(SIM + '/autorizacion_admin/autorizacion.json') && !fs.existsSync(SIM + '/config/institucional'));
-  await p.goto(BASE + '/activacion-admin'); await p.waitForSelector('#formulario-solicitud-activacion');
+  await p.goto(BASE + '/activacion-admin');
+  if (process.env.TRES_ROLES === '1') {
+    const componente = p.locator('#vue-admin-activacion');
+    ok('F18N-R3', 'Tres roles: activación cerrada por ausencia del rol Admin sin crear cuenta', await componente.getAttribute('data-motivo') === 'rol_admin_no_existe'
+      && !(await p.isVisible('#formulario-solicitud-activacion'))
+      && q(`select count(*) from usuario where usua_nombre='${AUT}'`) === '0');
+    await b.close();
+    process.exitCode = res.every(Boolean) ? 0 : 1;
+    return;
+  }
+  await p.waitForSelector('#formulario-solicitud-activacion');
   ok('F18N-01', 'Con la autorización incorporada en config la pantalla ofrece solicitar el enlace (sin «sin_autorizacion_en_el_paquete»)', await p.isVisible('#activacion-vence'));
   await p.fill('#email', AUT); await Promise.all([p.waitForNavigation(), p.click('button:has-text("Enviar enlace")')]); await p.waitForTimeout(1500);
   const [[t1, e1]] = enlaces(); ok('F18N-02', 'Se recibe UN enlace de activación', !!t1);

@@ -110,9 +110,14 @@ $limpiar(); $reinicio($d);
 
 echo "== INC-03 · huérfano de una activación interrumpida (sin compensación): recuperación segura\n";
 $huerfano = function (int $uid, ?string $xid, array $mod = []) use ($d, $TMP) {   // escribe un vínculo como lo haría una activación que murió antes del commit
-    $doc = json_decode((string) file_get_contents("$d/autorizacion.json"), true); $id = $doc['payload']['id']; $fac = $doc['payload']['facultades'];
-    $reg = ['tipo' => 'vinculo', 'usuario_id' => $uid, 'persona_id' => 987654, 'autorizacion' => $doc, 'vinculado' => now()->toIso8601String(), 'xid' => $xid, 'hmac' => App\Services\Admin\AutorizacionTecnica::hmacVinculo($uid, 987654, $id, $fac)];
-    app(App\Services\Anfeca\AlmacenPrivado::class)->escribir(App\Services\Admin\AutorizacionTecnica::archivoCuenta($uid), $mod + $reg); App\Services\Admin\AutorizacionTecnica::olvidar();
+    $doc = json_decode((string) file_get_contents("$d/autorizacion.json"), true);
+    $almacen = app(App\Services\Anfeca\AlmacenPrivado::class);
+    $ruta = App\Services\Admin\AutorizacionTecnica::archivoCuenta($uid);
+    App\Services\Admin\AutorizacionTecnica::vincular($uid, 987654, $doc, $xid ?? '99999999');
+    if ($mod !== []) {
+        $almacen->escribir($ruta, $mod + $almacen->leer($ruta));
+    }
+    App\Services\Admin\AutorizacionTecnica::olvidar();
 };
 $xidAbortado = function () { DB::beginTransaction(); $x = (string) DB::selectOne('select pg_current_xact_id()::text as x')->x; DB::rollBack(); return $x; };
 $t = $abrir(); $huerfano(900001, $xidAbortado()); $e = $svc()->estado();

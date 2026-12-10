@@ -77,6 +77,31 @@ if ($orden === 'claves') {
     $payload = ['version' => A::VERSION, 'id' => $id, 'ambiente' => $amb, 'origen' => $origen, 'ventana_horas' => $horas, 'facultades' => $fac,
         'correo_kdf' => ['salt' => base64_encode($salt), 'iteraciones' => $it, 'hash' => A::kdf($correo, $salt, $it)], 'emitido' => gmdate('c')];
     if ($nd = opcion('no-despues')) { if (strtotime($nd) === false) { alto('--no-despues no es una fecha válida.'); } $payload['no_despues'] = $nd; }
+    if (($rutaVinculo = opcion('recuperar-vinculo')) !== null) {
+        $origenExacto = rtrim(opcion('recuperar-origen') ?? alto('Indique --recuperar-origen con la URL institucional.'), '/');
+        $caduca = strtotime(opcion('recuperar-hasta') ?? alto('Indique --recuperar-hasta con zona horaria.'));
+        $bytes = @file_get_contents($rutaVinculo);
+        $registro = $bytes === false ? null : json_decode($bytes, true);
+        $privada = openssl_pkey_get_private((string) file_get_contents(opcion('privada') ?? alto('Indique --privada=')));
+        $publica = $privada === false ? null : (openssl_pkey_get_details($privada)['key'] ?? null);
+        $anterior = is_array($registro) && is_string($publica)
+            ? A::payloadFirmado((array) ($registro['autorizacion'] ?? []), $publica) : null;
+        if ($anterior === null || A::estructura($anterior) !== null || ($registro['tipo'] ?? null) !== 'vinculo'
+            || array_key_exists('xid', $registro) || array_key_exists('origen', $registro) || array_key_exists('version_vinculo', $registro)
+            || !A::identidadCoincide($anterior, $correo) || $amb !== $anterior['ambiente']
+            || !filter_var($origenExacto, FILTER_VALIDATE_URL) || !A::origenCoincide($anterior, $origenExacto) || !A::origenCoincide($payload, $origenExacto)
+            || $caduca === false || $caduca <= time() || $caduca > time() + A::MAX_HORAS * 3600) {
+            alto('El vínculo histórico, identidad, origen o vigencia de recuperación no son verificables.');
+        }
+        $payload['recuperacion'] = ['proposito' => 'recuperar_activacion_historica',
+            'autorizacion_original' => $anterior['id'], 'autorizacion_nueva' => $id,
+            'sha256_vinculo' => hash('sha256', $bytes), 'origen' => $origenExacto, 'caduca' => $caduca];
+    } elseif (opcion('recuperar-origen') !== null || opcion('recuperar-hasta') !== null) {
+        alto('Los parámetros de recuperación requieren --recuperar-vinculo.');
+    }
+    if (A::estructura($payload) !== null) {
+        alto('La autorización no cumple la estructura institucional.');
+    }
     $doc = firmar($payload);
     if (!is_dir($salida) && !mkdir($salida, 0755, true)) { alto('No se pudo crear la carpeta de salida.'); }
     file_put_contents("$salida/autorizacion.json", $doc); chmod("$salida/autorizacion.json", 0644);

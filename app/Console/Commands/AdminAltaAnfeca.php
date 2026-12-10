@@ -34,6 +34,9 @@ class AdminAltaAnfeca extends Command
             return $this->fallo('El identificador no corresponde a exactamente una cuenta.');
         }
         $c = $cuenta->first();
+        if ($c->rol !== Cuenta::ROL_ADMIN || !$c->tienePrivilegio(Cuenta::PRIV_ADMIN_TECNICO)) {
+            return $this->fallo('La recuperación exige el rol Admin y su privilegio institucional.');
+        }
         // La autorización se evalúa SIN exigir cuenta habilitada para poder reactivar: debe existir el registro y estar firmado/vinculado a ESTA cuenta.
         $ev = AutorizacionTecnica::evaluar($c);
         $recuperable = $ev['ok'] || ($this->option('reactivar') && in_array($ev['motivo'], ['cuenta_no_habilitada'], true));

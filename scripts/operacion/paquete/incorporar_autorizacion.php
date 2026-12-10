@@ -33,7 +33,8 @@ if (!isset($o['sin-autorizacion'])) {
     $doc = json_decode($texto, true);
     is_array($doc) || $falla('El documento de autorización no es JSON válido.');
     $payload = AutorizacionInicialAdmin::payloadFirmado($doc, $llave) ?? $falla('La firma del documento NO es válida con la llave pública indicada.');
-    $fac = (array) ($payload['facultades'] ?? []);
+    AutorizacionInicialAdmin::estructura($payload) === null || $falla('La autorización no cumple la estructura institucional.');
+    $fac = $payload['facultades'];
     (in_array('tecnico', $fac, true) && in_array('usuarios', $fac, true)) || $falla('La autorización debe incluir las facultades `tecnico` y `usuarios`.');
     $b64Doc = base64_encode($texto);
     fwrite(STDOUT, 'autorizacion_id='.($payload['id'] ?? '?').' ambiente='.($payload['ambiente'] ?? '?').' facultades='.implode(',', $fac)."\n");

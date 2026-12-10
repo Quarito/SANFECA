@@ -31,7 +31,7 @@ class ActivacionAdminController extends Controller
 
     public function inicio(InicializacionAdmin $i)
     {
-        $e = $i->estado();
+        $e = $i->estado(permitirSolicitud: true);
 
         return $this->vista('admin.activacion', ['abierta' => $e['abierta'], 'motivo' => $e['motivo'], 'vence' => $e['vence'] ? \Illuminate\Support\Carbon::createFromTimestamp($e['vence'], 'America/Mexico_City')->format('d/m/Y H:i').' (hora del centro de México)' : null]);
     }

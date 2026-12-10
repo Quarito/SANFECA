@@ -95,13 +95,11 @@ final class AutorizacionInicialAdmin
         if (!is_array($doc['payload'] ?? null) || !is_string($doc['firma'] ?? null) || $pem === '') {
             return ['ok' => false, 'motivo' => 'autorizacion_invalida', 'payload' => null];
         }
-        $clave = @openssl_pkey_get_public($pem);
-        $firma = base64_decode($doc['firma'], true);
-        if ($clave === false || $firma === false || @openssl_verify(self::canonico($doc['payload']), $firma, $clave, OPENSSL_ALGO_SHA256) !== 1) {
+        if (self::payloadFirmado($doc, $pem) === null) {
             return ['ok' => false, 'motivo' => 'autorizacion_invalida', 'payload' => null];
         }
 
-        return $this->estructura($doc['payload']) === null ? ['ok' => true, 'motivo' => null, 'payload' => $doc['payload']]
+        return self::estructura($doc['payload']) === null ? ['ok' => true, 'motivo' => null, 'payload' => $doc['payload']]
             : ['ok' => false, 'motivo' => 'autorizacion_invalida', 'payload' => null];
     }
 
@@ -114,11 +112,12 @@ final class AutorizacionInicialAdmin
         $clave = @openssl_pkey_get_public($pem);
         $firma = base64_decode($doc['firma'], true);
 
-        return $clave !== false && $firma !== false && @openssl_verify(self::canonico($doc['payload']), $firma, $clave, OPENSSL_ALGO_SHA256) === 1 ? $doc['payload'] : null;
+        return $clave !== false && (openssl_pkey_get_details($clave)['type'] ?? null) === OPENSSL_KEYTYPE_RSA
+            && $firma !== false && @openssl_verify(self::canonico($doc['payload']), $firma, $clave, OPENSSL_ALGO_SHA256) === 1 ? $doc['payload'] : null;
     }
 
     /** @return ?string motivo del rechazo de la estructura (null = válida) */
-    private function estructura(array $p): ?string
+    public static function estructura(array $p): ?string
     {
         $kdf = $p['correo_kdf'] ?? null;
         $horas = $p['ventana_horas'] ?? null;
@@ -131,7 +130,37 @@ final class AutorizacionInicialAdmin
             && is_array($p['origen'] ?? null) && (!empty($p['origen']['puertos']) || !empty($p['origen']['hosts']))
             && is_array($p['facultades'] ?? null) && $p['facultades'] !== [] && array_diff($p['facultades'], self::FACULTADES) === [];
 
-        return $ok ? null : 'estructura';
+        if (!$ok || (array_key_exists('recuperacion', $p) && !self::directivaRecuperacionValida($p))) {
+            return 'estructura';
+        }
+
+        return null;
+    }
+
+    /** Una directiva vive dentro del payload RSA de la autorización renovada. */
+    private static function directivaRecuperacionValida(array $payload): bool
+    {
+        $d = $payload['recuperacion'];
+        return is_array($d)
+            && ($d['proposito'] ?? null) === 'recuperar_activacion_historica'
+            && ($d['autorizacion_nueva'] ?? null) === $payload['id']
+            && is_string($d['autorizacion_original'] ?? null)
+            && preg_match('/^[a-z0-9][a-z0-9._-]{5,59}$/D', $d['autorizacion_original'])
+            && $d['autorizacion_original'] !== $payload['id']
+            && is_string($d['sha256_vinculo'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $d['sha256_vinculo'])
+            && is_string($d['origen'] ?? null) && $d['origen'] !== ''
+            && is_int($d['caduca'] ?? null) && $d['caduca'] > 0;
+    }
+
+    public static function recuperacionCoincide(array $nueva, array $original, string $huella, string $origen, int $ahora, ?string $correo): bool
+    {
+        $d = $nueva['recuperacion'] ?? null;
+        return is_array($d) && self::directivaRecuperacionValida($nueva)
+            && $d['autorizacion_original'] === $original['id']
+            && $d['origen'] === $origen && $ahora < $d['caduca']
+            && hash_equals($d['sha256_vinculo'], $huella)
+            && ($nueva['ambiente'] ?? null) === ($original['ambiente'] ?? null)
+            && ($correo === null || (self::identidadCoincide($nueva, $correo) && self::identidadCoincide($original, $correo)));
     }
 
     /** El origen firmado debe coincidir con APP_URL (host y/o puerto): evita que una autorización de pruebas abra otro ambiente. */
