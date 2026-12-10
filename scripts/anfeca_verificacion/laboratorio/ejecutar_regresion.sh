@@ -57,6 +57,7 @@ nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f18r" php scripts/anfeca_verif
 echo "######## Fase 18.1 · QA-01/02 (activación: tres/cuatro roles, autorización renovada) y QA-03/04/05/06 (evidencia: consistencia, concurrencia SHA-256, solo lectura, XLSX)"
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f181a" php scripts/anfeca_verificacion/laboratorio/pruebas_f181_activacion.php | solo_res || rc=1
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f181e" php scripts/anfeca_verificacion/laboratorio/pruebas_f181_evidencias.php | solo_res || rc=1
+nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f181s" php scripts/anfeca_verificacion/laboratorio/pruebas_f181_sesiones.php | solo_res || rc=1
 echo "######## H-20 · evidencia de no regresión frente a f88fa54 (diff de componentes protegidos)"
 # la copia de laboratorio no incluye .git: la evidencia se obtiene del repositorio (ANFECA_REPO_GIT)
 (cd "${ANFECA_REPO_GIT:-/home/user/cierrewt}" && bash scripts/operacion/auditoria/no_regresion_h20.sh f88fa54) || rc=1
