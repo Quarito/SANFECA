@@ -17,6 +17,8 @@ cp "$U/persist/.env" "$U/v109/.env"; sha256sum "$U/persist/.env" | cut -d' ' -f1
 php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" claves --privada="$U/llaves/privada.pem" --publica="$U/llaves/llave_publica_admin.pem" >/dev/null
 cp "$U/llaves/llave_publica_admin.pem" "$U/v109/config/institucional/llave_publica_admin.pem"
 printf '%s\n' "$CORREO" | php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" firmar --privada="$U/llaves/privada.pem" --salida="$U/v109/autorizacion_admin" --id=prod-original-0001 --ambiente=pruebas-lab --puertos=$PORT --facultades=tecnico,usuarios >/dev/null 2>&1
+# expedientes ficticios (documentos) del laboratorio en el almacenamiento PERSISTENTE (sin marcas de activación ni vínculos de otras pruebas)
+cp -a "$LAB/storage/app/." "$U/persist/storage/app/"; rm -rf "$U/persist/storage/app/private/anfeca/admin_inicializacion" "$U/persist/storage/app/private/anfeca/admin_tecnico" "$U/persist/storage/app/private/anfeca/evaluaciones" "$U/persist/storage/app/private/anfeca/admin_auditoria" 2>/dev/null
 # datos previos: evaluación HISTÓRICA, expediente y un acuse centinela (se comprueba su conservación)
 $P -d "$BD" -c "insert into evaluacion(eval_id_solicitud,eval_puntuacion,eval_fecha_evaluacion,eval_hora_evaluacion) select min(soli_id_solicitud),2100,'2026-01-10','10:00:00' from solicitud where soli_id_solicitud in (select esso_id_solicitud from estado_solicitud where esso_siglas='EN')"
 mkdir -p "$U/persist/storage/app/private/anfeca/acuses"; echo '{"centinela":true}' > "$U/persist/storage/app/private/anfeca/acuses/centinela.json"
