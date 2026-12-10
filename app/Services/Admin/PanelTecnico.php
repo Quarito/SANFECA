@@ -187,6 +187,41 @@ final class PanelTecnico
             $fila('Solicitudes enviadas con acuse original', ($seg['con_acuse'] ?? '—').' de '.$seg['enviadas'], ($seg['sin_acuse'] ?? 0) > 0 ? 'error' : 'ok', ($seg['sin_acuse'] ?? 0) > 0 ? $seg['sin_acuse'].' sin acuse' : null),
         ];
 
+        // Fase 18 · activación administrativa, autorización técnica y evidencias de evaluación (sin exponer secretos, tokens, ids de autorización ni rutas)
+        $activacion = $this->seguro(function () use ($fila) {
+            $i = app(InicializacionAdmin::class);
+            $e = $i->estado();
+            $alm = app(\App\Services\Anfeca\AlmacenPrivado::class);
+            $ev = fn (string $ruta, string $clave) => collect($alm->leer($ruta)['eventos'] ?? []);
+            $recup = $ev('admin_inicializacion/recuperaciones.json', 'eventos');
+            $fallos = $ev('admin_inicializacion/eventos.json', 'eventos');
+            $reciente = fn ($c) => $c->filter(fn ($x) => strtotime((string) ($x['momento'] ?? '')) > now()->subDay()->getTimestamp());
+            $registros = $alm->listar(\App\Services\Admin\AutorizacionTecnica::DIRECTORIO, 'cuenta_*.json');
+            $sinCuenta = array_filter($registros, fn ($r) => !DB::table('usuario')->where('usua_id_usuario', (int) preg_replace('/\D+/', '', basename($r)))->exists());
+
+            return [
+                $fila('Estado de la activación administrativa', $e['abierta'] ? 'ABIERTA' : 'No disponible: '.($e['motivo'] ?? '—'), $e['abierta'] || in_array($e['motivo'], ['inicializacion_cerrada'], true) ? 'ok' : 'aviso', $e['vence'] ? 'La autorización institucional vence '.date('d/m/Y H:i', (int) $e['vence']) : null),
+                $fila('Autorización incorporada en la configuración', InicializacionAdmin::hayAutorizacion() ? 'presente' : 'ausente', InicializacionAdmin::hayAutorizacion() ? 'ok' : 'aviso', 'Huella de la llave pública: '.(\App\Services\Admin\AutorizacionTecnica::huellaLlave() ? substr((string) \App\Services\Admin\AutorizacionTecnica::huellaLlave(), 0, 16).'…' : 'sin llave')),
+                $fila('Rol admin y privilegio admin_tecnico (asignación institucional)', ($e['rol_admin'] ? 'rol presente' : 'rol AUSENTE').' · '.(($e['privilegio_admin'] ?? false) ? 'privilegio asignado' : 'privilegio NO asignado'), $e['rol_admin'] && ($e['privilegio_admin'] ?? false) ? 'ok' : 'aviso', 'La aplicación nunca inserta roles ni asignaciones'),
+                $fila('Cuentas con autorización técnica registrada', (string) count($registros), 'ok', count($sinCuenta) ? count($sinCuenta).' vínculo(s) sin usuario en PostgreSQL (se reconcilian al consultar la activación)' : null),
+                $fila('Intentos de activación recuperados (24 h)', (string) $reciente($recup)->where('resultado', 'recuperada')->count(), 'ok', 'Denegados por duda: '.$reciente($recup)->where('resultado', 'denegada')->count().' · el archivo original se resguarda, nunca se borra'),
+                $fila('Fallos de envío de correo de activación (24 h)', (string) $reciente($fallos)->where('tipo', 'fallo_correo')->count(), $reciente($fallos)->where('tipo', 'fallo_correo')->count() > 0 ? 'aviso' : 'ok', 'No consumen la cuota de solicitudes de enlace'),
+            ];
+        }, [$fila('Estado de la activación administrativa', 'no se pudo consultar (almacén privado)', 'error')]);
+        $evidencias = $this->seguro(function () use ($fila) {
+            $base = app(\App\Services\Anfeca\AlmacenPrivado::class)->ruta('evaluaciones');
+            $meta = glob($base.'/solicitud_*/evidencias/ev_*.json') ?: [];
+            $estados = ['confirmada' => 0, 'pendiente' => 0];
+            foreach ($meta as $m) { $d = json_decode((string) @file_get_contents($m), true); $estados[$d['estado'] ?? 'pendiente'] = ($estados[$d['estado'] ?? 'pendiente'] ?? 0) + 1; }
+            $temporales = count(glob($base.'/solicitud_*/evidencias/tmp_*.xlsx') ?: []);
+
+            return [
+                $fila('Evidencias Excel confirmadas', (string) $estados['confirmada']),
+                $fila('Evidencias pendientes de confirmar', (string) $estados['pendiente'], $estados['pendiente'] > 0 ? 'aviso' : 'ok', 'Se reconcilian al consultar la evaluación'),
+                $fila('Archivos temporales sin evaluación', (string) $temporales, $temporales > 20 ? 'aviso' : 'ok', 'Caducan a las 2 horas'),
+            ];
+        }, []);
+
         return ['grupos' => [
             ['titulo' => 'Aplicación', 'filas' => [
                 $fila('Versión del candidato instalado', match ($ver['estado']) {
@@ -212,6 +247,8 @@ final class PanelTecnico
             ['titulo' => 'Recursos Vue/Vite', 'filas' => $vite],
             ['titulo' => 'Almacenamiento privado', 'filas' => $privado],
             ['titulo' => 'Documentos y acuses', 'filas' => $docs],
+            ['titulo' => 'Activación y autorización técnica', 'filas' => $activacion],
+            ['titulo' => 'Evidencias Excel de evaluación', 'filas' => $evidencias],
         ]];
     }
 
