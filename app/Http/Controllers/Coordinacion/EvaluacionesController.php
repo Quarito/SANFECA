@@ -53,6 +53,7 @@ final class EvaluacionesController extends Controller
 
         // Fase 18.1: una evaluación NUEVA con la evidencia pendiente, inconsistente o no disponible NO está concluida ni cuenta en los indicadores.
         $evidencias = app(\App\Services\Coordinacion\EvidenciaEvaluacion::class);
+        $evidencias->inicializarTransicionHistorica();
         $situaciones = $evidencias->situacionesNumericas();
         $ids = array_keys(array_filter($situaciones, fn (array $ev) => $ev['concluida']));
         $registradas = $ids === [] ? '' : ' OR ev.eval_id_evaluacion IN ('.implode(',', $ids).')';

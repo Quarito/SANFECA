@@ -130,7 +130,8 @@ final class AutorizacionInicialAdmin
             && is_array($p['origen'] ?? null) && (!empty($p['origen']['puertos']) || !empty($p['origen']['hosts']))
             && is_array($p['facultades'] ?? null) && $p['facultades'] !== [] && array_diff($p['facultades'], self::FACULTADES) === [];
 
-        if (!$ok || (array_key_exists('recuperacion', $p) && !self::directivaRecuperacionValida($p))) {
+        if (!$ok || (array_key_exists('diagnostico_sha256', $p) && (!is_string($p['diagnostico_sha256']) || !preg_match('/^[a-f0-9]{64}$/D', $p['diagnostico_sha256'])))
+            || (array_key_exists('recuperacion', $p) && !self::directivaRecuperacionValida($p))) {
             return 'estructura';
         }
 

@@ -77,6 +77,8 @@ class LoginController extends Controller
                 )
             );
 
+            app(\App\Services\Coordinacion\EvidenciaEvaluacion::class)->inicializarTransicionHistorica();
+
             return redirect()->route('coordinacion.inicio');
         }
 

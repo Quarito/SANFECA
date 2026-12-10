@@ -238,6 +238,33 @@ namespace {
             return !$nueva->estado($correo)['abierta'];
         });
     }
+    if (method_exists(InicializacionAdmin::class, 'diagnosticarHistorico')) {
+        $almacen->eliminar($ruta);
+        $almacen->escribir($ruta, $historico);
+        $codigo = bin2hex(random_bytes(32));
+        $diag = array_replace($payload, ['id' => 'laboratorio-diagnostico', 'diagnostico_sha256' => hash('sha256', $codigo)]);
+        $instalado = $usar($diag);
+        $probar('Cierre: navegador emite referencia mínima y acepta solo directiva firmada para el mismo TAR', function () use ($instalado, $diag, $correo, $codigo, $almacen, $ruta, $firma, $usar) {
+            if ($instalado->estado()['abierta'] || $instalado->diagnosticarHistorico($correo, str_repeat('0', 64)) !== null) {
+                return false;
+            }
+            $ref = $instalado->diagnosticarHistorico($correo, $codigo);
+            if (!is_array($ref) || count($ref) !== 6 || $ref['sha256_vinculo'] !== hash_file('sha256', $almacen->ruta($ruta))) {
+                return false;
+            }
+            $grant = $firma($diag + ['recuperacion' => $ref]);
+            $alterado = $grant;
+            $alterado['payload']['recuperacion']['sha256_vinculo'] = str_repeat('0', 64);
+            if ($instalado->diagnosticarHistorico($correo, $codigo, $alterado) !== null
+                || $instalado->diagnosticarHistorico($correo, $codigo, $grant) !== ['recibida' => true]) {
+                return false;
+            }
+            $recargado = $usar($diag);
+
+            return $recargado->estado($correo)['abierta'] && !$almacen->existe($ruta)
+                && $recargado->diagnosticarHistorico($correo, $codigo, $grant) === null;
+        });
+    }
     $almacen->eliminar($ruta);
     $tercera = array_replace($payload, ['id' => 'laboratorio-tercera']);
     $servicio = $usar($tercera);

@@ -36,6 +36,26 @@ class ActivacionAdminController extends Controller
         return $this->vista('admin.activacion', ['abierta' => $e['abierta'], 'motivo' => $e['motivo'], 'vence' => $e['vence'] ? \Illuminate\Support\Carbon::createFromTimestamp($e['vence'], 'America/Mexico_City')->format('d/m/Y H:i').' (hora del centro de México)' : null]);
     }
 
+    public function diagnostico()
+    {
+        return $this->vista('admin.activacion-diagnostico');
+    }
+
+    public function conciliar(Request $r, InicializacionAdmin $i)
+    {
+        // No redirigir con old input: el código y el documento no deben almacenarse en sesión.
+        $correo = $r->input('email');
+        $codigo = $r->input('codigo');
+        $texto = $r->input('directiva', '');
+        abort_unless(is_string($correo) && strlen($correo) <= 150 && is_string($codigo)
+            && preg_match('/^[a-f0-9]{64}$/D', $codigo) && is_string($texto) && strlen($texto) <= 16384, 404);
+        $documento = $texto === '' ? null : json_decode($texto, true);
+        abort_unless($texto === '' || is_array($documento), 404);
+        $resultado = $i->diagnosticarHistorico($correo, $codigo, $documento);
+        return response()->json($resultado ?? ['estado' => 'sin_referencia_verificable'], $resultado === null ? 404 : 200)
+            ->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');
+    }
+
     public function solicitar(Request $r, InicializacionAdmin $i)
     {
         $d = $r->validate(['email' => ['required', 'email', 'max:150']]);

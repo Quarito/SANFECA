@@ -693,6 +693,8 @@ require __DIR__.'/dictamenes-demo.php';
 // C01 · Activación inicial del perfil técnico (pública, sin privilegios por sí misma; ver InicializacionAdmin). Solo invitados.
 Route::middleware('guest')->prefix('activacion-admin')->name('admin.activacion')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'inicio'])->name('');
+    Route::get('/diagnostico', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'diagnostico'])->name('.diagnostico');
+    Route::post('/diagnostico', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'conciliar'])->middleware('throttle:5,1')->name('.conciliar');
     Route::post('/solicitar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'solicitar'])->middleware('throttle:recuperacion')->name('.solicitar');
     Route::get('/solicitud-recibida', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'enviada'])->name('.enviada');
     Route::get('/completar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'completar'])->name('.completar');

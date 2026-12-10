@@ -61,7 +61,105 @@ final class InicializacionAdmin
 
     public function autorizacion(): array
     {
-        return $this->autorizacion ??= (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio'), AutorizacionTecnica::llavePublica()))->cargar();
+        if ($this->autorizacion !== null) {
+            return $this->autorizacion;
+        }
+        $pem = AutorizacionTecnica::llavePublica();
+        $a = (new AutorizacionInicialAdmin((string) config('anfeca_admin.inicializacion.directorio'), $pem))->cargar();
+        $p = $a['payload'];
+        if ($a['ok'] && isset($p['diagnostico_sha256']) && !isset($p['recuperacion'])) {
+            try {
+                $documento = $this->almacen->leer($this->rutaDirectiva($p));
+                $nuevo = $this->directivaFirmada($documento, $p, $pem);
+                if ($nuevo !== null) {
+                    $a['payload'] = $nuevo;
+                }
+            } catch (\Throwable) {
+                // Sin una directiva legible y auténtica el modo diagnóstico no habilita el alta.
+            }
+        }
+
+        return $this->autorizacion = $a;
+    }
+
+    private function rutaDirectiva(array $p): string
+    {
+        return 'admin_inicializacion/directivas/'.$p['id'].'.json';
+    }
+
+    private function directivaFirmada(?array $documento, array $base, string $pem): ?array
+    {
+        $nuevo = AutorizacionInicialAdmin::payloadFirmado($documento ?? [], $pem);
+        if ($nuevo === null || !isset($nuevo['recuperacion']) || AutorizacionInicialAdmin::estructura($nuevo) !== null) {
+            return null;
+        }
+        unset($base['recuperacion']);
+        $comparable = $nuevo;
+        unset($comparable['recuperacion']);
+
+        return AutorizacionInicialAdmin::canonico($base) === AutorizacionInicialAdmin::canonico($comparable) ? $nuevo : null;
+    }
+
+    /** Consulta limitada al titular de la autorización y al código de diagnóstico entregado fuera de banda. */
+    public function diagnosticarHistorico(string $correo, #[\SensitiveParameter] string $codigo, ?array $documento = null): ?array
+    {
+        try {
+            $a = $this->autorizacion();
+            $p = $a['payload'];
+            $origen = rtrim((string) config('app.url'), '/');
+            $ventana = $this->ventana();
+            if (!$a['ok'] || !isset($p['diagnostico_sha256']) || isset($p['recuperacion'])
+                || !hash_equals($p['diagnostico_sha256'], hash('sha256', $codigo))
+                || !AutorizacionInicialAdmin::identidadCoincide($p, $correo)
+                || !AutorizacionInicialAdmin::origenCoincide($p, $origen)
+                || $ventana === null || now()->getTimestamp() >= $ventana['expira']
+                || $this->autorizacionRevocada($p['id']) || $this->existeCuentaAdmin()
+                || $this->almacen->existe($this->ruta('marca_cierre'))) {
+                return null;
+            }
+            $registros = $this->almacen->listar(AutorizacionTecnica::DIRECTORIO, 'cuenta_*.json');
+            $pem = AutorizacionTecnica::llavePublica();
+            if (count($registros) !== 1 || $pem === null) {
+                return null;
+            }
+            $ruta = $registros[0];
+            $id = (int) preg_replace('/\D+/', '', basename($ruta));
+            if (DB::table('usuario')->where('usua_id_usuario', $id)->exists()) {
+                return null;
+            }
+            $bytes = @file_get_contents($this->almacen->ruta($ruta));
+            $vinculo = $bytes === false ? null : json_decode($bytes, true);
+            if (!is_array($vinculo) || !AutorizacionTecnica::esVinculoHistorico($vinculo)) {
+                return null;
+            }
+            $original = AutorizacionInicialAdmin::payloadFirmado((array) ($vinculo['autorizacion'] ?? []), $pem);
+            if ($original === null || AutorizacionInicialAdmin::estructura($original) !== null) {
+                return null;
+            }
+            $referencia = ['proposito' => 'recuperar_activacion_historica', 'autorizacion_original' => $original['id'],
+                'autorizacion_nueva' => $p['id'], 'sha256_vinculo' => hash('sha256', $bytes),
+                'origen' => $origen, 'caduca' => (int) $ventana['expira']];
+            $propuesta = $documento === null ? $p + ['recuperacion' => $referencia] : $this->directivaFirmada($documento, $p, $pem);
+            if ($propuesta === null || $propuesta['recuperacion']['caduca'] > $referencia['caduca']
+                || !is_array($this->evaluarHuerfano($ruta, $id, $propuesta, $pem, $correo, true))) {
+                return null;
+            }
+            if ($documento !== null) {
+                $destino = $this->rutaDirectiva($p);
+                return $this->almacen->bloqueado($destino, function () use ($destino, $documento) {
+                    if ($this->almacen->existe($destino)) {
+                        return null;
+                    }
+                    $this->almacen->escribir($destino, $documento);
+
+                    return ['recibida' => true];
+                });
+            }
+
+            return $referencia;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ ventana de 24 h
@@ -126,6 +224,7 @@ final class InicializacionAdmin
         $ahora = now()->getTimestamp();
         $motivo = match (true) {
             !$a['ok'] => $a['motivo'],
+            isset($p['diagnostico_sha256']) && !isset($p['recuperacion']) => 'diagnostico_sin_directiva',
             !AutorizacionInicialAdmin::origenCoincide($p, (string) config('app.url')) => 'origen_no_autorizado',
             $this->autorizacionRevocada($p['id']) => 'autorizacion_revocada',
             $v === null => 'ventana_no_iniciada',
@@ -613,7 +712,13 @@ final class InicializacionAdmin
                     DB::table('comunicacion')->insert(['comu_id_persona' => $personaId, 'comu_id_tipo_comunicacion' => Catalogo::tipoComunicacion('CORREO'), 'comu_valor' => $correo, 'comu_visible' => true]);
                 }
                 // Autorización técnica (vínculo con la autorización FIRMADA de la institución): se escribe DENTRO de la transacción; si falla, todo se revierte.
-                $documento = self::documentoFirmado();
+                $p = $this->autorizacion()['payload'];
+                $documento = isset($p['diagnostico_sha256'], $p['recuperacion'])
+                    ? ($this->almacen->leer($this->rutaDirectiva($p)) ?? self::documentoFirmado())
+                    : self::documentoFirmado();
+                if (AutorizacionInicialAdmin::canonico($documento['payload'] ?? []) !== AutorizacionInicialAdmin::canonico($p)) {
+                    throw new \RuntimeException('documento_de_activacion_no_verificable');
+                }
                 self::falla('antes_json');
                 $xid = (string) (DB::selectOne('select pg_current_xact_id()::text as x')->x ?? '');
                 AutorizacionTecnica::vincular($usuarioId, $personaId, $documento ?? [], $xid);

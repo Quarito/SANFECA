@@ -244,6 +244,18 @@ final class EvidenciaEvaluacion
         return is_int($valor) && $valor > 0 ? $valor : null;
     }
 
+    /** Entrada autenticada al módulo o a Coordinación. Un almacén ambiguo conserva el bloqueo. */
+    public function inicializarTransicionHistorica(): void
+    {
+        try {
+            if ($this->corte() === null) {
+                $this->fijarCorteAntesDeRegistrar();
+            }
+        } catch (\Throwable $ex) {
+            Log::warning('evaluacion.frontera_historica_no_disponible', ['motivo' => class_basename($ex)]);
+        }
+    }
+
     /** Fija la frontera con la base aún intacta, antes de asignar el primer ID con evidencia. */
     public function fijarCorteAntesDeRegistrar(): void
     {
@@ -251,7 +263,8 @@ final class EvidenciaEvaluacion
             if ($this->corte() !== null) {
                 return;
             }
-            if ($this->almacen->existe(self::CORTE) || $this->almacen->existe(self::INDICE)) {
+            if ($this->almacen->existe(self::CORTE) || $this->almacen->existe(self::INDICE)
+                || glob($this->almacen->ruta('evaluaciones').'/solicitud_*/evidencias/ev_*') !== []) {
                 throw new \RuntimeException('frontera_historica_no_verificable');
             }
             $ultimo = (int) DB::table('evaluacion')->max('eval_id_evaluacion');

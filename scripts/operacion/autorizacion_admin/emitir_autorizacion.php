@@ -52,9 +52,24 @@ function firmar(array $payload): string
 {
     $priv = opcion('privada') ?? alto('Indique --privada=');
     $k = openssl_pkey_get_private((string) file_get_contents($priv)) ?: alto('No se pudo leer la llave privada.');
-    openssl_sign(A::canonico($payload), $firma, $k, OPENSSL_ALGO_SHA256);
+    confirmarLlaveProduccion($payload, $k);
+    if (!openssl_sign(A::canonico($payload), $firma, $k, OPENSSL_ALGO_SHA256)) {
+        alto('No se pudo firmar el documento.');
+    }
 
     return json_encode(['payload' => $payload, 'firma' => base64_encode($firma)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+}
+
+function confirmarLlaveProduccion(array $payload, OpenSSLAsymmetricKey $llave): void
+{
+    if (($payload['ambiente'] ?? null) !== 'produccion' && !in_array('certificacion.anfeca.unam.mx', $payload['origen']['hosts'] ?? [], true)) {
+        return;
+    }
+    $pem = openssl_pkey_get_details($llave)['key'];
+    $der = base64_decode(preg_replace('/-----[^-]+-----|\s+/', '', $pem), true);
+    if ($der === false || hash('sha256', $der) !== '8df24ad93273cf5b59830e46d90a194bdb80e1d119dd46a3b5d5fd1239b819ba') {
+        alto('La llave no coincide con la huella DER institucional de producción.');
+    }
 }
 
 $orden = $argv[1] ?? '';
@@ -65,6 +80,28 @@ if ($orden === 'claves') {
     openssl_pkey_export($k, $pem); file_put_contents($priv, $pem); chmod($priv, 0600);
     file_put_contents($pub, openssl_pkey_get_details($k)['key']); chmod($pub, 0644);
     echo "Llave privada (0600, GUÁRDELA fuera del repositorio y del paquete): $priv\nLlave pública (va en el paquete): $pub\n";
+} elseif ($orden === 'autorizar-recuperacion') {
+    $base = json_decode((string) file_get_contents(opcion('autorizacion') ?? alto('Indique --autorizacion=')), true);
+    $ref = json_decode((string) file_get_contents(opcion('referencia') ?? alto('Indique --referencia=')), true);
+    $k = openssl_pkey_get_private((string) file_get_contents(opcion('privada') ?? alto('Indique --privada='))) ?: alto('Llave inválida.');
+    $p = A::payloadFirmado(is_array($base) ? $base : [], openssl_pkey_get_details($k)['key']);
+    if ($p === null || A::estructura($p) !== null || !isset($p['diagnostico_sha256']) || isset($p['recuperacion'])
+        || !is_array($ref) || !is_int($ref['caduca'] ?? null) || $ref['caduca'] <= time()
+        || !is_string($ref['origen'] ?? null) || !A::origenCoincide($p, $ref['origen'])) {
+        alto('Autorización de diagnóstico o referencia inválida.');
+    }
+    $p['recuperacion'] = array_intersect_key($ref, array_flip(['proposito', 'autorizacion_original', 'autorizacion_nueva', 'sha256_vinculo', 'origen', 'caduca']));
+    if (A::estructura($p) !== null) {
+        alto('La referencia no corresponde a la autorización de diagnóstico.');
+    }
+    $salida = opcion('salida') ?? alto('Indique --salida=.');
+    $f = @fopen($salida, 'xb') ?: alto('No se pudo crear una salida nueva.');
+    chmod($salida, 0600);
+    $doc = firmar($p);
+    if (fwrite($f, $doc) !== strlen($doc) || !fclose($f)) {
+        alto('Escritura incompleta.');
+    }
+    echo "Directiva firmada para el vínculo identificado.\n";
 } elseif ($orden === 'firmar') {
     $salida = rtrim(opcion('salida') ?? alto('Indique --salida='), '/');
     $id = (string) opcion('id'); $amb = (string) opcion('ambiente');
@@ -77,6 +114,9 @@ if ($orden === 'claves') {
     $payload = ['version' => A::VERSION, 'id' => $id, 'ambiente' => $amb, 'origen' => $origen, 'ventana_horas' => $horas, 'facultades' => $fac,
         'correo_kdf' => ['salt' => base64_encode($salt), 'iteraciones' => $it, 'hash' => A::kdf($correo, $salt, $it)], 'emitido' => gmdate('c')];
     if ($nd = opcion('no-despues')) { if (strtotime($nd) === false) { alto('--no-despues no es una fecha válida.'); } $payload['no_despues'] = $nd; }
+    if (($huellaDiagnostico = opcion('diagnostico-sha256')) !== null) {
+        $payload['diagnostico_sha256'] = $huellaDiagnostico;
+    }
     if (($rutaVinculo = opcion('recuperar-vinculo')) !== null) {
         $origenExacto = rtrim(opcion('recuperar-origen') ?? alto('Indique --recuperar-origen con la URL institucional.'), '/');
         $caduca = strtotime(opcion('recuperar-hasta') ?? alto('Indique --recuperar-hasta con zona horaria.'));

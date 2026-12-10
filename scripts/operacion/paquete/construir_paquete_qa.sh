@@ -49,9 +49,8 @@ ESQUEMA_SHA=$(git show "$SHA:database/sql/oficial/anfeca_modelo_38_tablas_vigent
 AJ=(); IFS=';' read -ra _AJ <<< "${ANFECA_AJUSTES:-}"; for x in "${_AJ[@]:-}"; do [ -n "$x" ] && AJ+=("--ajuste=$x"); done
 ORIGEN=git-archive; [ ${#AJ[@]} -gt 0 ] && ORIGEN=directorio
 SOURCE_DATE_EPOCH="$EPOCH" php scripts/operacion/paquete/generar_version.php "$STAGE" --numero="$VERSION_QA" --commit="$SHA" --origen="$ORIGEN" --rama="$RAMA" --esquema-sha256="$ESQUEMA_SHA" "${AJ[@]:-}"
-# Permisos del TAR (Fase 18): código 750/640 (artisan 750); public 755/644; UID/GID 0. Los directorios viajan como entradas del TAR para que el modo no dependa del umask.
-find "$STAGE" -type d -exec chmod 750 {} +; find "$STAGE" -type f -exec chmod 640 {} +; chmod 750 "$STAGE/artisan"
-find "$STAGE/public" -type d -exec chmod 755 {} +; find "$STAGE/public" -type f -exec chmod 644 {} +
+# Permisos del TAR (Fase 18): código 750/640; public 755/644; UID/GID 0. Los directorios viajan como entradas del TAR para que el modo no dependa del umask.
+bash "$RAIZ/scripts/operacion/paquete/normalizar_codigo.sh" "$STAGE"
 ( cd "$STAGE" && find . -mindepth 1 -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T - -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
 ( cd "$SALIDA" && sha256sum "$NOMBRE.tar.gz" > "$NOMBRE.tar.gz.sha256" )
 tar -tzf "$SALIDA/$NOMBRE.tar.gz" | sed 's|^\./||' | grep -v '/$' | sort > "$SALIDA/INVENTARIO_ARCHIVOS.txt"
