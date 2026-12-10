@@ -311,6 +311,9 @@ final class EvidenciaEvaluacion
             return;
         }
         self::falla('confirmar');
+        if (self::$fallaPrueba === 'muerte' && app()->environment(['local', 'testing']) && function_exists('posix_kill')) {
+            posix_kill(getmypid(), 9);   // SOLO pruebas: simula la interrupción inesperada de PHP tras el COMMIT
+        }
         if (self::$fallaPrueba === 'confirmar_siempre' && app()->environment(['local', 'testing'])) {
             throw new \RuntimeException('falla_de_prueba:confirmar_siempre');
         }
