@@ -66,8 +66,15 @@ final class CuentasAdmin
         if (filled($f['rol'] ?? null)) {
             $q->where('r.rol_nombre', $f['rol']);
         }
-        if (filled($f['estatus'] ?? null)) {
-            $q->where('u.usua_estatus', $f['estatus']);
+        // El filtro trabaja con el ESTADO EFECTIVO (ACTIVO / INACTIVO), no con el valor almacenado: el antecedente histórico cuenta como ACTIVO.
+        $habilitados = [(string) config('anfeca_8088.estatus_usuario.ACTIVO'), (string) config('anfeca_8088.estatus_usuario.AUTORIZADO')];
+        if (($f['estatus'] ?? null) === 'ACTIVO') {
+            $q->whereIn('u.usua_estatus', $habilitados);
+        } elseif (($f['estatus'] ?? null) === 'INACTIVO') {
+            $q->where(fn ($w) => $w->whereNotIn('u.usua_estatus', $habilitados)->orWhereNull('u.usua_estatus'));
+        }
+        if (($f['autorizacion'] ?? null) === 'historica') {
+            $q->where('u.usua_estatus', config('anfeca_8088.estatus_usuario.AUTORIZADO'));
         }
         if (filled($f['q'] ?? null)) {
             $t = '%'.mb_strtolower(trim((string) $f['q'])).'%';
@@ -76,11 +83,11 @@ final class CuentasAdmin
         $porPagina = in_array((int) ($f['por_pagina'] ?? 25), [10, 25, 50], true) ? (int) ($f['por_pagina'] ?? 25) : 25;
         $pagina = max(1, (int) ($f['pagina'] ?? 1));
         $total = (clone $q)->count();
-        $filas = $q->orderBy('u.usua_id_usuario')->forPage($pagina, $porPagina)->get(['u.usua_id_usuario as id', 'u.usua_nombre as correo', 'u.usua_estatus as estatus',
+        $filas = $q->orderBy('u.usua_id_usuario')->forPage($pagina, $porPagina)->get(['u.usua_id_usuario as id', 'u.usua_nombre as correo', 'u.usua_estatus as estatus', 'u.usua_id_persona as id_persona',
             'r.rol_nombre as rol', 'p.pers_nombre as nombre', 'p.pers_apellido_paterno as paterno', 'p.pers_activo as persona_activa', 'i.inst_zona as zona', 'i.inst_nombre as institucion']);
         $datos = $filas->map(fn ($x) => [
             // Privacidad: de las cuentas de solicitantes solo se muestra el correo enmascarado y ningún nombre.
-            'id' => (int) $x->id, 'correo' => $x->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar((string) $x->correo) : $x->correo, 'estatus' => $x->estatus, 'rol' => $x->rol,
+            'id' => (int) $x->id, 'correo' => $x->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar((string) $x->correo) : $x->correo, 'estatus' => Cuenta::estadoEfectivoDe((string) $x->estatus), 'autorizacion_datos' => $this->situacionAutorizacion((int) $x->id, (string) $x->rol, (string) $x->estatus, (int) $x->id_persona), 'rol' => $x->rol,
             'nombre' => $x->rol === Cuenta::ROL_SOLICITANTE ? '(solicitante)' : trim($x->nombre.' '.$x->paterno), 'persona_activa' => $x->persona_activa, 'habilitada' => Cuenta::estatusHabilitado((string) $x->estatus),
             'zona' => $x->zona, 'institucion' => $x->institucion,
             'gestionable' => in_array($x->rol, self::PERFILES_GESTIONADOS, true),   // el rol admin (Administración técnica) NO se gestiona desde la interfaz
@@ -89,13 +96,46 @@ final class CuentasAdmin
         return ['datos' => $datos, 'meta' => ['total' => $total, 'pagina' => $pagina, 'por_pagina' => $porPagina, 'ultima_pagina' => (int) max(1, ceil($total / $porPagina))]];
     }
 
+    /**
+     * SITUACIÓN de la autorización de datos personales, INDEPENDIENTE del estado de la cuenta. `historica`: antecedente DATOS_AUTORIZADOS (sin fecha ni evidencia JSON: no se
+     * fabrican); `confirmada`: evidencia JSON de AutorizacionDatos; `no_autorizada`; `en_revision` (pendiente/ambigua/corrupta: no autoriza y mantiene los datos bloqueados);
+     * `no_aplica` (cuentas administrativas sin antecedente). Laravel la calcula; Vue solo la presenta.
+     *
+     * @return array{codigo:string,etiqueta:string,origen:?string,fecha:?string}
+     */
+    public function situacionAutorizacion(int $usuarioId, string $rol, string $estatus, int $personaId): array
+    {
+        if (Cuenta::estatusHistorico($estatus)) {
+            return ['codigo' => 'historica', 'etiqueta' => 'Datos autorizados (antecedente histórico)', 'origen' => 'historico', 'fecha' => null];
+        }
+        if ($rol !== Cuenta::ROL_SOLICITANTE) {
+            return ['codigo' => 'no_aplica', 'etiqueta' => 'No aplica', 'origen' => null, 'fecha' => null];
+        }
+        $cuenta = (new Cuenta)->forceFill(['usua_id_usuario' => $usuarioId, 'usua_id_persona' => $personaId, 'usua_estatus' => $estatus]);
+        $e = app(\App\Services\Anfeca\AutorizacionDatos::class)->estado($cuenta);
+
+        return match ($e['estado']) {
+            'confirmada' => ['codigo' => 'confirmada', 'etiqueta' => 'Datos autorizados', 'origen' => 'json', 'fecha' => $e['fecha'] ?? null],
+            'ausente' => ['codigo' => 'no_autorizada', 'etiqueta' => 'Datos sin autorizar', 'origen' => null, 'fecha' => null],
+            default => ['codigo' => 'en_revision', 'etiqueta' => 'Autorización en revisión', 'origen' => null, 'fecha' => null],
+        };
+    }
+
+    /** El valor almacenado de USUA_ESTATUS es un antecedente TÉCNICO (auditoría/CLI): no se entrega a la pantalla de Usuarios. */
+    private function sinAntecedenteTecnico(array $diag): array
+    {
+        unset($diag['datos']['estatus_almacenado']);
+
+        return $diag;
+    }
+
     /** Privilegios efectivos y diagnóstico de acceso de UNA cuenta (sin secretos). */
     public function detalle(int $id): array
     {
         $c = Cuenta::findOrFail($id);
 
-        return ['id' => $id, 'correo' => $c->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar($c->usua_nombre) : $c->usua_nombre, 'rol' => (string) $c->rol, 'estatus' => (string) $c->usua_estatus, 'privilegios' => $c->privilegios(), 'privilegios_nota' => 'Registros de PRIVILEGIO del rol (solo informativo): la autorización se decide por rol institucional y, en el perfil técnico, por la autorización firmada.', 'tecnica' => AutorizacionTecnica::evaluar($c),
-            'diagnostico' => $diag = (new DiagnosticoAcceso)->de($c->usua_nombre), 'permisos' => $this->permisos($c, $diag)];
+        return ['id' => $id, 'correo' => $c->rol === Cuenta::ROL_SOLICITANTE ? self::enmascarar($c->usua_nombre) : $c->usua_nombre, 'rol' => (string) $c->rol, 'estatus' => $c->estadoEfectivo(), 'autorizacion_datos' => $this->situacionAutorizacion((int) $c->usua_id_usuario, (string) $c->rol, (string) $c->usua_estatus, (int) $c->usua_id_persona), 'privilegios' => $c->privilegios(), 'privilegios_nota' => 'Registros de PRIVILEGIO del rol (solo informativo): la autorización se decide por rol institucional y, en el perfil técnico, por la autorización firmada.', 'tecnica' => AutorizacionTecnica::evaluar($c),
+            'diagnostico' => $diag = $this->sinAntecedenteTecnico((new DiagnosticoAcceso)->de($c->usua_nombre)), 'permisos' => $this->permisos($c, $diag)];
     }
 
     /**
@@ -122,7 +162,8 @@ final class CuentasAdmin
 
         return [
             'rol_institucional' => $rol,
-            'estado_cuenta' => ['valor' => (string) $c->usua_estatus, 'habilitada' => $c->cuentaHabilitada()],
+            'estado_cuenta' => ['valor' => $c->estadoEfectivo(), 'habilitada' => $c->cuentaHabilitada(), 'anomalo' => !in_array((string) $c->usua_estatus, ['ACTIVO', 'INACTIVO', (string) config('anfeca_8088.estatus_usuario.AUTORIZADO')], true)],
+            'autorizacion_datos' => $this->situacionAutorizacion((int) $c->usua_id_usuario, (string) $c->rol, (string) $c->usua_estatus, (int) $c->usua_id_persona),
             'estado_persona' => $persona === null ? 'Sin persona asociada' : ($persona->pers_activo ? 'Activa' : 'Inactiva'),
             'alcance' => $alcance,
             'privilegios_institucionales' => $c->privilegios(),

@@ -8,10 +8,10 @@
  *   php emitir_autorizacion.php firmar   --privada=/ruta/segura/privada.pem --salida=/ruta/autorizacion_admin
  *                                        --id=<id único> --ambiente=pruebas-8097|produccion --puertos=8097 [--hosts=host1,host2] [--horas=24]
  *                                        --facultades=tecnico,usuarios [--no-despues=2026-12-31T23:59:59-06:00]
- *       (autorización INICIAL: habilita la activación de UNA cuenta con rol institucional superusuario; no crea roles ni privilegios)
+ *       (autorización INICIAL: habilita la activación de UNA cuenta con el rol institucional admin (ID 4, Administración técnica) que YA existe; no crea roles ni privilegios)
  *   php emitir_autorizacion.php autorizar-cuenta --privada=... --salida=/ruta/cuenta_<id>.json --id=<id único> --ambiente=... --puertos=... --facultades=tecnico
  *                                        --usuario-id=<n> --persona-id=<n> [--vence=2027-06-30T23:59:59-06:00]
- *       (autorización firmada para una cuenta superusuario YA existente; se coloca en el almacén privado: admin_tecnico/cuenta_<id>.json)
+ *       (autorización firmada para una cuenta con rol admin YA existente; se coloca en el almacén privado: admin_tecnico/cuenta_<id>.json)
  *   php emitir_autorizacion.php verificar --publica=/ruta/llave_publica_admin.pem --dir=/ruta/autorizacion_admin [--app-url=https://host:8097] [--probar-correo]
  *
  * El correo institucional se pide por la entrada estándar (sin eco) o por la variable de entorno indicada en --correo-env: NUNCA por argumento ni se imprime.
@@ -84,7 +84,7 @@ if ($orden === 'claves') {
 } elseif ($orden === 'autorizar-cuenta') {
     $salida = opcion('salida') ?? alto('Indique --salida=');
     $uid = (int) opcion('usuario-id'); $pid = (int) opcion('persona-id');
-    if ($uid < 1 || $pid < 1) { alto('Indique --usuario-id= y --persona-id= (cuenta superusuario existente).'); }
+    if ($uid < 1 || $pid < 1) { alto('Indique --usuario-id= y --persona-id= (cuenta con rol admin existente).'); }
     $correo = A::normalizarCorreo(leerCorreo());
     if (!filter_var($correo, FILTER_VALIDATE_EMAIL) && !preg_match('/^[a-z0-9._-]{3,}$/', $correo)) { alto('El identificador de la cuenta no es válido.'); }
     $payload = ['version' => A::VERSION, 'tipo' => 'cuenta', 'id' => (string) opcion('id'), 'ambiente' => (string) opcion('ambiente'), 'origen' => origen(), 'facultades' => facultades(),

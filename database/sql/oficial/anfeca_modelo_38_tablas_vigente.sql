@@ -228,7 +228,7 @@ ALTER SEQUENCE public.certificacion_certi_id_certificacion_seq OWNED BY public.c
 
 CREATE TABLE public.certificado (
     cert_id_certificado integer NOT NULL,
-    cert_id_evaluacion integer NOT NULL,
+    cert_id_evaluacion integer,
     cert_folio character varying(100) NOT NULL,
     cert_anio character varying(15) NOT NULL,
     cert_estado character varying(5)

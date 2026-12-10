@@ -58,7 +58,7 @@ final class CoordinadoresController extends Controller
             ->select([
                 'u.usua_id_usuario as id',
                 'u.usua_nombre as correo',
-                'u.usua_estatus as estado',
+                DB::raw("case when u.usua_estatus = '".config('anfeca_8088.estatus_usuario.AUTORIZADO')."' then '".config('anfeca_8088.estatus_usuario.ACTIVO')."' else u.usua_estatus end as estado"),
                 'p.pers_nombre as nombre',
                 'p.pers_apellido_paterno as paterno',
                 'p.pers_apellido_materno as materno',

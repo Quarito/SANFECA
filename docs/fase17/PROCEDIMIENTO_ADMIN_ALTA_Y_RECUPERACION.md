@@ -1,5 +1,8 @@
 # F17-02 · Alta inicial y recuperación de la cuenta Admin técnica
 
+> **NOTA (Fase 17.2, cierre definitivo):** este documento es ANTERIOR a la autorización institucional del rol `admin` (ID 4) y a la integración de los privilegios 1–4. Donde diga que el Admin técnico es un «superusuario», que usa el rol `superusuario` o que no se consultan privilegios, **prevalece** `docs/fase17_2/21_ACTIVACION_ADMINISTRATIVA_Y_FIRMA_PRODUCCION.md`.
+
+
 Solo la **responsable técnica** ejecuta estos pasos, en el servidor, con el usuario autorizado de la aplicación y **ruta absoluta** de Artisan (REGLAS_DESPLIEGUE). Ningún correo se escribe en el código.
 
 ## Precondiciones

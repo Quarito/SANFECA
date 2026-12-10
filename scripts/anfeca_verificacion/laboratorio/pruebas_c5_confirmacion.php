@@ -23,9 +23,6 @@ $reg = Cuenta::where('usua_nombre', "coord.c5.$suf@lab.invalid")->firstOrFail();
 // Modelo institucional: el acceso del regional al módulo se deriva del rol (sin privilegios simulados).
 $ver('C5-29', 'Regional ficticio creado y con acceso al módulo (descarta falso 403/302)', arnes_llamar($reg, 'GET', '/coordinacion')['estado'] === 200);
 // Autónoma: siembra un titular ficticio y transfiere su antecedente a la evidencia privada de ESTA corrida.
-if (DB::selectOne("select is_nullable n from information_schema.columns where table_name='certificado' and column_name='cert_id_evaluacion'")->n === 'NO') {
-    if (getenv('ANFECA_LAB_RELAJAR_NULABILIDAD') === '1') { DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL'); }   // VARIANTE de laboratorio (apagada por omisión)
-}
 $curpT = DB::table('persona as p')->join('usuario as u', 'u.usua_id_persona', '=', 'p.pers_id_persona')->where('u.usua_nombre', 'cedA_sololic@lab.invalid')->value('p.pers_curp');
 if (!DB::table('historico_certificado')->where('hice_folio_certificado', '5100200')->exists()) {
     foreach ([[2018, '0', 'Certificación'], [2021, '1', 'Refrendo']] as $f) {

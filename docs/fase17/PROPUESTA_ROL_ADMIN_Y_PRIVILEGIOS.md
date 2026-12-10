@@ -1,5 +1,8 @@
 # F17-02 · Propuesta de registros para el perfil técnico `admin` (NO aplicada)
 
+> **NOTA (Fase 17.2, cierre definitivo):** este documento es ANTERIOR a la autorización institucional del rol `admin` (ID 4) y a la integración de los privilegios 1–4. Donde diga que el Admin técnico es un «superusuario», que usa el rol `superusuario` o que no se consultan privilegios, **prevalece** `docs/fase17_2/21_ACTIVACION_ADMINISTRATIVA_Y_FIRMA_PRODUCCION.md`.
+
+
 La aplicación **no crea ni modifica** `rol`, `privilegio` ni `rol_privilegio`. Para que el módulo técnico opere, la institución debe **autorizar y registrar** lo siguiente con su procedimiento (la estructura de las tablas no cambia). Mientras no existan, `anfeca:admin-alta` se niega a crear la cuenta y el módulo es inaccesible.
 
 ```sql

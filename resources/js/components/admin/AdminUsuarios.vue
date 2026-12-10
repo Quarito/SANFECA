@@ -13,7 +13,7 @@ const props = defineProps({
     zonas: { type: Array, default: () => [] }, instituciones: { type: Array, default: () => [] },
 });
 
-const filtros = reactive({ q: '', rol: '', estatus: '', pagina: 1, por_pagina: '25' });
+const filtros = reactive({ q: '', rol: '', estatus: '', autorizacion: '', pagina: 1, por_pagina: '25' });
 const lista = ref({ datos: [], meta: { total: 0, ultima_pagina: 1 } });
 const cargando = ref(false);
 const aviso = ref({ tipo: '', texto: '' });
@@ -44,7 +44,7 @@ async function cargar() {
     cargando.value = false;
 }
 let espera = null;
-watch(() => [filtros.q, filtros.rol, filtros.estatus, filtros.por_pagina], () => { clearTimeout(espera); espera = setTimeout(() => { filtros.pagina = 1; cargar(); }, 300); });
+watch(() => [filtros.q, filtros.rol, filtros.estatus, filtros.autorizacion, filtros.por_pagina], () => { clearTimeout(espera); espera = setTimeout(() => { filtros.pagina = 1; cargar(); }, 300); });
 onMounted(cargar);
 
 async function verDetalle(c) {
@@ -127,17 +127,19 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
         <form class="adm-filtros" role="search" @submit.prevent="cargar">
             <label>Buscar <input v-model.trim="filtros.q" type="search" maxlength="100" placeholder="Correo o nombre"></label>
             <label>Perfil <select v-model="filtros.rol"><option value="">Todos</option><option>superusuario</option><option>coordinador</option><option>admin</option><option>solicitante</option></select></label>
-            <label>Estatus <select v-model="filtros.estatus"><option value="">Todos</option><option>ACTIVO</option><option>INACTIVO</option><option>DATOS_AUTORIZADOS</option></select></label>
+            <label>Estado de la cuenta <select v-model="filtros.estatus"><option value="">Todos</option><option>ACTIVO</option><option>INACTIVO</option></select></label>
+            <label>Datos personales <select v-model="filtros.autorizacion"><option value="">Todos</option><option value="historica">Autorizados (antecedente histórico)</option></select></label>
             <button v-if="puedeGestionar" type="button" class="coord-boton" data-accion="alta" @click="abrir('alta')">Nueva cuenta</button>
         </form>
 
-        <div class="adm-scroll"><table class="coord-tabla" aria-busy="cargando">
-            <thead><tr><th>#</th><th>Correo</th><th>Nombre</th><th>Perfil</th><th>Estatus</th><th>Zona</th><th>Acciones</th></tr></thead>
+        <div class="adm-scroll"><table class="coord-tabla adm-tabla" aria-busy="cargando">
+            <thead><tr><th class="adm-c-id">#</th><th>Correo</th><th>Nombre</th><th>Perfil</th><th>Estado de la cuenta</th><th>Datos personales</th><th class="adm-c-zona">Zona</th><th class="adm-c-acc">Acciones</th></tr></thead>
             <tbody>
                 <tr v-for="c in lista.datos" :key="c.id">
                     <td>{{ c.id }}</td><td>{{ c.correo }}</td><td>{{ c.nombre }}</td><td>{{ c.rol }}</td>
-                    <td><span class="coord-insignia" :class="c.habilitada ? 'adm-ok' : 'adm-error'">{{ c.estatus }}</span></td><td>{{ c.zona ?? '—' }}</td>
-                    <td class="adm-acciones">
+                    <td><span class="coord-insignia" :class="c.habilitada ? 'adm-ok' : 'adm-error'">{{ c.estatus }}</span></td>
+                    <td><span class="adm-datos" :data-autorizacion="c.autorizacion_datos?.codigo">{{ c.autorizacion_datos?.etiqueta ?? '—' }}</span></td><td class="adm-c-zona">{{ c.zona ?? '—' }}</td>
+                    <td class="adm-c-acc"><div class="adm-acciones">
                         <button type="button" class="coord-boton secundario pequeno" @click="verDetalle(c)">Permisos y diagnóstico</button>
                         <template v-if="puedeGestionar && c.gestionable">
                             <button type="button" class="coord-boton secundario pequeno" @click="abrir('editar', c)">Editar</button>
@@ -146,9 +148,9 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
                             <button v-else type="button" class="coord-boton secundario pequeno" @click="abrir('activar', c)">Activar</button>
                             <button v-if="c.rol === 'coordinador' && c.habilitada" type="button" class="coord-boton secundario pequeno" @click="abrir('nueva-liga', c)">Nueva liga</button>
                         </template>
-                    </td>
+                    </div></td>
                 </tr>
-                <tr v-if="!lista.datos.length"><td colspan="7">Sin cuentas con esos criterios.</td></tr>
+                <tr v-if="!lista.datos.length"><td colspan="8">Sin cuentas con esos criterios.</td></tr>
             </tbody></table></div>
         <div class="adm-pie"><span>{{ lista.meta.total }} cuenta(s)</span>
             <button type="button" class="coord-boton secundario pequeno" :disabled="filtros.pagina <= 1" @click="filtros.pagina--; cargar()">Anterior</button>
@@ -186,8 +188,12 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
                                 <strong>{{ detalle.rol }}</strong>
                             </div>
                             <div>
-                                <small>Estatus</small>
+                                <small>Estado de la cuenta</small>
                                 <strong>{{ detalle.estatus }}</strong>
+                            </div>
+                            <div>
+                                <small>Datos personales</small>
+                                <strong data-campo="autorizacion-datos">{{ detalle.autorizacion_datos?.etiqueta ?? '—' }}</strong>
                             </div>
                         </div>
                     </div>
@@ -202,6 +208,10 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
                             <div>
                                 <small>Estado de cuenta</small>
                                 <strong>{{ detalle.permisos.estado_cuenta.valor }}</strong>
+                            </div>
+                            <div>
+                                <small>Autorización de datos personales</small>
+                                <strong>{{ detalle.permisos.autorizacion_datos?.etiqueta ?? '—' }}</strong>
                             </div>
                             <div>
                                 <small>Estado de persona</small>
@@ -342,7 +352,15 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
 <style scoped>
 .adm h1 { font-size: 1.25rem; color: #8a1c2b; margin: 0 0 4px; } .adm-nota { color: #555; font-size: 13px; margin: 0 0 12px; }
 .adm-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 10px; } .adm-filtros label { display: grid; gap: 3px; font-size: 12px; }
-.adm-scroll { overflow-x: auto; } .adm-acciones { display: flex; gap: 4px; flex-wrap: wrap; }
+.adm-scroll { overflow-x: auto; }
+.adm-tabla { width: 100%; table-layout: auto; min-width: 940px; }
+.adm-tabla th, .adm-tabla td { vertical-align: middle; padding: 8px 10px; text-align: left; }
+.adm-tabla td:nth-child(2) { overflow-wrap: anywhere; min-width: 190px; }
+.adm-c-id { width: 44px; } .adm-c-zona { min-width: 84px; } .adm-c-acc { min-width: 276px; }
+.adm-tabla tbody tr:nth-child(even) { background: #faf6f6; }
+.adm-datos { font-size: 12px; color: #444; } .adm-datos[data-autorizacion="historica"], .adm-datos[data-autorizacion="confirmada"] { color: #1e5a26; }
+.adm-acciones { display: grid; grid-template-columns: repeat(2, minmax(124px, 1fr)); gap: 4px 6px; align-items: start; }
+.adm-acciones .coord-boton { width: 100%; white-space: normal; text-align: center; }
 .adm-pie { display: flex; gap: 10px; align-items: center; margin: 10px 0; font-size: 13px; }
 .adm-detalle { background: #fff; border: 1px solid #e3d9da; border-radius: 6px; padding: 12px; margin-top: 12px; } .adm-detalle h2 { font-size: 1rem; }
 .adm-form { display: grid; gap: 8px; min-width: min(420px, 85vw); } .adm-form label { display: grid; gap: 3px; font-size: 12px; } .adm-botones { display: flex; gap: 8px; margin-top: 6px; }
@@ -495,8 +513,8 @@ const editar = () => operar(op(modal.cuenta, 'editar'), { ...edicion }, 'Datos a
 }
 
 .adm .adm-acciones {
-    gap: 6px;
-    align-items: flex-start;
+    gap: 4px 6px;
+    align-items: start;
 }
 
 @media (max-width: 600px) {

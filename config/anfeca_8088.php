@@ -19,11 +19,9 @@ return [
     'sql_oficial' => database_path('sql/oficial/anfeca_modelo_36_tablas_vigente.sql'),
     // Modelo institucional VIGENTE de 38 tablas (estructura exportada con pg_dump de 8095; incluye
     // organismo_accede_certificacion y persona.pers_id_organismo_accede_certificacion). Firma 38|190|38|38|38|98.
-    // Variantes de nulabilidad autorizadas frente al esquema de referencia: ninguna (modelo institucional estricto;
-    // certificado.cert_id_evaluacion NOT NULL según la estructura institucional vigente).
-    // AUD (verificador): NINGUNA variante de nulabilidad está autorizada institucionalmente. Que el entorno de pruebas 8097
-    // permita NULL en certificado.cert_id_evaluacion es una DIFERENCIA DE MODELO sin autorización: el verificador la
-    // reporta como diferencia. Mientras no exista evidencia institucional escrita, la lista permanece vacía.
+    // Variantes de nulabilidad autorizadas frente al esquema de referencia: ninguna. La referencia vigente ya incorpora la corrección institucional N-01
+    // (certificado.cert_id_evaluacion integer NULL; SHA-256 ec95c06f…1774, docs en database/sql/oficial/CORRECCIONES_AUTORIZADAS.md). Cualquier otra diferencia de
+    // nulabilidad frente a esa referencia es una DIFERENCIA DE MODELO sin autorización y el verificador la reporta.
     'nulabilidad_autorizada' => [],
     'esquema_referencia' => env('ANFECA_ESQUEMA_REFERENCIA', database_path('sql/oficial/anfeca_modelo_38_tablas_vigente.sql')),
 

@@ -90,8 +90,8 @@ final class PanelTecnico
     public function diagnostico(Cuenta $admin): array
     {
         AutorizacionAdmin::exigir($admin);
-        $ver = $this->seguro(fn () => VersionCandidato::estado(), ['estado' => 'no_identificable', 'version' => null, 'commit' => null, 'detalle' => 'No se pudo calcular la huella del código.']);
-        $version = $ver['estado'] === 'identificada' ? $ver['version'] : null;
+        $ver = $this->seguro(fn () => VersionCandidato::estado(), ['estado' => 'no_identificable', 'version' => null, 'commit' => null, 'detalle' => 'No se pudo calcular la huella del código.', 'ajustes' => [], 'cambios' => [], 'referencia_esquema' => [], 'corresponde_exactamente_al_commit' => null]);
+        $version = in_array($ver['estado'], ['identificada', 'identificada_con_ajustes'], true) ? $ver['version'] : null;
         $perm = fn (string $ruta) => is_dir($ruta) || is_file($ruta) ? substr(sprintf('%o', fileperms($ruta)), -4) : 'no existe';
         $fila = fn (string $e, string $v, string $estado = 'ok', ?string $d = null) => ['etiqueta' => $e, 'valor' => $v, 'estado' => $estado] + ($d !== null ? ['detalle' => $d] : []);
 
@@ -105,7 +105,7 @@ final class PanelTecnico
             $avisos = collect($d['causas'])->whereIn('gravedad', ['media'])->isNotEmpty();
             $informativas = collect($d['causas'])->where('gravedad', 'info')->pluck('codigo')->implode(', ');
             // Las causas INFORMATIVAS (p. ej. cuenta administrativa inactiva por decisión, coexistencia de perfiles) NO son errores técnicos.
-            $acceso[] = $fila("#{$c->id} · {$c->rol}", "estatus {$c->estatus}; persona ".($c->persona_activa === false ? 'inactiva' : 'activa').'; hash '.($d['datos']['clase_hash'] ?? '—').'; destino '.($d['datos']['destino_tras_acceso'] ?? '—'),
+            $acceso[] = $fila("#{$c->id} · {$c->rol}", "estado ".Cuenta::estadoEfectivoDe((string) $c->estatus).(Cuenta::estatusHistorico((string) $c->estatus) ? ' (datos autorizados: antecedente histórico)' : '').'; persona '.($c->persona_activa === false ? 'inactiva' : 'activa').'; hash '.($d['datos']['clase_hash'] ?? '—').'; destino '.($d['datos']['destino_tras_acceso'] ?? '—'),
                 $graves ? 'error' : ($avisos ? 'aviso' : 'ok'), collect($d['causas'])->whereIn('gravedad', ['alta', 'media'])->pluck('codigo')->implode(', ') ?: ($informativas !== '' ? 'informativo: '.$informativas : null));
         }
         $autenticacion = array_merge([
@@ -188,7 +188,16 @@ final class PanelTecnico
 
         return ['grupos' => [
             ['titulo' => 'Aplicación', 'filas' => [
-                $fila('Versión del candidato instalado', $ver['estado'] === 'identificada' ? $ver['version'].' · commit '.substr((string) $ver['commit'], 0, 12) : ($ver['estado'] === 'modificada' ? 'MODIFICADA respecto del paquete' : 'NO IDENTIFICABLE'), $ver['estado'] === 'identificada' ? 'ok' : ($ver['estado'] === 'modificada' ? 'aviso' : 'error'), $ver['detalle']), $fila('Laravel', app()->version()),
+                $fila('Versión del candidato instalado', match ($ver['estado']) {
+                    'identificada' => $ver['version'].' · commit '.substr((string) $ver['commit'], 0, 12).($ver['corresponde_exactamente_al_commit'] === true ? ' · idéntico al commit' : ' · correspondencia exacta con el commit NO demostrada'),
+                    'identificada_con_ajustes' => $ver['version'].' · commit de origen '.substr((string) $ver['commit'], 0, 12).' · CON AJUSTES institucionales declarados',
+                    'modificada' => 'MODIFICADA respecto del paquete',
+                    default => 'NO IDENTIFICABLE',
+                }, match ($ver['estado']) { 'identificada' => 'ok', 'identificada_con_ajustes', 'modificada' => 'aviso', default => 'error' }, $ver['detalle']),
+                $fila('Modelo SQL de referencia (SHA-256)', ($ver['referencia_esquema']['instalada'] ?? null) ? substr((string) $ver['referencia_esquema']['instalada'], 0, 16).'…' : 'no presente',
+                    ($ver['referencia_esquema']['coincide'] ?? null) === false ? 'error' : (($ver['referencia_esquema']['coincide'] ?? null) === true ? 'ok' : 'aviso'),
+                    ($ver['referencia_esquema']['coincide'] ?? null) === true ? 'Coincide con la huella declarada por el manifiesto del paquete.' : (($ver['referencia_esquema']['coincide'] ?? null) === false ? 'DIFIERE de la huella declarada por el manifiesto.' : 'El manifiesto no declara huella del modelo SQL o el archivo no está instalado: verificar con anfeca:version.')),
+                $fila('Laravel', app()->version()),
                 $fila('PHP', PHP_VERSION, version_compare(PHP_VERSION, '8.3.0', '>=') ? 'ok' : 'error'),
                 $fila('Modo de depuración (APP_DEBUG)', var_export((bool) config('app.debug'), true), config('app.debug') ? 'aviso' : 'ok', 'Debe ser false en producción'),
                 $fila('Ambiente (APP_ENV)', (string) config('app.env')),
@@ -232,15 +241,16 @@ final class PanelTecnico
             $fila('Cuentas sin persona asociada', (string) ($x = $c('select count(*) as n from usuario u where not exists (select 1 from persona p where p.pers_id_persona = u.usua_id_persona)')), $x ? 'error' : 'ok'),
             $fila('Cuentas con correo duplicado (sin distinguir mayúsculas)', (string) ($x = $c('select count(*) as n from (select lower(usua_nombre) from usuario group by 1 having count(*) > 1) d')), $x ? 'error' : 'ok'),
             $fila('Cuentas administrativas sin fila de correo en COMUNICACION', (string) ($x = $c("select count(*) as n from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where r.rol_nombre<>'solicitante' and not exists (select 1 from comunicacion c where c.comu_id_persona=u.usua_id_persona and lower(c.comu_valor)=lower(u.usua_nombre))")), $x ? 'aviso' : 'ok', 'Sin esa fila no pueden recuperar la contraseña'),
-            $fila('certificado.cert_id_evaluacion admite NULL', $anulableCert === 'YES' ? 'sí' : 'no', $anulableCert === 'YES' ? 'aviso' : 'ok', 'El modelo institucional lo define NOT NULL (H-F17-02)'),
-            $fila('Certificados sin evaluación', (string) ($x = $c('select count(*) as n from certificado where cert_id_evaluacion is null')), $x ? 'aviso' : 'ok'),
+            $fila('certificado.cert_id_evaluacion admite NULL (modelo institucional N-01)', $anulableCert === 'YES' ? 'sí (conforme)' : 'no', $anulableCert === 'YES' ? 'ok' : 'error', 'La referencia institucional vigente define cert_id_evaluacion como integer NULL (SHA-256 ec95c06f…1774); si aquí aparece NOT NULL la base difiere del modelo y la transferencia de antecedentes se detiene'),
+            $fila('Certificados históricos sin evaluación (informativo)', (string) ($x = $c('select count(*) as n from certificado where cert_id_evaluacion is null')), 'ok', 'Conservados sin modificar ni crear evaluaciones ficticias; toda certificación nueva exige su evaluación conforme a las reglas de negocio'),
             $fila('Solicitudes sin persona o sin convocatoria', (string) ($x = $c('select count(*) as n from solicitud s where not exists (select 1 from persona p where p.pers_id_persona = s.soli_id_persona) or s.soli_id_convocatoria is null')), $x ? 'error' : 'ok'),
             $fila('Evaluaciones sin solicitud', (string) ($x = $c('select count(*) as n from evaluacion e where not exists (select 1 from solicitud s where s.soli_id_solicitud = e.eval_id_solicitud)')), $x ? 'error' : 'ok'),
         ];
 
         // Estados de usuario
         $estUsu = DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->selectRaw('r.rol_nombre as rol, u.usua_estatus as e, count(*) as n')->groupBy('r.rol_nombre', 'u.usua_estatus')->orderBy('r.rol_nombre')->get();
-        $usuarios = $estUsu->map(fn ($f) => $fila("{$f->rol} · {$f->e}", $f->n.' cuenta(s)', in_array($f->e, ['ACTIVO', 'INACTIVO', 'DATOS_AUTORIZADOS'], true) ? 'ok' : 'error', $f->e === 'DATOS_AUTORIZADOS' ? 'valor histórico (ADR-003)' : null))->all();
+        // Auditoría y trazabilidad: ÚNICO lugar donde el valor almacenado se expone como antecedente técnico (el estado efectivo de la cuenta es ACTIVO/INACTIVO).
+        $usuarios = $estUsu->map(fn ($f) => $fila("{$f->rol} · ".($f->e === 'DATOS_AUTORIZADOS' ? 'ACTIVO + antecedente técnico DATOS_AUTORIZADOS' : $f->e), $f->n.' cuenta(s)', in_array($f->e, ['ACTIVO', 'INACTIVO', 'DATOS_AUTORIZADOS'], true) ? 'ok' : 'error', $f->e === 'DATOS_AUTORIZADOS' ? 'antecedente histórico de autorización de datos (ADR-003): se conserva en PostgreSQL; el estado efectivo es ACTIVO' : null))->all();
         $usuarios[] = $fila('Cuentas administrativas con el valor histórico DATOS_AUTORIZADOS', (string) ($x = $c("select count(*) as n from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where u.usua_estatus='DATOS_AUTORIZADOS' and r.rol_nombre<>'solicitante'")), $x ? 'aviso' : 'ok', 'Decisión pendiente (DECISION_CUENTAS_ADMINISTRATIVAS_HISTORICAS.md)');
         $usuarios[] = $fila('Cuentas administrativas con solicitudes', (string) ($x = $c("select count(*) as n from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where r.rol_nombre<>'solicitante' and exists (select 1 from solicitud s where s.soli_id_persona=u.usua_id_persona)")), $x ? 'error' : 'ok', 'Una cuenta administrativa no debe tener solicitudes');
 
@@ -307,19 +317,15 @@ final class PanelTecnico
         if ($d === null) {
             $agregar('JSON_ETAPAS_ILEGIBLE', 'alta', 'No se pudo diagnosticar la evidencia de etapas', 'El diagnóstico lanzó una excepción (ver registros).', 'Revisar permisos y existencia del almacén privado.');
         } else {
-            foreach ($d['graves'] as $g) {
-                $agregar('JSON_ETAPAS_GRAVE', 'alta', 'Evidencia de etapas con hallazgo grave', $g, 'No reconstruir ni editar el JSON; restaurar respaldo coordinado o regularizar por escrito.');
-            }
-            foreach ($d['avisos'] as $a) {
-                $agregar('JSON_ETAPAS_AVISO', 'media', 'Evidencia de etapas pendiente', $a, 'Ejecutar anfeca:etapas recuperar.');
+            foreach (array_merge($d['graves'], $d['avisos']) as $m) {
+                [$cod, $grav, $tit, $seg] = $this->clasificarHallazgoJson((string) $m, 'ETAPAS', 'etapas');
+                $agregar($cod, $grav, $tit, (string) $m, $seg);
             }
         }
         $a = $this->seguro(fn () => app(AutorizacionDatos::class)->diagnosticar(), null);
-        foreach ($a['graves'] ?? [] as $g) {
-            $agregar('JSON_AUTORIZACION_GRAVE', 'alta', 'Autorización de datos con hallazgo grave', $g, 'No reconstruir ni editar el JSON; regularización administrativa por escrito.');
-        }
-        foreach ($a['avisos'] ?? [] as $x) {
-            $agregar('JSON_AUTORIZACION_AVISO', 'media', 'Autorización de datos pendiente', $x, 'Ejecutar anfeca:autorizacion recuperar.');
+        foreach (array_merge($a['graves'] ?? [], $a['avisos'] ?? []) as $m) {
+            [$cod, $grav, $tit, $seg] = $this->clasificarHallazgoJson((string) $m, 'AUTORIZACION', 'autorizacion');
+            $agregar($cod, $grav, $tit, (string) $m, $seg);
         }
         $resumen = ['alta' => 0, 'media' => 0, 'baja' => 0];
         foreach ($inc as $i) {
@@ -327,6 +333,34 @@ final class PanelTecnico
         }
 
         return ['resumen' => $resumen, 'datos' => $inc];
+    }
+
+    /**
+     * CLASIFICA un hallazgo del diagnóstico de evidencias JSON por su NATURALEZA (no por el cubo grave/aviso): configuración del almacén, persistencia (ubicación), evidencia
+     * pendiente, ambigua, corrupción o desalineación con PostgreSQL. Cada clase lleva su propia recomendación; `recuperar` solo corresponde a evidencias PENDIENTES.
+     *
+     * @return array{0:string,1:string,2:string,3:string} código, gravedad, título, seguimiento
+     */
+    private function clasificarHallazgoJson(string $m, string $dominio, string $comando): array
+    {
+        $cmd = $dominio === 'ETAPAS' ? 'anfeca:etapas' : 'anfeca:autorizacion';
+        $d = $dominio === 'ETAPAS' ? 'de etapas' : 'de autorización de datos';
+
+        return match (true) {
+            str_contains($m, 'dentro del directorio de la versión') => ['PERSISTENCIA_ALMACEN_EN_VERSION', 'media', 'Persistencia: el almacén privado reside dentro del directorio de la versión instalada',
+                'Es un asunto de CONFIGURACIÓN y persistencia, no una evidencia pendiente: NO ejecutar recuperar. Trasladar el almacén a un volumen persistente enlazado siguiendo docs/fase17_2/20_ESTRATEGIA_PERSISTENCIA_PRIVADA.md (procedimiento verificable a cargo de la institución).'],
+            preg_match('/no existe o no es accesible|no es escribible|dentro de public|Permisos demasiado abiertos/', $m) === 1 => ['CONFIGURACION_ALMACEN_'.$dominio, 'alta', 'Configuración del almacén privado ('.$d.')',
+                'Corregir ruta, propietario o permisos (0750) del almacén; no es un problema de evidencias y recuperar no lo resuelve.'],
+            str_contains($m, 'pendiente desde hace') => ['JSON_'.$dominio.'_PENDIENTE', 'media', 'Evidencia '.$d.' pendiente de confirmar',
+                'Ejecutar '.$cmd.' recuperar (resuelve la evidencia pendiente por el testigo de commit de PostgreSQL).'],
+            str_contains($m, 'ambigua') => ['JSON_'.$dominio.'_AMBIGUA', 'alta', 'Evidencia '.$d.' ambigua',
+                'No ejecutar recuperar: requiere revisión administrativa por escrito (la evidencia no se reconstruye ni se infiere).'],
+            preg_match('/corrupto|ilegible|alterada|huella/', $m) === 1 => ['JSON_'.$dominio.'_CORRUPCION', 'alta', 'Evidencia '.$d.' corrupta o alterada',
+                'No reconstruir ni editar el JSON; restaurar el respaldo coordinado o regularizar por escrito.'],
+            preg_match('/sin solicitud en PostgreSQL|sin cuenta en PostgreSQL|desalineada|sin evidencia de|ninguna evidencia|no corresponde/', $m) === 1 => ['JSON_'.$dominio.'_DESALINEADA', 'alta', 'Evidencia '.$d.' desalineada con PostgreSQL',
+                'Probable pérdida de archivos o restauración incompleta: restaurar el respaldo coordinado de archivos y base; no reconstruir autorizaciones ni fechas.'],
+            default => ['JSON_'.$dominio.'_INCONSISTENCIA', 'alta', 'Inconsistencia en la evidencia '.$d, 'Revisar el detalle y regularizar por escrito; no editar el JSON.'],
+        };
     }
 
     private function contadoresJson(): array

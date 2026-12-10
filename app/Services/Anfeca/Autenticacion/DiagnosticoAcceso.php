@@ -60,7 +60,7 @@ final class DiagnosticoAcceso
         if (!in_array((string) $c->usua_estatus, ['ACTIVO', 'INACTIVO', 'DATOS_AUTORIZADOS'], true)) {
             $causa('ESTATUS_FUERA_DE_CATALOGO', 'alta', 'USUARIO.USUA_ESTATUS = «'.addcslashes((string) $c->usua_estatus, "\0..\37").'» no es ACTIVO ni INACTIVO (dominio institucional) ni el valor histórico DATOS_AUTORIZADOS, que solo se lee (la comparación es exacta, con mayúsculas).');
         } elseif ((string) $c->usua_estatus === 'DATOS_AUTORIZADOS') {
-            $causa('ESTATUS_HISTORICO_DATOS_AUTORIZADOS', 'info', 'Valor histórico DATOS_AUTORIZADOS: se reconoce (acceso y bloqueo de datos ya autorizados) pero no es un valor válido para nuevas operaciones y no se modifica ni se convierte automáticamente.');
+            $causa('AUTORIZACION_DATOS_HISTORICA', 'info', 'Antecedente histórico de autorización de datos personales: la cuenta se considera ACTIVA y sus datos permanecen autorizados y bloqueados. Es un concepto independiente del estado de la cuenta; el valor almacenado no se modifica ni se convierte, y no se fabrican fechas ni evidencia JSON.');
         } elseif ((string) $c->usua_estatus === 'INACTIVO') {
             // Una cuenta administrativa INACTIVA suele ser una decisión deliberada: se informa, NO es un error técnico.
             $causa('CUENTA_INACTIVA', 'info', 'La cuenta está INACTIVA (decisión administrativa; no es una falla técnica).');
@@ -78,9 +78,15 @@ final class DiagnosticoAcceso
             $causa('ROL_NO_RECONOCIDO', 'media', "El rol «{$rol}» no es reconocido por la aplicación (roles institucionales: solicitante, coordinador, superusuario, admin).");
         }
         if ($c->esCoordinadorZona()) {
-            $zonas = app(\App\Services\Coordinacion\AlcanceZona::class)->zonasAutorizadas($c);
-            if (!is_array($zonas) || count($zonas) !== 1) {
-                $causa('ALCANCE_DE_ZONA_NO_RESUELTO', 'alta', 'No se resuelve exactamente una zona para el coordinador regional (institución/zona de su persona).');
+            // Se distingue: (1) cuenta ACTIVA con zona no resuelta = inconsistencia real de asignación territorial (alta); (2) cuenta INACTIVA por decisión administrativa =
+            // acceso bloqueado deliberadamente, no un defecto (info; la inconsistencia, si existe, sigue visible y se exigirá corregir al reactivarla).
+            $res = app(\App\Services\Coordinacion\AlcanceZona::class)->resolucionDePersona((int) $c->usua_id_persona);
+            if ($res['zona'] === null) {
+                if ($c->cuentaHabilitada()) {
+                    $causa('ALCANCE_DE_ZONA_NO_RESUELTO', 'alta', 'Cuenta activa con alcance territorial no resuelto: '.$res['motivo'].' No se resuelve exactamente una zona para el coordinador regional (institución/zona de su persona).');
+                } else {
+                    $causa('CUENTA_INACTIVA_ZONA_NO_RESUELTA', 'info', 'Cuenta INACTIVA por decisión administrativa (acceso bloqueado deliberadamente; no es una falla). Además su asignación territorial no está resuelta: '.$res['motivo'].' Debe corregirse antes de reactivarla.');
+                }
             }
         }
         $tecnica = null;
@@ -127,7 +133,7 @@ final class DiagnosticoAcceso
             'encontrada' => true,
             'causas' => $causas,
             'datos' => [
-                'usuario_id' => (int) $c->usua_id_usuario, 'rol' => $rol, 'estatus' => (string) $c->usua_estatus, 'cuenta_habilitada' => $c->cuentaHabilitada(),
+                'usuario_id' => (int) $c->usua_id_usuario, 'rol' => $rol, 'estatus' => $c->estadoEfectivo(), 'estatus_almacenado' => (string) $c->usua_estatus, 'cuenta_habilitada' => $c->cuentaHabilitada(),
                 'clase_hash' => $claseHash, 'persona_activa' => $persona?->pers_activo, 'es_coordinador' => $c->esCoordinador(), 'acceso_a_coordinacion' => $acceso,
                 'es_admin_tecnico' => $c->esAdminTecnico(), 'autorizacion_tecnica' => $tecnica === null ? null : ['vigente' => $tecnica['ok'], 'motivo' => $tecnica['motivo'], 'facultades' => $tecnica['facultades']],
                 'coincidencias' => $coincidencias->map(fn (Cuenta $x) => ['usuario_id' => (int) $x->usua_id_usuario, 'rol' => (string) $x->rol, 'habilitada' => $x->cuentaHabilitada()])->all(),

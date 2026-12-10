@@ -2,7 +2,7 @@
 
 /*
 | F17-02 · Módulo técnico independiente (rol admin con autorización técnica firmada; Fase 17.2). El menú se define aquí; el acceso lo
-| concede únicamente el rol institucional `superusuario` y la autorización firmada vigente de la cuenta (nunca correos en el código ni privilegios).
+| concede únicamente el rol institucional `admin` (ID 4), el privilegio institucional `admin_tecnico` y la autorización firmada vigente de la cuenta (nunca correos en el código ni privilegios).
 */
 return [
     // Perfil de intervención EXCEPCIONAL (el sistema es autogestionable): solo cuatro secciones, sin dashboard propio.

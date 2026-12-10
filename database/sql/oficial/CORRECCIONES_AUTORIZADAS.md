@@ -21,3 +21,10 @@ En 8088 la columna ya tiene el nombre autorizado: **no se ejecuta ningún ALTER 
 original (solo laboratorio) se corrige con
 `ALTER TABLE public.institucion RENAME COLUMN ins_coord_regional_cert_academi TO inst_coord_regional_cert_academica;`
 (conserva los valores). Cualquier otra diferencia con el original requiere autorización propia y una fila nueva aquí.
+
+## Modelo de 38 tablas · corrección institucional de nulabilidad (Fase 17.2, cierre definitivo)
+| Id | Tabla.atributo | Antes (referencia anterior) | Vigente (confirmado institucionalmente) | Autorización | SHA-256 del SQL corregido |
+|---|---|---|---|---|---|
+| N-01 | `certificado.cert_id_evaluacion` | `integer NOT NULL` | **`integer`** (admite NULL) | Responsable técnico institucional (corrección verificada en 8097) | `ec95c06f75da53a00b65ccaca65ac59eb17789733db78409c4f3308fe64a1774` |
+
+Única diferencia entre la referencia anterior (`e0275884…6b81`) y la vigente: la palabra `NOT NULL` de ese atributo. La FK `fk_certific_relations_evaluaci` y el índice `relationship_36_fk` no cambian. **Regla de negocio ≠ restricción física:** que el atributo admita NULL permite conservar certificados históricos sin evaluación (4 en 8097, que NO se modifican ni reciben evaluaciones ficticias); toda certificación nueva sigue exigiendo su evaluación conforme a las reglas de negocio.

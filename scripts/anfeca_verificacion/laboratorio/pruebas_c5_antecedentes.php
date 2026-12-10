@@ -34,14 +34,12 @@ if (!DB::table('historico_certificado')->where('hice_folio_certificado', '510000
 }
 $h0 = $hist();
 
-echo "== Compuerta estructural (base estricta: cert_id_evaluacion NOT NULL)\n";
-$nulo = DB::selectOne("select is_nullable n from information_schema.columns where table_name='certificado' and column_name='cert_id_evaluacion'")->n;
-if ($nulo === 'NO') {
-    $r = $per->transferirIndividual($cuenta('cedA_valida')->id);
-    $ver('C5-01', 'Base estricta: impedimento_estructural y NO se escribe nada', $r['estado'] === 'impedimento_estructural' && $cert() === 0 && !is_dir($ruta), $r['motivo'] ?? '');
-    if (getenv('ANFECA_LAB_RELAJAR_NULABILIDAD') === '1') { DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL'); }   // VARIANTE de laboratorio (apagada por omisión): el modelo institucional es NOT NULL
-}
-$ver('C5-02', 'Copia de laboratorio con nulabilidad relajada (solo para probar el camino de transferencia)', $per->estructuraAptaParaTransferencia()['apta']);
+echo "== Compuerta estructural (defensa): una base que DIFIERE del modelo institucional (cert_id_evaluacion NOT NULL, simulada) no recibe antecedentes\n";
+DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion SET NOT NULL');   // laboratorio: simula una base no conforme (el modelo institucional vigente admite NULL, N-01)
+$r = $per->transferirIndividual($cuenta('cedA_valida')->id);
+$ver('C5-01', 'Base no conforme al modelo (NOT NULL simulado): impedimento_estructural y NO se escribe nada', $r['estado'] === 'impedimento_estructural' && $cert() === 0 && !is_dir($ruta), $r['motivo'] ?? '');
+DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL');   // vuelve al modelo institucional
+$ver('C5-02', 'Base conforme al modelo institucional (cert_id_evaluacion admite NULL): la estructura es apta para la transferencia', $per->estructuraAptaParaTransferencia()['apta']);
 
 echo "== Transferencia individual\n";
 $r = $per->transferirIndividual($cuenta('cedA_valida')->id);

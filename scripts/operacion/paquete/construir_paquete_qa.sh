@@ -33,11 +33,13 @@ for f in ('manifest.json','fonts-manifest.json'):
     if os.path.isfile(f'{b}/{f}'): shutil.copy2(f'{b}/{f}',f'{st}/{b}/{f}')
 print('recursos Vite empaquetados:',len(usados))
 PY
-python3 - "$STAGE" "$SHA" "$RAMA" "$FECHA" "$VERSION_QA" > "$STAGE/VERSION_CANDIDATO.json" <<'PY'
-import json,sys,subprocess
-stage,sha,rama,fecha=sys.argv[1:5]
-print(json.dumps({"producto":"ANFECA","version":sys.argv[5],"clasificacion":"CANDIDATO DE PRUEBAS QA — NO PRODUCCIÓN — NO DESPLEGAR SIN AUTORIZACIÓN","commit":sha,"rama":rama,"fecha_commit":fecha,"etapas_json_por_omision":False},ensure_ascii=False,indent=2))
-PY
+# Manifiesto de versión v2 (huella de cada archivo de código incl. public/build). El árbol salió DIRECTAMENTE de `git archive` del commit → origen git-archive; las
+# modificaciones institucionales posteriores al empaquetado se declaran en el servidor con `anfeca:version --declarar-ajustes`. Se puede pasar ANFECA_AJUSTES="a;b" si el
+# empaquetado aplica algún ajuste manual al árbol (entonces corresponde_exactamente_al_commit = false).
+ESQUEMA_SHA=$(git show "$SHA:database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" | sha256sum | cut -d' ' -f1)
+AJ=(); IFS=';' read -ra _AJ <<< "${ANFECA_AJUSTES:-}"; for x in "${_AJ[@]:-}"; do [ -n "$x" ] && AJ+=("--ajuste=$x"); done
+ORIGEN=git-archive; [ ${#AJ[@]} -gt 0 ] && ORIGEN=directorio
+php scripts/operacion/paquete/generar_version.php "$STAGE" --numero="$VERSION_QA" --commit="$SHA" --origen="$ORIGEN" --rama="$RAMA" --esquema-sha256="$ESQUEMA_SHA" "${AJ[@]:-}"
 ( cd "$STAGE" && find . -type f -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T - -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
 ( cd "$SALIDA" && sha256sum "$NOMBRE.tar.gz" > "$NOMBRE.tar.gz.sha256" )
 tar -tzf "$SALIDA/$NOMBRE.tar.gz" | sed 's|^\./||' | grep -v '/$' | sort > "$SALIDA/INVENTARIO_ARCHIVOS.txt"

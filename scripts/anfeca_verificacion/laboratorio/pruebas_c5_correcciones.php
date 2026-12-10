@@ -17,7 +17,6 @@ $fallos = 0; $total = 0;
 $ver = function (string $id, string $n, bool $ok, string $d = '') use (&$fallos, &$total) { $total++; $fallos += $ok ? 0 : 1; printf("%-5s | %-6s | %-96s | %s\n", $ok ? 'OK' : 'FALLA', $id, $n, mb_substr($d, 0, 150)); };
 $u = fn (string $c) => Cuenta::where('usua_nombre', "$c@lab.invalid")->firstOrFail();
 $nac = $u('nacional');
-if (DB::selectOne("select is_nullable n from information_schema.columns where table_name='certificado' and column_name='cert_id_evaluacion'")->n === 'NO') { if (getenv('ANFECA_LAB_RELAJAR_NULABILIDAD') === '1') { DB::statement('ALTER TABLE certificado ALTER COLUMN cert_id_evaluacion DROP NOT NULL'); } }   // VARIANTE de laboratorio (apagada por omisión); SOLO copia de laboratorio
 $curp = fn (string $c) => DB::table('persona as p')->join('usuario as x', 'x.usua_id_persona', '=', 'p.pers_id_persona')->where('x.usua_nombre', "$c@lab.invalid")->value('p.pers_curp');
 $sem = function (string $c, string $folio, array $eventos) use ($curp) { foreach ($eventos as [$a, $n, $t]) { DB::table('historico_certificado')->insert(['hice_anio_certificacion' => (string) $a, 'hice_numero_certificacion' => $n, 'hice_tipo' => $t, 'hice_folio_certificado' => $folio, 'hice_curp' => $curp($c), 'hice_area_certificacion' => 'Administración']); } };
 $sem('cedA_sololic', '5100300', [[2016, '0', 'Certificación'], [2019, '1', 'Refrendo'], [2022, '2', 'Refrendo']]);

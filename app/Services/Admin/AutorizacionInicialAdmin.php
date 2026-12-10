@@ -11,7 +11,7 @@ namespace App\Services\Admin;
  *   autorizacion.json   {"payload": {...}, "firma": "<base64 RSA-SHA256 del payload canónico>"}
  * Payload (versión 2): id, ambiente, origen {puertos[], hosts[]} (se compara con APP_URL), correo_kdf {salt, iteraciones, hash} (PBKDF2-SHA256; la identidad no está
  * en claro), ventana_horas (≤ 24), no_despues (opcional), facultades (subconjunto de tecnico|usuarios: autorización EXPLÍCITA y diferenciada), emitido.
- * Ya NO existe autorización de catálogo: la aplicación no inserta roles, privilegios ni asignaciones (el rol `superusuario` es institucional).
+ * Ya NO existe autorización de catálogo: la aplicación no inserta roles, privilegios ni asignaciones (el rol `admin` es institucional).
  * La coincidencia de correo por sí sola no concede nada: solo habilita el envío del enlace de titularidad del buzón.
  */
 final class AutorizacionInicialAdmin

@@ -16,7 +16,7 @@ Las siguientes evidencias de AUD005 (rutas del servidor institucional) **no est�
 |---|---|
 | Ejecución en PHP 8.5.12, luego PHP 8.3.37, y PostgreSQL 18.6 | Correr `ejecutar_regresion.sh`, `ejecutar_navegadores.sh` y `pruebas_f172_proteccion_catalogos.sh` en el ambiente institucional (laboratorio: PHP 8.3.6 / PostgreSQL 16.15). |
 | Catálogo documental real de 8097 (documentos 6/7 y estado 9) | Consulta de solo lectura; `RecepcionDocumental` espera «Fotografías físicas» y «Comprobante de pago original» en los ids 6 y 7. |
-| Estructura de `certificado.cert_id_evaluacion` y los 4 certificados históricos | Decisión estructural institucional; la aplicación no altera la nulabilidad (variante de laboratorio documentada). |
+| Los 4 certificados históricos sin evaluación de 8097 | Resuelto el modelo (N-01: `cert_id_evaluacion` admite NULL, SHA-256 ec95c06f…1774); los 4 registros **no se modifican** ni reciben evaluaciones ficticias; su regularización, si se desea, es decisión institucional (documento 09) |
 | Procedencia de los privilegios 1–5 y sus asignaciones | Confirmar origen (documento 04). |
 | Llave pública institucional real y emisión de autorizaciones | La institución coloca `config/institucional/llave_publica_admin.pem` y firma las autorizaciones. |
 | Diagnóstico del caso real del superusuario | Comandos de solo lectura (documento 16 §5); **la causa no está confirmada**. |

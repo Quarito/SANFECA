@@ -95,6 +95,21 @@ class Cuenta extends Usuario implements AuthenticatableContract
         return $estatus !== null && $estatus === (string) config('anfeca_8088.estatus_usuario.AUTORIZADO');
     }
 
+    /**
+     * ESTADO EFECTIVO de la cuenta: exclusivamente ACTIVO o INACTIVO (dominio institucional de USUA_ESTATUS). El valor histórico DATOS_AUTORIZADOS cuenta como ACTIVO
+     * (cuenta habilitada) y se informa APARTE como antecedente de autorización de datos; cualquier otro valor no habilita la cuenta y se presenta como INACTIVO (fail-closed;
+     * el diagnóstico señala el valor anómalo). El valor almacenado en PostgreSQL no se modifica.
+     */
+    public static function estadoEfectivoDe(?string $estatus): string
+    {
+        return self::estatusHabilitado($estatus) ? (string) config('anfeca_8088.estatus_usuario.ACTIVO') : (string) config('anfeca_8088.estatus_usuario.INACTIVO');
+    }
+
+    public function estadoEfectivo(): string
+    {
+        return self::estadoEfectivoDe((string) $this->usua_estatus);
+    }
+
     /** Cuenta habilitada para ingresar, sin depender de la autorización de datos personales (aplica por igual a coordinadores). */
     public function cuentaHabilitada(): bool
     {

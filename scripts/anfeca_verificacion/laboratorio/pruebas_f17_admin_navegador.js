@@ -147,6 +147,36 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   await rev.goto(BASE + '/admin/usuarios'); ok('F17N-41', 'Revocación efectiva: tras anfeca:admin-revocar la sesión ya abierta pierde el acceso al módulo Admin de inmediato', rc === 0 && !/\/admin\/usuarios$/.test(rev.url()), String(rc) + ' ' + rev.url());
   await rev.goto(BASE + '/coordinacion'); ok('F17N-42', 'La cuenta con autorización revocada NO adquiere facultades académicas', !/\/coordinacion$/.test(rev.url()) || /login|admin/.test(rev.url()), rev.url());
 
+  // ---------------------------------------------------------------- OBS-17.2-06/07 · estado de cuenta ACTIVO/INACTIVO, autorización de datos aparte y presentación de la tabla
+  const pa = await abrir('f17nav.admin@lab.invalid'); await pa.goto(BASE + '/admin/usuarios'); await pa.waitForSelector('.adm .coord-tabla tbody tr'); await filtrar(pa, 'f17nav.hist');
+  const tablaH = await pa.innerText('.adm .coord-tabla'); const filaHs = await pa.locator('.adm .coord-tabla tbody tr', { hasText: '(solicitante)' }).filter({ hasText: 'antecedente histórico' }).first().innerText(); const filaHc = await fila(pa, 'f17nav.histcoord').innerText();
+  ok('F17N-60', 'Usuarios: la cuenta con antecedente DATOS_AUTORIZADOS se muestra ACTIVO y, en columna aparte, «Datos autorizados (antecedente histórico)»; el texto DATOS_AUTORIZADOS no aparece', /ACTIVO/.test(filaHs) && /Datos autorizados \(antecedente histórico\)/.test(filaHs) && !/DATOS_AUTORIZADOS/.test(tablaH) && /Estado de la cuenta/.test(tablaH) && /Datos personales/.test(tablaH), filaHs.replace(/\s+/g, ' ').slice(0, 140));
+  const optsEstado = await pa.$$eval('.adm-filtros select', (n) => n.map((s) => [...s.options].map((o) => o.textContent.trim())));
+  ok('F17N-61', 'Filtros: «Estado de la cuenta» solo ofrece ACTIVO / INACTIVO y «Datos personales» ofrece el antecedente histórico; ninguna opción DATOS_AUTORIZADOS', optsEstado.some((o) => o.join() === 'Todos,ACTIVO,INACTIVO') && !optsEstado.flat().some((t) => /DATOS_AUTORIZADOS/.test(t)) && optsEstado.flat().some((t) => /antecedente histórico/.test(t)), JSON.stringify(optsEstado));
+  await pa.fill('.adm-filtros input[type=search]', 'f17nav.'); await pa.selectOption('.adm-filtros select >> nth=1', 'ACTIVO'); await pa.waitForTimeout(1000);
+  const act = await pa.innerText('.adm .coord-tabla tbody'); ok('F17N-62', 'Filtro por estado efectivo ACTIVO: incluye las cuentas históricas y excluye la inactiva', /antecedente histórico/.test(act) && /\(solicitante\)/.test(act) && /f17nav\.histcoord/.test(act) && !/f17nav\.inactivo/.test(act));
+  await pa.selectOption('.adm-filtros select >> nth=1', 'INACTIVO'); await pa.waitForTimeout(1000); const ina = await pa.innerText('.adm .coord-tabla tbody');
+  ok('F17N-63', 'Filtro INACTIVO: solo la cuenta inactiva (las históricas no se consideran inactivas)', /f17nav\.inactivo/.test(ina) && !/antecedente histórico/.test(ina) && !/f17nav\.histcoord/.test(ina));
+  await pa.selectOption('.adm-filtros select >> nth=1', ''); await pa.selectOption('.adm-filtros select >> nth=2', 'historica'); await pa.waitForTimeout(1000); const his = await pa.innerText('.adm .coord-tabla tbody');
+  ok('F17N-64', 'Filtro «Datos personales: antecedente histórico»: solo las cuentas con ese antecedente', /\(solicitante\)/.test(his) && /f17nav\.histcoord/.test(his) && !/f17nav\.inactivo/.test(his) && !/f17nav\.nac/.test(his));
+  await pa.selectOption('.adm-filtros select >> nth=2', ''); await filtrar(pa, 'f17nav.histcoord');
+  await fila(pa, 'f17nav.histcoord').locator('button:has-text("Permisos y diagnóstico")').click(); await pa.waitForSelector(d + '.adm-detalle-modal [data-seccion="permisos"]');
+  const tH = await pa.innerText(d + '.adm-detalle-modal'); await pa.screenshot({ path: OUT + '/04_permisos_historica.png' });
+  ok('F17N-65', 'Permisos y diagnóstico de la cuenta histórica: Estado de la cuenta ACTIVO + «Datos personales» (antecedente histórico) y NINGUNA mención a DATOS_AUTORIZADOS como estatus', /Estado de la cuenta\s*ACTIVO/.test(tH) && /antecedente histórico/.test(tH) && !/DATOS_AUTORIZADOS/.test(tH), tH.replace(/\s+/g, ' ').slice(0, 160));
+  await pa.click(d + 'button:has-text("Cerrar")'); await pa.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await filtrar(pa, 'f17nav.inactivo'); await fila(pa, 'f17nav.inactivo').locator('button:has-text("Permisos y diagnóstico")').click(); await pa.waitForSelector(d + '.adm-detalle-modal [data-seccion="permisos"]');
+  const tI = await pa.innerText(d + '.adm-detalle-modal');
+  ok('F17N-66', 'Coordinador inactivo por decisión: se presenta INACTIVO y, si su zona no se resuelve, como información (no como error técnico); sin «ALCANCE_DE_ZONA_NO_RESUELTO»', /Estado de la cuenta\s*INACTIVO/.test(tI) && !/ALCANCE_DE_ZONA_NO_RESUELTO/.test(tI), tI.replace(/\s+/g, ' ').slice(0, 160));
+  await pa.click(d + 'button:has-text("Cerrar")'); await pa.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await filtrar(pa, 'f17nav.nac'); await pa.waitForTimeout(500);
+  const g = await pa.evaluate(() => { const t = document.querySelector('.adm .coord-tabla'), r = t.getBoundingClientRect(), w = document.querySelector('.adm-scroll'); const acc = t.querySelector('tbody tr .adm-acciones'); return { ancho: r.width, scroll: w.scrollWidth, cliente: w.clientWidth, doc: document.documentElement.scrollWidth, vw: innerWidth, botones: acc ? [...acc.querySelectorAll('button')].every((b) => b.getBoundingClientRect().width > 40 && b.getBoundingClientRect().height < 60) : false }; });
+  ok('F17N-67', 'Tabla de Usuarios: sin desbordar la ventana (1366 px), acciones ordenadas en cuadrícula y legibles', g.doc <= g.vw + 2 && g.botones, JSON.stringify(g));
+  await pa.setViewportSize({ width: 900, height: 900 }); await pa.waitForTimeout(300);
+  const g2 = await pa.evaluate(() => ({ doc: document.documentElement.scrollWidth, vw: innerWidth, scrollable: document.querySelector('.adm-scroll').scrollWidth >= document.querySelector('.adm-scroll').clientWidth }));
+  await pa.screenshot({ path: OUT + '/05_usuarios_900.png' }); await pa.setViewportSize({ width: 1366, height: 900 });
+  ok('F17N-68', 'Adaptabilidad: a 900 px la página no se desborda (la tabla se desplaza dentro de su contenedor)', g2.doc <= g2.vw + 2 && g2.scrollable, JSON.stringify(g2));
+  ok('F17N-69', 'PostgreSQL conserva el valor histórico de las cuentas (sin UPDATE masivo): histsol/histcoord = DATOS_AUTORIZADOS', q("select count(*) from usuario where usua_nombre in ('f17nav.histsol@lab.invalid','f17nav.histcoord@lab.invalid') and usua_estatus='DATOS_AUTORIZADOS'") === '2');
+
   // ---------------------------------------------------------------- catálogos y consola
   const catDespues = huellaCatalogos();
   ok('F17N-43', 'NINGUNA operación del navegador (alta, edición, restablecimiento, desactivación, reactivación, revocación) alteró los 15 catálogos protegidos (conteos y huella idénticos antes y después)', catAntes === catDespues, catAntes === catDespues ? 'rol/privilegio/rol_privilegio: ' + q("select (select count(*) from rol)||'/'||(select count(*) from privilegio)||'/'||(select count(*) from rol_privilegio)") : 'DIFIERE');

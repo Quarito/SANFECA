@@ -1,5 +1,8 @@
 # Fase 17.1 (cierre definitivo) — Activación del Admin técnico desde el navegador con autorización firmada en el paquete
 
+> **NOTA (Fase 17.2, cierre definitivo):** este documento es ANTERIOR a la autorización institucional del rol `admin` (ID 4) y a la integración de los privilegios 1–4. Donde diga que el Admin técnico es un «superusuario», que usa el rol `superusuario` o que no se consultan privilegios, **prevalece** `docs/fase17_2/21_ACTIVACION_ADMINISTRATIVA_Y_FIRMA_PRODUCCION.md`.
+
+
 **Estado:** implementada y probada **solo en laboratorio** (PHP 8.3.6, PostgreSQL 16.15; datos y llaves ficticios). **No se ha probado en el 8097** ni se ha emitido ninguna autorización real: la identidad institucional se entrega por canal privado y **nunca** se guarda en el repositorio. Sustituye al mecanismo previo basado en variables del `.env` (retirado).
 
 ## 1. Requisito prioritario: el responsable del despliegue solo despliega el TAR

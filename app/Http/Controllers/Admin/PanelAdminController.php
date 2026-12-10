@@ -46,7 +46,7 @@ class PanelAdminController extends Controller
     public function usuariosDatos(Request $r): JsonResponse
     {
         AutorizacionAdmin::exigir($r->user());
-        $f = $r->validate(['q' => ['nullable', 'string', 'max:100'], 'rol' => ['nullable', 'in:superusuario,coordinador,admin,solicitante'], 'estatus' => ['nullable', 'in:ACTIVO,INACTIVO,DATOS_AUTORIZADOS'],
+        $f = $r->validate(['q' => ['nullable', 'string', 'max:100'], 'rol' => ['nullable', 'in:superusuario,coordinador,admin,solicitante'], 'estatus' => ['nullable', 'in:ACTIVO,INACTIVO'], 'autorizacion' => ['nullable', 'in:historica'],
             'pagina' => ['nullable', 'integer', 'min:1', 'max:100000'], 'por_pagina' => ['nullable', 'in:10,25,50']]);
 
         return response()->json($this->cuentas->listar($f));

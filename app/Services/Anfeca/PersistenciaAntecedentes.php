@@ -48,13 +48,13 @@ final class PersistenciaAntecedentes
         if (($nulos['cert_id_evaluacion'] ?? 'NO') !== 'YES') {
             return [
                 'apta' => false,
-                'motivo' => 'certificado.cert_id_evaluacion no admite NULL: registrar un antecedente histórico exigiría una '
-                    .'evaluación inexistente. Requiere decisión estructural institucional.',
+                'motivo' => 'certificado.cert_id_evaluacion no admite NULL, lo que difiere del modelo institucional vigente (integer NULL, corrección N-01): '
+                    .'registrar un antecedente histórico exigiría una evaluación inexistente. La base debe corresponder al modelo institucional; la aplicación no modifica la estructura.',
             ];
         }
 
         if (($nulos['rece_id_evaluacion'] ?? 'NO') !== 'YES') {
-            return ['apta' => false, 'motivo' => 'refrendo_certificado.rece_id_evaluacion no admite NULL.'];
+            return ['apta' => false, 'motivo' => 'refrendo_certificado.rece_id_evaluacion no admite NULL, lo que difiere del modelo institucional vigente.'];
         }
 
         return ['apta' => true, 'motivo' => null];
