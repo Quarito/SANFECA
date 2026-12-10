@@ -125,6 +125,7 @@ app/Services/Admin/AutorizacionTecnica.php
 app/Services/Admin/CuentasAdmin.php
 app/Services/Admin/InicializacionAdmin.php
 app/Services/Admin/PanelTecnico.php
+app/Services/Admin/PersistenciaAlmacen.php
 app/Services/Admin/VersionCandidato.php
 app/Services/Anfeca/AlmacenPrivado.php
 app/Services/Anfeca/Autenticacion/DiagnosticoAcceso.php
@@ -241,9 +242,9 @@ lang/es/validation.php
 package-lock.json
 package.json
 public/.htaccess
-public/build/assets/app-2_Q6YHGG.css
-public/build/assets/app-BVIldCdA.css
-public/build/assets/app-BmSX8IDX.js
+public/build/assets/app-D8vAZnQV.css
+public/build/assets/app-DCS_Qyh4.css
+public/build/assets/app-DT9vvLqH.js
 public/build/assets/fonts-C9MNnjVw.css
 public/build/assets/instrument-sans-400-normal-D1W7dsQl.woff
 public/build/assets/instrument-sans-400-normal-DRC__1Mx.woff2
@@ -350,6 +351,7 @@ resources/js/components/coordinacion/CertificadosCorreccion.vue
 resources/js/components/coordinacion/CoordinadoresAdmin.vue
 resources/js/components/coordinacion/DictamenesDemo.vue
 resources/js/components/coordinacion/EstudioCorreccion.vue
+resources/js/components/coordinacion/EvaluacionesIndicadores.vue
 resources/js/components/coordinacion/EvaluacionesTabla.vue
 resources/js/components/coordinacion/ExpedienteFichaFormacion.vue
 resources/js/components/coordinacion/ExpedienteFichaSolicitante.vue
