@@ -23,7 +23,7 @@
         @endif
         {{-- El token llega en el FRAGMENTO (#t=…&e=…): nunca se envía al servidor en el GET. --}}
         <div id="vue-admin-activacion" data-modo="completar" data-url-validar="{{ route('admin.activacion.validar') }}"
-             data-url-guardar="{{ route('admin.activacion.guardar') }}" data-url-solicitar="{{ route('admin.activacion') }}"
+             data-url-guardar="{{ route('admin.activacion.guardar') }}" data-url-solicitar="{{ route('admin.activacion') }}" data-url-solicitar-json="{{ route('admin.activacion.solicitar') }}"
              data-url-login="{{ route('login') }}" data-csrf="{{ csrf_token() }}"></div>
     </main>
     <footer class="pie-pagina">

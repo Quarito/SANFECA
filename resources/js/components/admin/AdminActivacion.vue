@@ -4,7 +4,7 @@
  * modo=solicitud: pide el correo institucional. modo=completar: lee el token del FRAGMENTO, lo valida con un POST y pide los datos de la persona.
  * Las contraseñas no se muestran por omisión ni se guardan en el navegador.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 
 const props = defineProps({
     modo: { type: String, default: 'solicitud' },
@@ -12,6 +12,7 @@ const props = defineProps({
     motivo: { type: String, default: '' },
     vence: { type: String, default: '' },
     urlSolicitar: { type: String, default: '' },
+    urlSolicitarJson: { type: String, default: '' },
     urlValidar: { type: String, default: '' },
     urlGuardar: { type: String, default: '' },
     urlLogin: { type: String, default: '' },
@@ -28,6 +29,39 @@ const textoNoDisponible = computed(() => ({
   }[props.motivo] || 'La activación inicial no está disponible en este momento. Si necesita acceso técnico, consulte a la institución.'));
 const coinciden = computed(() => password.value === confirmacion.value);
 
+// Renovación de enlaces: dos vigencias independientes (autorización institucional 24 h; enlace 30 min). El contador usa la hora del SERVIDOR (desfase calculado al validar);
+// nada sensible (contraseñas, token, CURP, RFC) se guarda en localStorage/sessionStorage.
+const AVISO_SEGUNDOS = 300;
+const expira = ref(0); let desfase = 0; let reloj = null;
+const restante = ref(null); const aviso = ref(false); const solicitado = ref(false); const solicitando = ref(false); const falloSolicitud = ref(false);
+const contador = computed(() => restante.value === null ? '' : `${String(Math.floor(restante.value / 60)).padStart(2, '0')}:${String(restante.value % 60).padStart(2, '0')}`);
+const mensajeEstado = computed(() => ({
+    vencido: 'Tu enlace de activación ha vencido. Puedes solicitar uno nuevo para continuar con tu registro administrativo.',
+    sustituido: 'Este enlace fue sustituido por uno más reciente. Usa el último enlace recibido o solicita uno nuevo.',
+    invalido: 'El enlace no es válido. Puedes solicitar uno nuevo.',
+    autorizacion_vencida: 'La autorización institucional de activación concluyó. Solicita a la institución una nueva autorización para continuar.',
+    cerrada: 'La activación inicial ya se realizó y está cerrada. Inicia sesión con tu cuenta.',
+    almacen: 'El almacenamiento privado no está disponible en este momento; no se realizó ningún cambio. Intenta más tarde o consulta a la institución.',
+    configuracion_incompleta: 'La activación no está disponible por una configuración incompleta de la instalación. Consulta a la institución.',
+  }[fase.value] || ''));
+const puedeRenovar = computed(() => ['vencido', 'sustituido', 'invalido'].includes(fase.value));
+function limpiarSensibles() { password.value = ''; confirmacion.value = ''; curp.value = ''; rfc.value = ''; }
+function tic() {
+    restante.value = Math.max(0, expira.value - Math.floor(Date.now() / 1000 + desfase));
+    aviso.value = restante.value > 0 && restante.value <= AVISO_SEGUNDOS;
+    if (restante.value <= 0 && fase.value === 'formulario') { limpiarSensibles(); fase.value = 'vencido'; clearInterval(reloj); }
+}
+async function solicitarNuevo() {
+    if (solicitando.value || !email.value) return;
+    solicitando.value = true; falloSolicitud.value = false;
+    try {
+        const r = await fetch(props.urlSolicitarJson || props.urlSolicitar, { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': props.csrf }, body: JSON.stringify({ email: email.value }) });
+        if (r.ok) solicitado.value = true; else falloSolicitud.value = true;
+    } catch { falloSolicitud.value = true; } finally { solicitando.value = false; }
+}
+onBeforeUnmount(() => clearInterval(reloj));
+
 onMounted(async () => {
     if (props.modo !== 'completar') return;
     const d = new URLSearchParams(window.location.hash.slice(1));
@@ -38,7 +72,10 @@ onMounted(async () => {
         const r = await fetch(props.urlValidar, { method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': props.csrf },
             body: JSON.stringify({ token: token.value, email: email.value }) });
-        fase.value = (r.ok ? (await r.json()).valido : false) ? 'formulario' : 'invalido';
+        const j = r.ok ? await r.json() : null;
+        if (j && j.valido) {
+            desfase = j.ahora - Math.floor(Date.now() / 1000); expira.value = j.expira; fase.value = 'formulario'; tic(); reloj = setInterval(tic, 1000);
+        } else { fase.value = j ? j.estado : 'invalido'; }
     } catch { fase.value = 'invalido'; }
 });
 </script>
@@ -59,9 +96,17 @@ onMounted(async () => {
 
   <template v-else>
     <div v-show="fase === 'verificando'" id="enlace-verificando" class="mensaje-recuperacion">Verificando el enlace…</div>
-    <div v-if="fase === 'invalido'" id="enlace-invalido" class="errores-recuperacion">
-      <p>El enlace es inválido, ya fue utilizado o ha expirado.</p><p><a :href="urlSolicitar">Solicite uno nuevo</a>.</p>
+    <div v-if="mensajeEstado" :id="'enlace-' + fase" class="errores-recuperacion" role="alert" data-estado-enlace :data-estado="fase">
+      <p>{{ mensajeEstado }}</p>
+      <template v-if="puedeRenovar && !solicitado">
+        <button type="button" id="solicitar-nuevo-enlace" class="boton-rojo" :disabled="solicitando || !email" @click="solicitarNuevo">Solicitar nuevo enlace</button>
+        <p v-if="falloSolicitud" class="error-password" role="alert">No fue posible enviar la solicitud. Inténtalo de nuevo en unos minutos.</p>
+      </template>
+      <p v-if="solicitado" id="nuevo-enlace-solicitado" class="mensaje-recuperacion">Si el correo corresponde a una persona autorizada, recibirás un nuevo enlace. Revisa tu bandeja de entrada (vigencia de 30 minutos).</p>
+      <p><a :href="urlLogin" id="volver-login">Volver al inicio de sesión</a></p>
     </div>
+    <div v-if="fase === 'formulario' && aviso" id="aviso-vencimiento" class="mensaje-recuperacion" role="status">Tu enlace vencerá en {{ contador }} minutos. Termina tu registro o solicita uno nuevo después.</div>
+    <p v-if="fase === 'formulario'" id="contador-enlace" class="nota-recuperacion" aria-live="off">Tiempo restante del enlace: <strong>{{ contador }}</strong></p>
     <form v-if="fase === 'formulario'" method="POST" :action="urlGuardar" class="formulario-recuperacion" id="formulario-activacion">
       <input type="hidden" name="_token" :value="csrf"><input type="hidden" name="token" :value="token"><input type="hidden" name="email" :value="email">
       <section class="recuperacion-formulario nueva-password">

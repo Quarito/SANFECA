@@ -29,5 +29,6 @@ return [
         'marca_enlace' => 'admin_inicializacion/enlace.json',
         'marca_cierre' => 'admin_inicializacion/cierre.json',
         'marca_recuperaciones' => 'admin_inicializacion/recuperaciones.json',
+        'marca_eventos' => 'admin_inicializacion/eventos.json',
     ],
 ];

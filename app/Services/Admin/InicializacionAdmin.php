@@ -176,7 +176,7 @@ final class InicializacionAdmin
             ->where('r.rol_nombre', Cuenta::ROL_ADMIN)->where('p.priv_nombre', Cuenta::PRIV_ADMIN_TECNICO)->exists();
     }
 
-    /** Gancho de falla SOLO para pruebas (local/testing): 'antes_json' | 'despues_json' | 'verificacion' | 'antes_commit' | 'marca_cierre'. */
+    /** Gancho de falla SOLO para pruebas (local/testing): 'antes_json' | 'despues_json' | 'verificacion' | 'antes_commit' | 'marca_cierre' | 'envio'. */
     public static ?string $fallaPrueba = null;
 
     private static function falla(string $punto): void
@@ -350,9 +350,12 @@ final class InicializacionAdmin
         $minutos = (int) config('anfeca_admin.inicializacion.minutos_enlace');
         \Illuminate\Support\defer(function () use ($correo, $enlace, $minutos) {
             try {
+                self::falla('envio');
                 Notification::route('mail', $correo)->notify(new EnlaceActivacionAdmin($enlace, $minutos));
             } catch (\Throwable $ex) {
                 Log::warning('admin.inicializacion', ['accion' => 'envio', 'resultado' => 'fallo', 'motivo' => class_basename($ex)]);
+                $this->registrarEvento('fallo_correo', class_basename($ex));
+                $this->liberarFrecuencia();   // un envío fallido NO consume la cuota de solicitudes: la persona puede pedir otro enlace de inmediato
             }
         });
         Log::info('admin.inicializacion', ['accion' => 'solicitud', 'resultado' => 'enlace_emitido']);
@@ -370,10 +373,87 @@ final class InicializacionAdmin
             }
             $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
             $recientes[] = $ahora;
-            $this->almacen->escribir($this->ruta('marca_enlace'), ['hash' => hash('sha256', $token), 'expira' => $ahora + (int) config('anfeca_admin.inicializacion.minutos_enlace') * 60, 'solicitudes' => $recientes]);
+            // Solo HASHES de los enlaces previos (nunca tokens): permiten distinguir «vencido» de «sustituido por uno más reciente». Se acotan a la última hora.
+            $anteriores = array_values(array_filter((array) ($actual['anteriores'] ?? []), fn ($a) => is_array($a) && ($a['emitido'] ?? 0) > $ahora - 3600));
+            if (isset($actual['hash'], $actual['expira'])) {
+                $anteriores[] = ['hash' => $actual['hash'], 'emitido' => (int) ($actual['emitido'] ?? $ahora), 'expira' => (int) $actual['expira']];
+            }
+            $this->almacen->escribir($this->ruta('marca_enlace'), ['hash' => hash('sha256', $token), 'emitido' => $ahora, 'expira' => $ahora + (int) config('anfeca_admin.inicializacion.minutos_enlace') * 60,
+                'solicitudes' => $recientes, 'anteriores' => array_slice($anteriores, -10)]);
 
             return $token;
         });
+    }
+
+    /** Resta la última solicitud de la cuota (el envío falló). El enlace emitido sigue siendo el único vigente hasta que se pida otro. */
+    private function liberarFrecuencia(): void
+    {
+        try {
+            $this->almacen->bloqueado($this->ruta('marca_enlace'), function () {
+                $m = $this->almacen->leer($this->ruta('marca_enlace'));
+                if (is_array($m) && ($m['solicitudes'] ?? []) !== []) {
+                    array_pop($m['solicitudes']);
+                    $this->almacen->escribir($this->ruta('marca_enlace'), $m);
+                }
+            });
+        } catch (\Throwable) {
+        }
+    }
+
+    /** Evento operativo SIN datos personales (tipo, motivo técnico, momento) para Diagnóstico: fallos de correo y de almacenamiento. */
+    public function registrarEvento(string $tipo, string $motivo): void
+    {
+        $ruta = $this->ruta('marca_eventos');
+        try {
+            $this->almacen->bloqueado($ruta, function () use ($ruta, $tipo, $motivo) {
+                $r = $this->almacen->leer($ruta) ?? ['eventos' => []];
+                $r['eventos'][] = ['momento' => now()->toIso8601String(), 'tipo' => $tipo, 'motivo' => mb_substr($motivo, 0, 80)];
+                $r['eventos'] = array_slice($r['eventos'], -100);
+                $this->almacen->escribir($ruta, $r);
+            });
+        } catch (\Throwable) {
+        }
+    }
+
+    /**
+     * Estado DETALLADO del enlace (las dos vigencias son independientes: autorización institucional 24 h; enlace 30 min). Nunca revela si un correo existe.
+     *
+     * @return array{estado: string, ahora: int, expira: ?int, restante: ?int}
+     *   estado: vigente | vencido | sustituido | invalido | autorizacion_vencida | cerrada | almacen | configuracion_incompleta
+     */
+    public function estadoEnlace(#[\SensitiveParameter] string $token, string $correo): array
+    {
+        $ahora = now()->getTimestamp();
+        $r = fn (string $estado, ?int $expira = null) => ['estado' => $estado, 'ahora' => $ahora, 'expira' => $expira, 'restante' => $expira !== null ? max(0, $expira - $ahora) : null];
+        $e = $this->estado();
+        if (!$e['abierta']) {
+            return $r(match ($e['motivo']) {
+                'ventana_vencida' => 'autorizacion_vencida',
+                'inicializacion_cerrada' => 'cerrada',
+                'almacen_privado_no_disponible' => 'almacen',
+                'sin_autorizacion_en_el_paquete', 'sin_llave_publica_institucional', 'autorizacion_invalida', 'rol_admin_no_existe', 'rol_admin_sin_privilegio', 'correo_simulado_en_produccion' => 'configuracion_incompleta',
+                default => 'invalido',
+            });
+        }
+        if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $token) || !AutorizacionInicialAdmin::identidadCoincide($this->autorizacion()['payload'], $correo)) {
+            return $r('invalido');
+        }
+        try {
+            $m = $this->almacen->leer($this->ruta('marca_enlace'));
+        } catch (\Throwable) {
+            return $r('almacen');
+        }
+        $hash = hash('sha256', $token);
+        if (is_array($m) && isset($m['hash'], $m['expira']) && hash_equals((string) $m['hash'], $hash)) {
+            return (int) $m['expira'] > $ahora ? $r('vigente', (int) $m['expira']) : $r('vencido', (int) $m['expira']);
+        }
+        foreach ((array) ($m['anteriores'] ?? []) as $a) {
+            if (is_array($a) && isset($a['hash']) && hash_equals((string) $a['hash'], $hash)) {
+                return $r('sustituido', (int) ($a['expira'] ?? 0));
+            }
+        }
+
+        return $r('invalido');
     }
 
     public function enlaceVigente(string $token): bool
@@ -409,8 +489,9 @@ final class InicializacionAdmin
         if (!$e0['abierta']) {
             return $e0['motivo'];
         }
-        if (!$this->enlaceVigente($token) || !AutorizacionInicialAdmin::identidadCoincide($this->autorizacion()['payload'], $correo)) {
-            return 'enlace_invalido';
+        $ee = $this->estadoEnlace($token, $correo)['estado'];
+        if ($ee !== 'vigente') {
+            return match ($ee) { 'vencido' => 'enlace_vencido', 'sustituido' => 'enlace_sustituido', 'almacen' => 'almacen_privado_no_disponible', default => 'enlace_invalido' };
         }
         try {
             $resultado = DB::transaction(function () use ($token, $correo, $d) {

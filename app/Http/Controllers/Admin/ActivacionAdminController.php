@@ -22,6 +22,10 @@ class ActivacionAdminController extends Controller
         'rol_admin_no_existe' => 'El rol institucional «admin» (ID 4) no existe en el catálogo: la activación no lo crea. Consulte a la institución.',
         'identificador_no_disponible' => 'El correo o su identificador local ya están en uso por otra cuenta administrativa. Consulte a la institución.',
         'sin_llave_publica_institucional' => 'La activación no está disponible: falta la llave pública institucional del paquete.',
+        'enlace_vencido' => 'Tu enlace de activación ha vencido. Puedes solicitar uno nuevo para continuar con tu registro administrativo.',
+        'enlace_sustituido' => 'Este enlace fue sustituido por uno más reciente. Usa el último enlace recibido o solicita uno nuevo.',
+        'almacen_privado_no_disponible' => 'El almacenamiento privado no está disponible en este momento; no se realizó ningún cambio. Consulta a la institución.',
+        'rol_admin_sin_privilegio' => 'El rol institucional «admin» no tiene asignado el privilegio de administración técnica: la activación no lo asigna. Consulta a la institución.',
         'error_de_activacion' => 'No fue posible completar la activación y no se realizó ningún cambio. Puede reintentar mientras el enlace siga vigente (30 minutos).',
     ];
 
@@ -36,6 +40,10 @@ class ActivacionAdminController extends Controller
     {
         $d = $r->validate(['email' => ['required', 'email', 'max:150']]);
         $i->solicitar(Str::lower(trim($d['email'])));   // respuesta idéntica en todos los casos
+
+        if ($r->expectsJson()) {
+            return response()->json(['recibida' => true])->header('Cache-Control', 'no-store, private');   // neutra: no revela si el correo está autorizado
+        }
 
         return redirect()->route('admin.activacion.enviada');
     }
@@ -52,8 +60,11 @@ class ActivacionAdminController extends Controller
 
     public function validar(Request $r, InicializacionAdmin $i)
     {
-        return response()->json(['valido' => $i->enlaceValido((string) $r->input('token', ''), (string) $r->input('email', ''))])
-            ->header('Cache-Control', 'no-store, private');
+        $e = $i->estadoEnlace((string) $r->input('token', ''), (string) $r->input('email', ''));
+
+        // `ahora` y `expira` son del SERVIDOR: el contador del navegador no depende del reloj del equipo del usuario.
+        return response()->json(['valido' => $e['estado'] === 'vigente', 'estado' => $e['estado'], 'ahora' => $e['ahora'], 'expira' => $e['expira'], 'restante' => $e['restante'],
+            'minutos' => (int) config('anfeca_admin.inicializacion.minutos_enlace')])->header('Cache-Control', 'no-store, private');
     }
 
     public function guardar(Request $r, InicializacionAdmin $i)

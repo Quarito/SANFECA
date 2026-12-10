@@ -144,6 +144,32 @@ foreach ($hijos as $n => $h) { $salidas[$n] = trim((string) stream_get_contents(
 $act = count(array_filter($salidas, fn ($x) => $x === 'ACTIVADA'));
 $ver('F18A-32', 'Tres activaciones SIMULTÁNEAS con el mismo enlace: exactamente una cuenta, un vínculo, sin huérfanos', $act === 1 && DB::table('usuario')->where('usua_nombre', AUT)->count() === 1 && count($archivosTec()) === 1, json_encode($salidas));
 
+echo "== Renovación de ligas (dos vigencias independientes)\n";
+$marca = fn () => json_decode((string) @file_get_contents($marcas().'/enlace.json'), true);
+$t = $abrir(); $ee0 = $svc()->estadoEnlace($t, AUT);
+Carbon::setTestNow(Carbon::parse('2026-12-10 09:31:00')); $ee1 = $svc()->estadoEnlace($t, AUT); $e = $svc()->estado(); $rv = $completar($t);
+$ver('F18A-50', 'Enlace vigente → a los 31 min «vencido»; la ACTIVACIÓN NO se cierra (la autorización de 24 h sigue abierta) y completar responde enlace_vencido sin consumir nada', $ee0['estado'] === 'vigente' && $ee0['restante'] === 1800 && $ee1['estado'] === 'vencido' && $e['abierta'] && $rv === 'enlace_vencido' && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist() && $archivosTec() === []);
+$g = arnes_llamar(null, 'POST', '/activacion-admin/validar', ['token' => $t, 'email' => AUT]); $j = json_decode($g['cuerpo'], true);
+$ver('F18A-51', 'El endpoint de validación entrega estado y hora del SERVIDOR (ahora/expira) para el contador; sin token no filtra nada', $g['estado'] === 200 && ($j['estado'] ?? '') === 'vencido' && ($j['valido'] ?? true) === false && isset($j['ahora']) && !str_contains($g['cuerpo'], $t));
+$nuevoCorreo(); $svc()->solicitar(AUT); $t2 = ($enlace())[0] ?? null; $ee2 = $svc()->estadoEnlace($t2, AUT); $ee3 = $svc()->estadoEnlace($t, AUT);
+$ver('F18A-52', 'Solicitar un enlace nuevo tras el vencimiento: el nuevo queda vigente y el anterior, que además estaba vencido, deja de ser utilizable', $t2 !== null && $t2 !== $t && $ee2['estado'] === 'vigente' && in_array($ee3['estado'], ['sustituido', 'vencido'], true) && !$svc()->enlaceVigente($t));
+Carbon::setTestNow(Carbon::parse('2026-12-10 09:33:00')); $nuevoCorreo(); $svc()->solicitar(AUT); $t3 = ($enlace())[0] ?? null; $ee4 = $svc()->estadoEnlace($t2, AUT); $rs = $completar($t2);
+$ver('F18A-53', 'Una liga SUSTITUIDA por otra más reciente se distingue (sustituido) y se rechaza sin consumir la activación', $ee4['estado'] === 'sustituido' && $rs === 'enlace_sustituido' && $t3 !== null && $svc()->estadoEnlace($t3, AUT)['estado'] === 'vigente');
+$g2 = arnes_llamar(null, 'POST', '/activacion-admin/solicitar', ['email' => 'nadie@lab.invalid'], [], ['Accept' => 'application/json']); $g3 = arnes_llamar(null, 'POST', '/activacion-admin/solicitar', ['email' => AUT], [], ['Accept' => 'application/json']);
+$ver('F18A-54', 'La solicitud de un nuevo enlace responde IGUAL (JSON neutro) para un correo autorizado y uno ajeno: no enumera cuentas', $g2['estado'] === 200 && $g3['estado'] === 200 && json_decode($g2['cuerpo'], true) === json_decode($g3['cuerpo'], true));
+Carbon::setTestNow(Carbon::parse('2026-12-10 09:40:00')); $rD = (function () use ($completar, $t3, $cuentaSol) { $cuentaSol('responsable.tecnico@otra.lab.invalid', 'FICC900101HDFRRN02', 'FICC900101AB2', false, 'superusuario'); return $completar($t3); })();
+$ver('F18A-55', 'Un error de captura/duplicado NO consume ni cierra la activación y el enlace sigue vigente para corregir', $rD !== null && $svc()->estado()['abierta'] && $svc()->enlaceVigente($t3) && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist(), (string) $rD);
+$pp2 = DB::table('usuario')->where('usua_nombre', 'responsable.tecnico@otra.lab.invalid')->value('usua_id_persona'); if ($pp2) { DB::table('comunicacion')->where('comu_id_persona', $pp2)->delete(); DB::table('usuario')->where('usua_id_persona', $pp2)->delete(); DB::table('persona')->where('pers_id_persona', $pp2)->delete(); }
+$rOk = $completar($t3); $ver('F18A-56', 'Tras corregir, la activación se concluye con el mismo enlace y solo entonces se cierra', $rOk === null && !$svc()->estado()['abierta'] && DB::table('usuario')->where('usua_nombre', AUT)->exists(), (string) $rOk);
+$t = $abrir(); Carbon::setTestNow(Carbon::parse('2026-12-11 09:01:00')); $ev = $svc()->estadoEnlace($t, AUT); $rvv = $completar($t);
+$ver('F18A-57', 'Autorización institucional de 24 h vencida: estado «autorizacion_vencida» (distinto de enlace vencido); no se extiende automáticamente', $ev['estado'] === 'autorizacion_vencida' && $rvv === 'ventana_vencida');
+$t = $abrir(); Carbon::setTestNow(Carbon::parse('2026-12-10 09:05:00')); InicializacionAdmin::$fallaPrueba = 'envio'; $nuevoCorreo(); $n0 = count($marca()['solicitudes'] ?? []); $svc()->solicitar(AUT); $correos(); InicializacionAdmin::$fallaPrueba = null; $m = $marca();
+$evs = json_decode((string) @file_get_contents($marcas().'/eventos.json'), true)['eventos'] ?? [];
+$ver('F18A-58', 'Un FALLO de envío de correo se registra (Diagnóstico) y NO consume la cuota de solicitudes: se puede pedir otro enlace de inmediato', ($evs[0]['tipo'] ?? '') === 'fallo_correo' && count($m['solicitudes'] ?? []) === $n0, json_encode([$n0, count($m['solicitudes'] ?? []), $evs]));
+$t = $abrir(); $a = $marcas().'/enlace.json'; $ant = $svc()->estadoEnlace($t, AUT);
+$ver('F18A-59', 'El archivo del enlace guarda solo HASHES (nunca el token) y no contiene datos personales', !str_contains((string) file_get_contents($a), $t) && !str_contains((string) file_get_contents($a), AUT) && $ant['estado'] === 'vigente');
+$limpiar(); $reinicio($d);
+
 echo "== INC-02 · rol admin sin privilegio y escenario B (superusuario técnico)\n";
 $t = $abrir(); $fila = (array) DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->where('rp.ropr_id_rol', $rolAdmin())->where('p.priv_nombre', 'admin_tecnico')->select('rp.*')->first();
 DB::table('rol_privilegio')->where('ropr_id_rol', $fila['ropr_id_rol'])->where('ropr_id_privilegio', $fila['ropr_id_privilegio'])->delete();
