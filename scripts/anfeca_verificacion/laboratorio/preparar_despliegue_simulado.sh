@@ -5,7 +5,7 @@
 set -eu
 DEST=${1:?destino}; LAB=${2:?app de laboratorio (vendor, public/build y .env)}; REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 CORREO=${CORREO_AUTORIZADO:-responsable.tecnico@lab.invalid}; PUERTO=${PUERTO_APP:-8099}
-rm -rf "$DEST"; mkdir -p "$DEST"; git -C "$REPO" archive HEAD | tar -x --no-same-owner --no-same-permissions -C "$DEST"
+rm -rf "$DEST"; mkdir -p "$DEST"; if [ -n "${TAR_REAL:-}" ]; then tar -xzpf "$TAR_REAL" -C "$DEST"; else git -C "$REPO" archive HEAD | tar -x --no-same-owner --no-same-permissions -C "$DEST"; fi   # TAR_REAL = TAR 1.1.0 construido (prueba sobre el artefacto real)
 ln -s "$LAB/vendor" "$DEST/vendor"; mkdir -p "$DEST/public/build" && cp -r "$LAB/public/build/." "$DEST/public/build/"
 cp "$LAB/.env" "$DEST/.env"; sha256sum "$DEST/.env" > "$DEST/../env.sha256.antes"
 mkdir -p "$DEST"/storage/{app,framework/{cache,sessions,views},logs} "$DEST/bootstrap/cache"
