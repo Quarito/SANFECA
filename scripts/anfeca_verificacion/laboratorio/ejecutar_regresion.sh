@@ -49,6 +49,7 @@ nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" ANFECA_AUTORIZA
 nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172h" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_referencia_historica.php | solo_res || rc=1
 nueva; ANFECA_REPO_GIT="${ANFECA_REPO_GIT:-/home/user/cierrewt}" ANFECA_AUTORIZACION_JSON=true APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f172cd" php scripts/anfeca_verificacion/laboratorio/pruebas_f172_cierre_definitivo.php | solo_res || rc=1
 bash scripts/anfeca_verificacion/laboratorio/pruebas_f172_persistencia.sh | solo_res || rc=1
+bash scripts/anfeca_verificacion/laboratorio/pruebas_f172_ajuste_complementario.sh | solo_res || rc=1
 echo "######## H-20 · evidencia de no regresión frente a f88fa54 (diff de componentes protegidos)"
 # la copia de laboratorio no incluye .git: la evidencia se obtiene del repositorio (ANFECA_REPO_GIT)
 (cd "${ANFECA_REPO_GIT:-/home/user/cierrewt}" && bash scripts/operacion/auditoria/no_regresion_h20.sh f88fa54) || rc=1

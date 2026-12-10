@@ -26,28 +26,11 @@
         </div>
     @endif
 
-    <div class="ev-indicadores">
-
-        @foreach([
-            ['Pendientes de evaluación', 'completadas'],
-            ['Con evaluación registrada', 'evaluadas'],
-            ['Expedientes completos', 'total']
-        ] as [$etiqueta, $campo])
-
-            <a class="ev-indicador"
-               href="{{ route(
-                   'coordinacion.evaluaciones',
-                   $campo === 'total'
-                       ? []
-                       : ['estado' => $campo]
-               ) }}">
-                <span>{{ $etiqueta }}</span>
-                <strong>{{ $resumen->{$campo} }}</strong>
-            </a>
-
-        @endforeach
-
-    </div>
+    {{-- OBS-17.2-08: indicadores reactivos (Vue); los valores iniciales los calcula Laravel desde PostgreSQL. --}}
+    <div data-vue="EvaluacionesIndicadores" data-props="{{ json_encode([
+        'resumen' => ['completadas' => (int) $resumen->completadas, 'evaluadas' => (int) $resumen->evaluadas, 'total' => (int) $resumen->total],
+        'urls' => ['completadas' => route('coordinacion.evaluaciones', ['estado' => 'completadas']), 'evaluadas' => route('coordinacion.evaluaciones', ['estado' => 'evaluadas']), 'total' => route('coordinacion.evaluaciones')],
+    ], JSON_UNESCAPED_UNICODE) }}"></div>
 
     <div class="ev-panel">
 

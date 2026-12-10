@@ -90,7 +90,7 @@ final class PanelTecnico
     public function diagnostico(Cuenta $admin): array
     {
         AutorizacionAdmin::exigir($admin);
-        $ver = $this->seguro(fn () => VersionCandidato::estado(), ['estado' => 'no_identificable', 'version' => null, 'commit' => null, 'detalle' => 'No se pudo calcular la huella del código.', 'ajustes' => [], 'cambios' => [], 'referencia_esquema' => [], 'corresponde_exactamente_al_commit' => null]);
+        $ver = $this->seguro(fn () => VersionCandidato::estado(), ['estado' => 'no_identificable', 'version' => null, 'commit' => null, 'detalle' => 'No se pudo calcular la huella del código.', 'ajustes' => [], 'cambios' => [], 'referencia_esquema' => [], 'referencia_catalogos' => [], 'corresponde_exactamente_al_commit' => null]);
         $version = in_array($ver['estado'], ['identificada', 'identificada_con_ajustes'], true) ? $ver['version'] : null;
         $perm = fn (string $ruta) => is_dir($ruta) || is_file($ruta) ? substr(sprintf('%o', fileperms($ruta)), -4) : 'no existe';
         $fila = fn (string $e, string $v, string $estado = 'ok', ?string $d = null) => ['etiqueta' => $e, 'valor' => $v, 'estado' => $estado] + ($d !== null ? ['detalle' => $d] : []);
@@ -171,6 +171,7 @@ final class PanelTecnico
         $dentroPublic = $real !== false && str_starts_with($real.'/', rtrim((string) realpath(public_path()), '/').'/');
         $privado = [
             $fila('Almacenamiento privado', $real === false ? 'no existe o no es accesible' : 'existe', $real !== false && !$dentroPublic && is_writable($real) ? 'ok' : 'error', 'Fuera de public: '.var_export(!$dentroPublic, true).'; escribible: '.var_export($real !== false && is_writable($real), true).'; modo '.($real !== false ? $perm($real) : '—')),
+            $this->filaPersistencia($fila),
             $fila('storage/ y bootstrap/cache escribibles', var_export(is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')), true), is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')) ? 'ok' : 'error'),
             $fila('Usuario del proceso web', function_exists('posix_getpwuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? '—') : '—'),
         ];
@@ -197,6 +198,9 @@ final class PanelTecnico
                 $fila('Modelo SQL de referencia (SHA-256)', ($ver['referencia_esquema']['instalada'] ?? null) ? substr((string) $ver['referencia_esquema']['instalada'], 0, 16).'…' : 'no presente',
                     ($ver['referencia_esquema']['coincide'] ?? null) === false ? 'error' : (($ver['referencia_esquema']['coincide'] ?? null) === true ? 'ok' : 'aviso'),
                     ($ver['referencia_esquema']['coincide'] ?? null) === true ? 'Coincide con la huella declarada por el manifiesto del paquete.' : (($ver['referencia_esquema']['coincide'] ?? null) === false ? 'DIFIERE de la huella declarada por el manifiesto.' : 'El manifiesto no declara huella del modelo SQL o el archivo no está instalado: verificar con anfeca:version.')),
+                $fila('Referencia de catálogos (SHA-256)', ($ver['referencia_catalogos']['instalada'] ?? null) ? substr((string) $ver['referencia_catalogos']['instalada'], 0, 16).'…' : 'no presente',
+                    ($ver['referencia_catalogos']['instalada'] ?? null) ? 'ok' : 'error',
+                    ($ver['referencia_catalogos']['es_la_empaquetada'] ?? null) === false ? 'Difiere de la empaquetada: se interpreta como la referencia institucional consolidada integrada por la institución (no se sustituye al actualizar).' : (($ver['referencia_catalogos']['es_la_empaquetada'] ?? null) === true ? 'Es la referencia incluida en el paquete.' : 'El manifiesto no declara su huella.')),
                 $fila('Laravel', app()->version()),
                 $fila('PHP', PHP_VERSION, version_compare(PHP_VERSION, '8.3.0', '>=') ? 'ok' : 'error'),
                 $fila('Modo de depuración (APP_DEBUG)', var_export((bool) config('app.debug'), true), config('app.debug') ? 'aviso' : 'ok', 'Debe ser false en producción'),
@@ -318,12 +322,18 @@ final class PanelTecnico
             $agregar('JSON_ETAPAS_ILEGIBLE', 'alta', 'No se pudo diagnosticar la evidencia de etapas', 'El diagnóstico lanzó una excepción (ver registros).', 'Revisar permisos y existencia del almacén privado.');
         } else {
             foreach (array_merge($d['graves'], $d['avisos']) as $m) {
+                if ($this->avisoUbicacionResuelto((string) $m)) {
+                    continue;   // el almacén es persistente (enlace o montaje externo): no es una incidencia
+                }
                 [$cod, $grav, $tit, $seg] = $this->clasificarHallazgoJson((string) $m, 'ETAPAS', 'etapas');
                 $agregar($cod, $grav, $tit, (string) $m, $seg);
             }
         }
         $a = $this->seguro(fn () => app(AutorizacionDatos::class)->diagnosticar(), null);
         foreach (array_merge($a['graves'] ?? [], $a['avisos'] ?? []) as $m) {
+            if ($this->avisoUbicacionResuelto((string) $m)) {
+                continue;
+            }
             [$cod, $grav, $tit, $seg] = $this->clasificarHallazgoJson((string) $m, 'AUTORIZACION', 'autorizacion');
             $agregar($cod, $grav, $tit, (string) $m, $seg);
         }
@@ -361,6 +371,36 @@ final class PanelTecnico
                 'Probable pérdida de archivos o restauración incompleta: restaurar el respaldo coordinado de archivos y base; no reconstruir autorizaciones ni fechas.'],
             default => ['JSON_'.$dominio.'_INCONSISTENCIA', 'alta', 'Inconsistencia en la evidencia '.$d, 'Revisar el detalle y regularizar por escrito; no editar el JSON.'],
         };
+    }
+
+    /**
+     * El diagnóstico de H-20 (protegido, no se modifica) avisa «el almacén está dentro del directorio de la versión» por la ruta LÓGICA. Si la ubicación real es persistente
+     * (bind mount externo, enlace o ruta fuera de la versión) ese aviso ya no es una incidencia. Si no se puede verificar, se conserva (no se afirma persistencia).
+     */
+    private function avisoUbicacionResuelto(string $m): bool
+    {
+        if (!str_contains($m, 'dentro del directorio de la versión')) {
+            return false;
+        }
+        $p = $this->seguro(fn () => PersistenciaAlmacen::analizar(), null);
+
+        return $p !== null && $p['persistente'] === true;
+    }
+
+    /** Fila «Persistencia del almacén»: reconoce enlace, bind mount externo y ubicación fuera de la versión (OBS-17.2-04). */
+    private function filaPersistencia(callable $fila): array
+    {
+        $p = $this->seguro(fn () => PersistenciaAlmacen::analizar(), ['tipo' => 'no_verificable', 'persistente' => null, 'detalle' => 'No se pudo analizar la ubicación del almacén.', 'montaje' => null]);
+        $valor = match ($p['tipo']) {
+            'montaje_externo' => 'Montaje externo (bind mount) · '.($p['montaje']['punto'] ?? ''),
+            'enlace' => 'Enlace a volumen externo',
+            'fuera_de_version' => 'Fuera del directorio de la versión',
+            'dentro_de_version' => 'DENTRO del directorio de la versión',
+            default => 'No verificable',
+        };
+
+        return $fila('Persistencia del almacén privado', $valor, match (true) { $p['persistente'] === true => 'ok', $p['persistente'] === false => 'aviso', default => 'aviso' },
+            $p['detalle'].($p['tipo'] === 'montaje_externo' ? ' Dependencia: el servicio PHP-FPM debe iniciarse DESPUÉS de que el montaje esté activo (ver docs/fase17_2/20_ESTRATEGIA_PERSISTENCIA_PRIVADA.md).' : ''));
     }
 
     private function contadoresJson(): array

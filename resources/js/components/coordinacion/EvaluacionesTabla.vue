@@ -49,11 +49,14 @@ function pedirConfirmacion(f) {
 }
 async function guardar() {
     const f = confirmando.fila;
-    if (!f) return;
+    if (!f || f.evaluada) return;   // una fila ya evaluada (solicitud duplicada) no se vuelve a enviar ni a contar
     const r = await enviar(f.urlGuardar, { puntuacion: f.requiere_puntuacion === false ? null : f.captura, confirmacion: true });
     if (r?.ok) {
         const e = r.datos.evaluacion;   // valores RECARGADOS desde PostgreSQL
+        const eraPendiente = !f.evaluada;
         Object.assign(f, { evaluada: true, puntuacion: e.puntuacion, captura: e.puntuacion === null ? '' : String(e.puntuacion), resultado: e.resultado, fecha: e.fecha, hora: e.hora, error: '', aviso: r.datos.mensaje });
+        // OBS-17.2-08: avisa a los indicadores SOLO tras una respuesta exitosa que cambió el expediente de pendiente a evaluado.
+        if (eraPendiente) window.dispatchEvent(new CustomEvent('anfeca:evaluacion-registrada', { detail: { folio: f.folio } }));
     } else {
         f.error = mensaje.value;
     }

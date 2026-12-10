@@ -7,7 +7,7 @@ namespace App\Services\Admin;
  *
  * `VERSION_CANDIDATO.json` (manifiesto v2) lo genera el EMPAQUETADO (scripts/operacion/paquete/generar_version.php, sin Laravel, o `anfeca:version --generar`) e IDENTIFICA el código
  * efectivamente empaquetado: versión, commit de origen, huella SHA-256 del conjunto y huella de CADA archivo (app, config —incluida la llave pública institucional—, routes,
- * resources, lang, bootstrap/app.php, database/referencia_institucional, composer/package y los recursos compilados public/build). Sin secretos. El modelo físico SQL de
+ * resources, lang, bootstrap/app.php, composer/package y los recursos compilados public/build). Sin secretos. El modelo físico SQL de
  * referencia NO forma parte de la huella: se identifica aparte por su SHA-256 (`referencia_esquema`).
  *
  * `corresponde_exactamente_al_commit`: true SOLO si el paquete salió directamente de `git archive` de ese commit; false si el empaquetado declaró ajustes; null si no puede
@@ -26,7 +26,7 @@ final class VersionCandidato
 
     public const AJUSTES = 'VERSION_AJUSTES.json';
 
-    public const RAICES = ['app', 'config', 'routes', 'resources', 'lang', 'database/referencia_institucional', 'bootstrap/app.php', 'composer.json', 'composer.lock', 'package.json', 'package-lock.json', 'public/build'];
+    public const RAICES = ['app', 'config', 'routes', 'resources', 'lang', 'bootstrap/app.php', 'composer.json', 'composer.lock', 'package.json', 'package-lock.json', 'public/build'];
 
     /** @return array{huella: string, archivos: int, mapa: array<string,string>} huella del código bajo $base (puro: no depende de Laravel) */
     public static function huellaDe(string $base): array
@@ -81,8 +81,19 @@ final class VersionCandidato
             'modificaciones_institucionales' => array_values($ajustes), 'huella_codigo' => $h['huella'], 'archivos' => $h['archivos'], 'huellas_archivos' => $h['mapa'],
             'alcance_correspondencia' => 'Archivos versionados en Git. Los recursos de public/build son COMPILADOS a partir de las fuentes de ese commit (no están versionados): se identifican por su huella, no por el commit.',
             'recursos_compilados' => is_dir(rtrim($base, '/').'/public/build') ? ['public/build' => 'compilado con Vite desde las fuentes del commit'] : [],
+            'referencia_catalogos' => ['archivo' => self::REFERENCIA_CATALOGOS, 'sha256_empaquetada' => self::huellaReferenciaCatalogos($base), 'nota' => 'Fuera de la huella del código: la institución puede integrar su referencia consolidada; la actualización NO debe sustituirla (ver docs/fase17_2/22_…).'],
             'raices_huella' => self::RAICES, 'referencia_esquema' => $esquemaSha256 !== null ? ['archivo' => 'database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql', 'sha256' => $esquemaSha256] : null,
             'generado' => gmdate('c')];
+    }
+
+    /** Referencia institucional de catálogos (la sustituye/integra la institución: p. ej. la consolidada de 8097). Se identifica APARTE por su SHA-256; no entra en la huella del código. */
+    public const REFERENCIA_CATALOGOS = 'database/referencia_institucional/catalogos_referencia.json';
+
+    public static function huellaReferenciaCatalogos(?string $base = null): ?string
+    {
+        $r = rtrim($base ?? base_path(), '/').'/'.self::REFERENCIA_CATALOGOS;
+
+        return is_file($r) ? hash_file('sha256', $r) : null;
     }
 
     /** SHA-256 del modelo físico de referencia instalado (config esquema_referencia), o null si no está. */
@@ -94,11 +105,11 @@ final class VersionCandidato
     }
 
     /**
-     * @return array{estado: string, version: ?string, commit: ?string, detalle: string, corresponde_exactamente_al_commit: ?bool, ajustes: list<string>, cambios: array<string,list<string>>, referencia_esquema: array<string,mixed>}
+     * @return array{estado: string, version: ?string, commit: ?string, detalle: string, corresponde_exactamente_al_commit: ?bool, ajustes: list<string>, cambios: array<string,list<string>>, referencia_esquema: array<string,mixed>, referencia_catalogos: array<string,mixed>}
      */
     public static function estado(): array
     {
-        $vacio = ['version' => null, 'commit' => null, 'corresponde_exactamente_al_commit' => null, 'ajustes' => [], 'cambios' => [], 'referencia_esquema' => []];
+        $vacio = ['version' => null, 'commit' => null, 'corresponde_exactamente_al_commit' => null, 'ajustes' => [], 'cambios' => [], 'referencia_esquema' => [], 'referencia_catalogos' => []];
         $ruta = base_path(self::ARCHIVO);
         if (!is_file($ruta)) {
             return ['estado' => 'no_identificable', 'detalle' => 'Falta '.self::ARCHIVO.': no se puede demostrar qué versión está instalada. Lo genera el empaquetado (scripts/operacion/paquete/generar_version.php).'] + $vacio;
@@ -112,7 +123,8 @@ final class VersionCandidato
         }
         $base = ['version' => (string) $d['version'], 'commit' => (string) $d['commit'], 'corresponde_exactamente_al_commit' => array_key_exists('corresponde_exactamente_al_commit', $d) ? ($d['corresponde_exactamente_al_commit'] === null ? null : (bool) $d['corresponde_exactamente_al_commit']) : null,
             'ajustes' => array_values(array_map('strval', (array) ($d['modificaciones_institucionales'] ?? []))), 'cambios' => [],
-            'referencia_esquema' => self::estadoReferenciaEsquema($d['referencia_esquema'] ?? null)];
+            'referencia_esquema' => self::estadoReferenciaEsquema($d['referencia_esquema'] ?? null),
+            'referencia_catalogos' => ['empaquetada' => $d['referencia_catalogos']['sha256_empaquetada'] ?? null, 'instalada' => self::huellaReferenciaCatalogos(), 'es_la_empaquetada' => isset($d['referencia_catalogos']['sha256_empaquetada']) && self::huellaReferenciaCatalogos() !== null ? hash_equals((string) $d['referencia_catalogos']['sha256_empaquetada'], (string) self::huellaReferenciaCatalogos()) : null]];
         $h = self::huellaActual();
         if (hash_equals((string) $d['huella_codigo'], $h['huella'])) {
             $exacto = $base['corresponde_exactamente_al_commit'] === true;

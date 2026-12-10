@@ -329,13 +329,14 @@ import SustitucionAcademica from './components/coordinacion/SustitucionAcademica
 
 import ExpedienteLigasEvidencias from './components/coordinacion/ExpedienteLigasEvidencias.vue';
 import EvaluacionesTabla from './components/coordinacion/EvaluacionesTabla.vue';
+import EvaluacionesIndicadores from './components/coordinacion/EvaluacionesIndicadores.vue';
 
 // F17-02: módulo técnico independiente.
 import AdminUsuarios from './components/admin/AdminUsuarios.vue';
 import AdminSeguimiento from './components/admin/AdminSeguimiento.vue';
 import AdminPanelDiagnostico from './components/admin/AdminPanelDiagnostico.vue';
 
-montarComponentes({ AdminUsuarios, AdminSeguimiento, AdminPanelDiagnostico, EvaluacionesTabla, ExpedienteLigasEvidencias, RecepcionFisica, CertificadosCorreccion, BandejaAntecedentes, CampanaAntecedentes, CoordinadoresAdmin,
+montarComponentes({ AdminUsuarios, AdminSeguimiento, AdminPanelDiagnostico, EvaluacionesTabla, EvaluacionesIndicadores, ExpedienteLigasEvidencias, RecepcionFisica, CertificadosCorreccion, BandejaAntecedentes, CampanaAntecedentes, CoordinadoresAdmin,
     ExpedienteFichaSolicitud, ExpedienteFichaFormacion, ExpedienteFichaSolicitante, HistorialAcuses, SustitucionAcademica });
 
 // Dictámenes: montaje exclusivo del prototipo.

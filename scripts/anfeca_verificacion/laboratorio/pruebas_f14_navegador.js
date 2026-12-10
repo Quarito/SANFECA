@@ -47,12 +47,20 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
     ok('F14-N12', '2000 → «Aprobado»', (await p.innerText('.ev-resultado')).trim() === 'Aprobado');
     await p.fill('.ev-entrada', ''); ok('F14-N13', 'Vacío → «Pendiente» (distinto de cero)', (await p.innerText('.ev-resultado')).trim() === 'Pendiente');
     await p.fill('.ev-entrada', '2350'); await p.screenshot({ path: OUT + '/32_evaluaciones_captura.png', fullPage: false });
+    const ind = () => p.$$eval('.ev-indicador strong', (n) => n.map((x) => Number(x.textContent.trim())));
+    const i0 = await ind();
+    await p.click('.ev-tabla .ev-guardar'); await p.waitForSelector('dialog[open]');
+    await p.click('dialog[open] button:has-text("Cancelar")'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    ok('F14-N14b', 'OBS-17.2-08: una cancelación NO mueve los indicadores (ni se guarda nada)', JSON.stringify(await ind()) === JSON.stringify(i0) && q(`select count(*) from evaluacion where eval_id_solicitud=${folio}`) === '0', JSON.stringify([i0, await ind()]));
     await p.click('.ev-tabla .ev-guardar'); await p.waitForSelector('dialog[open]');
     ok('F14-N14', 'Guardar pide confirmación antes de persistir', (await p.innerText('dialog[open]')).includes('2,350') || (await p.innerText('dialog[open]')).includes('2 350') || (await p.innerText('dialog[open]')).includes('2350'), (await p.innerText('dialog[open]')).replace(/\s+/g, ' ').slice(0, 100));
     ok('F14-N15', 'Antes de confirmar no hay evaluación en PostgreSQL', q(`select count(*) from evaluacion where eval_id_solicitud=${folio}`) === '0');
     await Promise.all([p.waitForResponse(r => /\/coordinacion\/evaluaciones\/\d+/.test(r.url()) && r.request().method() === 'POST'), p.click('dialog[open] button:has-text("Confirmar")')]); await p.waitForSelector('.ev-puntos');   // espera la respuesta del servidor (con una fila ya evaluada, .ev-puntos existe antes de guardar)
+    const i1 = await ind();
+    ok('F14-N16b', 'OBS-17.2-08: al guardar con éxito los indicadores se actualizan DE INMEDIATO (sin F5): pendientes −1, con evaluación +1, expedientes completos sin cambio', i1.length === 3 && i1[0] === i0[0] - 1 && i1[1] === i0[1] + 1 && i1[2] === i0[2], JSON.stringify([i0, i1]));
     ok('F14-N16', 'Tras confirmar se persiste en PostgreSQL con la puntuación exacta', q(`select eval_puntuacion from evaluacion where eval_id_solicitud=${folio}`) === '2350');
     await p.reload(); await p.waitForSelector('.ev-puntos');
+    ok('F14-N17b', 'OBS-17.2-08: tras recargar (F5) los indicadores coinciden con los que ya mostraba la pantalla (PostgreSQL)', JSON.stringify(await ind()) === JSON.stringify(i1), JSON.stringify([i1, await ind()]));
     ok('F14-N17', 'Al recargar se muestra el dato real (2,350 · Aprobado) y la fila deja de ser editable', (await p.innerText('.ev-puntos')).replace(/\D/g, '') === '2350' && (await p.innerText('.ev-resultado')).trim() === 'Aprobado' && (await p.$$(`tr:has(td:text-is("${folio}")) .ev-entrada`)).length === 0);
     ok('F14-N18', 'No se emitieron dictámenes ni certificados por aprobar', q('select count(*) from dictamen') === '0');
     await p.screenshot({ path: OUT + '/33_evaluaciones_guardada.png', fullPage: false });
