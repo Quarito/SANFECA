@@ -13,3 +13,10 @@ Menú con «Reportes» (pruebas de menú actualizadas); evidencia obligatoria (p
 
 ## BLOCKED / N/A
 PHP 8.5.12, PostgreSQL 18.6, Apache, PHP-FPM, SELinux y SMTP institucional: no disponibles. Autorización real de producción: no probada.
+
+---
+# Fase 18.1 · Resultados de la ejecución final (laboratorio)
+PHP: 49 suites con RESUMEN, **0 fallas**; H-20 «INTACTO frente a f88fa54». Nuevas: `pruebas_f181_activacion` 27/27, `pruebas_f181_evidencias` 24/24, `pruebas_f181_sesiones` 6/6, `pruebas_f18_activacion` 43/43, `pruebas_f18_evidencias` 43/43, `pruebas_f18_reportes` 40/40.
+Navegador sobre el **TAR real**: activación (4 roles) 18/18, activación (**3 roles**) 18/18, actualización real 1.0.9→1.1.0 **25/25** (fase 1: 19, fase 2 tras reinicio: 6); F17 activación 17/17 y ventana 6/6; coordinación/evaluaciones/reportes y demás suites de `ejecutar_navegadores.sh`: 0 fallas.
+Esquema PostgreSQL idéntico (38/190/38/98/38); SQL oficial `ec95c06f…1774` sin cambios. `composer check-platform-reqs` sin fallas (PHP 8.3.6).
+**BLOCKED**: PHP 8.3.37/8.5.12, PostgreSQL 18.6, Apache, PHP-FPM, AlmaLinux, SELinux, SMTP institucional; autorización real de producción no probada.
