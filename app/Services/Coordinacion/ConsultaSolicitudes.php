@@ -54,6 +54,7 @@ class ConsultaSolicitudes
                 coalesce({$evento('BO')}, so.soli_fecha_registro_solicitud::timestamp at time zone '".Tramites::ZONA."') as created_at,
                 tp.tipa_descripcion as tipo_personal, a.area_descripcion as area_certificacion,
                 so.soli_id_area_certificacion as area_id, so.soli_id_tipo_personal_academico as tipo_personal_id,
+                so.soli_id_convocatoria as convocatoria_id, c.conv_nombre as convocatoria, so.soli_art13 as art13, so.soli_art14 as art14,
                 ({$evento('CA')} is not null) as compromiso_aceptado, {$evento('CA')} as compromiso_aceptado_en,
                 so.soli_numero_certificado as certificado_historico_id");
     }

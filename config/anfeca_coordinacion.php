@@ -45,6 +45,7 @@ return [
         // Dictámenes: posición institucional inmediatamente después de Evaluaciones. Sin ruta (oculto, H-01) hasta que
         // ANFECA_DICTAMENES_DEMO=true; entonces el menú le asigna la ruta del prototipo (no se crea una segunda opción).
         ['clave' => 'dictamen', 'etiqueta' => 'Dictamen', 'ruta' => null, 'icono' => '✓'],
+        ['clave' => 'reportes', 'etiqueta' => 'Reportes', 'ruta' => 'coordinacion.reportes', 'icono' => '▦'],
         [
             'etiqueta' => 'Certificados y refrendos',
             'ruta' => 'coordinacion.certificados',

@@ -450,6 +450,13 @@ Route::middleware(['auth', 'coordinacion'])
         Route::post('/evaluaciones/{solicitud}', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'registrar'])
             ->whereNumber('solicitud')->middleware('throttle:30,1')->name('evaluaciones.registrar');
 
+        // Reportes (Fase 18 · Bloque B): solo lectura; el alcance por zona se aplica siempre en el servidor.
+        Route::get('/reportes', [\App\Http\Controllers\Coordinacion\ReportesController::class, 'index'])->name('reportes');
+        Route::get('/api/reportes/{tipo}', [\App\Http\Controllers\Coordinacion\ReportesController::class, 'api'])
+            ->where('tipo', 'registros|solicitudes|evaluaciones')->middleware('throttle:120,1')->name('api.reportes');
+        Route::get('/reportes/{tipo}/exportar', [\App\Http\Controllers\Coordinacion\ReportesController::class, 'exportar'])
+            ->where('tipo', 'registros|solicitudes|evaluaciones')->middleware('throttle:10,1')->name('reportes.exportar');
+
         // Evidencia Excel de la evaluación (Fase 18): carga/validación temporal, cancelación y descarga autorizada.
         Route::post('/evaluaciones/{solicitud}/evidencia', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'cargarEvidencia'])
             ->whereNumber('solicitud')->middleware('throttle:20,1')->name('evaluaciones.evidencia.cargar');

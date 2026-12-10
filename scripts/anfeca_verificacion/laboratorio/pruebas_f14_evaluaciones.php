@@ -32,7 +32,18 @@ if (!DB::table('c_estado_solicitud')->where('ceso_id_c_estado_solicitud', 9)->ex
 $s1 = $sid('cedA_flujo_rf'); $s2 = $sid('cedA_flujo_pv');
 DB::table('solicitud')->where('soli_id_solicitud', $s2)->update(['soli_numero_certificado' => null]);   // FIXTURE de laboratorio (igual que R04): cedA_flujo_pv se prueba como PRIMERA VEZ
 $evals = fn () => DB::table('evaluacion')->count();
-$post = fn (Cuenta $c, int $s, array $d) => arnes_llamar($c, 'POST', "/coordinacion/evaluaciones/$s", $d, [], $json);
+// Fase 18: con puntuación la evidencia Excel validada es obligatoria; este arnés la carga automáticamente (salvo 'sin_evidencia'), con un libro distinto por folio.
+require_once getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_evidencias.php';
+$post = function (Cuenta $c, int $s, array $d) use ($json) {
+    if (!isset($d['evidencia']) && !isset($d['sin_evidencia']) && isset($d['confirmacion']) && ctype_digit((string) ($d['puntuacion'] ?? 'x')) && (int) ($d['puntuacion']) <= 5000) {
+        $f = lab_xlsx(sys_get_temp_dir()."/f14ev_{$s}_".bin2hex(random_bytes(3)).'.xlsx', [['Folio', 'Puntos'], [$s, mt_rand(1, 99999)]]);
+        $r = arnes_llamar($c, 'POST', "/coordinacion/evaluaciones/$s/evidencia", [], ['excel' => new Illuminate\Http\UploadedFile($f, 'evidencia.xlsx', null, null, true)], $json);
+        $d['evidencia'] = json_decode($r['cuerpo'], true)['evidencia']['token'] ?? null; @unlink($f);
+    }
+    unset($d['sin_evidencia']);
+
+    return arnes_llamar($c, 'POST', "/coordinacion/evaluaciones/$s", $d, [], $json);
+};
 $recibir = fn (int $s) => arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$s/recepcion", ['fotografias' => '1', 'pago_original' => '1', 'confirmacion' => '1']);
 $props = function (array $g): array { preg_match('/data-vue="EvaluacionesTabla" data-props="([^"]*)"/', $g['cuerpo'], $m); return json_decode(html_entity_decode($m[1] ?? '{}'), true) ?: []; };
 $dictamen0 = DB::table('dictamen')->count(); $cert0 = DB::table('certificado')->count(); $ref0 = DB::table('refrendo_certificado')->count(); $ceso0 = DB::table('c_estado_solicitud')->count();
