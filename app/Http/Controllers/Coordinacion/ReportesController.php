@@ -52,7 +52,14 @@ final class ReportesController extends Controller
             ['Total de registros exportados', (string) $total],
         ], $this->reportes->descripcionFiltros($u, $tipo, $f) ?: [['Filtros aplicados', 'Ninguno (todos los registros dentro del alcance)']]);
         $tmp = tempnam(sys_get_temp_dir(), 'anfeca_rep_');
-        $n = XlsxFlujo::escribir($tmp, ReportesCoordinacion::TIPOS[$tipo], $contexto, ReportesCoordinacion::ENCABEZADOS[$tipo], $this->reportes->todas($u, $tipo, $f));
+        try {
+            $n = XlsxFlujo::escribir($tmp, ReportesCoordinacion::TIPOS[$tipo], $contexto, ReportesCoordinacion::ENCABEZADOS[$tipo], $this->reportes->todas($u, $tipo, $f));
+        } catch (\Throwable $e) {
+            @unlink($tmp);
+            \Illuminate\Support\Facades\Log::error('reporte.exportacion', ['tipo' => $tipo, 'motivo' => class_basename($e)]);
+
+            abort(500, 'No fue posible generar el archivo de Excel. No se entregó ningún archivo; inténtelo de nuevo o informe a la administración.');
+        }
         $nombre = 'ANFECA_Reporte_'.ReportesCoordinacion::TIPOS[$tipo].'_'.$ahora->format('Ymd_His').'.xlsx';
         \Illuminate\Support\Facades\Log::info('reporte.exportacion', ['tipo' => $tipo, 'filas' => $n]);
 

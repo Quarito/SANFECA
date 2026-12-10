@@ -150,10 +150,13 @@ final class EvaluacionNumerica
             throw $e;
         }
         if ($exigida && $nuevoId !== null) {
+            // La evaluación con puntuación solo está CONCLUIDA con su evidencia CONFIRMADA. Si la confirmación documental falla no se devuelve un éxito falso: la evaluación queda
+            // «pendiente de confirmación» (no duplicable, recuperable con reconciliar) y se informa con 503.
             try {
                 $evidencias->confirmar($solicitudId, $nuevoId);
-            } catch (\Throwable) {
-                // La reconciliación perezosa (resolver) completa la confirmación: la evaluación ya está confirmada en PostgreSQL.
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('evaluacion.evidencia', ['solicitud' => $solicitudId, 'evaluacion' => $nuevoId, 'accion' => 'confirmar', 'resultado' => 'pendiente', 'motivo' => $e->getMessage()]);
+                abort(503, 'La evaluación quedó registrada, pero la confirmación de su evidencia Excel está pendiente y NO se considera concluida. Use «Reintentar confirmación» o actualice la pantalla.');
             }
         }
 

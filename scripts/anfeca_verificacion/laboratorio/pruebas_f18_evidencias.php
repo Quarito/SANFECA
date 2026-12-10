@@ -45,6 +45,7 @@ $subir = fn (Cuenta $c, int $s, string $ruta, string $nombre) => arnes_llamar($c
 $bueno = lab_xlsx("$TMP/bueno.xlsx"); $bueno2 = lab_xlsx("$TMP/bueno2.xlsx", [['Criterio', 'Puntos'], ['Docencia', 1500], ['Investigación', 800]]);
 $tokenDe = fn (array $r) => json_decode($r['cuerpo'], true)['evidencia']['token'] ?? null;
 $recibir($s1); $recibir($s2);
+$hist = $sid('cedA_enviada'); DB::table('evaluacion')->where('eval_id_solicitud', $hist)->exists() ?: DB::table('evaluacion')->insert(['eval_id_solicitud' => $hist, 'eval_puntuacion' => 2100, 'eval_fecha_evaluacion' => '2026-01-10', 'eval_hora_evaluacion' => '10:00:00']);   // evaluación HISTÓRICA: anterior al requisito de evidencia
 
 echo "== E · carga y validación en servidor\n";
 $r = $subir($nac, $s1, $bueno, 'Evaluación Folio 1.xlsx'); $t1 = $tokenDe($r); $meta = json_decode($r['cuerpo'], true)['evidencia'] ?? [];
@@ -94,19 +95,28 @@ foreach (['preparar' => 'E31', 'metadato' => 'E32'] as $punto => $id) {
     EvidenciaEvaluacion::$fallaPrueba = $punto; $p = $post($nac, $s2, ['puntuacion' => '2300', 'confirmacion' => '1', 'evidencia' => $tt]); EvidenciaEvaluacion::$fallaPrueba = null;
     $ver($id, "Falla durante «{$punto}»: la transacción se revierte, no queda evaluación ni evidencia definitiva y el temporal permite reintentar", $p['estado'] >= 400 && $evals() === $ev0 && (glob($dirEv($s2).'/ev_*') ?: []) === [] && is_file($dirEv($s2)."/tmp_$tt.xlsx"), $p['estado'].' evals='.$evals().'/'.$ev0.' ev='.json_encode(array_map('basename', glob($dirEv($s2).'/ev_*') ?: [])).' tmp='.(int) is_file($dirEv($s2)."/tmp_$tt.xlsx"));
 }
-EvidenciaEvaluacion::$fallaPrueba = 'confirmar'; $p = $post($nac, $s2, ['puntuacion' => '2300', 'confirmacion' => '1', 'evidencia' => $tt]); EvidenciaEvaluacion::$fallaPrueba = null;
+EvidenciaEvaluacion::$fallaPrueba = 'confirmar_siempre'; $p = $post($nac, $s2, ['puntuacion' => '2300', 'confirmacion' => '1', 'evidencia' => $tt]); $p2b = $post($nac, $s2, ['puntuacion' => '2300', 'confirmacion' => '1', 'evidencia' => $tt]); EvidenciaEvaluacion::$fallaPrueba = null;
 $idE = (int) DB::table('evaluacion')->where('eval_id_solicitud', $s2)->value('eval_id_evaluacion'); $metaP = json_decode((string) @file_get_contents($dirEv($s2)."/ev_$idE.json"), true);
-$ver('E33', 'Interrupción tras el COMMIT y antes de confirmar: la evaluación existe y la evidencia queda «pendiente» (la respuesta es exitosa)', $p['estado'] === 200 && $idE > 0 && ($metaP['estado'] ?? '') === 'pendiente', $p['cuerpo']);
-$sit = app(EvidenciaEvaluacion::class)->situacion($s2, true, $idE); $metaC = json_decode((string) file_get_contents($dirEv($s2)."/ev_$idE.json"), true);
-$ver('E34', 'La reconciliación perezosa confirma la evidencia pendiente de una evaluación confirmada', $sit['estado'] === 'registrada' && ($metaC['estado'] ?? '') === 'confirmada');
+$ver('E33', 'Falla de la confirmación tras el COMMIT: NO se devuelve éxito (503), la evaluación existe sin duplicarse y la evidencia queda «pendiente»', $p['estado'] === 503 && $idE > 0 && ($metaP['estado'] ?? '') === 'pendiente' && $p2b['estado'] === 409 && DB::table('evaluacion')->where('eval_id_solicitud', $s2)->count() === 1, (string) $p['estado']);
+$sit = app(EvidenciaEvaluacion::class)->situacion($s2, true, $idE); $g = arnes_llamar($nac, 'GET', '/coordinacion/evaluaciones'); $fp = collect($props($g)['filas'] ?? [])->firstWhere('folio', $s2); preg_match('/data-vue="EvaluacionesIndicadores"\s+data-props="([^"]*)"/', $g['cuerpo'], $mi); $pi = json_decode(html_entity_decode($mi[1] ?? '', ENT_QUOTES), true)['resumen'] ?? [];
+$ver('E34', 'Evaluación con evidencia pendiente NO es concluida: la tabla la marca pendiente, los indicadores no la cuentan y la consulta NO reconcilia (solo lectura)', $sit['estado'] === 'pendiente_confirmacion' && !$sit['concluida'] && ($fp['evidencia_pendiente'] ?? false) === true && ($fp['evaluada'] ?? true) === false && (int) ($pi['evaluadas'] ?? -1) === 1 && (int) ($pi['completadas'] ?? -1) === 1 && (json_decode((string) file_get_contents($dirEv($s2)."/ev_$idE.json"), true)['estado'] ?? '') === 'pendiente', json_encode([$sit['estado'], $pi]));
+$rc = arnes_llamar($nac, 'POST', "/coordinacion/evaluaciones/$s2/evidencia/reconciliar", [], [], $json); $metaC = json_decode((string) file_get_contents($dirEv($s2)."/ev_$idE.json"), true);
+$ver('E34b', 'Reintentar confirmación (única vía de recuperación) confirma de forma íntegra; la evaluación pasa a concluida y el temporal se retira', $rc['estado'] === 200 && ($metaC['estado'] ?? '') === 'confirmada' && app(EvidenciaEvaluacion::class)->situacion($s2, true, $idE)['concluida'] && !is_file($dirEv($s2)."/tmp_$tt.xlsx"), $rc['cuerpo']);
+// el binario definitivo se pierde antes de confirmar y el temporal conserva la copia íntegra → se re-copia; sin temporal no es recuperable
+DB::table('evaluacion')->where('eval_id_solicitud', $s2)->delete(); foreach (glob($dirEv($s2).'/*') ?: [] as $fx) { @unlink($fx); }   // FIXTURE de laboratorio: se reinicia s2 para probar otro fallo
+$sa = $s2; EvidenciaEvaluacion::$fallaPrueba = 'confirmar_siempre'; $tz = $tokenDe($subir($nac, $sa, lab_xlsx("$TMP/z.xlsx", [['Z'], [7]]), 'z.xlsx')); $pz = $post($nac, $sa, ['puntuacion' => '2100', 'confirmacion' => '1', 'evidencia' => $tz]); EvidenciaEvaluacion::$fallaPrueba = null;
+$idZ = (int) DB::table('evaluacion')->where('eval_id_solicitud', $sa)->value('eval_id_evaluacion'); @unlink($dirEv($sa)."/ev_$idZ.xlsx"); $rz = arnes_llamar($nac, 'POST', "/coordinacion/evaluaciones/$sa/evidencia/reconciliar", [], [], $json);
+$ver('E34c', 'Archivo definitivo desaparecido antes de confirmar: se recupera desde el temporal íntegro (SHA-256) y solo entonces se confirma', $pz['estado'] === 503 && $rz['estado'] === 200 && hash_file('sha256', $dirEv($sa)."/ev_$idZ.xlsx") === hash_file('sha256', "$TMP/z.xlsx"), $rz['cuerpo']);
+// archivo definitivo alterado después de confirmado → inconsistente (no se informa como registrada en descargas) 
+file_put_contents($dirEv($sa)."/ev_$idZ.xlsx", 'x'); $siz = app(EvidenciaEvaluacion::class)->situacion($sa, true, $idZ); $dz = arnes_llamar($nac, 'GET', "/coordinacion/evaluaciones/$sa/evidencia");
+$ver('E34d', 'Archivo confirmado luego alterado: situación «inconsistente», no concluida, y la descarga se niega (integridad verificada)', $siz['estado'] === 'inconsistente' && !$siz['concluida'] && $dz['estado'] === 404, $siz['estado'].'/'.$dz['estado']);
 // huérfano de una transacción abortada
 DB::beginTransaction(); $x = (string) DB::selectOne('select pg_current_xact_id()::text as x')->x; DB::rollBack();
 @mkdir($dirEv($s2), 0750, true); copy($bueno2, $dirEv($s2).'/ev_999999.xlsx'); app(\App\Services\Anfeca\AlmacenPrivado::class)->escribir("evaluaciones/solicitud_$s2/evidencias/ev_999999.json", ['estado' => 'pendiente', 'solicitud' => $s2, 'evaluacion' => 999999, 'xid' => $x, 'sha256' => hash_file('sha256', $bueno2), 'nombre' => 'x.xlsx']);
-app(EvidenciaEvaluacion::class)->resolver($s2);
-$ver('E35', 'Una evidencia «pendiente» de una transacción ABORTADA (sin evaluación) se purga en la reconciliación', !is_file($dirEv($s2).'/ev_999999.xlsx') && !is_file($dirEv($s2).'/ev_999999.json'));
+app(EvidenciaEvaluacion::class)->situacion($s2, true, $idE); $antes35 = is_file($dirEv($s2).'/ev_999999.xlsx'); app(EvidenciaEvaluacion::class)->reconciliar($s2);
+$ver('E35', 'Evidencia «pendiente» de transacción ABORTADA: la consulta NO la toca; la reconciliación explícita la purga', $antes35 && !is_file($dirEv($s2).'/ev_999999.xlsx') && !is_file($dirEv($s2).'/ev_999999.json'));
 
 echo "== E · históricas, modalidades sin puntuación y reglas conservadas\n";
-$hist = $sid('cedA_enviada'); DB::table('evaluacion')->where('eval_id_solicitud', $hist)->exists() ?: DB::table('evaluacion')->insert(['eval_id_solicitud' => $hist, 'eval_puntuacion' => 2100, 'eval_fecha_evaluacion' => '2026-01-10', 'eval_hora_evaluacion' => '10:00:00']);
 $idH = (int) DB::table('evaluacion')->where('eval_id_solicitud', $hist)->value('eval_id_evaluacion'); $sH = app(EvidenciaEvaluacion::class)->situacion($hist, true, $idH);
 $ver('E36', 'Una evaluación HISTÓRICA no se invalida ni se completa con evidencia ficticia: se informa «Evaluación histórica sin evidencia Excel»', $sH['estado'] === 'historica_sin_evidencia' && (int) DB::table('evaluacion')->where('eval_id_evaluacion', $idH)->value('eval_puntuacion') === 2100 && glob($dirEv($hist).'/*') === []);
 $ver('E37', 'La modalidad sin puntuación (refrendo art. 13/14) no exige ni admite evidencia: situación «no_aplica»', app(EvidenciaEvaluacion::class)->situacion($hist, false, null)['estado'] === 'no_aplica');

@@ -30,5 +30,6 @@ return [
         'marca_cierre' => 'admin_inicializacion/cierre.json',
         'marca_recuperaciones' => 'admin_inicializacion/recuperaciones.json',
         'marca_eventos' => 'admin_inicializacion/eventos.json',
+        'marca_ventanas_previas' => 'admin_inicializacion/ventanas_previas.json',
     ],
 ];

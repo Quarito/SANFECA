@@ -178,9 +178,7 @@ final class AutorizacionTecnica
         if (!is_array($reg)) {
             return self::res(false, 'sin_autorizacion_tecnica');
         }
-        if ($c->rol === Cuenta::ROL_COORDINADOR_NACIONAL && ($reg['tipo'] ?? '') !== 'cuenta') {
-            return self::res(false, 'rol_no_admin');
-        }
+
         if (isset($rev['cuentas'][(string) $c->usua_id_usuario])) {
             return self::res(false, 'autorizacion_revocada');
         }

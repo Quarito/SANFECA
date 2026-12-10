@@ -93,6 +93,12 @@ final class InicializacionAdmin
                 if (is_array($actual) && ($actual['autorizacion_id'] ?? null) === $p['id']) {
                     return;
                 }
+                if (is_array($actual) && isset($actual['autorizacion_id'], $actual['inicio'], $actual['expira'])) {
+                    // Autorización RENOVADA: la ventana anterior se ARCHIVA (evidencia para recuperar intentos fallidos de esa autorización); nunca se reinicia la propia.
+                    $h = $this->almacen->leer($this->ruta('marca_ventanas_previas')) ?? ['ventanas' => []];
+                    $h['ventanas'][] = ['autorizacion_id' => $actual['autorizacion_id'], 'inicio' => (int) $actual['inicio'], 'expira' => (int) $actual['expira'], 'archivada' => now()->getTimestamp()];
+                    $this->almacen->escribir($this->ruta('marca_ventanas_previas'), ['ventanas' => array_slice($h['ventanas'], -20)]);
+                }
                 $inicio = now()->getTimestamp();
                 $expira = $inicio + (int) $p['ventana_horas'] * 3600;
                 if (isset($p['no_despues']) && ($limite = strtotime((string) $p['no_despues'])) !== false) {
@@ -111,8 +117,12 @@ final class InicializacionAdmin
         $a = $this->autorizacion();
         $p = $a['payload'];
         $cerrada = $this->cerrada();
-        $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->exists();
-        $priv = $rol && self::rolAdminConPrivilegio();
+        // QA-01: Escenario A (existe el rol `admin`: se exige su privilegio `admin_tecnico`; nunca se usa otro rol para eludir su ausencia) o Escenario B (instalación SIN rol
+        // `admin`: perfil técnico individual sobre un superusuario con la misma autorización firmada). La aplicación no inserta roles ni asignaciones en ningún caso.
+        $rolAdmin = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->exists();
+        $rolB = !$rolAdmin && (bool) config('anfeca_admin.permitir_superusuario_tecnico', true) && DB::table('rol')->where('rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->exists();
+        $rol = $rolAdmin || $rolB;
+        $priv = $rolB || ($rolAdmin && self::rolAdminConPrivilegio());
         $real = $this->correoEfectivo();
         $v = $p !== null ? $this->ventana() : null;
         $ahora = now()->getTimestamp();
@@ -130,7 +140,7 @@ final class InicializacionAdmin
         };
 
         return ['abierta' => $motivo === null, 'motivo' => $motivo, 'ambiente' => $p['ambiente'] ?? null, 'vence' => $v['expira'] ?? null, 'cerrada' => $cerrada !== false,
-            'rol_admin' => $rol, 'privilegio_admin' => $priv, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
+            'rol_admin' => $rolAdmin, 'escenario' => $rolAdmin ? 'A' : ($rolB ? 'B' : null), 'privilegio_admin' => $priv, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
     }
 
     /** Cierre persistente: marca privada o cualquier cuenta con rol admin (cualquier estatus). @return false|string false = abierta; 'cierre'|'cuenta'; 'almacen' si no responde (falla cerrado) */
@@ -248,8 +258,11 @@ final class InicializacionAdmin
         if ($firmado === null) {
             return 'firma_invalida';
         }
-        if (($firmado['id'] ?? null) !== $p['id']) {
-            return 'autorizacion_distinta_de_la_vigente';
+        // QA-02: el vínculo puede pertenecer a una autorización ANTERIOR (vencida) de la misma institución: es el caso de una instalación 1.0.9 bloqueada que recibe una
+        // autorización renovada. Se exige que la firmó la llave institucional (arriba), que su origen/ambiente siga siendo el de esta instalación y que no haya sido revocada.
+        $propia = ($firmado['id'] ?? null) === $p['id'];
+        if (!$propia && !AutorizacionInicialAdmin::origenCoincide($firmado, (string) config('app.url'))) {
+            return 'autorizacion_anterior_de_otro_origen';
         }
         if (($reg['usuario_id'] ?? null) !== $usuarioId || !hash_equals(AutorizacionTecnica::hmacVinculo($usuarioId, (int) ($reg['persona_id'] ?? 0), (string) $firmado['id'], (array) $firmado['facultades']), (string) ($reg['hmac'] ?? ''))) {
             return 'vinculo_alterado';
@@ -257,23 +270,63 @@ final class InicializacionAdmin
         if (isset($rev['cuentas'][(string) $usuarioId]) || isset($rev['autorizaciones'][$firmado['id']])) {
             return 'autorizacion_revocada';
         }
-        $v = $this->ventana();
         $vinculado = isset($reg['vinculado']) ? strtotime((string) $reg['vinculado']) : false;
-        if ($v === null || $vinculado === false || $vinculado < (int) $v['inicio'] - 5 || $vinculado > (int) $v['expira'] + 5) {
+        if ($vinculado === false) {
+            return 'sin_fecha_de_vinculo';
+        }
+        // Ventana en la que se intentó: la vigente (autorización propia) o la ARCHIVADA de la autorización anterior (marca `ventana.json` previa o historial).
+        $v = $propia ? $this->ventana() : $this->ventanaDe((string) $firmado['id']);
+        if ($v === null || $vinculado < (int) $v['inicio'] - 5 || $vinculado > (int) $v['expira'] + 5) {
             return 'fuera_de_la_ventana';
         }
-        // Evidencia de transacción: si el vínculo registró su transacción, esta debe constar como ABORTADA (en curso o confirmada → no se toca).
-        if (isset($reg['xid']) && is_string($reg['xid']) && preg_match('/^\d+$/', $reg['xid'])) {
+        // Evidencia de que el alta FALLÓ y no se confirmó. Con testigo de transacción solo vale «aborted»: committed, en curso y DESCONOCIDO/no verificable se deniegan.
+        $tieneXid = isset($reg['xid']) && is_string($reg['xid']) && preg_match('/^\d+$/', $reg['xid']);
+        if ($tieneXid) {
             $estado = DB::selectOne('select pg_xact_status(?::xid8) as e', [$reg['xid']])->e ?? null;
-            if ($estado === 'in progress') {
-                return 'transaccion_en_curso';
+            if ($estado !== 'aborted') {
+                return match ($estado) { 'in progress' => 'transaccion_en_curso', 'committed' => 'transaccion_confirmada_sin_usuario', default => 'transaccion_no_verificable' };
             }
-            if ($estado === 'committed') {
-                return 'transaccion_confirmada_sin_usuario';
+        } elseif (!$this->secuenciaConsumida($usuarioId)) {
+            // Vínculo histórico (1.0.9, sin testigo): la ausencia de la cuenta NO basta. Se exige que el identificador YA se haya consumido en la secuencia de USUARIO (el INSERT se
+            // intentó y se revirtió) y que el alta no haya dejado una cuenta administrativa ni una persona con usuario.
+            return 'sin_evidencia_de_intento_fallido';
+        }
+        return null;
+    }
+
+    /** @return ?array{inicio:int,expira:int} ventana de una autorización ANTERIOR: la marca vigente si aún es suya o el historial archivado al iniciar la nueva. */
+    private function ventanaDe(string $autorizacionId): ?array
+    {
+        try {
+            $v = $this->almacen->leer($this->ruta('marca_ventana'));
+            if (is_array($v) && ($v['autorizacion_id'] ?? null) === $autorizacionId && isset($v['inicio'], $v['expira'])) {
+                return $v;
             }
+            foreach ((array) ($this->almacen->leer($this->ruta('marca_ventanas_previas'))['ventanas'] ?? []) as $h) {
+                if (is_array($h) && ($h['autorizacion_id'] ?? null) === $autorizacionId && isset($h['inicio'], $h['expira'])) {
+                    return $h;
+                }
+            }
+        } catch (\Throwable) {
         }
 
         return null;
+    }
+
+    /** ¿La secuencia de USUARIO ya entregó ese identificador? (un INSERT revertido consume el número; una fila confirmada lo ocuparía). */
+    private function secuenciaConsumida(int $usuarioId): bool
+    {
+        try {
+            $seq = DB::selectOne("select pg_get_serial_sequence('usuario', 'usua_id_usuario') as s")->s ?? null;
+            if (!is_string($seq) || !preg_match('/^[A-Za-z0-9_."]+$/', $seq)) {
+                return false;
+            }
+            $r = DB::selectOne("select last_value, is_called from {$seq}");
+
+            return $r !== null && (bool) $r->is_called && (int) $r->last_value >= $usuarioId;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /** Tras un fallo de la activación: resguarda los vínculos sin usuario de ESTA autorización (sin tocar cuentas ni activaciones legítimas). */
@@ -506,6 +559,9 @@ final class InicializacionAdmin
                 $curp = mb_strtoupper(trim($d['curp']));
                 $rfc = mb_strtoupper(trim($d['rfc']));
                 $rolId = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->value('rol_id_rol');
+                if (!$rolId && $e['escenario'] === 'B') {
+                    $rolId = DB::table('rol')->where('rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->value('rol_id_rol');   // Escenario B: perfil técnico individual sobre superusuario
+                }
                 if (!$rolId) {
                     throw new \DomainException('rol_admin_no_existe');   // el rol institucional `admin` (ID 4) debe EXISTIR: la activación no crea roles
                 }

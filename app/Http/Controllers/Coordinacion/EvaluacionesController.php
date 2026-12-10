@@ -51,7 +51,12 @@ final class EvaluacionesController extends Controller
 
         $recepcion->filtrarCompletas($base);
 
-        $base->selectRaw('EXISTS (SELECT 1 FROM evaluacion ev WHERE ev.eval_id_solicitud = s.id) AS evaluada');
+        // Fase 18.1: una evaluación NUEVA con la evidencia pendiente, inconsistente o no disponible NO está concluida (ni cuenta en los indicadores). `con_fila` = existe la fila.
+        $evidencias = app(\App\Services\Coordinacion\EvidenciaEvaluacion::class);
+        $noConcluidas = $evidencias->noConcluidas();
+        $ids = array_keys($noConcluidas);
+        $base->selectRaw('EXISTS (SELECT 1 FROM evaluacion ev WHERE ev.eval_id_solicitud = s.id'.($ids !== [] ? ' AND ev.eval_id_evaluacion NOT IN ('.implode(',', array_fill(0, count($ids), '?')).')' : '').') AS evaluada', $ids)
+            ->selectRaw('EXISTS (SELECT 1 FROM evaluacion ev WHERE ev.eval_id_solicitud = s.id) AS con_fila');
 
         $q = DB::query()->fromSub($base, 't');
 
@@ -84,7 +89,9 @@ final class EvaluacionesController extends Controller
                 $inciso !== null => 'Refrendo por artículo '.$inciso,
                 default => 'Refrendo',
             };
+            $pendienteEv = !$s->evaluada && $s->con_fila;   // evaluación registrada cuya evidencia aún no está confirmada: NO concluida
             $registrada = $s->evaluada ? $evaluacion->cargar((int) $s->id) : null;
+            $idFila = $s->con_fila ? (int) DB::table('evaluacion')->where('eval_id_solicitud', $s->id)->value('eval_id_evaluacion') : null;
             $completa = $s->evaluada ? true : $evaluacion->documentacionElectronicaCompleta((int) $s->id);
 
             return [
@@ -105,7 +112,9 @@ final class EvaluacionesController extends Controller
                 'urlExpediente' => route('coordinacion.solicitudes.ver', $s->id),
                 'urlGuardar' => route('coordinacion.evaluaciones.registrar', $s->id),
                 'urlEvidencia' => route('coordinacion.evaluaciones.evidencia', $s->id),
-                'evidencia' => app(\App\Services\Coordinacion\EvidenciaEvaluacion::class)->situacion((int) $s->id, $requiere, $registrada['id'] ?? null),
+                'evidencia' => app(\App\Services\Coordinacion\EvidenciaEvaluacion::class)->situacion((int) $s->id, $requiere, $idFila),
+                'evidencia_pendiente' => $pendienteEv,
+                'urlReconciliar' => route('coordinacion.evaluaciones.evidencia.reconciliar', $s->id),
             ];
         })->all();
 
@@ -132,6 +141,19 @@ final class EvaluacionesController extends Controller
         $evidencia->cancelar($request->user(), $solicitud, (string) $request->input('token', ''));
 
         return response()->json(['mensaje' => 'Archivo descartado.']);
+    }
+
+    /** Reintenta la confirmación de la evidencia de una evaluación pendiente (única vía de recuperación; escritura). */
+    public function reconciliarEvidencia(Request $request, int $solicitud, \App\Services\Coordinacion\EvidenciaEvaluacion $evidencia, EvaluacionNumerica $evaluacion): JsonResponse
+    {
+        app(\App\Services\Coordinacion\RecepcionDocumental::class)->autorizar($request->user());
+        abort_unless(app(ConsultaSolicitudes::class)->permite($request->user(), $solicitud), 404);
+        $estado = $evidencia->reconciliar($solicitud);
+        $id = DB::table('evaluacion')->where('eval_id_solicitud', $solicitud)->value('eval_id_evaluacion');
+        $sit = $evidencia->situacion($solicitud, true, $id === null ? null : (int) $id);
+        abort_unless($sit['concluida'], 409, 'La evidencia sigue sin poder confirmarse ('.$sit['etiqueta'].'). Consulte a la administración técnica.');
+
+        return response()->json(['mensaje' => 'Evidencia confirmada.', 'evaluacion' => $evaluacion->cargar($solicitud), 'evidencia' => $sit, 'reconciliacion' => $estado]);
     }
 
     /** Descarga autenticada y autorizada (alcance por zona) de la evidencia confirmada. */

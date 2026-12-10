@@ -462,6 +462,8 @@ Route::middleware(['auth', 'coordinacion'])
             ->whereNumber('solicitud')->middleware('throttle:20,1,evidencia_cargar')->name('evaluaciones.evidencia.cargar');
         Route::delete('/evaluaciones/{solicitud}/evidencia', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'cancelarEvidencia'])
             ->whereNumber('solicitud')->middleware('throttle:30,1,evidencia_cancelar')->name('evaluaciones.evidencia.cancelar');
+        Route::post('/evaluaciones/{solicitud}/evidencia/reconciliar', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'reconciliarEvidencia'])
+            ->whereNumber('solicitud')->middleware('throttle:20,1,evidencia_reconciliar')->name('evaluaciones.evidencia.reconciliar');
         Route::get('/evaluaciones/{solicitud}/evidencia', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'descargarEvidencia'])
             ->whereNumber('solicitud')->name('evaluaciones.evidencia');
 

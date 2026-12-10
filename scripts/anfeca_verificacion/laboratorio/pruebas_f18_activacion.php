@@ -138,7 +138,8 @@ $ver('F18A-30', 'Una autorización revocada no se reactiva por recuperación', !
 echo "== Falla al escribir la marca de cierre y simultaneidad\n";
 $t = $abrir(); InicializacionAdmin::$fallaPrueba = 'marca_cierre'; $r = $completar($t); InicializacionAdmin::$fallaPrueba = null; $e = $svc()->estado();
 $ver('F18A-31', 'Si falla la marca de cierre la activación YA confirmada permanece y el cierre se deriva de la base (no queda abierta)', $r === null && !$e['abierta'] && $e['motivo'] === 'inicializacion_cerrada' && DB::table('usuario')->where('usua_nombre', AUT)->count() === 1);
-$t = $abrir(); $salidas = []; $hijos = [];
+$t = $abrir(); Carbon::setTestNow(); $nuevoCorreo(); $svc()->solicitar(AUT); $t = ($enlace())[0]; $salidas = []; $hijos = [];   // los procesos hijos usan el reloj REAL: la liga se emite con él
+
 foreach ([1, 2, 3] as $n) { $hijos[$n] = proc_open([PHP_BINARY, __FILE__, 'hijo', $t, AUT, (string) $n, $d, "$TMP/llave_publica.pem"], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp[$n], getcwd()); }
 foreach ($hijos as $n => $h) { $salidas[$n] = trim((string) stream_get_contents($pp[$n][1])); proc_close($h); }
 $act = count(array_filter($salidas, fn ($x) => $x === 'ACTIVADA'));

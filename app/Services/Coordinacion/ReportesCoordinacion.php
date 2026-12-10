@@ -184,16 +184,21 @@ final class ReportesCoordinacion
         // evaluaciones: expedientes enviados con o sin evaluación (LEFT JOIN: sin duplicados, una evaluación por solicitud)
         $q->where('s.estado', 'enviado')
             ->leftJoin('evaluacion as ev', 'ev.eval_id_solicitud', '=', 's.id');
+        // Fase 18.1: una evaluación NUEVA con evidencia pendiente/inconsistente/no disponible NO está concluida (se trata como pendiente en filtros y resultados).
+        $nc = array_keys($this->evidencia->noConcluidas());
+        $concluida = fn (Builder $w) => $nc === [] ? $w->whereNotNull('ev.eval_id_evaluacion') : $w->whereNotNull('ev.eval_id_evaluacion')->whereNotIn('ev.eval_id_evaluacion', $nc);
         if (isset($f['estado_evaluacion'])) {
-            $f['estado_evaluacion'] === 'evaluada' ? $q->whereNotNull('ev.eval_id_evaluacion') : $q->whereNull('ev.eval_id_evaluacion');
+            $f['estado_evaluacion'] === 'evaluada'
+                ? $q->where(fn (Builder $w) => $concluida($w))
+                : $q->where(fn (Builder $w) => $w->whereNull('ev.eval_id_evaluacion')->when($nc !== [], fn ($x) => $x->orWhereIn('ev.eval_id_evaluacion', $nc)));
         }
         if (isset($f['resultado'])) {
             $min = EvaluacionNumerica::minimo();
             match ($f['resultado']) {
-                'aprobado' => $q->where('ev.eval_puntuacion', '>=', $min),
-                'no_aprobado' => $q->whereNotNull('ev.eval_puntuacion')->where('ev.eval_puntuacion', '<', $min),
-                'pendiente_dictamen' => $q->whereNotNull('ev.eval_id_evaluacion')->whereNull('ev.eval_puntuacion'),
-                default => $q->whereNull('ev.eval_id_evaluacion'),
+                'aprobado' => $q->where(fn (Builder $w) => $concluida($w)->where('ev.eval_puntuacion', '>=', $min)),
+                'no_aprobado' => $q->where(fn (Builder $w) => $concluida($w)->whereNotNull('ev.eval_puntuacion')->where('ev.eval_puntuacion', '<', $min)),
+                'pendiente_dictamen' => $q->where(fn (Builder $w) => $concluida($w)->whereNull('ev.eval_puntuacion')),
+                default => $q->where(fn (Builder $w) => $w->whereNull('ev.eval_id_evaluacion')->when($nc !== [], fn ($x) => $x->orWhereIn('ev.eval_id_evaluacion', $nc))),
             };
         }
         $this->fechaSql("ev.eval_fecha_evaluacion::timestamp", $f, $q);
@@ -237,13 +242,15 @@ final class ReportesCoordinacion
             return [$num, (int) $r->folio, self::fecha($r->fecha_envio), self::nombre($r), $r->institucion, $this->zonaDe($r->institucion_id !== null ? (int) $r->institucion_id : null), $r->convocatoria,
                 self::tramite($r), self::articulo($r), $r->area_certificacion, $r->tipo_personal, $r->certificacion, $r->tipo_tramite === 'refrendo' ? $r->certificado_historico : null, self::ESTADOS[$r->estado_admin] ?? $r->estado_admin];
         }
-        $evaluada = $r->evaluacion_id !== null;
+        $hayFila = $r->evaluacion_id !== null;
         $requiere = !($r->tipo_tramite === 'refrendo' && ($r->art13 || $r->art14));
+        $ev = $this->evidencia->situacion((int) $r->folio, $requiere, $hayFila ? (int) $r->evaluacion_id : null);   // SOLO LECTURA
+        $evaluada = $hayFila && $ev['concluida'];   // evaluación nueva con evidencia no confirmada: NO concluida
         $resultado = !$evaluada ? 'Pendiente' : ($r->puntaje === null ? 'Pendiente de dictamen' : EvaluacionNumerica::resultado((int) $r->puntaje));
-        $ev = $this->evidencia->situacion((int) $r->folio, $requiere, $evaluada ? (int) $r->evaluacion_id : null);
+        $estado = $evaluada ? 'Evaluada' : ($hayFila ? 'Pendiente de evidencia' : 'Pendiente de evaluación');
 
         return [$num, (int) $r->folio, self::nombre($r), $r->institucion, $this->zonaDe($r->institucion_id !== null ? (int) $r->institucion_id : null), $r->convocatoria, self::tramite($r), self::articulo($r), $r->area_certificacion,
-            $evaluada ? 'Evaluada' : 'Pendiente de evaluación', $r->puntaje === null ? null : (int) $r->puntaje, $resultado,
+            $estado, $evaluada && $r->puntaje !== null ? (int) $r->puntaje : null, $resultado,
             $evaluada ? Carbon::parse($r->fecha_evaluacion.' '.$r->hora_evaluacion, Tramites::ZONA)->format('d/m/Y H:i') : null, $ev['etiqueta']];
     }
 

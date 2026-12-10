@@ -30,12 +30,13 @@ function errorDe(texto) {
     return '';
 }
 const resultadoDe = (f) => {
+    if (f.evidencia_pendiente) return 'Pendiente de evidencia';
     if (f.evaluada) return f.resultado;
     if (f.requiere_puntuacion === false) return 'Pendiente de dictamen';
     if (f.captura === '' || errorDe(f.captura)) return 'Pendiente';
     return Number(f.captura) >= props.minimo ? 'Aprobado' : 'No aprobado';
 };
-const clase = (r) => ({ Aprobado: 'ev-aprobado', 'No aprobado': 'ev-no-aprobado', Pendiente: 'ev-pendiente', 'Pendiente de dictamen': 'ev-dictamen' }[r]);
+const clase = (r) => ({ Aprobado: 'ev-aprobado', 'No aprobado': 'ev-no-aprobado', Pendiente: 'ev-pendiente', 'Pendiente de dictamen': 'ev-dictamen', 'Pendiente de evidencia': 'ev-pendiente' }[r]);
 const evidenciaLista = (f) => f.archivo.estado === 'cargado' && f.archivo.token !== '';
 const puedeGuardar = (f) => !f.evaluada && !f.inconsistente && !ocupado.value
     && (f.requiere_puntuacion === false || (f.captura !== '' && !errorDe(f.captura) && evidenciaLista(f)));
@@ -90,8 +91,19 @@ async function guardar() {
         if (eraPendiente) window.dispatchEvent(new CustomEvent('anfeca:evaluacion-registrada', { detail: { folio: f.folio } }));
     } else {
         f.error = mensaje.value;
+        if (r && r.estado === 503) { f.evidencia_pendiente = true; f.evidencia = { estado: 'pendiente_confirmacion', etiqueta: 'Evidencia pendiente de confirmación' }; }   // registrada en PostgreSQL pero NO concluida
     }
     confirmando.fila = null;
+}
+async function reintentarConfirmacion(f) {
+    const r = await enviar(f.urlReconciliar, {});
+    if (r && r.ok) {
+        const e = r.datos.evaluacion;
+        Object.assign(f, { evidencia_pendiente: false, evaluada: true, puntuacion: e.puntuacion, captura: String(e.puntuacion), resultado: e.resultado, fecha: e.fecha, hora: e.hora, evidencia: r.datos.evidencia, error: '', aviso: r.datos.mensaje });
+        window.dispatchEvent(new CustomEvent('anfeca:evaluacion-registrada', { detail: { folio: f.folio } }));   // solo ahora la evaluación está concluida
+    } else {
+        f.error = mensaje.value;
+    }
 }
 const total = computed(() => filas.length);
 </script>
@@ -128,6 +140,11 @@ const total = computed(() => filas.length);
                             </small>
                             <small v-else-if="f.evidencia && f.evidencia.estado === 'historica_sin_evidencia'" class="ev-pendiente" data-evidencia="historica_sin_evidencia">Evaluación histórica sin evidencia Excel</small>
                         </template>
+                        <template v-else-if="f.evidencia_pendiente">
+                            <small class="ev-pendiente" role="status" data-evidencia="pendiente_confirmacion">Evaluación registrada, pero la confirmación de su evidencia Excel está pendiente: aún NO se considera concluida.</small>
+                            <button type="button" class="ev-enlace" :disabled="ocupado" @click="reintentarConfirmacion(f)">Reintentar confirmación</button>
+                            <small v-if="f.error" class="ev-error-campo" role="alert">{{ f.error }}</small>
+                        </template>
                         <template v-else-if="f.inconsistente">
                             <small class="ev-pendiente">Inconsistencia documental o de datos de refrendo: no evaluable.</small>
                         </template>
@@ -161,7 +178,7 @@ const total = computed(() => filas.length);
                     <td class="ev-acciones">
                         <div class="ev-acciones-botones">
                             <a :href="f.urlExpediente" class="coord-boton secundario pequeno">Ver expediente</a>
-                            <button v-if="!f.evaluada && !f.inconsistente" type="button" class="coord-boton pequeno ev-guardar" :disabled="!puedeGuardar(f)" @click="pedirConfirmacion(f)">Guardar</button>
+                            <button v-if="!f.evaluada && !f.inconsistente && !f.evidencia_pendiente" type="button" class="coord-boton pequeno ev-guardar" :disabled="!puedeGuardar(f)" @click="pedirConfirmacion(f)">Guardar</button>
                         </div>
                     </td>
                 </tr>
