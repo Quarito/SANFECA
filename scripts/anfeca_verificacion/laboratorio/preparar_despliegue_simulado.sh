@@ -11,8 +11,11 @@ cp "$LAB/.env" "$DEST/.env"; sha256sum "$DEST/.env" > "$DEST/../env.sha256.antes
 mkdir -p "$DEST"/storage/{app,framework/{cache,sessions,views},logs} "$DEST/bootstrap/cache"
 K=$(mktemp -d)   # las llaves y la autorización las produce la institución FUERA del servidor
 php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" claves --privada="$K/privada.pem" --publica="$K/llave_publica_admin.pem" >/dev/null
-mkdir -p "$DEST/config/institucional" && cp "$K/llave_publica_admin.pem" "$DEST/config/institucional/llave_publica_admin.pem"   # la llave PÚBLICA viaja con el CÓDIGO, no junto a la autorización
-printf '%s\n' "$CORREO" | php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" firmar --privada="$K/privada.pem" --salida="$DEST/autorizacion_admin" \
+# Fase 18 · INC-01: el despliegue habitual NO conserva directorios adicionales de la raíz (autorizacion_admin/, config/institucional/): la llave PÚBLICA y la autorización firmada se
+# incorporan DENTRO de config/anfeca_institucional.php (script reproducible, fuera de Git). No se crea ninguno de esos directorios.
+mkdir -p "$K/aut" && printf '%s\n' "$CORREO" | php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" firmar --privada="$K/privada.pem" --salida="$K/aut" \
   --id=lab-despliegue-simulado-0001 --ambiente=pruebas-lab --puertos="$PUERTO" --facultades=tecnico,usuarios >/dev/null 2>&1
-cp "$DEST/autorizacion_admin/autorizacion.json" "$K/" ; echo "$K" > "$DEST/../llaves_dir.txt"
-echo "despliegue simulado en $DEST (autorización firmada incluida; .env intacto: $(cut -c1-12 "$DEST/../env.sha256.antes"))"
+php "$REPO/scripts/operacion/paquete/incorporar_autorizacion.php" --llave="$K/llave_publica_admin.pem" --autorizacion="$K/aut/autorizacion.json" --destino="$DEST" >/dev/null
+rm -rf "$DEST/autorizacion_admin/autorizacion.json" "$DEST/config/institucional"
+cp "$K/aut/autorizacion.json" "$K/" ; echo "$K" > "$DEST/../llaves_dir.txt"
+echo "despliegue simulado en $DEST (autorización firmada INCORPORADA en config/anfeca_institucional.php, sin directorios adicionales; .env intacto: $(cut -c1-12 "$DEST/../env.sha256.antes"))"

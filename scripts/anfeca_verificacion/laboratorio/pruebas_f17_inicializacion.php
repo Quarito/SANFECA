@@ -108,7 +108,7 @@ $ver('F17I-11', 'Frecuencia: dentro de 1 minuto NO se emite otro enlace; pasado 
 foreach ([2, 3, 4] as $k) { Carbon::setTestNow(Carbon::parse('2026-12-10 09:01:10')->addMinutes($k * 2)); $svc()->solicitar(AUT); } $n5 = $correos()->count(); Carbon::setTestNow(Carbon::parse('2026-12-10 09:12:00')); $svc()->solicitar(AUT);
 $ver('F17I-12', 'Límite razonable: máximo 5 enlaces por hora (el sexto se omite) sin bloqueo permanente: pasada la hora se pueden pedir de nuevo', $n5 === 4 && $correos()->count() === 4 && (function () use ($svc, $correos) { Carbon::setTestNow(Carbon::parse('2026-12-10 10:05:00')); $svc()->solicitar(AUT); return $correos()->count() === 5; })(), 'enviados en la hora: 5 (1 previo + 4)');
 $lVig = $enlace(); Carbon::setTestNow(Carbon::parse('2026-12-10 10:05:00')->addMinutes(29)); $v29 = $svc()->enlaceValido($lVig[0], AUT); Carbon::setTestNow(Carbon::parse('2026-12-10 10:05:00')->addMinutes(31)); $v31 = $svc()->enlaceValido($lVig[0], AUT);
-$ver('F17I-13', 'Vigencia del enlace de 30 minutos: válido a los 29, vencido a los 31; el vencido no activa y se puede pedir otro dentro de las 24 h', $v29 && !$v31 && $svc()->completar($lVig[0], AUT, $datos($lVig[0])) === 'enlace_invalido');
+$ver('F17I-13', 'Vigencia del enlace de 30 minutos: válido a los 29, vencido a los 31; el vencido no activa y se puede pedir otro dentro de las 24 h', $v29 && !$v31 && $svc()->completar($lVig[0], AUT, $datos($lVig[0])) === 'enlace_vencido');   // Fase 18: el vencido se distingue de inválido/sustituido
 
 echo "== Intentos fallidos: sin consumo, reversión transaccional y mensajes\n";
 $limpiar(); $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo();

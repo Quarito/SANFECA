@@ -14,7 +14,7 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   await p.goto(BASE + '/coordinacion');
   // ---------- H-01 / H-02 menú
   const items = await p.$$eval('.coord-menu-item', n => n.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('F14-N01', 'Menú: exactamente 6 opciones, sin «Pendiente» ni las 7 opciones retiradas', items.length === 6 && !items.join('|').includes('Pendiente') && !/Expedientes|Nuevo registro|Actas|Reportes|Historial|Configuración/.test(items.join('|')), items.join(' | '));
+  ok('F14-N01', 'Menú: exactamente 7 opciones (con Reportes, Fase 18), sin «Pendiente» ni las 7 opciones retiradas', items.length === 7 && items.includes('Reportes') && !items.join('|').includes('Pendiente') && !/Expedientes|Nuevo registro|Actas|Historial|Configuración/.test(items.join('|')), items.join(' | '));
   const aside = await p.$eval('.coord-menu', e => e.getBoundingClientRect().width);
   ok('F14-N02', 'Menú ampliado (≥ 280 px) y textos completos sin recortes ni desplazamiento horizontal', aside >= 280 && await p.$$eval('.coord-menu-item', n => n.every(x => x.scrollWidth <= x.clientWidth + 1)) && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `ancho=${Math.round(aside)}`);
   await p.screenshot({ path: OUT + '/30_menu_despues.png', fullPage: false });

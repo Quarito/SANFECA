@@ -36,13 +36,13 @@ preg_match('/<aside class="coord-menu">.*?<\/aside>/s', $ini['cuerpo'], $m); $as
 preg_match_all('/<a [^>]*coord-menu-item[^>]*>.*?<span>([^<]+)<\/span>/s', $aside, $mm); $et = array_map('trim', $mm[1]);
 $r = arnes_llamar($nac, 'GET', '/coordinacion/dictamenes-demo');
 if (!$activa) {
-    $ver('F16-05', 'Bandera apagada: el menú conserva exactamente las 6 opciones (H-01) y no muestra Dictámenes', count($et) === 6 && !in_array('Dictámenes', $et, true) && !in_array('Dictamen', $et, true), implode('|', $et));
+    $ver('F16-05', 'Bandera apagada: el menú conserva exactamente las 7 opciones (H-01, con Reportes de la Fase 18) y no muestra Dictámenes', count($et) === 7 && !in_array('Dictámenes', $et, true) && !in_array('Dictamen', $et, true), implode('|', $et));
     $ver('F16-06', 'Bandera apagada: la pantalla de Dictámenes responde 404', $r['estado'] === 404, (string) $r['estado']);
     $p = arnes_llamar($nac, 'GET', '/coordinacion/dictamenes-demo/DIC-01/pdf');
     $ver('F16-07', 'Bandera apagada: el PDF de muestra responde 404', $p['estado'] === 404, (string) $p['estado']);
 } else {
     $i = array_search('Evaluaciones', $et, true);
-    $ver('F16-05', 'Bandera activa: Dictámenes está inmediatamente después de Evaluaciones y es una sola opción', $i !== false && ($et[$i + 1] ?? '') === 'Dictámenes' && count(array_keys($et, 'Dictámenes', true)) === 1 && count($et) === 7, implode('|', $et));
+    $ver('F16-05', 'Bandera activa: Dictámenes está inmediatamente después de Evaluaciones y es una sola opción', $i !== false && ($et[$i + 1] ?? '') === 'Dictámenes' && count(array_keys($et, 'Dictámenes', true)) === 1 && count($et) === 8, implode('|', $et));
     $ver('F16-06', 'Bandera activa: Coordinación Nacional ve la pantalla (200, no-store)', $r['estado'] === 200 && str_contains((string) $r['respuesta']->headers->get('Cache-Control'), 'no-store'), (string) $r['estado']);
     preg_match('/data-filas="([^"]*)"/', $r['cuerpo'], $f); $filas = json_decode(html_entity_decode($f[1] ?? '[]'), true) ?: [];
     $ver('F16-07', 'La pantalla entrega los seis formatos DIC-01..DIC-06', array_column($filas, 'id') === ['DIC-01', 'DIC-02', 'DIC-03', 'DIC-04', 'DIC-05', 'DIC-06'], implode(',', array_column($filas, 'id')));

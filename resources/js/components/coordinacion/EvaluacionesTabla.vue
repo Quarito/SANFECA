@@ -54,7 +54,7 @@ async function alElegir(f, ev) {
     f.archivo = { estado: 'validando', nombre: archivo.name, token: '', error: '' };
     const datos = new FormData(); datos.append('excel', archivo);
     const r = await enviar(f.urlEvidencia, datos);
-    if (r?.ok) {
+    if (r && r.ok) {
         f.archivo = { estado: 'cargado', nombre: r.datos.evidencia.nombre, token: r.datos.evidencia.token, error: '', tamano: r.datos.evidencia.tamano };
         f.error = '';
     } else {

@@ -44,6 +44,7 @@ const mensajeEstado = computed(() => ({
     almacen: 'El almacenamiento privado no está disponible en este momento; no se realizó ningún cambio. Intenta más tarde o consulta a la institución.',
     configuracion_incompleta: 'La activación no está disponible por una configuración incompleta de la instalación. Consulta a la institución.',
   }[fase.value] || ''));
+const idEstado = computed(() => (['vencido', 'sustituido'].includes(fase.value) ? `enlace-${fase.value}` : 'enlace-invalido'));   // «enlace-invalido» conserva el contrato de las pruebas de navegador previas
 const puedeRenovar = computed(() => ['vencido', 'sustituido', 'invalido'].includes(fase.value));
 function limpiarSensibles() { password.value = ''; confirmacion.value = ''; curp.value = ''; rfc.value = ''; }
 function tic() {
@@ -96,7 +97,7 @@ onMounted(async () => {
 
   <template v-else>
     <div v-show="fase === 'verificando'" id="enlace-verificando" class="mensaje-recuperacion">Verificando el enlace…</div>
-    <div v-if="mensajeEstado" :id="'enlace-' + fase" class="errores-recuperacion" role="alert" data-estado-enlace :data-estado="fase">
+    <div v-if="mensajeEstado" :id="idEstado" class="errores-recuperacion" role="alert" data-estado-enlace :data-estado="fase">
       <p>{{ mensajeEstado }}</p>
       <template v-if="puedeRenovar && !solicitado">
         <button type="button" id="solicitar-nuevo-enlace" class="boton-rojo" :disabled="solicitando || !email" @click="solicitarNuevo">Solicitar nuevo enlace</button>

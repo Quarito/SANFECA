@@ -71,13 +71,15 @@ $ver('H20-A15', 'Estado general sigue «Enviado» (8) y la solicitud NO es elegi
 $disco->put($rutaDoc, $contenido);   // se restituye el documento
 $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$pv/recepcion", ['fotografias' => '1', 'pago_original' => '1', 'confirmacion' => '1']);
 $ver('H20-A16', 'Con integridad electrónica y recepción física completas se registra CO con el estado 9 «Completado»', (int) ($evt($pv, 'CO')->esso_id_c_estado_solicitud ?? 0) === 9 && app(Tramites::class)->estadoGeneral($pv)['id'] === 9, 'HTTP '.$p['estado'].' '.json_encode($p['flash']['coordinacion_conflicto'] ?? $p['flash']['recepcion_correcta'] ?? null).' integ='.json_encode($docs->integridadElectronica($pv)).' eg='.json_encode(app(Tramites::class)->estadoGeneral($pv)));
+require_once getcwd().'/scripts/anfeca_verificacion/laboratorio/ayuda_evidencias.php';
+$conEv = function (int $s, array $d) use ($nac, $json) { $f = lab_xlsx(sys_get_temp_dir()."/h20ev_{$s}_".bin2hex(random_bytes(3)).'.xlsx', [['Folio', 'P'], [$s, mt_rand(1, 99999)]]); $r = arnes_llamar($nac, 'POST', "/coordinacion/evaluaciones/$s/evidencia", [], ['excel' => new Illuminate\Http\UploadedFile($f, 'e.xlsx', null, null, true)], $json); @unlink($f); return arnes_llamar($nac, 'POST', "/coordinacion/evaluaciones/$s", $d + ['evidencia' => json_decode($r['cuerpo'], true)['evidencia']['token'] ?? null], [], $json); };
 $p0 = arnes_llamar($nac, 'POST', "/coordinacion/evaluaciones/$pv", ['confirmacion' => '1'], [], $json);
 $ver('H20-A17', 'Primera vez: la puntuación es obligatoria (422 sin valor)', $p0['estado'] === 422 && DB::table('evaluacion')->where('eval_id_solicitud', $pv)->doesntExist(), (string) $p0['estado']);
-$p1 = arnes_llamar($nac, 'POST', "/coordinacion/evaluaciones/$pv", ['puntuacion' => '2100', 'confirmacion' => '1'], [], $json);
+$p1 = $conEv($pv, ['puntuacion' => '2100', 'confirmacion' => '1']);
 $ver('H20-A18', 'Completada y completa: la evaluación se habilita y persiste con puntuación', $p1['estado'] === 200 && (int) DB::table('evaluacion')->where('eval_id_solicitud', $pv)->value('eval_puntuacion') === 2100, (string) $p1['estado']);
 
 $p = arnes_llamar($nac, 'POST', "/coordinacion/solicitudes/$rf/recepcion", ['fotografias' => '1', 'pago_original' => '1', 'confirmacion' => '1']);
-$pn = arnes_llamar($nac, 'POST', "/coordinacion/evaluaciones/$rf", ['puntuacion' => '1000', 'confirmacion' => '1'], [], $json);
+$pn = $conEv($rf, ['puntuacion' => '1000', 'confirmacion' => '1']);
 $ver('H20-A19', 'Refrendo normal: puntuación obligatoria y se guarda', $pn['estado'] === 200 && (int) DB::table('evaluacion')->where('eval_id_solicitud', $rf)->value('eval_puntuacion') === 1000, 'HTTP '.$pn['estado']);
 
 echo "== Refrendo por artículo 13/14: evaluación SIN puntuación (NULL)\n";

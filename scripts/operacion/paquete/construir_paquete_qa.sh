@@ -9,7 +9,7 @@ SALIDA="${1:?Indique el directorio de salida (se crea; no se sobrescribe)}"; COM
 [ -e "$SALIDA" ] && { echo "El directorio de salida ya existe: $SALIDA" >&2; exit 2; }
 SHA=$(git rev-parse "$COMMIT"); RAMA=$(git rev-parse --abbrev-ref HEAD); FECHA=$(git show -s --format=%cI "$SHA"); EPOCH=$(git show -s --format=%ct "$SHA")
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "El árbol de trabajo tiene cambios sin confirmar: no se empaqueta algo distinto del commit." >&2; exit 2; }
-VERSION_QA="${ANFECA_VERSION_CANDIDATO:-1.0.8-rc1-qa}"; NOMBRE="certificacion_anfeca-$VERSION_QA"; mkdir -p "$SALIDA"; STAGE="$(mktemp -d)"
+VERSION_QA="${ANFECA_VERSION_CANDIDATO:-1.1.0}"; NOMBRE="certificacion_anfeca-$VERSION_QA"; mkdir -p "$SALIDA"; STAGE="$(mktemp -d)"
 INC=(); EXC=()
 while IFS= read -r l; do case "$l" in "+ "*) INC+=("${l#+ }");; "- "*) EXC+=(":(exclude,glob)${l#- }");; esac; done < <(grep -E '^[+-] ' scripts/operacion/paquete/LISTA_PERMITIDA.txt)
 git archive --format=tar "$SHA" -- "${INC[@]}" "${EXC[@]}" | tar -x -C "$STAGE"
@@ -36,11 +36,21 @@ PY
 # Manifiesto de versión v2 (huella de cada archivo de código incl. public/build). El árbol salió DIRECTAMENTE de `git archive` del commit → origen git-archive; las
 # modificaciones institucionales posteriores al empaquetado se declaran en el servidor con `anfeca:version --declarar-ajustes`. Se puede pasar ANFECA_AJUSTES="a;b" si el
 # empaquetado aplica algún ajuste manual al árbol (entonces corresponde_exactamente_al_commit = false).
+# Fase 18 · INC-01: autorización inicial y llave PÚBLICA institucional incorporadas (fuera de Git) en config/anfeca_institucional.php del árbol de staging. Se pasan como rutas
+# (ANFECA_LLAVE_PUBLICA, ANFECA_AUTORIZACION); la privada NUNCA se acepta. Sin ellas el paquete viaja con valores vacíos (la institución los incorpora con incorporar_en_paquete.sh).
+if [ -n "${ANFECA_LLAVE_PUBLICA:-}" ]; then
+  if [ -n "${ANFECA_AUTORIZACION:-}" ]; then php scripts/operacion/paquete/incorporar_autorizacion.php --llave="$ANFECA_LLAVE_PUBLICA" --autorizacion="$ANFECA_AUTORIZACION" --destino="$STAGE" >&2
+  else php scripts/operacion/paquete/incorporar_autorizacion.php --llave="$ANFECA_LLAVE_PUBLICA" --sin-autorizacion --destino="$STAGE" >&2; fi
+  ANFECA_AJUSTES="${ANFECA_AJUSTES:-};Autorización/llave pública institucional incorporadas en config/anfeca_institucional.php (fuera de Git)"
+fi
 ESQUEMA_SHA=$(git show "$SHA:database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" | sha256sum | cut -d' ' -f1)
 AJ=(); IFS=';' read -ra _AJ <<< "${ANFECA_AJUSTES:-}"; for x in "${_AJ[@]:-}"; do [ -n "$x" ] && AJ+=("--ajuste=$x"); done
 ORIGEN=git-archive; [ ${#AJ[@]} -gt 0 ] && ORIGEN=directorio
 php scripts/operacion/paquete/generar_version.php "$STAGE" --numero="$VERSION_QA" --commit="$SHA" --origen="$ORIGEN" --rama="$RAMA" --esquema-sha256="$ESQUEMA_SHA" "${AJ[@]:-}"
-( cd "$STAGE" && find . -type f -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T - -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
+# Permisos del TAR (Fase 18): código 750/640 (artisan 750); public 755/644; UID/GID 0. Los directorios viajan como entradas del TAR para que el modo no dependa del umask.
+find "$STAGE" -type d -exec chmod 750 {} +; find "$STAGE" -type f -exec chmod 640 {} +; chmod 750 "$STAGE/artisan"
+find "$STAGE/public" -type d -exec chmod 755 {} +; find "$STAGE/public" -type f -exec chmod 644 {} +
+( cd "$STAGE" && find . -mindepth 1 -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T - -cf - ) | gzip -9 -n > "$SALIDA/$NOMBRE.tar.gz"
 ( cd "$SALIDA" && sha256sum "$NOMBRE.tar.gz" > "$NOMBRE.tar.gz.sha256" )
 tar -tzf "$SALIDA/$NOMBRE.tar.gz" | sed 's|^\./||' | grep -v '/$' | sort > "$SALIDA/INVENTARIO_ARCHIVOS.txt"
 echo "Paquete: $SALIDA/$NOMBRE.tar.gz"; cat "$SALIDA/$NOMBRE.tar.gz.sha256"; echo "Archivos: $(wc -l < "$SALIDA/INVENTARIO_ARCHIVOS.txt")"; echo "$STAGE" > "$SALIDA/.stage_temporal"

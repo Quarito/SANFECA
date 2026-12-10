@@ -135,7 +135,16 @@ class Cuenta extends Usuario implements AuthenticatableContract
             return false;
         }
         try {
-            return $this->registroTecnicoCache ??= \App\Services\Admin\AutorizacionTecnica::registrada($this, false);
+            if ($this->registroTecnicoCache !== null) {
+                return $this->registroTecnicoCache;
+            }
+            // Solo un registro AUTÉNTICO de esta cuenta la hace perfil técnico (vigente, revocado, vencido o no verificable por falta de llave); un archivo copiado, de otra cuenta o
+            // alterado NO le quita sus facultades académicas ni le concede las técnicas.
+            $registrada = \App\Services\Admin\AutorizacionTecnica::registrada($this, false);
+
+            return $this->registroTecnicoCache = $registrada && in_array(\App\Services\Admin\AutorizacionTecnica::evaluar($this)['motivo'], [
+                'vigente', 'autorizacion_revocada', 'autorizacion_vencida', 'cuenta_no_habilitada', 'persona_inactiva', 'origen_no_autorizado', 'sin_llave_publica_institucional',
+            ], true);
         } catch (\Throwable) {
             return false;
         }
