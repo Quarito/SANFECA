@@ -31,6 +31,8 @@ return [
         'minimo' => 2000,
         'maximo' => 5000,
         'modalidades_sin_puntuacion' => [],
+        // Fase 18 · evidencia Excel obligatoria cuando la evaluación lleva puntuación. Tamaño configurable (no modifica límites de PHP/Apache: upload_max_filesize/post_max_size deben ser ≥).
+        'evidencia' => ['max_bytes' => (int) env('ANFECA_EVIDENCIA_MAX_BYTES', 10 * 1024 * 1024)],
     ],
 
     // Orden de la barra lateral: Inicio / Seguimiento de registros / Solicitudes / Evaluaciones / Certificados y refrendos /

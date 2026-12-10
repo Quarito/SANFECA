@@ -16,7 +16,8 @@ const props = defineProps({
 });
 
 const { ocupado, mensaje, enviar } = useEnvioAdministrativo();
-const filas = reactive(props.filas.map((f) => ({ ...f, captura: f.puntuacion === null ? '' : String(f.puntuacion), error: '', aviso: '' })));
+const filas = reactive(props.filas.map((f) => ({ ...f, captura: f.puntuacion === null ? '' : String(f.puntuacion), error: '', aviso: '', archivo: { estado: 'sin_archivo', nombre: '', token: '', error: '' } })));
+const entradasArchivo = {};   // referencias a los <input type=file> por folio (no se guarda nada en el navegador)
 const confirmando = reactive({ fila: null });
 
 const formato = (n) => new Intl.NumberFormat('es-MX').format(n);
@@ -35,8 +36,37 @@ const resultadoDe = (f) => {
     return Number(f.captura) >= props.minimo ? 'Aprobado' : 'No aprobado';
 };
 const clase = (r) => ({ Aprobado: 'ev-aprobado', 'No aprobado': 'ev-no-aprobado', Pendiente: 'ev-pendiente', 'Pendiente de dictamen': 'ev-dictamen' }[r]);
+const evidenciaLista = (f) => f.archivo.estado === 'cargado' && f.archivo.token !== '';
 const puedeGuardar = (f) => !f.evaluada && !f.inconsistente && !ocupado.value
-    && (f.requiere_puntuacion === false || (f.captura !== '' && !errorDe(f.captura)));
+    && (f.requiere_puntuacion === false || (f.captura !== '' && !errorDe(f.captura) && evidenciaLista(f)));
+const MENSAJE_EVIDENCIA = 'Debes cargar el archivo Excel que respalda la evaluación antes de guardar el puntaje';
+const tamanoLegible = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const textoArchivo = (f) => ({
+    sin_archivo: 'Sin archivo Excel', validando: 'Validando archivo…', cargado: `Cargado y validado: ${f.archivo.nombre}`, rechazado: f.archivo.error,
+}[f.archivo.estado]);
+
+function elegirArchivo(f) { if (!ocupado.value) entradasArchivo[f.folio]?.click(); }
+async function alElegir(f, ev) {
+    const archivo = ev.target.files?.[0];
+    ev.target.value = '';   // permite volver a elegir el mismo archivo
+    if (!archivo) return;
+    if (f.archivo.token) await descartar(f, false);   // sustituir: el anterior se descarta
+    f.archivo = { estado: 'validando', nombre: archivo.name, token: '', error: '' };
+    const datos = new FormData(); datos.append('excel', archivo);
+    const r = await enviar(f.urlEvidencia, datos);
+    if (r?.ok) {
+        f.archivo = { estado: 'cargado', nombre: r.datos.evidencia.nombre, token: r.datos.evidencia.token, error: '', tamano: r.datos.evidencia.tamano };
+        f.error = '';
+    } else {
+        f.archivo = { estado: 'rechazado', nombre: archivo.name, token: '', error: mensaje.value || 'El archivo no pudo validarse.' };
+    }
+}
+async function descartar(f, informar = true) {
+    const token = f.archivo.token;
+    f.archivo = { estado: 'sin_archivo', nombre: '', token: '', error: '' };
+    if (token) await enviar(f.urlEvidencia, { token }, { metodo: 'DELETE' });
+    if (informar) f.error = '';
+}
 
 function alEscribir(f) {
     f.error = errorDe(f.captura);   // se informa; no se altera lo escrito
@@ -50,11 +80,11 @@ function pedirConfirmacion(f) {
 async function guardar() {
     const f = confirmando.fila;
     if (!f || f.evaluada) return;   // una fila ya evaluada (solicitud duplicada) no se vuelve a enviar ni a contar
-    const r = await enviar(f.urlGuardar, { puntuacion: f.requiere_puntuacion === false ? null : f.captura, confirmacion: true });
+    const r = await enviar(f.urlGuardar, { puntuacion: f.requiere_puntuacion === false ? null : f.captura, confirmacion: true, ...(f.requiere_puntuacion === false ? {} : { evidencia: f.archivo.token }) });
     if (r?.ok) {
         const e = r.datos.evaluacion;   // valores RECARGADOS desde PostgreSQL
         const eraPendiente = !f.evaluada;
-        Object.assign(f, { evaluada: true, puntuacion: e.puntuacion, captura: e.puntuacion === null ? '' : String(e.puntuacion), resultado: e.resultado, fecha: e.fecha, hora: e.hora, error: '', aviso: r.datos.mensaje });
+        Object.assign(f, { evidencia: { estado: f.requiere_puntuacion === false ? 'no_aplica' : 'registrada', etiqueta: f.requiere_puntuacion === false ? 'No aplica' : 'Evidencia registrada', nombre: f.archivo.nombre }, archivo: { estado: 'sin_archivo', nombre: '', token: '', error: '' }, evaluada: true, puntuacion: e.puntuacion, captura: e.puntuacion === null ? '' : String(e.puntuacion), resultado: e.resultado, fecha: e.fecha, hora: e.hora, error: '', aviso: r.datos.mensaje });
         // OBS-17.2-08: avisa a los indicadores SOLO tras una respuesta exitosa que cambió el expediente de pendiente a evaluado.
         if (eraPendiente) window.dispatchEvent(new CustomEvent('anfeca:evaluacion-registrada', { detail: { folio: f.folio } }));
     } else {
@@ -92,6 +122,10 @@ const total = computed(() => filas.length);
                         <template v-if="f.evaluada">
                             <strong class="ev-puntos">{{ f.puntuacion === null ? 'Sin puntuación' : formato(f.puntuacion) }}</strong>
                             <small>Registrada {{ f.fecha }} {{ f.hora }}</small>
+                            <small v-if="f.evidencia && f.evidencia.estado === 'registrada'" class="ev-evidencia-ok" data-evidencia="registrada">
+                                Evidencia Excel registrada <a :href="f.urlEvidencia" class="ev-descarga" download>Descargar</a>
+                            </small>
+                            <small v-else-if="f.evidencia && f.evidencia.estado === 'historica_sin_evidencia'" class="ev-pendiente" data-evidencia="historica_sin_evidencia">Evaluación histórica sin evidencia Excel</small>
                         </template>
                         <template v-else-if="f.inconsistente">
                             <small class="ev-pendiente">Inconsistencia documental o de datos de refrendo: no evaluable.</small>
@@ -105,6 +139,19 @@ const total = computed(() => filas.length);
                                 :aria-label="`Puntuación del folio ${f.folio}`" :aria-invalid="f.error ? 'true' : 'false'"
                                 :disabled="ocupado" placeholder="0–5000" @input="alEscribir(f)" @keydown.enter.prevent="pedirConfirmacion(f)"
                             >
+                            <span class="ev-carga">
+                                <button type="button" class="ev-icono-excel" :class="'ev-' + f.archivo.estado" :disabled="ocupado" :data-estado-archivo="f.archivo.estado"
+                                        :aria-label="`Cargar archivo Excel de evidencia del folio ${f.folio}. ${textoArchivo(f)}`" :title="'Cargar archivo Excel (.xlsx) que respalda la evaluación'"
+                                        @click="elegirArchivo(f)">
+                                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M8 8l8 8M16 8l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                                </button>
+                                <input :ref="(el) => { entradasArchivo[f.folio] = el }" type="file" class="ev-archivo-oculto" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                       tabindex="-1" :aria-label="`Archivo Excel del folio ${f.folio}`" @change="alElegir(f, $event)">
+                            </span>
+                            <small class="ev-estado-archivo" :class="'ev-ea-' + f.archivo.estado" :role="f.archivo.estado === 'rechazado' ? 'alert' : 'status'">{{ textoArchivo(f) }}
+                                <button v-if="f.archivo.estado === 'cargado' || f.archivo.estado === 'rechazado'" type="button" class="ev-enlace" :disabled="ocupado" @click="descartar(f)">Quitar</button>
+                            </small>
+                            <small v-if="f.archivo.estado === 'sin_archivo' && f.captura !== '' && !f.error" class="ev-pendiente" data-requisito-evidencia>{{ MENSAJE_EVIDENCIA }}</small>
                             <small v-if="f.error" class="ev-error-campo" role="alert">{{ f.error }}</small>
                         </template>
                         <small v-if="f.aviso" class="ev-verde" role="status">{{ f.aviso }}</small>
@@ -126,7 +173,7 @@ const total = computed(() => filas.length);
                 <p>
                     Folio <strong>{{ confirmando.fila.folio }}</strong>:
                     <template v-if="confirmando.fila.requiere_puntuacion === false">evaluación <strong>sin puntuación</strong> (artículo 13/14).</template>
-                    <template v-else>puntuación <strong>{{ formato(Number(confirmando.fila.captura)) }}</strong> ({{ resultadoDe(confirmando.fila) }}).</template>  Una vez registrada no podrá modificarse desde esta pantalla.
+                    <template v-else>puntuación <strong>{{ formato(Number(confirmando.fila.captura)) }}</strong> ({{ resultadoDe(confirmando.fila) }}), respaldada por el archivo <strong>{{ confirmando.fila.archivo.nombre }}</strong>.</template>  Una vez registrada no podrá modificarse desde esta pantalla.
                 </p>
                 <div class="ev-acciones-modal">
                     <button type="button" class="ev-boton" :disabled="ocupado" @click="guardar">Confirmar y guardar</button>
@@ -144,6 +191,16 @@ const total = computed(() => filas.length);
 .ev-acciones-botones { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .ev-acciones-botones .coord-boton { white-space: nowrap; text-decoration: none; min-height: 26px; box-sizing: border-box; font-size: 12px; }
 .ev-guardar:disabled { opacity: .45; cursor: not-allowed; }
+.ev-carga { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle; }
+.ev-icono-excel { background: #fff; border: 1px solid #1d6f42; color: #1d6f42; border-radius: 4px; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.ev-icono-excel:focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
+.ev-icono-excel.ev-cargado { background: #1d6f42; color: #fff; }
+.ev-icono-excel.ev-rechazado { border-color: #a51c30; color: #a51c30; }
+.ev-icono-excel:disabled { opacity: .5; cursor: not-allowed; }
+.ev-archivo-oculto { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.ev-estado-archivo { display: block; }
+.ev-ea-cargado { color: #166534; } .ev-ea-rechazado { color: #a51c30; } .ev-evidencia-ok { color: #166534; }
+.ev-enlace { background: none; border: 0; color: #0b57d0; text-decoration: underline; cursor: pointer; font-size: inherit; padding: 0 0 0 6px; }
 .ev-resultado { display: inline-block; white-space: nowrap; }
 .ev-resultado.ev-aprobado { background: #e8f5e9; color: #166534; }
 .ev-resultado.ev-no-aprobado { background: #fce8e8; color: #a51c30; }

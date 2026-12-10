@@ -103,11 +103,15 @@ final class EvaluacionNumerica
      *
      * @return array{id:int,solicitud:int,puntuacion:int,resultado:string,fecha:string,hora:string}
      */
-    public function registrar(Cuenta $usuario, int $solicitudId, mixed $valor): array
+    public function registrar(Cuenta $usuario, int $solicitudId, mixed $valor, ?string $evidencia = null): array
     {
         $this->recepcion->autorizar($usuario);
+        $evidencias = app(EvidenciaEvaluacion::class);
+        $nuevoId = null;
+        $exigida = false;
 
-        DB::transaction(function () use ($usuario, $solicitudId, $valor) {
+        try {
+        DB::transaction(function () use ($usuario, $solicitudId, $valor, $evidencia, $evidencias, &$nuevoId, &$exigida) {
             // Bloquea la solicitud: evita evaluaciones duplicadas por concurrencia y cambios intermedios.
             $fila = DB::table('solicitud')->where('soli_id_solicitud', $solicitudId)->lockForUpdate()->first();
             abort_if($fila === null || !$this->consulta->permite($usuario, $solicitudId), 404);
@@ -123,14 +127,35 @@ final class EvaluacionNumerica
             abort_if(!$requiere && $valor !== null && $valor !== '', 422, 'El refrendo por artículo 13/14 no lleva puntuación.');
             $puntuacion = $requiere ? self::validar($valor) : null;
 
+            // Fase 18 · Bloque C: con puntuación, la evidencia Excel validada es OBLIGATORIA (se comprueba ANTES de insertar: sin guardado parcial).
+            $exigida = EvidenciaEvaluacion::exigida($modelo);
+            if ($exigida && !(is_string($evidencia) && preg_match('/^[a-f0-9]{32}$/', $evidencia))) {
+                throw ValidationException::withMessages(['evidencia' => [EvidenciaEvaluacion::MENSAJE_OBLIGATORIA]]);
+            }
+
             $ahora = now(Tramites::ZONA);
-            DB::table('evaluacion')->insert([
+            $nuevoId = (int) DB::table('evaluacion')->insertGetId([
                 'eval_id_solicitud' => $solicitudId,
                 'eval_puntuacion' => $puntuacion,   // NULL en artículos 13/14 (evaluación sin puntuación)
                 'eval_fecha_evaluacion' => $ahora->toDateString(),
                 'eval_hora_evaluacion' => $ahora->format('H:i:s'),
-            ]);
+            ], 'eval_id_evaluacion');
+            if ($exigida) {
+                $evidencias->preparar($usuario, $solicitudId, $nuevoId, (int) $puntuacion, $evidencia);   // copia + metadato «pendiente» (testigo de la transacción)
+            }
         });
+        } catch (\Throwable $e) {
+            $evidencias->compensar($solicitudId, $nuevoId);   // la transacción se revirtió: se elimina lo preparado
+
+            throw $e;
+        }
+        if ($exigida && $nuevoId !== null) {
+            try {
+                $evidencias->confirmar($solicitudId, $nuevoId);
+            } catch (\Throwable) {
+                // La reconciliación perezosa (resolver) completa la confirmación: la evaluación ya está confirmada en PostgreSQL.
+            }
+        }
 
         return $this->cargar($solicitudId);
     }

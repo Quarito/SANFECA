@@ -104,6 +104,8 @@ final class EvaluacionesController extends Controller
                 'inconsistente' => !$completa || $articuloPendiente || ($modelo?->tipo_tramite === 'refrendo' && $modelo->datosRefrendo === null),
                 'urlExpediente' => route('coordinacion.solicitudes.ver', $s->id),
                 'urlGuardar' => route('coordinacion.evaluaciones.registrar', $s->id),
+                'urlEvidencia' => route('coordinacion.evaluaciones.evidencia', $s->id),
+                'evidencia' => app(\App\Services\Coordinacion\EvidenciaEvaluacion::class)->situacion((int) $s->id, $requiere, $registrada['id'] ?? null),
             ];
         })->all();
 
@@ -116,12 +118,37 @@ final class EvaluacionesController extends Controller
         ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
+    /** Carga y valida la evidencia Excel (temporal): no registra la evaluación. */
+    public function cargarEvidencia(Request $request, int $solicitud, \App\Services\Coordinacion\EvidenciaEvaluacion $evidencia): JsonResponse
+    {
+        $request->validate(['excel' => ['required', 'file']], ['excel.required' => 'Seleccione el archivo Excel que respalda la evaluación.', 'excel.file' => 'La carga del archivo no se completó. Inténtelo de nuevo.']);
+        $r = $evidencia->recibir($request->user(), $solicitud, $request->file('excel'));
+
+        return response()->json(['mensaje' => 'Archivo validado.', 'evidencia' => $r])->header('Cache-Control', 'no-store');
+    }
+
+    public function cancelarEvidencia(Request $request, int $solicitud, \App\Services\Coordinacion\EvidenciaEvaluacion $evidencia): JsonResponse
+    {
+        $evidencia->cancelar($request->user(), $solicitud, (string) $request->input('token', ''));
+
+        return response()->json(['mensaje' => 'Archivo descartado.']);
+    }
+
+    /** Descarga autenticada y autorizada (alcance por zona) de la evidencia confirmada. */
+    public function descargarEvidencia(Request $request, int $solicitud, \App\Services\Coordinacion\EvidenciaEvaluacion $evidencia)
+    {
+        $d = $evidencia->paraDescarga($request->user(), $solicitud);
+        abort_if($d === null, 404);
+
+        return response()->download($d['ruta'], $d['nombre'], ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+    }
+
     /** Registra la evaluación numérica. Laravel valida, autoriza, bloquea y persiste; responde con la fila recargada de PostgreSQL. */
     public function registrar(Request $request, int $solicitud, EvaluacionNumerica $evaluacion): JsonResponse
     {
         $request->validate(['confirmacion' => ['required', 'accepted']], ['confirmacion.accepted' => 'Debe confirmar el registro de la evaluación.']);
 
-        $fila = $evaluacion->registrar($request->user(), $solicitud, $request->input('puntuacion'));
+        $fila = $evaluacion->registrar($request->user(), $solicitud, $request->input('puntuacion'), $request->input('evidencia'));
 
         return response()->json(['mensaje' => 'Evaluación registrada.', 'evaluacion' => $fila]);
     }
