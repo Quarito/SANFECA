@@ -1,0 +1,9 @@
+Referencia: f88fa54 (f88fa54)   Candidato: 807ec0d
+IDÉNTICO  app/Services/Anfeca/EtapasSolicitud.php  sha256=3aa6eaaed1dc7cd2
+IDÉNTICO  app/Services/Anfeca/EstadoSolicitud.php  sha256=32e4523fe0982f94
+IDÉNTICO  app/Services/Anfeca/AlmacenPrivado.php  sha256=8d97c3b400a53270
+IDÉNTICO  app/Services/Anfeca/RepositorioEtapas.php  sha256=987eb29b8a67acef
+IDÉNTICO  app/Services/Anfeca/RepositorioEtapasArchivo.php  sha256=59e57d4f988c0f78
+IDÉNTICO  config/anfeca_8088.php [estados_generales, estados_solicitud, etapas_json]  sha256=090619dd04db5bfc
+Archivos de app modificados con nombre H-20: 0
+RESULTADO: H-20 INTACTO frente a f88fa54

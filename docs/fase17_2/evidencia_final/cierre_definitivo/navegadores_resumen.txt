@@ -1,0 +1,11 @@
+TOTAL 54 · FALLAS 0
+TOTAL 22 · FALLAS 0
+TOTAL 15 · FALLAS 0
+TOTAL 6 · FALLAS 0
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+TOTAL 48 · FALLAS 0
+TOTAL 15 · FALLAS 0
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=false]: 6 verificaciones, 0 fallas
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=true]: 16 verificaciones, 0 fallas
+RESUMEN F17-ACTIVACION-NAVEGADOR[activacion]: 17 verificaciones, 0 fallas
+FIN rc=0

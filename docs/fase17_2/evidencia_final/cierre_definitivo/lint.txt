@@ -1,0 +1,2 @@
+PHP -l: 359 archivos, 0 con error
+VITE rc=0

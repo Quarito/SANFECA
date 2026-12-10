@@ -126,7 +126,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 - **Correcciones 17.2:** Se inserta solo si el correo no existe para la persona.
 - **Evidencia:** pruebas_f17_recuperacion
 - **Pendientes:** —
-- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:146` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:495` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:545` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:557` (update); `app/Services/Admin/CuentasAdmin.php:192` (insert); `app/Services/Admin/CuentasAdmin.php:193` (insert); `app/Services/Admin/InicializacionAdmin.php:265` (insert); `app/Services/Admin/InicializacionAdmin.php:266` (insert); `app/Services/Anfeca/ExpedienteSolicitante.php:228` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:144` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:153` (insert)
+- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:146` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:495` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:545` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:557` (update); `app/Services/Admin/CuentasAdmin.php:233` (insert); `app/Services/Admin/CuentasAdmin.php:234` (insert); `app/Services/Admin/InicializacionAdmin.php:265` (insert); `app/Services/Admin/InicializacionAdmin.php:266` (insert); `app/Services/Anfeca/ExpedienteSolicitante.php:228` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:144` (insert); `app/Services/Coordinacion/RegistroCoordinador.php:153` (insert)
 
 ### `convocatoria` · catálogo protegido
 
@@ -279,7 +279,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 - **Correcciones 17.2:** Altas administrativas reutilizan la persona (CURP+RFC) y rechazan CURP/RFC en conflicto; nunca modifican persona existente.
 - **Evidencia:** pruebas_f17_inicializacion F17I-29..31b
 - **Pendientes:** —
-- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:107` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:127` (insertGetId); `app/Http/Controllers/Coordinacion/EdicionCertificacionController.php:321` (update); `app/Http/Controllers/Coordinacion/EdicionFormacionController.php:1061` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:362` (update); `app/Http/Controllers/SeleccionCertificacionController.php:305` (update); `app/Services/Admin/CuentasAdmin.php:184` (insertGetId); `app/Services/Admin/CuentasAdmin.php:284` (update); `app/Services/Admin/InicializacionAdmin.php:259` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:126` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:180` (update); `app/Services/Coordinacion/AdministracionCoordinador.php:142` (update) … (+1)
+- **Sitios de escritura:** `app/Console/Commands/AnfecaCoordinadorAlta.php:107` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:127` (insertGetId); `app/Http/Controllers/Coordinacion/EdicionCertificacionController.php:321` (update); `app/Http/Controllers/Coordinacion/EdicionFormacionController.php:1061` (update); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:362` (update); `app/Http/Controllers/SeleccionCertificacionController.php:305` (update); `app/Services/Admin/CuentasAdmin.php:225` (insertGetId); `app/Services/Admin/CuentasAdmin.php:325` (update); `app/Services/Admin/InicializacionAdmin.php:259` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:126` (insertGetId); `app/Services/Anfeca/ExpedienteSolicitante.php:180` (update); `app/Services/Coordinacion/AdministracionCoordinador.php:142` (update) … (+1)
 
 ### `persona_estudio_profesional`
 
@@ -402,7 +402,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 - **Correcciones 17.2:** ResolucionIdentificador (identificador local/completo sin ambigüedad ni revelar cuentas), CuentasAdmin::identificadorLibre, coexistencia por persona sin conversión destructiva; cuentas técnicas no gestionables desde la UI.
 - **Evidencia:** pruebas_f17_acceso, pruebas_f17_admin, pruebas_f17_inicializacion, pruebas_f17_regionales
 - **Pendientes:** Validar con el caso real del superusuario en 8097 (sin reproducir aquí).
-- **Sitios de escritura:** `app/Console/Commands/AdminAltaAnfeca.php:53` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:105` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:136` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:490` (update); `app/Services/Admin/CuentasAdmin.php:188` (insertGetId); `app/Services/Admin/CuentasAdmin.php:234` (update); `app/Services/Admin/CuentasAdmin.php:253` (update); `app/Services/Admin/CuentasAdmin.php:269` (update); `app/Services/Admin/InicializacionAdmin.php:263` (insertGetId); `app/Services/Anfeca/Autenticacion/RecuperacionCuentas.php:100` (update); `app/Services/Anfeca/ExpedienteSolicitante.php:138` (insertGetId); `app/Services/Coordinacion/AdministracionCoordinador.php:172` (update) … (+4)
+- **Sitios de escritura:** `app/Console/Commands/AdminAltaAnfeca.php:53` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:105` (update); `app/Console/Commands/AnfecaCoordinadorAlta.php:136` (insert); `app/Http/Controllers/Coordinacion/EdicionPersonalController.php:490` (update); `app/Services/Admin/CuentasAdmin.php:229` (insertGetId); `app/Services/Admin/CuentasAdmin.php:275` (update); `app/Services/Admin/CuentasAdmin.php:294` (update); `app/Services/Admin/CuentasAdmin.php:310` (update); `app/Services/Admin/InicializacionAdmin.php:263` (insertGetId); `app/Services/Anfeca/Autenticacion/RecuperacionCuentas.php:100` (update); `app/Services/Anfeca/ExpedienteSolicitante.php:138` (insertGetId); `app/Services/Coordinacion/AdministracionCoordinador.php:172` (update) … (+4)
 
 ## Escrituras a catálogos protegidos detectadas en el código
 
@@ -410,7 +410,7 @@ Generada por `scripts/operacion/auditoria/matriz_38_tablas.py` (escaneo estátic
 
 ## Consultas con tabla dinámica (no resolubles estáticamente)
 
-- `app/Console/Commands/AuditarCatalogosAnfeca.php` líneas 57, 229
+- `app/Console/Commands/AuditarCatalogosAnfeca.php` líneas 58, 322
 - `app/Console/Commands/VerificarLiberacionAnfeca.php` líneas 30, 89
 - `app/Http/Controllers/Coordinacion/EdicionFormacionController.php` líneas 392, 408, 502
 - `app/Services/Anfeca/Catalogo.php` líneas 374

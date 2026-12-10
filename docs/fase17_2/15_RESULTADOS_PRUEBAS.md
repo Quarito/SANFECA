@@ -59,3 +59,19 @@ Se reutilizaron, sin crear equivalentes: `Cuenta` (+ `privilegios()` existente �
 - **Hallazgo 02:** F16-N09b (visor sobre la tabla, dentro de la ventana, altura útil 730 px de 900, Cerrar visible, seis PDF válidos, sin cambios de generación).
 - **No regresión:** `php -l` 357 archivos/0 errores · Vite correcto · esquema 38/38 · regresión PHP A rc=0 y B rc=0 (1532 verificaciones agregadas cada una; 0 fallas reales; 25 NA aparte, no contadas como aprobadas) · control antes/después `cambios_frente_a_exportacion_previa = []` (A: NO_VERIFICABLE; B: 48 hallazgos históricos sin cambios) · navegadores Admin 44, F14 22, F16 15, H-20 6, S2 48, solicitantes 15, autorización de datos 6+16, activación 17 · H-20 INTACTO frente a `f88fa54` · autorización JSON sin cambios.
 - **Nota:** en la corrida completa F16-N09b falló una vez (carrera de desplazamiento suave frente a la medición); se hizo instantáneo y se repitió 2 veces en verde. No ejecutadas: PHP 8.5.12/8.3.37 y PostgreSQL 18.6.
+
+## 8. Cierre definitivo · OBS-17.2-01…07
+**Código validado:** `807ec0d7528ba82bbc7960ed75f0e4ea8ef74246` (`evidencia_final/cierre_definitivo/sha.txt`). Después solo cambió la expectativa de `pruebas_f172_privilegios` F172P-17 (renombre de la causa informativa) y la documentación; la suite se re-ejecutó en A y B (21/21). Laboratorio: PHP 8.3.6, PostgreSQL 16.15, Node 22, Laravel 13.42 (la institución ya probó el candidato anterior en PHP 8.5.12 / PostgreSQL 18.6; esta versión **no** se ha probado allí).
+
+| Categoría | Resultado |
+|---|---|
+| **Aprobadas** | `php -l` 359 archivos/0 errores · Vite correcto · esquema 38/38, 190/190, 38 FK, 98 índices, 38 secuencias contra la referencia corregida **ec95c06f…1774**, sin diferencias (A y B) · regresión PHP A y B: **0 fallas reales** (1367 verificaciones agregadas cada una) · `pruebas_f172_cierre_definitivo` **53/53** · `pruebas_f172_persistencia` **15/15** · `pruebas_f172_privilegios` 21/21 · `pruebas_f172_referencia_historica` 14/14 · transferencia de certificados TT-1…4 y C5/AUD06 **ejecutadas** · navegador: Admin **54** (nuevos F17N-60…69), F14 22, F16 15, H-20 6, S2 **48 completo** (sin variante), solicitantes 15, autorización de datos 6 (JSON apagado) + 16, activación 17 |
+| **Fallidas** | 0 al cierre. Durante la validación fallaron y se corrigieron pruebas (F172P-17 por el renombre; F17N-60… por selectores de correos enmascarados; AUD06 por ejecutar dos corridas sobre la misma base) — no código de aplicación |
+| **Bloqueadas** | 0 |
+| **No ejecutadas** | PHP 8.5.12/8.3.37 y PostgreSQL 18.6 en laboratorio; entrega REAL de correo a buzón institucional (todas las pruebas usan correo simulado); activación inicial sobre una base de producción real; traslado del almacén y SELinux reales; 8097 y producción |
+| **NA** | **0** (las 25 pruebas antes NA se ejecutan sobre el modelo institucional N-01 y pasan) |
+| Control de liberación antes/después | `cambios_frente_a_exportacion_previa = []` (A y B); A: NO_VERIFICABLE (10 catálogos sin la referencia consolidada, que la institución integrará); B: 48 hallazgos históricos sin cambios |
+| H-20 | **INTACTO** frente a `f88fa54` (`no_regresion_h20.txt`) |
+
+Cobertura por observación: OBS-01 CD01-01…13 · OBS-02 CD02-01…12 + regresión sin NA · OBS-03 CD03-01…06, F17N-66 · OBS-04 `pruebas_f172_persistencia` P-01…15 · OBS-05 CD05-01…08 · OBS-06 F17N-67/68 · OBS-07 CD07-01…14, F17N-60…65/69 · activación administrativa F17I/F17A (doc 21) · regresión de solicitantes históricos y nuevos con JSON, coordinadores activos/inactivos, restricciones territoriales, administrador técnico, evaluaciones, dictámenes y visor PDF, acuses y auditoría operativa.
+Método de recuento: suma de las líneas `RESUMEN … N verificaciones` y `TOTAL N`; el total ya no incluye la «variante de laboratorio» (eliminada), por eso es menor que en informes anteriores.

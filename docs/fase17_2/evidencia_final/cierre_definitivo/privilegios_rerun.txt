@@ -1,0 +1,4 @@
+######## pruebas_f172_privilegios (corregida) · certificacion_anfeca_lab_inst4p
+RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 0 fallas
+######## pruebas_f172_privilegios (corregida) · certificacion_anfeca_lab4p
+RESUMEN F172-PRIVILEGIOS: 21 verificaciones, 0 fallas
