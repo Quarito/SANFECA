@@ -79,6 +79,8 @@ final class VersionCandidato
         return ['esquema_manifiesto' => 2, 'producto' => 'ANFECA', 'version' => $numero, 'commit' => $commit, 'rama' => $rama, 'origen_del_arbol' => $origen,
             'corresponde_exactamente_al_commit' => $ajustes !== [] ? false : ($origen === 'git-archive' ? true : null),
             'modificaciones_institucionales' => array_values($ajustes), 'huella_codigo' => $h['huella'], 'archivos' => $h['archivos'], 'huellas_archivos' => $h['mapa'],
+            'alcance_correspondencia' => 'Archivos versionados en Git. Los recursos de public/build son COMPILADOS a partir de las fuentes de ese commit (no están versionados): se identifican por su huella, no por el commit.',
+            'recursos_compilados' => is_dir(rtrim($base, '/').'/public/build') ? ['public/build' => 'compilado con Vite desde las fuentes del commit'] : [],
             'raices_huella' => self::RAICES, 'referencia_esquema' => $esquemaSha256 !== null ? ['archivo' => 'database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql', 'sha256' => $esquemaSha256] : null,
             'generado' => gmdate('c')];
     }
@@ -115,7 +117,7 @@ final class VersionCandidato
         if (hash_equals((string) $d['huella_codigo'], $h['huella'])) {
             $exacto = $base['corresponde_exactamente_al_commit'] === true;
 
-            return ['estado' => 'identificada', 'detalle' => "Código idéntico al empaquetado ({$h['archivos']} archivos). ".($exacto ? 'El paquete salió directamente del commit indicado.' : 'No se afirma correspondencia exacta con el commit'.($base['ajustes'] !== [] ? ': el empaquetado declaró modificaciones institucionales ('.implode('; ', $base['ajustes']).').' : ' (no demostrable).'))] + $base;
+            return ['estado' => 'identificada', 'detalle' => "Código idéntico al empaquetado ({$h['archivos']} archivos). ".($exacto ? 'Los archivos versionados salieron directamente del commit indicado (public/build es compilado desde sus fuentes y se identifica por su huella).' : 'No se afirma correspondencia exacta con el commit'.($base['ajustes'] !== [] ? ': el empaquetado declaró modificaciones institucionales ('.implode('; ', $base['ajustes']).').' : ' (no demostrable).'))] + $base;
         }
         // Diferencias archivo por archivo (si el manifiesto trae el mapa de huellas)
         $mapa = is_array($d['huellas_archivos'] ?? null) ? $d['huellas_archivos'] : null;
