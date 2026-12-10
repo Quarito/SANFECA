@@ -4,12 +4,22 @@ La implementación local f34c21bcacc6 quedó publicada con el mismo árbol Git s
 
 ## Banco integrado institucional
 
-Requisitos: PHP CLI 8.5.12 con pdo_pgsql, OpenSSL, mbstring y DOM; Laravel 13.42.0; un checkout desechable fuera de /var/www con el vendor exacto de composer.lock; base no operativa **ya existente** certificacion_anfeca_alta_qa en PostgreSQL 18.6, con permiso TEMP y conexión previamente autorizada. El banco no lee .env, no inicia un servidor, no copia datos de 8097 y rechaza por nombre y versión cualquier otra conexión. Las tablas de prueba se crean en pg_temp y desaparecen al cerrar la sesión. Usar el servicio libpq ya acreditado y un mecanismo seguro de credenciales como PGPASSFILE. No escribir contraseñas en el comando ni en el log.
+Requisitos: PHP CLI 8.3.37 o 8.5.12 con pdo_pgsql, OpenSSL, mbstring y DOM; Laravel 13.42.0; un checkout desechable fuera de /var/www con el vendor exacto de composer.lock; base no operativa **ya existente** certificacion_anfeca_alta_qa en PostgreSQL 18.6, con permiso TEMP y conexión previamente autorizada. El banco no lee .env, no inicia un servidor, no copia datos de 8097 y rechaza por nombre y versión cualquier otra conexión. Las tablas de prueba se crean en pg_temp y desaparecen al cerrar la sesión. Usar el servicio libpq ya acreditado y un mecanismo seguro de credenciales como PGPASSFILE. No escribir contraseñas en el comando ni en el log.
 
 ```bash
 ANFECA_QA_PG_DSN='pgsql:service=anfeca_alta_qa' \
 php scripts/anfeca_verificacion/laboratorio/pruebas_alta_independiente_http_pg.php \
   /ruta/al/checkout-qa
+```
+
+Ejecutar el mismo banco con ambos binarios PHP. Desde el checkout aislado, configurar previamente el servicio libpq autorizado y sustituir las dos rutas por los binarios institucionales:
+
+```bash
+set -euo pipefail
+for php_qa in /ruta/php-8.3.37 /ruta/php-8.5.12; do
+  "$php_qa" -r 'echo PHP_VERSION, PHP_EOL;'
+  ANFECA_QA_PG_DSN='pgsql:service=anfeca_alta_qa'     "$php_qa" scripts/anfeca_verificacion/laboratorio/pruebas_alta_independiente_http_pg.php "$PWD"
+done
 ```
 
 El kernel HTTP procesa GET y POST reales en el mismo proceso con sesión y CSRF, sin TCP nuevo. La notificación real de Laravel se entrega a ArrayTransport y se inspecciona su destinatario y enlace. Esto verifica composición y despacho hacia el transporte de captura. No prueba un servidor SMTP ni entrega en un buzón externo. El banco adelanta el reloj en el proceso, expira la primera liga, solicita otra, provoca un fallo PostgreSQL al confirmar mediante una FK temporal diferida y reintenta con la misma autorización. Comprueba dos altas, verifica sus testigos PostgreSQL y controla reutilización y conservación del primer administrador ficticio, cierre y revocaciones. Código 0 PASS, 1 FAIL, 2 BLOCKED.

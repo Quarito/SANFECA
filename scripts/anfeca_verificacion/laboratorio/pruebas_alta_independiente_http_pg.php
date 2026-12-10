@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Banco HTTP en proceso. No inicia un servidor. Exige PHP 8.5.12, PostgreSQL 18.6 ya disponible, conexión TEMP y Laravel 13.42.0.
+ * Banco HTTP en proceso. No inicia un servidor. Exige PHP 8.3.37 o 8.5.12, PostgreSQL 18.6 ya disponible, conexión TEMP y Laravel 13.42.0.
  * ANFECA_QA_PG_DSN='pgsql:service=anfeca_alta_qa' php este-script.php /ruta/checkout-aislado
  */
 use App\Services\Admin\AutorizacionAltaIndependiente as Qa;
@@ -25,8 +25,8 @@ function salir(string $motivo): never
     exit(2);
 }
 
-if (PHP_SAPI !== 'cli' || PHP_VERSION !== '8.5.12' || $argc !== 2) {
-    salir('Uso con PHP CLI 8.5.12 y la ruta de un checkout de QA.');
+if (PHP_SAPI !== 'cli' || !in_array(PHP_VERSION, ['8.3.37', '8.5.12'], true) || $argc !== 2) {
+    salir('Uso con PHP CLI 8.3.37 o 8.5.12 y la ruta de un checkout de QA.');
 }
 foreach (['pdo_pgsql', 'openssl', 'mbstring', 'dom'] as $extension) {
     if (!extension_loaded($extension)) salir("Falta la extensión $extension.");
@@ -255,7 +255,7 @@ try {
     $primera = $pdo->query('SELECT min(usua_id_usuario) FROM pg_temp.usuario')->fetchColumn();
     probar($primera === $idPrimera && $cuentas() === 2 && hash_file('sha256', $priv->ruta('admin_inicializacion/cierre.json')) === $cierre
         && hash_file('sha256', $priv->ruta(AutorizacionTecnica::REVOCACIONES)) === $revocaciones, 'primera cuenta, cierre y revocaciones preservados');
-    echo "RESULTADO PASS | HTTP en proceso | PostgreSQL 18.6 temporal | correo de captura\n";
+    echo "RESULTADO PASS | PHP ".PHP_VERSION." | HTTP en proceso | PostgreSQL 18.6 temporal | correo de captura\n";
 } catch (Throwable $e) {
     fwrite(STDERR, 'FAIL ejecución integrada | '.get_class($e).PHP_EOL);
     exit(1);
