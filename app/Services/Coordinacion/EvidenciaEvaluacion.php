@@ -90,7 +90,10 @@ final class EvidenciaEvaluacion
         $modelo = app(\App\Services\Anfeca\Tramites::class)->porId($solicitud);
         abort_if($modelo === null || !self::exigida($modelo), 409, 'Esta modalidad de evaluación no lleva evidencia Excel.');
         if (!$archivo->isValid()) {
-            throw ValidationException::withMessages(['excel' => ['La carga del archivo no se completó. Inténtalo de nuevo.']]);
+            // upload_max_filesize / post_max_size de PHP (y los límites de Apache) mandan sobre el límite configurable de la aplicación; la aplicación NO los modifica.
+            $porTamano = in_array($archivo->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+
+            throw ValidationException::withMessages(['excel' => [$porTamano ? 'El archivo excede el tamaño que permite el servidor ('.ini_get('upload_max_filesize').'). Solicite a la administración técnica revisar los límites de carga.' : 'La carga del archivo no se completó. Inténtalo de nuevo.']]);
         }
         $ruta = (string) $archivo->getRealPath();
         $v = $this->validador->validar($ruta, (string) $archivo->getClientOriginalName());
