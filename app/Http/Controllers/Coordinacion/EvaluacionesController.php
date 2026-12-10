@@ -130,7 +130,7 @@ final class EvaluacionesController extends Controller
     /** Carga y valida la evidencia Excel (temporal): no registra la evaluación. */
     public function cargarEvidencia(Request $request, int $solicitud, \App\Services\Coordinacion\EvidenciaEvaluacion $evidencia): JsonResponse
     {
-        $request->validate(['excel' => ['required', 'file']], ['excel.required' => 'Seleccione el archivo Excel que respalda la evaluación.', 'excel.file' => 'La carga del archivo no se completó. Inténtelo de nuevo.']);
+        $request->validate(['excel' => ['required', 'file']], ['excel.required' => 'Seleccione el archivo Excel que respalda la evaluación.', 'excel.file' => 'La carga del archivo no se completó. Inténtelo de nuevo.', 'excel.uploaded' => 'El archivo no pudo cargarse: puede exceder el tamaño que permite el servidor (upload_max_filesize = '.ini_get('upload_max_filesize').', post_max_size = '.ini_get('post_max_size').'). Solicite a la administración técnica revisar los límites de carga.']);
         $r = $evidencia->recibir($request->user(), $solicitud, $request->file('excel'));
 
         return response()->json(['mensaje' => 'Archivo validado.', 'evidencia' => $r])->header('Cache-Control', 'no-store');
