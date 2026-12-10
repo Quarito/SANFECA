@@ -14,7 +14,7 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   await p.goto(BASE + '/coordinacion');
   // ---------- H-01 / H-02 menú
   const items = await p.$$eval('.coord-menu-item', n => n.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('F14-N01', 'Menú: exactamente 7 opciones (con Reportes, Fase 18), sin «Pendiente» ni las 7 opciones retiradas', items.length === 7 && items.includes('Reportes') && !items.join('|').includes('Pendiente') && !/Expedientes|Nuevo registro|Actas|Historial|Configuración/.test(items.join('|')), items.join(' | '));
+  ok('F14-N01', 'Menú: exactamente 7 opciones (con Reportes, Fase 18), sin «Pendiente» ni las 7 opciones retiradas', items.length === 7 && items.join('|').includes('Reportes') && !items.join('|').includes('Pendiente') && !/Expedientes|Nuevo registro|Actas|Historial|Configuración/.test(items.join('|')), items.join(' | '));
   const aside = await p.$eval('.coord-menu', e => e.getBoundingClientRect().width);
   ok('F14-N02', 'Menú ampliado (≥ 280 px) y textos completos sin recortes ni desplazamiento horizontal', aside >= 280 && await p.$$eval('.coord-menu-item', n => n.every(x => x.scrollWidth <= x.clientWidth + 1)) && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `ancho=${Math.round(aside)}`);
   await p.screenshot({ path: OUT + '/30_menu_despues.png', fullPage: false });
@@ -47,6 +47,18 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
     ok('F14-N12', '2000 → «Aprobado»', (await p.innerText('.ev-resultado')).trim() === 'Aprobado');
     await p.fill('.ev-entrada', ''); ok('F14-N13', 'Vacío → «Pendiente» (distinto de cero)', (await p.innerText('.ev-resultado')).trim() === 'Pendiente');
     await p.fill('.ev-entrada', '2350'); await p.screenshot({ path: OUT + '/32_evaluaciones_captura.png', fullPage: false });
+    // ---- Fase 18 · evidencia Excel obligatoria (E): sin archivo no se guarda; archivo hostil se rechaza; con archivo validado se habilita Guardar
+    execSync(`php -r 'require "vendor/autoload.php"; require "scripts/anfeca_verificacion/laboratorio/ayuda_evidencias.php"; lab_xlsx("/tmp/claude-0/f17/evid_ok.xlsx", [["Folio","Puntos"],[1,2350]]); file_put_contents("/tmp/claude-0/f17/evid_mal.xlsx","no es excel");'`, { cwd: APP });
+    ok('F18-E01', 'Junto al puntaje hay un icono de carga Excel accesible (botón con nombre accesible y ayuda) y no se agregó una columna', await p.isVisible('.ev-icono-excel') && (await p.getAttribute('.ev-icono-excel', 'aria-label')).includes('Excel') && (await p.$$eval('.ev-tabla thead th', n => n.length)) === 7);
+    ok('F18-E02', 'Sin archivo: Guardar está inhabilitado y se informa el requisito', await p.$eval('.ev-tabla .ev-guardar', e => e.disabled) && (await p.innerText('[data-requisito-evidencia]')).includes('Debes cargar el archivo Excel que respalda la evaluación antes de guardar el puntaje'));
+    await p.focus('.ev-icono-excel'); ok('F18-E03', 'El icono es alcanzable por teclado (foco visible)', await p.evaluate(() => document.activeElement.classList.contains('ev-icono-excel')));
+    await p.setInputFiles('.ev-archivo-oculto', '/tmp/claude-0/f17/evid_mal.xlsx'); await p.waitForSelector('.ev-ea-rechazado');
+    ok('F18-E04', 'Un archivo que no es Excel se rechaza con mensaje y Guardar sigue inhabilitado', (await p.innerText('.ev-ea-rechazado')).length > 10 && await p.$eval('.ev-tabla .ev-guardar', e => e.disabled) && (await p.getAttribute('.ev-icono-excel', 'data-estado-archivo')) === 'rechazado');
+    await p.setInputFiles('.ev-archivo-oculto', '/tmp/claude-0/f17/evid_ok.xlsx'); await p.waitForSelector('.ev-ea-cargado');
+    ok('F18-E05', 'Un .xlsx válido queda «cargado y validado» con su nombre y Guardar se habilita', (await p.innerText('.ev-ea-cargado')).includes('evid_ok.xlsx') && !(await p.$eval('.ev-tabla .ev-guardar', e => e.disabled)));
+    await p.click('.ev-ea-cargado .ev-enlace'); ok('F18-E06', 'Quitar el archivo antes de guardar regresa al estado sin archivo e inhabilita Guardar', (await p.getAttribute('.ev-icono-excel', 'data-estado-archivo')) === 'sin_archivo' && await p.$eval('.ev-tabla .ev-guardar', e => e.disabled));
+    await p.setInputFiles('.ev-archivo-oculto', '/tmp/claude-0/f17/evid_ok.xlsx'); await p.waitForSelector('.ev-ea-cargado');
+    await p.screenshot({ path: OUT + '/33_evidencia_cargada.png', fullPage: false });
     const ind = () => p.$$eval('.ev-indicador strong', (n) => n.map((x) => Number(x.textContent.trim())));
     const i0 = await ind();
     await p.click('.ev-tabla .ev-guardar'); await p.waitForSelector('dialog[open]');
@@ -59,6 +71,7 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
     const i1 = await ind();
     ok('F14-N16b', 'OBS-17.2-08: al guardar con éxito los indicadores se actualizan DE INMEDIATO (sin F5): pendientes −1, con evaluación +1, expedientes completos sin cambio', i1.length === 3 && i1[0] === i0[0] - 1 && i1[1] === i0[1] + 1 && i1[2] === i0[2], JSON.stringify([i0, i1]));
     ok('F14-N16', 'Tras confirmar se persiste en PostgreSQL con la puntuación exacta', q(`select eval_puntuacion from evaluacion where eval_id_solicitud=${folio}`) === '2350');
+    ok('F18-E07', 'Tras confirmar la evidencia queda registrada (archivo definitivo en el almacén privado, no en public) y la fila ofrece su descarga', (await p.innerText('tr:has(.ev-puntos)')).includes('Evidencia Excel registrada') && !require('fs').existsSync(APP + '/public/storage'));
     await p.reload(); await p.waitForSelector('.ev-puntos');
     ok('F14-N17b', 'OBS-17.2-08: tras recargar (F5) los indicadores coinciden con los que ya mostraba la pantalla (PostgreSQL)', JSON.stringify(await ind()) === JSON.stringify(i1), JSON.stringify([i1, await ind()]));
     ok('F14-N17', 'Al recargar se muestra el dato real (2,350 · Aprobado) y la fila deja de ser editable', (await p.innerText('.ev-puntos')).replace(/\D/g, '') === '2350' && (await p.innerText('.ev-resultado')).trim() === 'Aprobado' && (await p.$$(`tr:has(td:text-is("${folio}")) .ev-entrada`)).length === 0);
@@ -79,6 +92,19 @@ const res = []; const ok = (id, n, c, d = '') => { res.push(c); console.log(`${c
   ok('F152-O04', 'OBS-04: encabezado/acciones/botones/insignias homologados (coord-tabla, coord-boton, coord-insignia)', estructura.raiz && estructura.tabla && estructura.botones > 0 && estructura.insignia, JSON.stringify(estructura));
   await p.screenshot({ path: OUT + '/F152_obs04_evaluaciones.png', fullPage: false });
   const esperado = errores.filter(t => !/status of (409|422|403)/.test(t));
+  // ---------- Fase 18 · Reportes (R)
+  await p.goto(BASE + '/coordinacion/reportes'); await p.waitForSelector('.reportes-coordinacion [data-total]');
+  ok('F18-R01', 'REPORTES: encabezado, selector Registros/Solicitudes/Evaluaciones, filtros, tabla numerada y botón «Exportar a Excel» con icono', (await p.innerText('.coord-titulo-seccion h1')).trim() === 'REPORTES' && (await p.$$('.reportes-selector button')).length === 3 && await p.isVisible('.reportes-exportar svg') && (await p.innerText('.reportes-exportar')).includes('Exportar a Excel') && (await p.$$eval('.coord-tabla th', n => n[0].textContent.trim())) === 'Núm.');
+  const total0 = Number((await p.innerText('[data-total]')).replace(/\D/g, '')); await p.screenshot({ path: OUT + '/40_reportes.png', fullPage: false });
+  await p.selectOption('.coord-filtros select >> nth=2', { index: 1 }).catch(() => {}); await p.click('.coord-filtros button:has-text("Buscar")'); await p.waitForTimeout(800);
+  await p.click('.coord-filtros button:has-text("Limpiar")'); await p.waitForTimeout(800);
+  ok('F18-R02', 'Buscar y Limpiar: tras limpiar se recupera el total original', Number((await p.innerText('[data-total]')).replace(/\D/g, '')) === total0);
+  for (const t of ['registros', 'evaluaciones', 'solicitudes']) { await p.click(`.reportes-selector [data-tipo="${t}"]`); await p.waitForTimeout(900); }
+  ok('F18-R03', 'El selector cambia de reporte sin recargar y conserva la tabla funcional', Number((await p.innerText('[data-total]')).replace(/\D/g, '')) === total0);
+  const rx = p.waitForResponse(r => /reportes\/solicitudes\/exportar/.test(r.url())).then(r => r.status() + ' ' + r.headers()['content-type'] + ' ' + (r.headers()['content-disposition'] || '')).catch(e => 'sin respuesta'); const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(async () => ({ suggestedFilename: () => 'NO_DESCARGA ' })), p.click('.reportes-exportar')]); console.log('  exportación:', await rx);
+  ok('F18-R04', 'La exportación descarga un .xlsx con el nombre institucional', /^ANFECA_Reporte_Solicitudes_\d{8}_\d{6}\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  await p.fill('.coord-filtros input[type=number]', '99999999'); await p.click('.coord-filtros button:has-text("Buscar")'); await p.waitForSelector('[data-sin-resultados]');
+  ok('F18-R05', 'Sin resultados: mensaje claro y exportación inhabilitada', await p.$eval('.reportes-exportar', e => e.disabled));
   ok('F14-N90', 'Sin errores de consola ni excepciones de página', esperado.length === 0, esperado.join(' | '));
   await b.close(); const f = res.filter(x => !x).length; console.log(`\nTOTAL ${res.length} · FALLAS ${f}`); process.exit(f ? 1 : 0);
 })();

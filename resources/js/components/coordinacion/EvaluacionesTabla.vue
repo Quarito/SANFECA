@@ -51,6 +51,7 @@ async function alElegir(f, ev) {
     ev.target.value = '';   // permite volver a elegir el mismo archivo
     if (!archivo) return;
     if (f.archivo.token) await descartar(f, false);   // sustituir: el anterior se descarta
+    for (let i = 0; i < 40 && ocupado.value; i++) await new Promise((r) => setTimeout(r, 100));   // espera a que termine un envío en curso (p. ej. descartar el archivo anterior)
     f.archivo = { estado: 'validando', nombre: archivo.name, token: '', error: '' };
     const datos = new FormData(); datos.append('excel', archivo);
     const r = await enviar(f.urlEvidencia, datos);

@@ -453,15 +453,15 @@ Route::middleware(['auth', 'coordinacion'])
         // Reportes (Fase 18 · Bloque B): solo lectura; el alcance por zona se aplica siempre en el servidor.
         Route::get('/reportes', [\App\Http\Controllers\Coordinacion\ReportesController::class, 'index'])->name('reportes');
         Route::get('/api/reportes/{tipo}', [\App\Http\Controllers\Coordinacion\ReportesController::class, 'api'])
-            ->where('tipo', 'registros|solicitudes|evaluaciones')->middleware('throttle:120,1')->name('api.reportes');
+            ->where('tipo', 'registros|solicitudes|evaluaciones')->middleware('throttle:120,1,reportes_api')->name('api.reportes');
         Route::get('/reportes/{tipo}/exportar', [\App\Http\Controllers\Coordinacion\ReportesController::class, 'exportar'])
-            ->where('tipo', 'registros|solicitudes|evaluaciones')->middleware('throttle:10,1')->name('reportes.exportar');
+            ->where('tipo', 'registros|solicitudes|evaluaciones')->middleware('throttle:10,1,reportes_exportar')->name('reportes.exportar');
 
         // Evidencia Excel de la evaluación (Fase 18): carga/validación temporal, cancelación y descarga autorizada.
         Route::post('/evaluaciones/{solicitud}/evidencia', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'cargarEvidencia'])
-            ->whereNumber('solicitud')->middleware('throttle:20,1')->name('evaluaciones.evidencia.cargar');
+            ->whereNumber('solicitud')->middleware('throttle:20,1,evidencia_cargar')->name('evaluaciones.evidencia.cargar');
         Route::delete('/evaluaciones/{solicitud}/evidencia', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'cancelarEvidencia'])
-            ->whereNumber('solicitud')->middleware('throttle:30,1')->name('evaluaciones.evidencia.cancelar');
+            ->whereNumber('solicitud')->middleware('throttle:30,1,evidencia_cancelar')->name('evaluaciones.evidencia.cancelar');
         Route::get('/evaluaciones/{solicitud}/evidencia', [\App\Http\Controllers\Coordinacion\EvaluacionesController::class, 'descargarEvidencia'])
             ->whereNumber('solicitud')->name('evaluaciones.evidencia');
 
