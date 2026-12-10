@@ -13,4 +13,5 @@
 return [
     'llave_publica_b64' => '',
     'autorizacion_inicial_b64' => '',
+    'politica_alta_b64' => '',
 ];

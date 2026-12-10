@@ -16,8 +16,17 @@ final class AltaIndependienteAdmin
     {
     }
 
-    private function verificar(array $documento, string $correo): array
+    private function verificar(array $documento, string $correo, bool $produccion): array
     {
+        if ($produccion) {
+            [$politicaDoc, $politica] = PoliticaAltaAdmin::activa() ?? [null, null];
+            $p = $politica === null ? null : PoliticaAltaAdmin::verificarAlta($documento, $politica, now()->getTimestamp());
+            if (!$p || str_ends_with($correo, '.invalid') || !AutorizacionInicialAdmin::identidadCoincide($p, $correo)) {
+                throw new \DomainException('alta_independiente_no_autorizada');
+            }
+
+            return [$p, $politica['base'], $politicaDoc];
+        }
         $pem = AutorizacionAltaIndependiente::llaveQa();
         $p = $pem === null ? null : AutorizacionInicialAdmin::payloadFirmado($documento, $pem);
         $ahora = now()->getTimestamp();
@@ -26,31 +35,35 @@ final class AltaIndependienteAdmin
             throw new \DomainException('alta_independiente_no_autorizada');
         }
 
-        return $p;
+        return [$p, 'certificacion_anfeca_alta_qa', null];
     }
 
-    private function conBloqueo(array $documento, string $correo, callable $accion): mixed
+    private function conBloqueo(array $documento, string $correo, bool $produccion, callable $accion): mixed
     {
         // La validación de firma precede cualquier consulta. Confirma además el destino PostgreSQL efectivo.
-        $this->verificar($documento, $correo);
-        return DB::transaction(function () use ($documento, $correo, $accion) {
-            if ((DB::selectOne('select current_database() as nombre')->nombre ?? null) !== 'certificacion_anfeca_alta_qa') {
-                throw new \DomainException('base_qa_no_autorizada');
+        [, $baseDatos] = $this->verificar($documento, $correo, $produccion);
+        return DB::transaction(function () use ($documento, $correo, $accion, $baseDatos, $produccion) {
+            if ((DB::selectOne('select current_database() as nombre', [], false)->nombre ?? null) !== $baseDatos) {
+                throw new \DomainException('base_no_autorizada');
             }
             DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:inicializacion-admin'))");
-            $p = $this->verificar($documento, $correo);
+            [$p, $baseRevalidada, $politica] = $this->verificar($documento, $correo, $produccion);
+            if ($baseRevalidada !== $baseDatos) {
+                throw new \DomainException('base_no_autorizada');
+            }
 
-            return $this->almacen->bloqueado(AutorizacionTecnica::REVOCACIONES, function () use ($p, $accion) {
+            return $this->almacen->bloqueado(AutorizacionTecnica::REVOCACIONES, function () use ($p, $accion, $produccion, $politica) {
                 $rev = $this->almacen->leer(AutorizacionTecnica::REVOCACIONES);
                 if (($rev === null && $this->almacen->existe(AutorizacionTecnica::REVOCACIONES))
-                    || isset($rev['autorizaciones'][$p['id']]) || !InicializacionAdmin::rolAdminConPrivilegio()) {
+                    || isset($rev['autorizaciones'][$p['id']])
+                    || ($produccion && PoliticaAltaAdmin::revocada($rev ?? [], $p)) || !InicializacionAdmin::rolAdminConPrivilegio()) {
                     throw new \DomainException('alta_independiente_no_autorizada');
                 }
-                $base = 'admin_alta_qa/'.$p['id'];
+                $base = ($produccion ? 'admin_alta_institucional/' : 'admin_alta_qa/').$p['id'];
                 $huella = hash('sha256', AutorizacionInicialAdmin::canonico($p));
                 $this->verificarIntento($base, $p, $huella);
 
-                return $accion($base, $p, $huella, $rev);
+                return $accion($base, $p, $huella, $rev, $politica);
             });
         });
     }
@@ -59,7 +72,7 @@ final class AltaIndependienteAdmin
     {
         $clave = (string) config('app.key');
         if ($clave === '') {
-            throw new \RuntimeException('clave_qa_no_disponible');
+            throw new \RuntimeException('clave_alta_no_disponible');
         }
         unset($intento['hmac']);
 
@@ -91,7 +104,7 @@ final class AltaIndependienteAdmin
             $reg = $this->almacen->leer($vinculo) ?? [];
             if (($reg['usuario_id'] ?? null) !== $intento['usuario'] || ($reg['xid'] ?? null) !== $intento['xid']
                 || hash('sha256', AutorizacionInicialAdmin::canonico((array) ($reg['autorizacion']['payload'] ?? []))) !== $huella
-                || !AutorizacionTecnica::vinculoAutentico($reg, $p, AutorizacionAltaIndependiente::ORIGEN_QA)) {
+                || !AutorizacionTecnica::vinculoAutentico($reg, $p, (string) config('app.url'))) {
                 throw new \DomainException('intento_no_verificable');
             }
             $resguardo = "$base/aborto-".$intento['xid'].'.json';
@@ -103,11 +116,11 @@ final class AltaIndependienteAdmin
         // Se conserva el testigo abortado hasta reemplazarlo por un nuevo intento.
     }
 
-    public function solicitar(array $documento, string $correo): void
+    public function solicitar(array $documento, string $correo, bool $produccion = false): void
     {
         $correo = AutorizacionInicialAdmin::normalizarCorreo($correo);
         try {
-            $token = $this->conBloqueo($documento, $correo, function ($base, $p, $huella) {
+            $token = $this->conBloqueo($documento, $correo, $produccion, function ($base, $p, $huella) {
                 $ruta = "$base/enlace.json";
                 $previo = $this->almacen->leer($ruta) ?? [];
                 $ahora = now()->getTimestamp();
@@ -121,20 +134,20 @@ final class AltaIndependienteAdmin
                 return $token;
             });
             if ($token !== null) {
-                Notification::route('mail', $correo)->notify(new EnlaceActivacionAdmin(route('admin.alta-qa').'#t='.$token, 30));
+                Notification::route('mail', $correo)->notify(new EnlaceActivacionAdmin(route($produccion ? 'admin.alta-institucional' : 'admin.alta-qa').'#t='.$token, 30));
             }
         } catch (\DomainException) {
             // Misma respuesta para evitar enumeración.
         } catch (\Throwable $e) {
-            Log::warning('admin.alta_independiente_qa.solicitud_fallida', ['tipo' => $e::class]);
+            Log::warning('admin.alta_independiente.solicitud_fallida', ['tipo' => $e::class]);
         }
     }
 
-    public function completar(array $documento, string $correo, #[\SensitiveParameter] string $token, #[\SensitiveParameter] array $datos): ?string
+    public function completar(array $documento, string $correo, #[\SensitiveParameter] string $token, #[\SensitiveParameter] array $datos, bool $produccion = false): ?string
     {
         $correo = AutorizacionInicialAdmin::normalizarCorreo($correo);
         try {
-            $this->conBloqueo($documento, $correo, function ($base, $p, $huella, $rev) use ($documento, $correo, $token, $datos) {
+            $this->conBloqueo($documento, $correo, $produccion, function ($base, $p, $huella, $rev, $politica) use ($documento, $correo, $token, $datos) {
                 $e = $this->almacen->leer("$base/enlace.json");
                 if (($e['huella'] ?? null) !== $huella || ($e['vence'] ?? 0) <= now()->getTimestamp()
                     || !hash_equals((string) ($e['hash'] ?? ''), hash('sha256', $token))) {
@@ -153,6 +166,9 @@ final class AltaIndependienteAdmin
                 }
                 $intento = ['huella' => $huella, 'xid' => $xid, 'usuario' => $usuario];
                 $this->almacen->escribir("$base/intento.json", $intento + ['hmac' => $this->autenticadorIntento($intento)]);
+                if ($politica !== null) {
+                    $documento['politica'] = $politica;
+                }
                 AutorizacionTecnica::vincular($usuario, $persona, $documento, $xid);
                 $cuenta = Cuenta::query()->where('usua_id_usuario', $usuario)->first();
                 if (!$cuenta || !(new ProveedorCuentas(app('hash'), Cuenta::class))->validateCredentials($cuenta, ['password' => $datos['password']])
@@ -163,11 +179,11 @@ final class AltaIndependienteAdmin
         } catch (\DomainException $e) {
             return $e->getMessage();
         } catch (\Throwable $e) {
-            Log::warning('admin.alta_independiente_qa.alta_fallida', ['tipo' => $e::class]);
+            Log::warning('admin.alta_independiente.alta_fallida', ['tipo' => $e::class]);
             return 'error_de_activacion';
         }
 
-        Log::info('admin.alta_independiente_qa.alta_confirmada');
+        Log::info('admin.alta_independiente.alta_confirmada');
         return null;
     }
 }

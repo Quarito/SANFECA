@@ -232,7 +232,9 @@ final class AutorizacionTecnica
             return self::res(false, 'persona_inactiva');
         }
         $qa = ($reg['autorizacion']['payload']['proposito'] ?? null) === AutorizacionAltaIndependiente::PROPOSITO;
-        $pem = $qa ? AutorizacionAltaIndependiente::llaveQa() : self::llavePublica();
+        $independiente = ($reg['autorizacion']['payload']['proposito'] ?? null) === PoliticaAltaAdmin::ALTA;
+        $pem = $independiente ? PoliticaAltaAdmin::raizConfigurada()
+            : ($qa ? AutorizacionAltaIndependiente::llaveQa() : self::llavePublica());
         if ($pem === null) {
             return self::res(false, 'sin_llave_publica_institucional');
         }
@@ -241,7 +243,22 @@ final class AutorizacionTecnica
             return self::res(false, 'registro_de_otra_cuenta');
         }
         if (($reg['tipo'] ?? '') === 'vinculo') {
-            $payload = AutorizacionInicialAdmin::payloadFirmado((array) ($reg['autorizacion'] ?? []), $pem);
+            $documento = (array) ($reg['autorizacion'] ?? []);
+            if ($independiente) {
+                // La política histórica acredita el alta al momento del vínculo. Su vencimiento limita altas nuevas.
+                $vinculado = is_string($reg['vinculado'] ?? null) ? strtotime($reg['vinculado']) : false;
+                $politica = app()->environment('production') && $app === PoliticaAltaAdmin::ORIGEN
+                    && $vinculado !== false && ($reg['version_vinculo'] ?? null) === 2
+                    ? PoliticaAltaAdmin::verificarPolitica((array) ($documento['politica'] ?? []), $pem, PoliticaAltaAdmin::RAIZ, $vinculado)
+                    : null;
+                $payload = $politica === null ? null : PoliticaAltaAdmin::verificarAlta($documento, $politica, $vinculado);
+                if (($rev === null && $a->existe(self::REVOCACIONES))
+                    || ($payload !== null && PoliticaAltaAdmin::revocada($rev ?? [], $payload))) {
+                    return self::res(false, 'autorizacion_revocada');
+                }
+            } else {
+                $payload = AutorizacionInicialAdmin::payloadFirmado($documento, $pem);
+            }
             if ($payload === null || ($qa && !AutorizacionAltaIndependiente::valida($payload))) {
                 return self::res(false, 'firma_invalida');
             }

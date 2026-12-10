@@ -5,8 +5,8 @@
 # mismos permisos (750/640; public 755/644) y UID/GID 0. NUNCA acepta la llave privada. Imprime solo huellas (SHA-256), no el contenido.
 set -euo pipefail
 TAR="${1:?Indique el TAR de origen}"; shift
-LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""
-for a in "$@"; do case "$a" in --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --salida=*) SALIDA="${a#--salida=}";; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
+LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""; POLITICA=""
+for a in "$@"; do case "$a" in --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --politica=*) POLITICA="${a#--politica=}";; --salida=*) SALIDA="${a#--salida=}";; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
 [ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -f "$AUT" ] && [ -n "$SALIDA" ] || { sed -n 2,6p "$0" >&2; exit 2; }
 [ -e "$SALIDA" ] && { echo "La salida ya existe: $SALIDA" >&2; exit 2; }
 RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -57,6 +57,12 @@ if [ -n "$INSTALADO" ]; then
 fi
 MODO=()
 if [ -n "$INSTALADO" ]; then MODO+=(--produccion); fi
+if [ -n "$POLITICA" ]; then
+    test -n "$INSTALADO" && test -f "$POLITICA" || exit 2
+    cmp -s "$RAIZ/app/Services/Admin/PoliticaAltaAdmin.php" "$W/app/Services/Admin/PoliticaAltaAdmin.php" || exit 3
+    MODO+=("--politica=$POLITICA")
+    AJUSTE_CATALOGO+=("--ajuste=Política firmada de alta administrativa y material público verificados e incorporados fuera de Git")
+fi
 php "$RAIZ/scripts/operacion/paquete/incorporar_autorizacion.php" "${MODO[@]}" --llave="$LLAVE" --autorizacion="$AUT" --destino="$W"
 read -r NUM COM RAMA ESQ < <(php -r '$m=json_decode(file_get_contents($argv[1]),true); echo ($m["version"]??"")," ",($m["commit"]??"")," ",($m["rama"]??"-")," ",($m["referencia_esquema"]["sha256"]??"-"),"\n";' "$W/VERSION_CANDIDATO.json")
 EXTRA=(); [ "$ESQ" != "-" ] && EXTRA+=("--esquema-sha256=$ESQ"); [ "$RAMA" != "-" ] && EXTRA+=("--rama=$RAMA")

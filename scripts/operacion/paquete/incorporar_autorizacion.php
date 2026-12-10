@@ -11,9 +11,12 @@
 */
 require_once __DIR__.'/../../../app/Services/Admin/AutorizacionInicialAdmin.php';
 
-use App\Services\Admin\AutorizacionInicialAdmin;
+require_once __DIR__.'/../../../app/Services/Admin/PoliticaAltaAdmin.php';
 
-$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion', 'produccion']);
+use App\Services\Admin\AutorizacionInicialAdmin;
+use App\Services\Admin\PoliticaAltaAdmin;
+
+$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion', 'produccion', 'politica:']);
 $falla = function (string $m): never {
     fwrite(STDERR, "ERROR: $m\n");
     exit(1);
@@ -56,6 +59,16 @@ if (!isset($o['sin-autorizacion'])) {
     fwrite(STDOUT, 'autorizacion_id='.($payload['id'] ?? '?').' ambiente='.($payload['ambiente'] ?? '?').' facultades='.implode(',', $fac)."\n");
     fwrite(STDOUT, 'sha256_documento='.hash('sha256', $texto)."\n");
 }
-$contenido = "<?php\n\n// Generado al empaquetar (Fase 18). Material PÚBLICO/firmado: sin llaves privadas. No editar a mano.\nreturn [\n    'llave_publica_b64' => '".base64_encode($llave)."',\n    'autorizacion_inicial_b64' => '".$b64Doc."',\n];\n";
+$b64Politica = '';
+if (isset($o['politica'])) {
+    $texto = @file_get_contents((string) $o['politica'], false, null, 0, 16384);
+    $doc = is_string($texto) ? json_decode($texto, true, 16) : null;
+    $politica = $esProduccion && is_array($doc)
+        ? PoliticaAltaAdmin::verificarPolitica($doc, $llave, PoliticaAltaAdmin::RAIZ, time()) : null;
+    $politica !== null || $falla('La política no es válida para el paquete institucional de producción.');
+    $b64Politica = base64_encode(json_encode($doc, JSON_THROW_ON_ERROR));
+    fwrite(STDOUT, 'sha256_politica='.PoliticaAltaAdmin::huella($politica)."\n");
+}
+$contenido = "<?php\n\n// Generado al empaquetar (Fase 18). Material PÚBLICO/firmado: sin llaves privadas. No editar a mano.\nreturn [\n    'llave_publica_b64' => '".base64_encode($llave)."',\n    'autorizacion_inicial_b64' => '".$b64Doc."',\n    'politica_alta_b64' => '".$b64Politica."',\n];\n";
 file_put_contents($archivo, $contenido) !== false || $falla('No se pudo escribir el destino.');
 fwrite(STDOUT, 'sha256_llave_publica='.hash('sha256', preg_replace('/\s+/', '', $llave))."\nincorporado=ok\n");

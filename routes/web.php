@@ -705,6 +705,8 @@ Route::middleware('guest')->prefix('activacion-admin')->name('admin.activacion')
 Route::middleware(['guest', 'throttle:5,1'])->group(function () {
     Route::get('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'inicio'])->name('admin.alta-qa');
     Route::post('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'enviar'])->name('admin.alta-qa.enviar');
+    Route::get('/activacion-admin/alta-institucional', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'inicio'])->name('admin.alta-institucional');
+    Route::post('/activacion-admin/alta-institucional', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'enviar'])->name('admin.alta-institucional.enviar');
 });
 
 // F17-02 · Módulo técnico independiente (rol admin con autorización técnica firmada): rutas propias, autorización en el backend y reautenticación en operaciones sensibles.
