@@ -30,6 +30,7 @@ function errorDe(texto) {
     return '';
 }
 const resultadoDe = (f) => {
+    if (f.ambigua) return 'Evaluaciones históricas múltiples';
     if (f.evidencia_pendiente) return 'Pendiente de evidencia';
     if (f.evaluada) return f.resultado;
     if (f.requiere_puntuacion === false) return 'Pendiente de dictamen';

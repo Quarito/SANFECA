@@ -44,8 +44,7 @@ final class ReportesController extends Controller
         $f = $this->reportes->filtros($u, $tipo, $request->validate($this->reportes->reglas()));
         unset($f['pagina'], $f['por_pagina']);
         $ahora = Carbon::now('America/Mexico_City');
-        $total = $this->reportes->total($u, $tipo, $f);
-        $contexto = array_merge([
+        $contexto = fn (int $total) => array_merge([
             ['Reporte', 'ANFECA · '.ReportesCoordinacion::TIPOS[$tipo]],
             ['Fecha y hora de generación', $ahora->format('d/m/Y H:i:s').' (hora del centro de México)'],
             ['Alcance', $this->reportes->alcanceTexto($u)],

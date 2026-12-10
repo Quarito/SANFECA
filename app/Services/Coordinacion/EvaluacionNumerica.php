@@ -133,6 +133,9 @@ final class EvaluacionNumerica
                 throw ValidationException::withMessages(['evidencia' => [EvidenciaEvaluacion::MENSAJE_OBLIGATORIA]]);
             }
 
+            if ($exigida) {
+                $evidencias->fijarCorteAntesDeRegistrar();
+            }
             $ahora = now(Tramites::ZONA);
             $nuevoId = (int) DB::table('evaluacion')->insertGetId([
                 'eval_id_solicitud' => $solicitudId,
@@ -166,8 +169,10 @@ final class EvaluacionNumerica
     /** @return array{id:int,solicitud:int,puntuacion:?int,resultado:string,fecha:string,hora:string} */
     public function cargar(int $solicitudId): array
     {
-        $e = DB::table('evaluacion')->where('eval_id_solicitud', $solicitudId)->orderBy('eval_id_evaluacion')->first();
-        abort_if($e === null, 404);
+        $filas = DB::table('evaluacion')->where('eval_id_solicitud', $solicitudId)->limit(2)->get();
+        abort_if($filas->isEmpty(), 404);
+        abort_unless($filas->count() === 1, 409, 'El folio tiene evaluaciones históricas múltiples. Requiere conciliación institucional.');
+        $e = $filas[0];
 
         $puntos = $e->eval_puntuacion === null ? null : (int) $e->eval_puntuacion;
 

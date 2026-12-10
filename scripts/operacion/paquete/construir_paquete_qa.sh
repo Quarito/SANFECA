@@ -3,11 +3,13 @@
 # Uso: construir_paquete_qa.sh <directorio_salida> [commit=HEAD] [--compilar]
 #   --compilar  ejecuta `npx vite build` (requiere Node/npm del entorno de compilación) y restaura las fuentes tipográficas locales
 #               declaradas en el entorno (ANFECA_FUENTES_BASE: directorio con assets/fonts-*, *.woff2 y fonts-manifest.json); sin --compilar se usa public/build existente.
-set -eu
+set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"; cd "$RAIZ"
 SALIDA="${1:?Indique el directorio de salida (se crea; no se sobrescribe)}"; COMMIT="${2:-HEAD}"; COMPILAR="${3:-}"
 [ -e "$SALIDA" ] && { echo "El directorio de salida ya existe: $SALIDA" >&2; exit 2; }
-SHA=$(git rev-parse "$COMMIT"); RAMA=$(git rev-parse --abbrev-ref HEAD); FECHA=$(git show -s --format=%cI "$SHA"); EPOCH=$(git show -s --format=%ct "$SHA")
+SHA=$(git rev-parse "$COMMIT^{commit}")
+[ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "HEAD debe coincidir con el commit que se empaqueta." >&2; exit 2; }
+RAMA=$(git rev-parse --abbrev-ref HEAD); FECHA=$(git show -s --format=%cI "$SHA"); EPOCH=$(git show -s --format=%ct "$SHA")
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "El árbol de trabajo tiene cambios sin confirmar: no se empaqueta algo distinto del commit." >&2; exit 2; }
 VERSION_QA="${ANFECA_VERSION_CANDIDATO:-1.1.0}"; NOMBRE="certificacion_anfeca-$VERSION_QA"; mkdir -p "$SALIDA"; STAGE="$(mktemp -d)"
 INC=(); EXC=()
@@ -46,7 +48,7 @@ fi
 ESQUEMA_SHA=$(git show "$SHA:database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql" | sha256sum | cut -d' ' -f1)
 AJ=(); IFS=';' read -ra _AJ <<< "${ANFECA_AJUSTES:-}"; for x in "${_AJ[@]:-}"; do [ -n "$x" ] && AJ+=("--ajuste=$x"); done
 ORIGEN=git-archive; [ ${#AJ[@]} -gt 0 ] && ORIGEN=directorio
-php scripts/operacion/paquete/generar_version.php "$STAGE" --numero="$VERSION_QA" --commit="$SHA" --origen="$ORIGEN" --rama="$RAMA" --esquema-sha256="$ESQUEMA_SHA" "${AJ[@]:-}"
+SOURCE_DATE_EPOCH="$EPOCH" php scripts/operacion/paquete/generar_version.php "$STAGE" --numero="$VERSION_QA" --commit="$SHA" --origen="$ORIGEN" --rama="$RAMA" --esquema-sha256="$ESQUEMA_SHA" "${AJ[@]:-}"
 # Permisos del TAR (Fase 18): código 750/640 (artisan 750); public 755/644; UID/GID 0. Los directorios viajan como entradas del TAR para que el modo no dependa del umask.
 find "$STAGE" -type d -exec chmod 750 {} +; find "$STAGE" -type f -exec chmod 640 {} +; chmod 750 "$STAGE/artisan"
 find "$STAGE/public" -type d -exec chmod 755 {} +; find "$STAGE/public" -type f -exec chmod 644 {} +

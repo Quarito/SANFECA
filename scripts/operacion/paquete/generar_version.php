@@ -19,5 +19,9 @@ $origen = $opt['origen'] ?? 'directorio';
 if (!in_array($origen, ['git-archive', 'directorio'], true)) { fwrite(STDERR, "--origen inválido\n"); exit(2); }
 if (isset($opt['esquema-sha256']) && !preg_match('/^[0-9a-f]{64}$/', $opt['esquema-sha256'])) { fwrite(STDERR, "--esquema-sha256 inválido\n"); exit(2); }
 $m = VersionCandidato::manifiesto($dir, $opt['numero'], $opt['commit'], $origen, $opt['ajuste'], $opt['esquema-sha256'] ?? null, $opt['rama'] ?? null);
+$epoch = getenv('SOURCE_DATE_EPOCH');
+if ($epoch !== false && ctype_digit($epoch)) {
+    $m['generado'] = gmdate('c', (int) $epoch);
+}
 file_put_contents(rtrim($dir, '/').'/'.VersionCandidato::ARCHIVO, json_encode($m, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
 fwrite(STDOUT, "VERSION_CANDIDATO.json: {$m['archivos']} archivos · huella {$m['huella_codigo']} · correspondencia exacta con el commit: ".var_export($m['corresponde_exactamente_al_commit'], true)."\n");

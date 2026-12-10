@@ -79,7 +79,7 @@ final class ReportesCoordinacion
             'articulos' => [['valor' => 'art13', 'etiqueta' => 'Artículo 13'], ['valor' => 'art14', 'etiqueta' => 'Artículo 14'], ['valor' => 'ninguno', 'etiqueta' => 'Sin artículo']],
             'estados' => [['valor' => 'borrador', 'etiqueta' => 'En borrador'], ['valor' => 'enviado', 'etiqueta' => 'Enviada'], ['valor' => 'completado', 'etiqueta' => 'Completada']],
             'situaciones' => collect(SeguimientoRegistros::CLASIFICACIONES)->map(fn ($e, $k) => ['valor' => $k, 'etiqueta' => $e])->values(),
-            'estados_evaluacion' => [['valor' => 'evaluada', 'etiqueta' => 'Evaluada'], ['valor' => 'pendiente', 'etiqueta' => 'Pendiente de evaluación']],
+            'estados_evaluacion' => [['valor' => 'evaluada', 'etiqueta' => 'Evaluada'], ['valor' => 'pendiente', 'etiqueta' => 'Pendiente de evaluación'], ['valor' => 'ambigua', 'etiqueta' => 'Evaluaciones históricas múltiples']],
             'resultados' => [['valor' => 'aprobado', 'etiqueta' => 'Aprobado'], ['valor' => 'no_aprobado', 'etiqueta' => 'No aprobado'], ['valor' => 'pendiente_dictamen', 'etiqueta' => 'Pendiente de dictamen'], ['valor' => 'pendiente', 'etiqueta' => 'Pendiente']],
             'filtros_por_tipo' => self::FILTROS_POR_TIPO,
             'tipos' => collect(self::TIPOS)->map(fn ($e, $k) => ['valor' => $k, 'etiqueta' => $e])->values(),
@@ -102,7 +102,7 @@ final class ReportesCoordinacion
             'certificacion' => ['nullable', \Illuminate\Validation\Rule::in(DB::table('organismo_accede_certificacion')->whereNotNull('orac_siglas')->pluck('orac_siglas')->all())],
             'estado' => ['nullable', 'in:borrador,enviado,completado'],
             'situacion' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(SeguimientoRegistros::CLASIFICACIONES))],
-            'estado_evaluacion' => ['nullable', 'in:evaluada,pendiente'], 'resultado' => ['nullable', 'in:aprobado,no_aprobado,pendiente_dictamen,pendiente'],
+            'estado_evaluacion' => ['nullable', 'in:evaluada,pendiente,ambigua'], 'resultado' => ['nullable', 'in:aprobado,no_aprobado,pendiente_dictamen,pendiente'],
             'fecha_desde' => ['nullable', 'date_format:Y-m-d'], 'fecha_hasta' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:fecha_desde'],
             'pagina' => ['nullable', 'integer', 'min:1'], 'por_pagina' => ['nullable', 'in:10,25,50'],
         ];
@@ -171,7 +171,7 @@ final class ReportesCoordinacion
     }
 
     /** Consulta de solicitudes o evaluaciones (Builder ordenado y filtrado, con alcance). */
-    private function constructor(Cuenta $u, string $tipo, array $f): Builder
+    private function constructor(Cuenta $u, string $tipo, array $f, array $situaciones): Builder
     {
         $q = $this->filtrarSolicitudes($this->consulta->base($u), $f);
         if ($tipo === 'solicitudes') {
@@ -181,30 +181,48 @@ final class ReportesCoordinacion
                 's.art13', 's.art14', 'i.id as institucion_id', 'i.nombre as institucion', 'd.nombres', 'd.apellido_paterno', 'd.apellido_materno', 'h.numero_certificado as certificado_historico'])
                 ->orderByDesc('s.id');
         }
-        // evaluaciones: expedientes enviados con o sin evaluación (LEFT JOIN: sin duplicados, una evaluación por solicitud)
+        // Un folio ambiguo se presenta en una sola fila y sin atribuirle una evaluación académica.
+        $porFolio = DB::table('evaluacion')->groupBy('eval_id_solicitud')
+            ->selectRaw('eval_id_solicitud, count(*) as cantidad, case when count(*) = 1 then min(eval_id_evaluacion) end as id');
         $q->where('s.estado', 'enviado')
-            ->leftJoin('evaluacion as ev', 'ev.eval_id_solicitud', '=', 's.id');
-        // Fase 18.1: una evaluación NUEVA con evidencia pendiente/inconsistente/no disponible NO está concluida (se trata como pendiente en filtros y resultados).
-        $nc = array_keys($this->evidencia->noConcluidas());
-        $concluida = fn (Builder $w) => $nc === [] ? $w->whereNotNull('ev.eval_id_evaluacion') : $w->whereNotNull('ev.eval_id_evaluacion')->whereNotIn('ev.eval_id_evaluacion', $nc);
+            ->leftJoinSub($porFolio, 'ef', 'ef.eval_id_solicitud', '=', 's.id')
+            ->leftJoin('evaluacion as ev', 'ev.eval_id_evaluacion', '=', 'ef.id');
+        $ids = array_keys(array_filter($situaciones, fn (array $ev) => $ev['concluida']));
+        $concluida = fn (Builder $w) => $w->whereNotNull('ev.eval_id_evaluacion')
+            ->where(fn (Builder $v) => $v->whereNull('ev.eval_puntuacion')->orWhereIntegerInRaw('ev.eval_id_evaluacion', $ids));
+        $pendiente = fn (Builder $w) => $w->where(fn (Builder $v) => $v->whereNull('ef.cantidad')
+            ->orWhere(fn (Builder $n) => $n->where('ef.cantidad', 1)->whereNotNull('ev.eval_puntuacion')
+                ->whereIntegerNotInRaw('ev.eval_id_evaluacion', $ids)));
         if (isset($f['estado_evaluacion'])) {
-            $f['estado_evaluacion'] === 'evaluada'
-                ? $q->where(fn (Builder $w) => $concluida($w))
-                : $q->where(fn (Builder $w) => $w->whereNull('ev.eval_id_evaluacion')->when($nc !== [], fn ($x) => $x->orWhereIn('ev.eval_id_evaluacion', $nc)));
+            match ($f['estado_evaluacion']) {
+                'evaluada' => $q->where($concluida),
+                'ambigua' => $q->where('ef.cantidad', '>', 1),
+                default => $q->where($pendiente),
+            };
         }
         if (isset($f['resultado'])) {
             $min = EvaluacionNumerica::minimo();
             match ($f['resultado']) {
-                'aprobado' => $q->where(fn (Builder $w) => $concluida($w)->where('ev.eval_puntuacion', '>=', $min)),
-                'no_aprobado' => $q->where(fn (Builder $w) => $concluida($w)->whereNotNull('ev.eval_puntuacion')->where('ev.eval_puntuacion', '<', $min)),
-                'pendiente_dictamen' => $q->where(fn (Builder $w) => $concluida($w)->whereNull('ev.eval_puntuacion')),
-                default => $q->where(fn (Builder $w) => $w->whereNull('ev.eval_id_evaluacion')->when($nc !== [], fn ($x) => $x->orWhereIn('ev.eval_id_evaluacion', $nc))),
+                'aprobado' => $q->where($concluida)->where('ev.eval_puntuacion', '>=', $min),
+                'no_aprobado' => $q->where($concluida)->where('ev.eval_puntuacion', '<', $min),
+                'pendiente_dictamen' => $q->where($concluida)->whereNull('ev.eval_puntuacion'),
+                default => $q->where($pendiente),
             };
         }
-        $this->fechaSql("ev.eval_fecha_evaluacion::timestamp", $f, $q);
+        if (isset($f['fecha_desde']) || isset($f['fecha_hasta'])) {
+            $q->where(function (Builder $fechas) use ($f) {
+                $this->fechaSql('ev.eval_fecha_evaluacion::timestamp', $f, $fechas);
+                $fechas->orWhere(function (Builder $multiples) use ($f) {
+                    $multiples->where('ef.cantidad', '>', 1)->whereExists(function (Builder $historial) use ($f) {
+                        $historial->from('evaluacion as eh')->whereColumn('eh.eval_id_solicitud', 's.id');
+                        $this->fechaSql('eh.eval_fecha_evaluacion::timestamp', $f, $historial);
+                    });
+                });
+            });
+        }
 
         return $q->select(['s.id as folio', 's.tipo_tramite', 's.area_certificacion', 's.convocatoria', 's.art13', 's.art14', 'i.nombre as institucion', 'i.id as institucion_id', 'd.nombres', 'd.apellido_paterno', 'd.apellido_materno',
-            'ev.eval_id_evaluacion as evaluacion_id', 'ev.eval_puntuacion as puntaje', 'ev.eval_fecha_evaluacion as fecha_evaluacion', 'ev.eval_hora_evaluacion as hora_evaluacion'])
+            'ef.cantidad as cantidad_evaluaciones', 'ev.eval_id_evaluacion as evaluacion_id', 'ev.eval_puntuacion as puntaje', 'ev.eval_fecha_evaluacion as fecha_evaluacion', 'ev.eval_hora_evaluacion as hora_evaluacion'])
             ->orderByDesc('s.id');
     }
 
@@ -236,22 +254,34 @@ final class ReportesCoordinacion
     private const ESTADOS = ['borrador' => 'En borrador', 'enviado' => 'Enviada', 'completado' => 'Completada'];
 
     /** Fila ya presentable (mismos valores en pantalla y en Excel) de un registro de solicitud/evaluación. */
-    private function fila(string $tipo, object $r, int $num): array
+    private function fila(string $tipo, object $r, int $num, array $situaciones): array
     {
         if ($tipo === 'solicitudes') {
             return [$num, (int) $r->folio, self::fecha($r->fecha_envio), self::nombre($r), $r->institucion, $this->zonaDe($r->institucion_id !== null ? (int) $r->institucion_id : null), $r->convocatoria,
                 self::tramite($r), self::articulo($r), $r->area_certificacion, $r->tipo_personal, $r->certificacion, $r->tipo_tramite === 'refrendo' ? $r->certificado_historico : null, self::ESTADOS[$r->estado_admin] ?? $r->estado_admin];
         }
         $hayFila = $r->evaluacion_id !== null;
-        $requiere = !($r->tipo_tramite === 'refrendo' && ($r->art13 || $r->art14));
-        $ev = $this->evidencia->situacion((int) $r->folio, $requiere, $hayFila ? (int) $r->evaluacion_id : null);   // SOLO LECTURA
-        $evaluada = $hayFila && $ev['concluida'];   // evaluación nueva con evidencia no confirmada: NO concluida
-        $resultado = !$evaluada ? 'Pendiente' : ($r->puntaje === null ? 'Pendiente de dictamen' : EvaluacionNumerica::resultado((int) $r->puntaje));
-        $estado = $evaluada ? 'Evaluada' : ($hayFila ? 'Pendiente de evidencia' : 'Pendiente de evaluación');
+        $ambigua = (int) $r->cantidad_evaluaciones > 1;
+        $ev = $hayFila && $r->puntaje !== null
+            ? ($situaciones[(int) $r->evaluacion_id] ?? ['concluida' => false, 'etiqueta' => 'Evidencia no disponible'])
+            : ['concluida' => $hayFila, 'etiqueta' => $hayFila ? 'No aplica' : 'Pendiente'];
+        $evaluada = $ev['concluida'];
+        $resultado = match (true) {
+            $ambigua => 'Requiere conciliación institucional',
+            !$evaluada => 'Pendiente',
+            $r->puntaje === null => 'Pendiente de dictamen',
+            default => EvaluacionNumerica::resultado((int) $r->puntaje),
+        };
+        $estado = match (true) {
+            $ambigua => 'Evaluaciones históricas múltiples ('.(int) $r->cantidad_evaluaciones.')',
+            $evaluada => 'Evaluada',
+            $hayFila => 'Pendiente de evidencia',
+            default => 'Pendiente de evaluación',
+        };
 
         return [$num, (int) $r->folio, self::nombre($r), $r->institucion, $this->zonaDe($r->institucion_id !== null ? (int) $r->institucion_id : null), $r->convocatoria, self::tramite($r), self::articulo($r), $r->area_certificacion,
             $estado, $evaluada && $r->puntaje !== null ? (int) $r->puntaje : null, $resultado,
-            $evaluada ? Carbon::parse($r->fecha_evaluacion.' '.$r->hora_evaluacion, Tramites::ZONA)->format('d/m/Y H:i') : null, $ev['etiqueta']];
+            $evaluada ? Carbon::parse($r->fecha_evaluacion.' '.$r->hora_evaluacion, Tramites::ZONA)->format('d/m/Y H:i') : null, $ambigua ? null : $ev['etiqueta']];
     }
 
     /** Registros (personas): colección en memoria como Seguimiento (misma fuente y alcance), filtrada y ordenada. */
@@ -294,8 +324,9 @@ final class ReportesCoordinacion
             $p = new LengthAwarePaginator($todas->forPage($pg, $pp)->values(), $todas->count(), $pp, $pg);
             $filas = $p->getCollection()->values()->map(fn ($r, $i) => $this->filaRegistro($r, $p->firstItem() + $i))->all();
         } else {
-            $p = $this->constructor($u, $tipo, $f)->paginate($pp, ['*'], 'pagina', $pg);
-            $filas = collect($p->items())->values()->map(fn ($r, $i) => $this->fila($tipo, $r, $p->firstItem() + $i))->all();
+            $situaciones = $tipo === 'evaluaciones' ? $this->evidencia->situacionesNumericas() : [];
+            $p = $this->constructor($u, $tipo, $f, $situaciones)->paginate($pp, ['*'], 'pagina', $pg);
+            $filas = collect($p->items())->values()->map(fn ($r, $i) => $this->fila($tipo, $r, $p->firstItem() + $i, $situaciones))->all();
         }
 
         return ['encabezados' => self::ENCABEZADOS[$tipo], 'filas' => $filas, 'meta' => ['total' => $p->total(), 'pagina' => $p->currentPage(), 'ultima_pagina' => $p->lastPage(), 'por_pagina' => $pp,
@@ -314,17 +345,11 @@ final class ReportesCoordinacion
 
             return;
         }
-        $q = $this->constructor($u, $tipo, $f);
+        $situaciones = $tipo === 'evaluaciones' ? $this->evidencia->situacionesNumericas() : [];
+        $q = $this->constructor($u, $tipo, $f, $situaciones);
         foreach ($q->reorder()->lazyByIdDesc(500, 's.id', 'folio') as $r) {
-            yield $this->fila($tipo, $r, ++$n);
+            yield $this->fila($tipo, $r, ++$n, $situaciones);
         }
-    }
-
-    public function total(Cuenta $u, string $tipo, array $f): int
-    {
-        unset($f['pagina'], $f['por_pagina']);
-
-        return $tipo === 'registros' ? $this->registros($u, $f)->count() : (clone $this->constructor($u, $tipo, $f))->reorder()->count();
     }
 
     /** Descripción legible de los filtros aplicados (hoja de contexto de la exportación). @return list<array{0:string,1:string}> */

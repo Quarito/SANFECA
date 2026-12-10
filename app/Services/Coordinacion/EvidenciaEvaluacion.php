@@ -238,23 +238,24 @@ final class EvidenciaEvaluacion
 
     private function corte(): ?int
     {
-        try {
-            $c = $this->almacen->leer(self::CORTE);
+        $c = $this->almacen->leer(self::CORTE);
+        $valor = $c['primera_evaluacion'] ?? null;
 
-            return is_array($c) && isset($c['primera_evaluacion']) ? (int) $c['primera_evaluacion'] : null;
-        } catch (\Throwable) {
-            return null;
-        }
+        return is_int($valor) && $valor > 0 ? $valor : null;
     }
 
-    /** Marca (una sola vez) a partir de qué evaluación existe el requisito: las anteriores son HISTÓRICAS y no se tocan. */
-    private function fijarCorte(int $evaluacionId): void
+    /** Fija la frontera con la base aún intacta, antes de asignar el primer ID con evidencia. */
+    public function fijarCorteAntesDeRegistrar(): void
     {
-        $this->almacen->bloqueado(self::CORTE, function () use ($evaluacionId) {
-            $c = $this->almacen->leer(self::CORTE);
-            if (!is_array($c) || !isset($c['primera_evaluacion'])) {
-                $this->almacen->escribir(self::CORTE, ['primera_evaluacion' => $evaluacionId, 'fijado' => now()->toIso8601String()]);
+        $this->almacen->bloqueado(self::CORTE, function () {
+            if ($this->corte() !== null) {
+                return;
             }
+            if ($this->almacen->existe(self::CORTE) || $this->almacen->existe(self::INDICE)) {
+                throw new \RuntimeException('frontera_historica_no_verificable');
+            }
+            $ultimo = (int) DB::table('evaluacion')->max('eval_id_evaluacion');
+            $this->almacen->escribir(self::CORTE, ['primera_evaluacion' => $ultimo + 1, 'fijado' => now()->toIso8601String()]);
         });
     }
 
@@ -281,7 +282,9 @@ final class EvidenciaEvaluacion
             if (hash_file('sha256', $origen) !== $m['sha256'] || !$this->validador->validar($origen, (string) $m['nombre'])['ok']) {
                 throw ValidationException::withMessages(['evidencia' => ['El archivo cargado cambió o está dañado. Cárguelo de nuevo.']]);
             }
-            $this->fijarCorte($evaluacionId);
+            if ($this->corte() === null || $evaluacionId < $this->corte()) {
+                throw new \RuntimeException('frontera_historica_no_verificable');
+            }
             $this->reservar((string) $m['sha256'], $solicitud, $evaluacionId);
             $rel = $this->dir($solicitud)."/ev_$evaluacionId";
             if (!@copy($origen, $this->absoluta("$rel.xlsx"))) {
@@ -307,10 +310,15 @@ final class EvidenciaEvaluacion
     {
         $rel = $this->dir($solicitud)."/ev_$evaluacionId";
         $m = $this->almacen->leer("$rel.json");
-        if (!is_array($m)) {
-            throw new \RuntimeException('evidencia_sin_metadatos');
+        $fila = DB::table('evaluacion')->where('eval_id_evaluacion', $evaluacionId)->where('eval_id_solicitud', $solicitud)->first(['eval_puntuacion']);
+        if ($fila === null || $fila->eval_puntuacion === null || !$this->metadatoValido($m, $solicitud, $evaluacionId, (int) $fila->eval_puntuacion)) {
+            throw new \RuntimeException('evidencia_sin_metadatos_validos');
         }
-        if (($m['estado'] ?? '') === 'confirmada') {
+        if ($m['estado'] === 'confirmada') {
+            if (!$this->archivoIntegro($this->absoluta("$rel.xlsx"), $m)) {
+                throw new \RuntimeException('evidencia_no_integra');
+            }
+
             return;
         }
         self::falla('confirmar');
@@ -427,7 +435,25 @@ final class EvidenciaEvaluacion
      * @return array{estado:string, etiqueta:string, nombre:?string, tamano:?int, sha256:?string, cargado:?string, concluida:bool}
      *   estado: registrada | pendiente (sin evaluación) | pendiente_confirmacion | inconsistente | no_disponible | historica_sin_evidencia | no_aplica
      */
-    public function situacion(int $solicitud, bool $requiere, ?int $evaluacionId): array
+    private function metadatoValido(?array $m, int $solicitud, int $evaluacionId, ?int $puntaje): bool
+    {
+        return ($m['version'] ?? null) === 1
+            && ($m['solicitud'] ?? null) === $solicitud && ($m['evaluacion'] ?? null) === $evaluacionId
+            && in_array($m['estado'] ?? null, ['pendiente', 'confirmada'], true)
+            && is_int($m['puntuacion'] ?? null) && ($puntaje === null || $m['puntuacion'] === $puntaje)
+            && is_int($m['tamano'] ?? null) && $m['tamano'] > 0
+            && is_string($m['nombre'] ?? null) && ValidadorExcelEvidencia::normalizarNombre($m['nombre']) === $m['nombre']
+            && is_string($m['sha256'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $m['sha256']);
+    }
+
+    private function archivoIntegro(string $ruta, array $m): bool
+    {
+        clearstatcache(true, $ruta);
+
+        return is_file($ruta) && @filesize($ruta) === $m['tamano'] && @hash_file('sha256', $ruta) === $m['sha256'];
+    }
+
+    public function situacion(int $solicitud, bool $requiere, ?int $evaluacionId, ?int $puntaje = null): array
     {
         $v = fn (string $e, string $t, ?array $m = null) => ['estado' => $e, 'etiqueta' => $t, 'nombre' => $m['nombre'] ?? null, 'tamano' => $m['tamano'] ?? null, 'sha256' => $m['sha256'] ?? null,
             'cargado' => $m['cargado'] ?? null, 'concluida' => in_array($e, self::CONCLUIDAS, true)];
@@ -437,70 +463,67 @@ final class EvidenciaEvaluacion
         if ($evaluacionId === null) {
             return $v('pendiente', 'Pendiente');
         }
+        $rel = $this->dir($solicitud)."/ev_$evaluacionId";
         try {
-            $m = $this->almacen->leer($this->dir($solicitud)."/ev_$evaluacionId.json");
+            $m = $this->almacen->leer("$rel.json");
+            if ($m !== null) {
+                if (!$this->metadatoValido($m, $solicitud, $evaluacionId, $puntaje)) {
+                    return $v('inconsistente', 'Evidencia inconsistente');
+                }
+                if ($m['estado'] === 'pendiente') {
+                    return $v('pendiente_confirmacion', 'Evidencia pendiente de confirmación', $m);
+                }
+
+                return $this->archivoIntegro($this->absoluta("$rel.xlsx"), $m)
+                    ? $v('registrada', 'Evidencia registrada', $m)
+                    : $v('inconsistente', 'Evidencia inconsistente');
+            }
+            // Un artefacto sin metadatos o un directorio ilegible nunca equivale a un antecedente histórico.
+            $directorio = $this->absoluta($this->dir($solicitud));
+            if ($this->almacen->existe("$rel.json") || $this->almacen->existe("$rel.xlsx") || (is_dir($directorio) && !is_readable($directorio))) {
+                return $v('inconsistente', 'Evidencia inconsistente');
+            }
+            $corte = $this->corte();
         } catch (\Throwable) {
             return $v('no_disponible', 'Evidencia no disponible');
         }
-        if (is_array($m)) {
-            if (($m['estado'] ?? '') === 'pendiente') {
-                return $v('pendiente_confirmacion', 'Evidencia pendiente de confirmación', $m);
-            }
-            $f = $this->absoluta($this->dir($solicitud)."/ev_$evaluacionId.xlsx");
 
-            return is_file($f) && (int) filesize($f) === (int) ($m['tamano'] ?? -1) ? $v('registrada', 'Evidencia registrada', $m) : $v('inconsistente', 'Evidencia inconsistente', $m);
-        }
-        $corte = $this->corte();
-
-        return $corte === null || $evaluacionId < $corte ? $v('historica_sin_evidencia', 'Evaluación histórica sin evidencia Excel') : $v('no_disponible', 'Evidencia no disponible');
+        return $corte !== null && $evaluacionId < $corte ? $v('historica_sin_evidencia', 'Evaluación histórica sin evidencia Excel') : $v('no_disponible', 'Evidencia no disponible');
     }
 
-    /**
-     * Evaluaciones NUEVAS (con puntuación) cuya evidencia aún no está confirmada e íntegra: evaluación => estado. Es la base común de Evaluaciones, indicadores y Reportes para NO mostrar
-     * como concluida una evaluación con evidencia pendiente, inconsistente o no disponible. Solo lectura.
-     *
-     * @return array<int,string> clave = eval_id_evaluacion
-     */
-    public function noConcluidas(): array
+    /** Lectura común por evaluación. Solo un ID comprobado puede acreditar una evaluación numérica. */
+    public function situacionesNumericas(): array
     {
-        $corte = $this->corte();
-        if ($corte === null) {
-            return [];
-        }
-        $r = [];
-        foreach (DB::table('evaluacion')->where('eval_id_evaluacion', '>=', $corte)->whereNotNull('eval_puntuacion')->get(['eval_id_evaluacion as id', 'eval_id_solicitud as s']) as $e) {
-            $s = $this->situacion((int) $e->s, true, (int) $e->id);
-            if (!$s['concluida']) {
-                $r[(int) $e->id] = $s['estado'];
-            }
+        $resultado = [];
+        $filas = DB::table('evaluacion')->whereNotNull('eval_puntuacion')
+            ->select(['eval_id_evaluacion', 'eval_id_solicitud', 'eval_puntuacion'])->lazyById(500, 'eval_id_evaluacion');
+        foreach ($filas as $fila) {
+            $id = (int) $fila->eval_id_evaluacion;
+            $resultado[$id] = $this->situacion((int) $fila->eval_id_solicitud, true, $id, (int) $fila->eval_puntuacion);
         }
 
-        return $r;
+        return $resultado;
     }
 
-    /** Metadatos de la evidencia CONFIRMADA de una evaluación (null si no existe). SOLO LECTURA. */
-    public function metadatos(int $solicitud, int $evaluacionId): ?array
+    /** Metadatos de evidencia confirmada e íntegra. */
+    public function metadatos(int $solicitud, int $evaluacionId, ?int $puntaje = null): ?array
     {
-        try {
-            $m = $this->almacen->leer($this->dir($solicitud)."/ev_$evaluacionId.json");
-        } catch (\Throwable) {
-            return null;
-        }
+        $situacion = $this->situacion($solicitud, true, $evaluacionId, $puntaje);
 
-        return is_array($m) && ($m['estado'] ?? '') === 'confirmada' && is_file($this->absoluta($this->dir($solicitud)."/ev_$evaluacionId.xlsx")) ? $m : null;
+        return $situacion['estado'] === 'registrada' ? $situacion : null;
     }
 
-    /** @return array{ruta:string, nombre:string}|null ruta absoluta SOLO para la descarga autenticada y autorizada; verifica la integridad antes. */
+    /** @return array{ruta:string, nombre:string}|null ruta absoluta SOLO para la descarga autenticada y autorizada. */
     public function paraDescarga(Cuenta $usuario, int $solicitud): ?array
     {
         abort_unless($this->consulta->permite($usuario, $solicitud) && $usuario->puedeConsultarExpedientes(), 404);
-        $e = DB::table('evaluacion')->where('eval_id_solicitud', $solicitud)->orderBy('eval_id_evaluacion')->value('eval_id_evaluacion');
-        $m = $e === null ? null : $this->metadatos($solicitud, (int) $e);
-        if ($m === null) {
+        $filas = DB::table('evaluacion')->where('eval_id_solicitud', $solicitud)->limit(2)->get(['eval_id_evaluacion', 'eval_puntuacion']);
+        if ($filas->count() !== 1 || $filas[0]->eval_puntuacion === null) {
             return null;
         }
-        $ruta = $this->absoluta($this->dir($solicitud).'/ev_'.(int) $e.'.xlsx');
+        $id = (int) $filas[0]->eval_id_evaluacion;
+        $m = $this->metadatos($solicitud, $id, (int) $filas[0]->eval_puntuacion);
 
-        return hash_file('sha256', $ruta) === $m['sha256'] ? ['ruta' => $ruta, 'nombre' => (string) $m['nombre']] : null;
+        return $m === null ? null : ['ruta' => $this->absoluta($this->dir($solicitud)."/ev_$id.xlsx"), 'nombre' => $m['nombre']];
     }
 }

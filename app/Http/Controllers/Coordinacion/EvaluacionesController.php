@@ -51,12 +51,15 @@ final class EvaluacionesController extends Controller
 
         $recepcion->filtrarCompletas($base);
 
-        // Fase 18.1: una evaluación NUEVA con la evidencia pendiente, inconsistente o no disponible NO está concluida (ni cuenta en los indicadores). `con_fila` = existe la fila.
+        // Fase 18.1: una evaluación NUEVA con la evidencia pendiente, inconsistente o no disponible NO está concluida ni cuenta en los indicadores.
         $evidencias = app(\App\Services\Coordinacion\EvidenciaEvaluacion::class);
-        $noConcluidas = $evidencias->noConcluidas();
-        $ids = array_keys($noConcluidas);
-        $base->selectRaw('EXISTS (SELECT 1 FROM evaluacion ev WHERE ev.eval_id_solicitud = s.id'.($ids !== [] ? ' AND ev.eval_id_evaluacion NOT IN ('.implode(',', array_fill(0, count($ids), '?')).')' : '').') AS evaluada', $ids)
-            ->selectRaw('EXISTS (SELECT 1 FROM evaluacion ev WHERE ev.eval_id_solicitud = s.id) AS con_fila');
+        $situaciones = $evidencias->situacionesNumericas();
+        $ids = array_keys(array_filter($situaciones, fn (array $ev) => $ev['concluida']));
+        $registradas = $ids === [] ? '' : ' OR ev.eval_id_evaluacion IN ('.implode(',', $ids).')';
+        $porFolio = 'FROM evaluacion ev WHERE ev.eval_id_solicitud = s.id';
+        $base->selectRaw("(SELECT COUNT(*) $porFolio) = 1 AND EXISTS (SELECT 1 $porFolio AND (ev.eval_puntuacion IS NULL$registradas)) AS evaluada")
+            ->selectRaw("(SELECT COUNT(*) $porFolio) AS cantidad_evaluaciones")
+            ->selectRaw("(SELECT MIN(ev.eval_id_evaluacion) $porFolio) AS evaluacion_id");
 
         $q = DB::query()->fromSub($base, 't');
 
@@ -78,7 +81,7 @@ final class EvaluacionesController extends Controller
         $solicitudes = $q->orderByDesc('id')->paginate(self::POR_PAGINA)->withQueryString();
         $primero = (int) ($solicitudes->firstItem() ?? 1);
 
-        $filas = $solicitudes->getCollection()->values()->map(function ($s, int $i) use ($evaluacion, $primero, $usuario) {
+        $filas = $solicitudes->getCollection()->values()->map(function ($s, int $i) use ($evaluacion, $primero, $situaciones) {
             $modelo = app(\App\Services\Anfeca\Tramites::class)->porId((int) $s->id);
             $requiere = $modelo !== null && EvaluacionNumerica::requierePuntuacion($modelo);
             $inciso = \App\Services\Anfeca\RequisitosArticulo::inciso($modelo);
@@ -89,9 +92,14 @@ final class EvaluacionesController extends Controller
                 $inciso !== null => 'Refrendo por artículo '.$inciso,
                 default => 'Refrendo',
             };
-            $pendienteEv = !$s->evaluada && $s->con_fila;   // evaluación registrada cuya evidencia aún no está confirmada: NO concluida
+            $cantidad = (int) $s->cantidad_evaluaciones;
+            $ambigua = $cantidad > 1;
+            $pendienteEv = !$s->evaluada && $cantidad === 1;
             $registrada = $s->evaluada ? $evaluacion->cargar((int) $s->id) : null;
-            $idFila = $s->con_fila ? (int) DB::table('evaluacion')->where('eval_id_solicitud', $s->id)->value('eval_id_evaluacion') : null;
+            $idFila = $cantidad === 1 ? (int) $s->evaluacion_id : null;
+            $evidencia = $situaciones[$idFila] ?? ($requiere && $idFila !== null
+                ? ['estado' => 'no_disponible', 'etiqueta' => 'Evidencia no disponible', 'concluida' => false]
+                : app(\App\Services\Coordinacion\EvidenciaEvaluacion::class)->situacion((int) $s->id, $requiere, $idFila));
             $completa = $s->evaluada ? true : $evaluacion->documentacionElectronicaCompleta((int) $s->id);
 
             return [
@@ -108,11 +116,12 @@ final class EvaluacionesController extends Controller
                 'resultado' => $registrada['resultado'] ?? EvaluacionNumerica::resultado(null),
                 'fecha' => $registrada['fecha'] ?? null,
                 'hora' => $registrada['hora'] ?? null,
-                'inconsistente' => !$completa || $articuloPendiente || ($modelo?->tipo_tramite === 'refrendo' && $modelo->datosRefrendo === null),
+                'ambigua' => $ambigua,
+                'inconsistente' => $ambigua || !$completa || $articuloPendiente || ($modelo?->tipo_tramite === 'refrendo' && $modelo->datosRefrendo === null),
                 'urlExpediente' => route('coordinacion.solicitudes.ver', $s->id),
                 'urlGuardar' => route('coordinacion.evaluaciones.registrar', $s->id),
                 'urlEvidencia' => route('coordinacion.evaluaciones.evidencia', $s->id),
-                'evidencia' => app(\App\Services\Coordinacion\EvidenciaEvaluacion::class)->situacion((int) $s->id, $requiere, $idFila),
+                'evidencia' => $evidencia,
                 'evidencia_pendiente' => $pendienteEv,
                 'urlReconciliar' => route('coordinacion.evaluaciones.evidencia.reconciliar', $s->id),
             ];
@@ -148,10 +157,11 @@ final class EvaluacionesController extends Controller
     {
         app(\App\Services\Coordinacion\RecepcionDocumental::class)->autorizar($request->user());
         abort_unless(app(ConsultaSolicitudes::class)->permite($request->user(), $solicitud), 404);
+        $filas = DB::table('evaluacion')->where('eval_id_solicitud', $solicitud)->limit(2)->get(['eval_id_evaluacion', 'eval_puntuacion']);
+        abort_unless($filas->count() === 1 && $filas[0]->eval_puntuacion !== null, 409, 'El folio debe tener una sola evaluación numérica para confirmar su evidencia.');
         $estado = $evidencia->reconciliar($solicitud);
-        $id = DB::table('evaluacion')->where('eval_id_solicitud', $solicitud)->value('eval_id_evaluacion');
-        $sit = $evidencia->situacion($solicitud, true, $id === null ? null : (int) $id);
-        abort_unless($sit['concluida'], 409, 'La evidencia sigue sin poder confirmarse ('.$sit['etiqueta'].'). Consulte a la administración técnica.');
+        $sit = $evidencia->situacion($solicitud, true, (int) $filas[0]->eval_id_evaluacion, (int) $filas[0]->eval_puntuacion);
+        abort_unless($sit['estado'] === 'registrada', 409, 'La evidencia sigue sin poder confirmarse ('.$sit['etiqueta'].'). Consulte a la administración técnica.');
 
         return response()->json(['mensaje' => 'Evidencia confirmada.', 'evaluacion' => $evaluacion->cargar($solicitud), 'evidencia' => $sit, 'reconciliacion' => $estado]);
     }

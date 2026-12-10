@@ -48,12 +48,12 @@ final class XlsxFlujo
     }
 
     /**
-     * @param list<array{0:string,1:string}> $contexto pares etiqueta/valor de la hoja «Contexto»
+     * @param list<array{0:string,1:string}>|callable(int):array $contexto pares etiqueta/valor o generador con el número de filas escritas
      * @param list<string> $encabezados
      * @param iterable<array> $filas
      * @return int número de filas de datos escritas
      */
-    public static function escribir(string $destino, string $nombreHoja, array $contexto, array $encabezados, iterable $filas): int
+    public static function escribir(string $destino, string $nombreHoja, array|callable $contexto, array $encabezados, iterable $filas): int
     {
         $temporales = [];
         try {
@@ -76,7 +76,7 @@ final class XlsxFlujo
         }
     }
 
-    private static function generar(string $destino, string $nombreHoja, array $contexto, array $encabezados, iterable $filas, array &$temporales): int
+    private static function generar(string $destino, string $nombreHoja, array|callable $contexto, array $encabezados, iterable $filas, array &$temporales): int
     {
         $tmp = tempnam(sys_get_temp_dir(), 'anfeca_xlsx_');
         $temporales[] = $tmp;
@@ -105,6 +105,9 @@ final class XlsxFlujo
             throw new \RuntimeException('No fue posible cerrar el temporal de la exportación.');
         }
 
+        if (is_callable($contexto)) {
+            $contexto = $contexto($total);
+        }
         $ctx = tempnam(sys_get_temp_dir(), 'anfeca_xlsx_');
         $temporales[] = $ctx;
         $c = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'.self::NS.'"><cols><col min="1" max="1" width="34" customWidth="1"/><col min="2" max="2" width="70" customWidth="1"/></cols><sheetData>';
