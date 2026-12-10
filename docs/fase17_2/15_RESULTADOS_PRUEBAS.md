@@ -75,3 +75,18 @@ Se reutilizaron, sin crear equivalentes: `Cuenta` (+ `privilegios()` existente �
 
 Cobertura por observación: OBS-01 CD01-01…13 · OBS-02 CD02-01…12 + regresión sin NA · OBS-03 CD03-01…06, F17N-66 · OBS-04 `pruebas_f172_persistencia` P-01…15 · OBS-05 CD05-01…08 · OBS-06 F17N-67/68 · OBS-07 CD07-01…14, F17N-60…65/69 · activación administrativa F17I/F17A (doc 21) · regresión de solicitantes históricos y nuevos con JSON, coordinadores activos/inactivos, restricciones territoriales, administrador técnico, evaluaciones, dictámenes y visor PDF, acuses y auditoría operativa.
 Método de recuento: suma de las líneas `RESUMEN … N verificaciones` y `TOTAL N`; el total ya no incluye la «variante de laboratorio» (eliminada), por eso es menor que en informes anteriores.
+
+## 9. Ajuste complementario 1.0.9 · OBS-17.2-08 y persistencia por bind mount
+**Código validado:** `87cd7bc50c6ff3a058ba504037c8c34d637afdbc` (`evidencia_final/ajuste_complementario/`). Después solo cambiaron dos pruebas/scripts (EV-26, P-10/verificar_persistencia.sh) y la documentación; se repitieron (`repeticiones.txt`). **Todo lo de esta sección es de LABORATORIO** (PHP 8.3.6, PostgreSQL 16.15, bind mount real pero sin SELinux); lo institucional de 8097 está separado en `24_EVIDENCIAS_INSTITUCIONALES_8097.md`.
+
+| Categoría | Resultado |
+|---|---|
+| **Aprobadas** | `php -l` 361 archivos/0 errores · Vite correcto · esquema 38/38 sin diferencias contra `ec95c06f…1774` · regresión PHP A y B: 0 fallas reales (1388 verificaciones agregadas) · `pruebas_f172_ajuste_complementario` **21/21** (AC04 bind mount/enlace/externo/no verificable, AC08 indicadores y reglas, AC09 referencia de catálogos) · `pruebas_f172_persistencia` 15/15 · F14 evaluaciones 30/30 · navegador: **F14 25/25** (nuevos F14-N14b cancelar no mueve tarjetas · N16b guardar actualiza al instante −1/+1 sin F5 · N17b tras F5 coinciden), Admin 54, F16 15, H-20 6, S2 48, solicitantes 15, autorización de datos 6+16, activación 17 |
+| **Fallidas** | 0 al cierre. Fallaron y se corrigieron solo pruebas: EV-26 (las tarjetas ya son Vue; ahora se lee su `data-props`) y P-10 (salida del script de persistencia) |
+| **Bloqueadas** | 0 |
+| **No ejecutadas** | PHP 8.5.12/8.3.37 y PostgreSQL 18.6 en laboratorio · SELinux Enforcing · PHP-FPM real con el montaje · revalidación del indicador en 8097 · entrega real de correo · 8097 |
+| NA | 0 |
+| Control de catálogos | `cambios_frente_a_exportacion_previa = []` (A y B) · H-20 INTACTO frente a `f88fa54` · PostgreSQL, PDM y autorización JSON sin cambios |
+
+**OBS-17.2-08:** las tarjetas pasaron de Blade estático al componente `EvaluacionesIndicadores.vue`; `EvaluacionesTabla` emite `anfeca:evaluacion-registrada` solo en la rama de respuesta exitosa y si la fila estaba pendiente; un error/409/red caída, una cancelación o un envío duplicado no mueven contadores (el contador nunca baja de 0). Reglas conservadas (AC08-04/05): 2001 → Aprobado, 3010 → Aprobado, 1850 → No aprobado, art. 14.1 sin puntuación (NULL) → pendiente de dictamen. `eval_folio_evaluacion` no se toca (AC08-06).
+**Persistencia:** `PersistenciaAlmacen` lee `/proc/self/mountinfo` y reconoce el bind mount externo aunque la ruta lógica siga en `storage/app/private`; el aviso de ubicación de H-20 (sin modificarlo) deja de ser incidencia si el almacén es persistente; sin poder leer la tabla de montajes → «no verificable».

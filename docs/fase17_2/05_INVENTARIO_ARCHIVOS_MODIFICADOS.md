@@ -1,71 +1,41 @@
-# Fase 17.2 · Inventario de archivos modificados (cierre definitivo: frente a bbc2115)
-Base: `bbc2115` · HEAD: `807ec0d7528ba82bbc7960ed75f0e4ea8ef74246` · generado: 2026-12-10T00:41Z
+# Fase 17.2 · Inventario de archivos modificados (ajuste complementario 1.0.9: frente a 3577737)
+Base: `3577737` · HEAD: `87cd7bc50c6ff3a058ba504037c8c34d637afdbc` · generado: 2026-12-10T01:17Z
 
 ## Código operativo (viaja en el paquete)
 
 | Estado | Archivo |
 |---|---|
-| M | `app/Console/Commands/VersionAnfeca.php` |
-| M | `app/Http/Controllers/Admin/PanelAdminController.php` |
-| M | `app/Http/Controllers/Coordinacion/CoordinadoresController.php` |
-| M | `app/Models/Cuenta.php` |
-| M | `app/Services/Admin/AutorizacionInicialAdmin.php` |
-| M | `app/Services/Admin/CuentasAdmin.php` |
 | M | `app/Services/Admin/PanelTecnico.php` |
+| A | `app/Services/Admin/PersistenciaAlmacen.php` |
 | M | `app/Services/Admin/VersionCandidato.php` |
-| M | `app/Services/Anfeca/Autenticacion/DiagnosticoAcceso.php` |
-| M | `app/Services/Anfeca/PersistenciaAntecedentes.php` |
-| M | `app/Services/Coordinacion/AlcanceZona.php` |
-| M | `autorizacion_admin/README.md` |
-| M | `config/anfeca_8088.php` |
-| M | `config/anfeca_admin.php` |
-| M | `database/sql/oficial/CORRECCIONES_AUTORIZADAS.md` |
-| M | `database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql` |
-| M | `database/sql/oficial/anfeca_modelo_38_tablas_vigente.sql.sha256` |
-| M | `resources/js/components/admin/AdminUsuarios.vue` |
+| M | `resources/js/app.js` |
+| A | `resources/js/components/coordinacion/EvaluacionesIndicadores.vue` |
+| M | `resources/js/components/coordinacion/EvaluacionesTabla.vue` |
+| M | `resources/views/coordinacion/evaluaciones.blade.php` |
 
 ## Herramientas institucionales y de operación (scripts/operacion)
 
 | Estado | Archivo |
 |---|---|
-| M | `scripts/operacion/autorizacion_admin/emitir_autorizacion.php` |
-| M | `scripts/operacion/paquete/construir_paquete_qa.sh` |
-| A | `scripts/operacion/paquete/generar_version.php` |
-| A | `scripts/operacion/persistencia/trasladar_almacen.sh` |
-| A | `scripts/operacion/persistencia/verificar_persistencia.sh` |
+| M | `scripts/operacion/persistencia/verificar_persistencia.sh` |
 
 ## Laboratorio y pruebas (NO viajan en el paquete)
 
 | Estado | Archivo |
 |---|---|
-| M | `scripts/anfeca_verificacion/laboratorio/ejecutar_navegadores.sh` |
 | M | `scripts/anfeca_verificacion/laboratorio/ejecutar_regresion.sh` |
-| M | `scripts/anfeca_verificacion/laboratorio/prep_f17_admin_navegador.php` |
-| M | `scripts/anfeca_verificacion/laboratorio/pruebas_c5_antecedentes.php` |
-| M | `scripts/anfeca_verificacion/laboratorio/pruebas_c5_confirmacion.php` |
-| M | `scripts/anfeca_verificacion/laboratorio/pruebas_c5_correcciones.php` |
-| M | `scripts/anfeca_verificacion/laboratorio/pruebas_f14_navegador.sh` |
-| A | `scripts/anfeca_verificacion/laboratorio/pruebas_f172_cierre_definitivo.php` |
-| A | `scripts/anfeca_verificacion/laboratorio/pruebas_f172_persistencia.sh` |
-| M | `scripts/anfeca_verificacion/laboratorio/pruebas_f17_admin_navegador.js` |
-| M | `scripts/anfeca_verificacion/laboratorio/pruebas_s2_aud.php` |
+| M | `scripts/anfeca_verificacion/laboratorio/pruebas_f14_navegador.js` |
+| A | `scripts/anfeca_verificacion/laboratorio/pruebas_f172_ajuste_complementario.php` |
+| A | `scripts/anfeca_verificacion/laboratorio/pruebas_f172_ajuste_complementario.sh` |
 
 ## Documentación y reglas (NO viajan)
 
 | Estado | Archivo |
 |---|---|
-| M | `AGENTS.md` |
-| M | `CLAUDE.md` |
-| M | `docs/fase17/EMPAQUETADO_FINAL.md` |
-| M | `docs/fase17/INICIALIZACION_ADMIN_C01.md` |
-| M | `docs/fase17/PROCEDIMIENTO_ADMIN_ALTA_Y_RECUPERACION.md` |
-| M | `docs/fase17/PROPUESTA_INICIALIZACION_ADMIN.md` |
-| M | `docs/fase17/PROPUESTA_ROL_ADMIN_Y_PRIVILEGIOS.md` |
-| M | `docs/fase17_2/01_MATRIZ_HALLAZGOS.md` |
-| M | `docs/fase17_2/07_EVIDENCIAS_NO_DISPONIBLES.md` |
-| M | `docs/fase17_2/09_CERTIFICADOS_HISTORICOS_SIN_EVALUACION.md` |
-| A | `docs/fase17_2/20_ESTRATEGIA_PERSISTENCIA_PRIVADA.md` |
-| A | `docs/fase17_2/21_ACTIVACION_ADMINISTRATIVA_Y_FIRMA_PRODUCCION.md` |
+| M | `docs/fase17_2/20_ESTRATEGIA_PERSISTENCIA_PRIVADA.md` |
+| M | `docs/fase17_2/22_PROCEDIMIENTO_ACTUALIZACION_8097.md` |
+| M | `docs/fase17_2/23_PENDIENTES_INSTITUCIONALES.md` |
+| A | `docs/fase17_2/24_EVIDENCIAS_INSTITUCIONALES_8097.md` |
 
 ## Dependencias
 

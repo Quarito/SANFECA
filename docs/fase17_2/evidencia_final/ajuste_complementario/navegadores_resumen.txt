@@ -1,0 +1,14 @@
+TOTAL 54 · FALLAS 0
+OK    | F14-N14b | OBS-17.2-08: una cancelación NO mueve los indicadores (ni se guarda nada) | [[1,1,2],[1,1,2]]
+OK    | F14-N16b | OBS-17.2-08: al guardar con éxito los indicadores se actualizan DE INMEDIATO (sin F5): pendientes −1, con evaluación +1, expedientes completos sin cambio | [[1,1,2],[0,2,2]]
+OK    | F14-N17b | OBS-17.2-08: tras recargar (F5) los indicadores coinciden con los que ya mostraba la pantalla (PostgreSQL) | [[0,2,2],[0,2,2]]
+TOTAL 25 · FALLAS 0
+TOTAL 15 · FALLAS 0
+TOTAL 6 · FALLAS 0
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+TOTAL 48 · FALLAS 0
+TOTAL 15 · FALLAS 0
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=false]: 6 verificaciones, 0 fallas
+RESUMEN F17-AUTORIZACION-NAVEGADOR[json=true]: 16 verificaciones, 0 fallas
+RESUMEN F17-ACTIVACION-NAVEGADOR[activacion]: 17 verificaciones, 0 fallas
+FIN rc=0

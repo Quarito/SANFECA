@@ -1,0 +1,7 @@
+# Repetición tras corregir EV-26 (tarjetas Vue) y P-10 (script de persistencia)
+[certificacion_anfeca_lab_inst4p]
+RESUMEN F14-EVAL: 30 verificaciones, 0 fallas
+[certificacion_anfeca_lab4p]
+RESUMEN F14-EVAL: 30 verificaciones, 0 fallas
+RESUMEN F172-PERSISTENCIA: 15 verificaciones, 0 fallas
+RESUMEN F172-AJUSTE-COMPLEMENTARIO: 21 verificaciones, 0 fallas

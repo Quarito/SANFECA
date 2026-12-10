@@ -97,8 +97,9 @@ $gf = arnes_llamar($nac, 'GET', '/coordinacion/evaluaciones?estado=evaluadas'); 
 $ver('EV-24', 'Con filtro, el consecutivo se recalcula desde 1 y solo hay evaluadas', $ff->pluck('num')->all() === range(1, $ff->count()) && $ff->every(fn ($x) => $x['evaluada']) && $ff->count() === 2);
 $gp = arnes_llamar($nac, 'GET', '/coordinacion/evaluaciones?estado=completadas'); $fp = collect($props($gp)['filas'] ?? []);
 $ver('EV-25', 'Filtro «Pendientes de evaluación» solo contiene expedientes sin evaluación', $fp->every(fn ($x) => !$x['evaluada']));
-preg_match_all('/<strong>(\d+)<\/strong>/', $g['cuerpo'], $mm);
-$ver('EV-26', 'Tarjetas: pendientes, con evaluación y expedientes completos coinciden con PostgreSQL', array_map('intval', array_slice($mm[1], 0, 3)) === [$fp->count(), 2, $f->count()], json_encode($mm[1]));
+// OBS-17.2-08: las tarjetas son el componente Vue EvaluacionesIndicadores; Laravel entrega los valores iniciales (PostgreSQL) en sus props
+preg_match('/data-vue="EvaluacionesIndicadores"\s+data-props="([^"]*)"/', $g['cuerpo'], $mi); $pi = json_decode(html_entity_decode($mi[1] ?? '', ENT_QUOTES), true)['resumen'] ?? [];
+$ver('EV-26', 'Tarjetas (Vue): pendientes, con evaluación y expedientes completos coinciden con PostgreSQL', [(int) ($pi['completadas'] ?? -1), (int) ($pi['evaluadas'] ?? -1), (int) ($pi['total'] ?? -1)] === [$fp->count(), 2, $f->count()], json_encode($pi));
 $gfo = arnes_llamar($nac, 'GET', "/coordinacion/evaluaciones?folio=$s2"); $ffo = collect($props($gfo)['filas'] ?? []);
 $ver('EV-27', 'Filtro por folio devuelve ese expediente con consecutivo 1', $ffo->count() === 1 && $ffo->first()['num'] === 1 && $ffo->first()['folio'] === $s2);
 

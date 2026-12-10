@@ -1,0 +1,6 @@
+45a7f02d31ce0c9a01c0281606a74b02c3529f38479ab439ff52aea063996cf4  /tmp/claude-0/ctrl/despues_A.json
+comparar A rc=4
+esquema A rc=0
+e42abb2077cba46d22618247f4df30e5bc7ff35071853b9b585eb57af5a8ca31  /tmp/claude-0/ctrl/despues_B.json
+comparar B rc=1
+esquema B rc=0
