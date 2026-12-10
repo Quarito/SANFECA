@@ -231,7 +231,8 @@ final class AutorizacionTecnica
         if (!DB::table('persona')->where('pers_id_persona', $c->usua_id_persona)->where('pers_activo', true)->exists()) {
             return self::res(false, 'persona_inactiva');
         }
-        $pem = self::llavePublica();
+        $qa = ($reg['autorizacion']['payload']['proposito'] ?? null) === AutorizacionAltaIndependiente::PROPOSITO;
+        $pem = $qa ? AutorizacionAltaIndependiente::llaveQa() : self::llavePublica();
         if ($pem === null) {
             return self::res(false, 'sin_llave_publica_institucional');
         }
@@ -241,7 +242,7 @@ final class AutorizacionTecnica
         }
         if (($reg['tipo'] ?? '') === 'vinculo') {
             $payload = AutorizacionInicialAdmin::payloadFirmado((array) ($reg['autorizacion'] ?? []), $pem);
-            if ($payload === null) {
+            if ($payload === null || ($qa && !AutorizacionAltaIndependiente::valida($payload))) {
                 return self::res(false, 'firma_invalida');
             }
             $f = (array) ($payload['facultades'] ?? []);

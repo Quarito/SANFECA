@@ -5,6 +5,8 @@
 | concede únicamente el rol institucional `admin` (ID 4), el privilegio institucional `admin_tecnico` y la autorización firmada vigente de la cuenta (nunca correos en el código ni privilegios).
 */
 return [
+    'alta_independiente_qa' => env('ANFECA_ALTA_INDEPENDIENTE_QA', false),
+    'llave_alta_independiente_qa_b64' => env('ANFECA_LLAVE_ALTA_INDEPENDIENTE_QA_B64'),
     // Perfil de intervención EXCEPCIONAL (el sistema es autogestionable): solo cuatro secciones, sin dashboard propio.
     'menu' => [
         ['clave' => 'usuarios', 'etiqueta' => 'Usuarios', 'ruta' => 'admin.usuarios', 'icono' => '♙'],
