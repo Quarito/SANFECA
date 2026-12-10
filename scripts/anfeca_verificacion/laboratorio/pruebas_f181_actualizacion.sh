@@ -8,8 +8,9 @@ export PGPASSWORD=$(grep ^DB_PASSWORD "$LAB/.env" | cut -d= -f2); BD=$(grep ^DB_
 P="psql -h 127.0.0.1 -p 54329 -U postgres -q"; CORREO=responsable.tecnico@lab.invalid
 pkill -f "php -S 127.0.0.1:$PORT"; sleep 1
 $P -c "DROP DATABASE IF EXISTS $BD" -c "CREATE DATABASE $BD TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4p}" || exit 1
-rm -rf "$U/persist" "$U/v110" "$U/llaves"; mkdir -p "$U/persist/storage"/{app,framework/{cache,sessions,views},logs} "$U/llaves"
+rm -rf "$U/persist" "$U/v110" "$U/llaves" "$U/tar_institucional.tar.gz"; rm -rf "$U/v109/storage"; mkdir -p "$U/persist/storage"/{app,framework/{cache,sessions,views},logs} "$U/llaves"
 # --- 1.0.9 instalada (código = commit institucional 6f12a35) con storage PERSISTENTE y el .env existente
+rm -rf "$U/v109/vendor"; cp -al "$LAB/vendor" "$U/v109/vendor"   # vendor PROPIO por release: el autoloader de Composer resuelve App\\ desde su ubicación real (un symlink mezclaría 1.0.9 y 1.1.0)
 ln -sfn "$U/persist/storage" "$U/v109/storage"; mkdir -p "$U/v109/bootstrap/cache"
 sed "s#^APP_URL=.*#APP_URL=http://127.0.0.1:$PORT#; s#^MAIL_MAILER=.*#MAIL_MAILER=log#" "$LAB/.env" > "$U/persist/.env"; grep -q '^MAIL_MAILER=' "$U/persist/.env" || echo MAIL_MAILER=log >> "$U/persist/.env"
 cp "$U/persist/.env" "$U/v109/.env"; sha256sum "$U/persist/.env" | cut -d' ' -f1 > "$U/env.sha256"; grep ^APP_KEY "$U/persist/.env" | sha256sum | cut -d' ' -f1 > "$U/appkey.sha256"
@@ -31,13 +32,13 @@ a=sys.argv[1]; d=90000
 v=json.load(open(a+'/admin_inicializacion/ventana.json')); v['inicio']-=d; v['expira']-=d; json.dump(v,open(a+'/admin_inicializacion/ventana.json','w'))
 e=json.load(open(a+'/admin_inicializacion/enlace.json')); e['expira']-=d; json.dump(e,open(a+'/admin_inicializacion/enlace.json','w'))
 for f in glob.glob(a+'/admin_tecnico/cuenta_*.json'):
-    r=json.load(open(f)); t=datetime.datetime.fromisoformat(r['vinculado'])-datetime.timedelta(seconds=d+600); r['vinculado']=t.isoformat(); json.dump(r,open(f,'w'))
+    r=json.load(open(f)); t=datetime.datetime.fromisoformat(r['vinculado'])-datetime.timedelta(seconds=d); r['vinculado']=t.isoformat(); json.dump(r,open(f,'w'))
 PY
 echo "### 2) Autorización original vencida; se prepara la autorización RENOVADA (id nuevo) y se incorpora al TAR 1.1.0"
 printf '%s\n' "$CORREO" | php "$REPO/scripts/operacion/autorizacion_admin/emitir_autorizacion.php" firmar --privada="$U/llaves/privada.pem" --salida="$U/llaves/renovada" --id=prod-renovada-0002 --ambiente=pruebas-lab --puertos=$PORT --facultades=tecnico,usuarios >/dev/null 2>&1
 bash "$REPO/scripts/operacion/paquete/incorporar_en_paquete.sh" "$TAR" --llave="$U/llaves/llave_publica_admin.pem" --autorizacion="$U/llaves/renovada/autorizacion.json" --salida="$U/tar_institucional.tar.gz" | tail -1
 echo "### 3) Actualización: se extrae el TAR en un release NUEVO; .env, APP_KEY, PostgreSQL y storage se CONSERVAN (no se tocan)"
-mkdir -p "$U/v110" && tar -xzpf "$U/tar_institucional.tar.gz" -C "$U/v110" && ln -s "$LAB/vendor" "$U/v110/vendor" && ln -sfn "$U/persist/storage" "$U/v110/storage" && cp "$U/persist/.env" "$U/v110/.env" && mkdir -p "$U/v110/bootstrap/cache"
+mkdir -p "$U/v110" && tar -xzpf "$U/tar_institucional.tar.gz" -C "$U/v110" && cp -al "$LAB/vendor" "$U/v110/vendor" && rm -rf "$U/v110/storage" && ln -sfn "$U/persist/storage" "$U/v110/storage" && cp "$U/persist/.env" "$U/v110/.env" && mkdir -p "$U/v110/bootstrap/cache"
 ls "$U/v110" | tr '\n' ' '; echo; test ! -e "$U/v110/autorizacion_admin/autorizacion.json" && test ! -e "$U/v110/config/institucional" && echo "sin directorios adicionales: OK"
 CAT0=$($P -d "$BD" -Atc "select (select count(*) from rol)||'/'||(select count(*) from privilegio)||'/'||(select count(*) from rol_privilegio)||'/'||(select count(*) from evaluacion)||'/'||(select count(*) from solicitud)")
 (cd "$U/v110" && nohup php -S 127.0.0.1:$PORT -t public > "$U/srv.log" 2>&1 &); sleep 2

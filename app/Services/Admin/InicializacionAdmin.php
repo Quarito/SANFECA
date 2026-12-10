@@ -420,6 +420,10 @@ final class InicializacionAdmin
         return $this->almacen->bloqueado($this->ruta('marca_enlace'), function () {
             $ahora = now()->getTimestamp();
             $actual = $this->almacen->leer($this->ruta('marca_enlace')) ?? [];
+            $idAut = (string) ($this->autorizacion()['payload']['id'] ?? '');
+            if (($actual['autorizacion_id'] ?? null) !== $idAut) {
+                $actual = [];   // enlaces y cuota de una autorización ANTERIOR (p. ej. 1.0.9) no condicionan a la autorización renovada
+            }
             $recientes = array_values(array_filter((array) ($actual['solicitudes'] ?? []), fn ($t) => $t > $ahora - 3600));
             if (count($recientes) >= self::MAX_ENLACES_POR_HORA || ($recientes !== [] && $ahora - max($recientes) < self::SEGUNDOS_ENTRE_ENLACES)) {
                 return null;
@@ -432,7 +436,7 @@ final class InicializacionAdmin
                 $anteriores[] = ['hash' => $actual['hash'], 'emitido' => (int) ($actual['emitido'] ?? $ahora), 'expira' => (int) $actual['expira']];
             }
             $this->almacen->escribir($this->ruta('marca_enlace'), ['hash' => hash('sha256', $token), 'emitido' => $ahora, 'expira' => $ahora + (int) config('anfeca_admin.inicializacion.minutos_enlace') * 60,
-                'solicitudes' => $recientes, 'anteriores' => array_slice($anteriores, -10)]);
+                'solicitudes' => $recientes, 'anteriores' => array_slice($anteriores, -10), 'autorizacion_id' => $idAut]);
 
             return $token;
         });
