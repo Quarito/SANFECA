@@ -124,12 +124,38 @@ class Cuenta extends Usuario implements AuthenticatableContract
     /** Superusuario (coordinación NACIONAL): rol institucional superusuario. No obtiene facultades técnicas por serlo (estas pertenecen solo al rol admin con autorización firmada). */
     public function esCoordinadorNacional(): bool
     {
-        return $this->rol === self::ROL_COORDINADOR_NACIONAL;
+        // Un superusuario con registro de autorización técnica (vigente o revocada) es PERFIL TÉCNICO (Escenario B): nunca coordinación nacional, ni siquiera revocado.
+        return $this->rol === self::ROL_COORDINADOR_NACIONAL && !$this->tieneRegistroTecnico();
+    }
+
+    /** ¿Esta cuenta tiene (o tuvo) registro de autorización técnica? Si el almacén no responde se asume que NO (disponibilidad de la coordinación): el acceso técnico sigue exigiendo la firma. */
+    public function tieneRegistroTecnico(): bool
+    {
+        if ($this->rol !== self::ROL_COORDINADOR_NACIONAL) {
+            return false;
+        }
+        try {
+            return $this->registroTecnicoCache ??= \App\Services\Admin\AutorizacionTecnica::registrada($this, false);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private ?bool $registroTecnicoCache = null;
+
+    /** Perfil técnico (Escenario A: rol admin; Escenario B: superusuario con autorización técnica individual). Excluye toda facultad académica. */
+    public function esPerfilTecnico(): bool
+    {
+        return $this->rol === self::ROL_ADMIN || $this->tieneRegistroTecnico();
     }
 
     /** Perfil técnico: rol `admin` + privilegio institucional `admin_tecnico` (ROL_PRIVILEGIO) + autorización firmada vigente (AutorizacionTecnica, por cuenta). El rol admin NUNCA tiene facultades académicas. Sin los tres requisitos: denegado. */
     public function esAdminTecnico(): bool
     {
+        if ($this->rol === self::ROL_COORDINADOR_NACIONAL) {
+            return $this->tieneRegistroTecnico() && \App\Services\Admin\AutorizacionTecnica::vigente($this);   // Escenario B: la firma individual es la única fuente
+        }
+
         return $this->rol === self::ROL_ADMIN && $this->tienePrivilegio(self::PRIV_ADMIN_TECNICO) && \App\Services\Admin\AutorizacionTecnica::vigente($this);
     }
 

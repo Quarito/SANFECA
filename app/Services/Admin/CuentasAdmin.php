@@ -149,8 +149,8 @@ final class CuentasAdmin
     {
         $persona = DB::table('persona')->where('pers_id_persona', $c->usua_id_persona)->first();
         $rol = (string) $c->rol;
-        $tec = $rol === Cuenta::ROL_ADMIN ? AutorizacionTecnica::evaluar($c) : null;
-        $registrada = $rol === Cuenta::ROL_ADMIN && AutorizacionTecnica::registrada($c);
+        $tec = $c->esPerfilTecnico() ? AutorizacionTecnica::evaluar($c) : null;
+        $registrada = $c->esPerfilTecnico() && AutorizacionTecnica::registrada($c);
         $facTec = $tec['ok'] ?? false ? $tec['facultades'] : [];
         $alcance = match (true) {
             $c->esAdminTecnico() => 'Sin alcance académico (perfil técnico: solo consulta técnica y gestión de cuentas según sus facultades)',
@@ -167,12 +167,12 @@ final class CuentasAdmin
             'estado_persona' => $persona === null ? 'Sin persona asociada' : ($persona->pers_activo ? 'Activa' : 'Inactiva'),
             'alcance' => $alcance,
             'privilegios_institucionales' => $c->privilegios(),
-            'autorizacion_tecnica' => ['aplica' => $rol === Cuenta::ROL_ADMIN, 'registrada' => $registrada, 'vigente' => (bool) ($tec['ok'] ?? false), 'motivo' => $tec['motivo'] ?? null, 'facultades' => array_values($facTec)],
+            'autorizacion_tecnica' => ['aplica' => $c->esPerfilTecnico(), 'registrada' => $registrada, 'vigente' => (bool) ($tec['ok'] ?? false), 'motivo' => $tec['motivo'] ?? null, 'facultades' => array_values($facTec)],
             'facultades' => [
                 ['clave' => 'consulta_academica', 'etiqueta' => 'Consultar solicitudes y expedientes', 'concedida' => $c->puedeConsultarSolicitudes(), 'origen' => 'Rol institucional + privilegios consultar_solicitudes / consultar_expedientes + alcance'],
                 ['clave' => 'acciones_nacionales', 'etiqueta' => 'Acciones administrativas nacionales (académicas)', 'concedida' => $c->tieneAlcanceNacional(), 'origen' => 'Rol superusuario + privilegio alcance_nacional'],
-                ['clave' => 'tecnico', 'etiqueta' => 'Módulo técnico: consulta (Seguimiento, Diagnóstico, Auditoría)', 'concedida' => $c->tienePrivilegio(Cuenta::PRIV_ADMIN_TECNICO) && in_array('tecnico', $facTec, true), 'origen' => 'Privilegio admin_tecnico + autorización técnica firmada'],
-                ['clave' => 'usuarios', 'etiqueta' => 'Gestión de cuentas administrativas', 'concedida' => $c->tienePrivilegio(Cuenta::PRIV_ADMIN_TECNICO) && in_array('usuarios', $facTec, true), 'origen' => 'Privilegio admin_tecnico + facultad «usuarios» de la autorización firmada'],
+                ['clave' => 'tecnico', 'etiqueta' => 'Módulo técnico: consulta (Seguimiento, Diagnóstico, Auditoría)', 'concedida' => $c->esAdminTecnico() && in_array('tecnico', $facTec, true), 'origen' => 'Privilegio admin_tecnico + autorización técnica firmada'],
+                ['clave' => 'usuarios', 'etiqueta' => 'Gestión de cuentas administrativas', 'concedida' => $c->esAdminTecnico() && in_array('usuarios', $facTec, true), 'origen' => 'Privilegio admin_tecnico + facultad «usuarios» de la autorización firmada'],
             ],
             'causas_bloqueo' => $causas,
             'nota' => 'Permisos funcionales de la aplicación. No son registros del catálogo PRIVILEGIO: la autorización se decide por rol institucional y, en el perfil técnico, por la autorización firmada.',
@@ -247,9 +247,20 @@ final class CuentasAdmin
     {
         abort_if((int) $r->user()->usua_id_usuario === $id, 403, 'No puede modificar su propia cuenta desde este módulo.');
         $c = Cuenta::findOrFail($id);
+        abort_if($c->tieneRegistroTecnico(), 403, 'Las cuentas técnicas no se gestionan como coordinación académica.');
         abort_unless(in_array($c->rol, self::PERFILES_GESTIONADOS, true), 403, 'Solo se gestionan cuentas de superusuario académico y de coordinador regional (las cuentas técnicas y de solicitantes no se gestionan desde este módulo).');
 
         return $c;
+    }
+
+    /** @return list<int> ids de usuario con registro de autorización técnica (no cuentan como coordinación nacional). */
+    private function idsTecnicos(): array
+    {
+        try {
+            return array_values(array_filter(array_map(fn ($r) => (int) preg_replace('/\D+/', '', basename($r)), app(\App\Services\Anfeca\AlmacenPrivado::class)->listar(AutorizacionTecnica::DIRECTORIO, 'cuenta_*.json'))));
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     private function esUltimoSuperusuarioActivo(Cuenta $c): bool
@@ -257,7 +268,8 @@ final class CuentasAdmin
         return $c->rol === Cuenta::ROL_COORDINADOR_NACIONAL && $c->cuentaHabilitada()
             && DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->join('persona as p', 'p.pers_id_persona', '=', 'u.usua_id_persona')
                 ->where('r.rol_nombre', Cuenta::ROL_COORDINADOR_NACIONAL)->whereIn('u.usua_estatus', ['ACTIVO', config('anfeca_8088.estatus_usuario.AUTORIZADO')])
-                ->where('p.pers_activo', true)->where('u.usua_id_usuario', '<>', $c->usua_id_usuario)->doesntExist();
+                ->where('p.pers_activo', true)->where('u.usua_id_usuario', '<>', $c->usua_id_usuario)
+                ->whereNotIn('u.usua_id_usuario', $this->idsTecnicos())->doesntExist();
     }
 
     public function desactivar(Request $r, int $id): array

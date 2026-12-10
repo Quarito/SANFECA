@@ -84,11 +84,11 @@ final class AutorizacionTecnica
     }
 
     /** Registra el VÍNCULO de la autorización inicial firmada con la cuenta creada en la activación (la escritura debe ocurrir dentro de la transacción de alta). */
-    public static function vincular(int $usuarioId, int $personaId, array $documentoFirmado): void
+    public static function vincular(int $usuarioId, int $personaId, array $documentoFirmado, ?string $xid = null): void
     {
         $p = $documentoFirmado['payload'];
         app(AlmacenPrivado::class)->escribir(self::archivoCuenta($usuarioId), ['tipo' => 'vinculo', 'usuario_id' => $usuarioId, 'persona_id' => $personaId, 'autorizacion' => $documentoFirmado,
-            'vinculado' => now()->toIso8601String(), 'hmac' => self::hmacVinculo($usuarioId, $personaId, $p['id'], $p['facultades'])]);
+            'vinculado' => now()->toIso8601String(), 'xid' => $xid, 'hmac' => self::hmacVinculo($usuarioId, $personaId, $p['id'], $p['facultades'])]);
         self::olvidar();
     }
 
@@ -96,12 +96,12 @@ final class AutorizacionTecnica
      * ¿La cuenta es del perfil TÉCNICO (tiene o tuvo registro de autorización, vigente o revocado)? Una cuenta técnica nunca adquiere facultades académicas: si su
      * autorización se revoca, queda SIN acceso (no se convierte en coordinación nacional).
      */
-    public static function registrada(Cuenta $c): bool
+    public static function registrada(Cuenta $c, bool $fallaCerrado = true): bool
     {
         try {
             return app(AlmacenPrivado::class)->existe(self::archivoCuenta((int) $c->usua_id_usuario));
-        } catch (\Throwable) {
-            return true;   // sin almacén no se puede descartar: falla cerrado (sin facultades académicas)
+        } catch (\Throwable $e) {
+            return $fallaCerrado ? true : throw $e;   // sin almacén no se puede descartar: falla cerrado (sin facultades académicas)
         }
     }
 
@@ -164,7 +164,9 @@ final class AutorizacionTecnica
 
     private static function calcular(Cuenta $c, AlmacenPrivado $a): array
     {
-        if ($c->rol !== Cuenta::ROL_ADMIN) {
+        // Escenario A: rol institucional `admin`. Escenario B (instalación SIN rol admin): una cuenta de superusuario puede ser PERFIL TÉCNICO solo con una autorización
+        // INDIVIDUAL firmada (tipo «cuenta»); el vínculo de activación (tipo «vinculo») es exclusivo del rol admin. Cualquier otro rol nunca.
+        if ($c->rol !== Cuenta::ROL_ADMIN && $c->rol !== Cuenta::ROL_COORDINADOR_NACIONAL) {
             return self::res(false, 'rol_no_admin');
         }
         try {
@@ -175,6 +177,9 @@ final class AutorizacionTecnica
         }
         if (!is_array($reg)) {
             return self::res(false, 'sin_autorizacion_tecnica');
+        }
+        if ($c->rol === Cuenta::ROL_COORDINADOR_NACIONAL && ($reg['tipo'] ?? '') !== 'cuenta') {
+            return self::res(false, 'rol_no_admin');
         }
         if (isset($rev['cuentas'][(string) $c->usua_id_usuario])) {
             return self::res(false, 'autorizacion_revocada');

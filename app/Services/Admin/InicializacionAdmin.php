@@ -112,6 +112,7 @@ final class InicializacionAdmin
         $p = $a['payload'];
         $cerrada = $this->cerrada();
         $rol = DB::table('rol')->where('rol_nombre', Cuenta::ROL_ADMIN)->exists();
+        $priv = $rol && self::rolAdminConPrivilegio();
         $real = $this->correoEfectivo();
         $v = $p !== null ? $this->ventana() : null;
         $ahora = now()->getTimestamp();
@@ -123,12 +124,13 @@ final class InicializacionAdmin
             $v === null => 'ventana_no_iniciada',
             $ahora >= (int) $v['expira'] => 'ventana_vencida',
             !$rol => 'rol_admin_no_existe',
+            !$priv => 'rol_admin_sin_privilegio',
             !$real => 'correo_simulado_en_produccion',
             default => null,
         };
 
         return ['abierta' => $motivo === null, 'motivo' => $motivo, 'ambiente' => $p['ambiente'] ?? null, 'vence' => $v['expira'] ?? null, 'cerrada' => $cerrada !== false,
-            'rol_admin' => $rol, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
+            'rol_admin' => $rol, 'privilegio_admin' => $priv, 'correo_real' => $real, 'autorizacion_id' => $p['id'] ?? null];
     }
 
     /** Cierre persistente: marca privada o cualquier cuenta con rol admin (cualquier estatus). @return false|string false = abierta; 'cierre'|'cuenta'; 'almacen' si no responde (falla cerrado) */
@@ -142,8 +144,177 @@ final class InicializacionAdmin
             return 'almacen';
         }
 
-        // Cierre derivado: cualquier autorización técnica vinculada o cualquier cuenta con el rol institucional `admin`.
-        return AutorizacionTecnica::existeAlguna() || DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_ADMIN)->exists() ? 'cuenta' : false;
+        // Cierre derivado de DATOS VÁLIDOS: una cuenta con el rol institucional `admin` (la activación se confirmó en PostgreSQL) o un vínculo técnico cuyo usuario EXISTE.
+        // Un vínculo cuyo usuario no existe NO es una activación: puede ser el resto de una transacción revertida; se reconcilia (ver `reconciliar`).
+        if (DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->where('r.rol_nombre', Cuenta::ROL_ADMIN)->exists()) {
+            return 'cuenta';
+        }
+        try {
+            $registros = $this->almacen->listar(AutorizacionTecnica::DIRECTORIO, 'cuenta_*.json');
+        } catch (\Throwable) {
+            return 'almacen';
+        }
+        if ($registros === []) {
+            return false;
+        }
+        $huerfanos = [];
+        foreach ($registros as $ruta) {
+            $id = (int) preg_replace('/\D+/', '', basename($ruta));
+            if (DB::table('usuario')->where('usua_id_usuario', $id)->exists()) {
+                return 'cuenta';
+            }
+            $huerfanos[] = $ruta;
+        }
+
+        return $this->reconciliar($huerfanos) ? false : 'vinculo_sin_resolver';
+    }
+
+    /** ¿El rol institucional `admin` tiene asignado el privilegio institucional `admin_tecnico`? (la activación no inserta asignaciones: si falta, se deniega con diagnóstico). */
+    public static function rolAdminConPrivilegio(): bool
+    {
+        return DB::table('rol_privilegio as rp')->join('rol as r', 'r.rol_id_rol', '=', 'rp.ropr_id_rol')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')
+            ->where('r.rol_nombre', Cuenta::ROL_ADMIN)->where('p.priv_nombre', Cuenta::PRIV_ADMIN_TECNICO)->exists();
+    }
+
+    /** Gancho de falla SOLO para pruebas (local/testing): 'antes_json' | 'despues_json' | 'verificacion' | 'antes_commit' | 'marca_cierre'. */
+    public static ?string $fallaPrueba = null;
+
+    private static function falla(string $punto): void
+    {
+        if (self::$fallaPrueba === $punto && app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('falla_de_prueba:'.$punto);
+        }
+    }
+
+    /**
+     * Reconciliación de vínculos técnicos HUÉRFANOS (archivo sin usuario en PostgreSQL), bajo el mismo bloqueo transaccional de la activación. Solo se recupera con
+     * evidencia INEQUÍVOCA; el archivo se RESGUARDA (no se borra) y la evidencia queda en `admin_inicializacion/recuperaciones.json`. Ante cualquier duda se deniega.
+     *
+     * @param list<string> $registros rutas relativas `admin_tecnico/cuenta_<id>.json`
+     * @return bool true si ya no quedan vínculos sin resolver (la activación puede continuar)
+     */
+    public function reconciliar(array $registros): bool
+    {
+        $p = $this->autorizacion()['payload'] ?? null;
+        $pem = AutorizacionTecnica::llavePublica();
+        if ($p === null || $pem === null) {
+            return false;
+        }
+        try {
+            return (bool) DB::transaction(function () use ($registros, $p, $pem) {
+                DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:inicializacion-admin'))");
+                $todo = true;
+                foreach ($registros as $ruta) {
+                    $id = (int) preg_replace('/\D+/', '', basename($ruta));
+                    if (DB::table('usuario')->where('usua_id_usuario', $id)->exists()) {
+                        return false;   // otra activación se confirmó mientras tanto: ya hay cuenta legítima
+                    }
+                    $veredicto = $this->evaluarHuerfano($ruta, $id, $p, $pem);
+                    if ($veredicto !== null) {
+                        $todo = false;
+                        $this->registrarRecuperacion(['momento' => now()->toIso8601String(), 'registro' => basename($ruta), 'resultado' => 'denegada', 'motivo' => $veredicto]);
+                        Log::warning('admin.inicializacion', ['accion' => 'recuperacion', 'resultado' => 'denegada', 'motivo' => $veredicto]);
+
+                        continue;
+                    }
+                    $this->resguardar($ruta, $p['id']);
+                }
+
+                return $todo;
+            });
+        } catch (\Throwable $ex) {
+            Log::warning('admin.inicializacion', ['accion' => 'recuperacion', 'resultado' => 'fallo', 'motivo' => class_basename($ex), 'detalle' => mb_substr($ex->getMessage(), 0, 160)]);
+
+            return false;
+        }
+    }
+
+    /** @return ?string null = huérfano INEQUÍVOCO y recuperable; si no, el motivo de la denegación. */
+    private function evaluarHuerfano(string $ruta, int $usuarioId, array $p, string $pem): ?string
+    {
+        try {
+            if ($this->almacen->existe($this->ruta('marca_cierre'))) {
+                return 'cierre_legitimo_previo';
+            }
+            $reg = $this->almacen->leer($ruta);
+            $rev = $this->almacen->leer(AutorizacionTecnica::REVOCACIONES);
+        } catch (\Throwable) {
+            return 'almacen_ilegible';
+        }
+        if (!is_array($reg) || ($reg['tipo'] ?? '') !== 'vinculo') {
+            return 'registro_no_es_vinculo_de_activacion';
+        }
+        $firmado = AutorizacionInicialAdmin::payloadFirmado((array) ($reg['autorizacion'] ?? []), $pem);
+        if ($firmado === null) {
+            return 'firma_invalida';
+        }
+        if (($firmado['id'] ?? null) !== $p['id']) {
+            return 'autorizacion_distinta_de_la_vigente';
+        }
+        if (($reg['usuario_id'] ?? null) !== $usuarioId || !hash_equals(AutorizacionTecnica::hmacVinculo($usuarioId, (int) ($reg['persona_id'] ?? 0), (string) $firmado['id'], (array) $firmado['facultades']), (string) ($reg['hmac'] ?? ''))) {
+            return 'vinculo_alterado';
+        }
+        if (isset($rev['cuentas'][(string) $usuarioId]) || isset($rev['autorizaciones'][$firmado['id']])) {
+            return 'autorizacion_revocada';
+        }
+        $v = $this->ventana();
+        $vinculado = isset($reg['vinculado']) ? strtotime((string) $reg['vinculado']) : false;
+        if ($v === null || $vinculado === false || $vinculado < (int) $v['inicio'] - 5 || $vinculado > (int) $v['expira'] + 5) {
+            return 'fuera_de_la_ventana';
+        }
+        // Evidencia de transacción: si el vínculo registró su transacción, esta debe constar como ABORTADA (en curso o confirmada → no se toca).
+        if (isset($reg['xid']) && is_string($reg['xid']) && preg_match('/^\d+$/', $reg['xid'])) {
+            $estado = DB::selectOne('select pg_xact_status(?::xid8) as e', [$reg['xid']])->e ?? null;
+            if ($estado === 'in progress') {
+                return 'transaccion_en_curso';
+            }
+            if ($estado === 'committed') {
+                return 'transaccion_confirmada_sin_usuario';
+            }
+        }
+
+        return null;
+    }
+
+    /** Tras un fallo de la activación: resguarda los vínculos sin usuario de ESTA autorización (sin tocar cuentas ni activaciones legítimas). */
+    private function compensar(): void
+    {
+        try {
+            $registros = $this->almacen->listar(AutorizacionTecnica::DIRECTORIO, 'cuenta_*.json');
+            $huerfanos = array_values(array_filter($registros, fn ($r) => !DB::table('usuario')->where('usua_id_usuario', (int) preg_replace('/\D+/', '', basename($r)))->exists()));
+            if ($huerfanos !== []) {
+                $this->reconciliar($huerfanos);
+            }
+        } catch (\Throwable) {
+            // La reconciliación perezosa de `cerrada()` lo resolverá en la siguiente consulta.
+        }
+    }
+
+    private function resguardar(string $ruta, string $autorizacionId): void
+    {
+        $contenido = $this->almacen->leer($ruta);
+        $destino = 'admin_inicializacion/resguardo/'.pathinfo($ruta, PATHINFO_FILENAME).'.'.now()->format('YmdHis').'.json';
+        $this->almacen->escribir($destino, ['motivo' => 'vinculo_huerfano_de_activacion_revertida', 'resguardado' => now()->toIso8601String(), 'autorizacion_id' => $autorizacionId, 'original' => $contenido]);
+        $this->almacen->eliminar($ruta);   // el original ya está resguardado íntegro; el registro activo se retira para permitir una nueva activación
+        AutorizacionTecnica::olvidar();
+        $this->registrarRecuperacion(['momento' => now()->toIso8601String(), 'registro' => basename($ruta), 'resultado' => 'recuperada', 'motivo' => 'huerfano_inequivoco', 'autorizacion_id' => $autorizacionId,
+            'resguardo' => basename($destino), 'sha256' => hash('sha256', (string) json_encode($contenido))]);
+        Log::warning('admin.inicializacion', ['accion' => 'recuperacion', 'resultado' => 'recuperada', 'motivo' => 'huerfano_inequivoco']);
+    }
+
+    private function registrarRecuperacion(array $evento): void
+    {
+        $ruta = $this->ruta('marca_recuperaciones');
+        try {
+            $this->almacen->bloqueado($ruta, function () use ($ruta, $evento) {
+                $r = $this->almacen->leer($ruta) ?? ['eventos' => []];
+                $r['eventos'][] = $evento;
+                $r['eventos'] = array_slice($r['eventos'], -200);
+                $this->almacen->escribir($ruta, $r);
+            });
+        } catch (\Throwable) {
+            // La evidencia también queda en el log (arriba).
+        }
     }
 
     /** En producción el enlace nunca se «envía» a un transporte simulado (log/array): el token quedaría en un archivo. */
@@ -205,7 +376,7 @@ final class InicializacionAdmin
         });
     }
 
-    private function enlaceVigente(string $token): bool
+    public function enlaceVigente(string $token): bool
     {
         if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $token)) {
             return false;
@@ -281,24 +452,34 @@ final class InicializacionAdmin
                 }
                 // Autorización técnica (vínculo con la autorización FIRMADA de la institución): se escribe DENTRO de la transacción; si falla, todo se revierte.
                 $documento = self::documentoFirmado();
-                AutorizacionTecnica::vincular($usuarioId, $personaId, $documento ?? []);
+                self::falla('antes_json');
+                $operacion = $usuarioId;
+                $xid = (string) (DB::selectOne('select pg_current_xact_id()::text as x')->x ?? '');
+                AutorizacionTecnica::vincular($usuarioId, $personaId, $documento ?? [], $xid);
+                self::falla('despues_json');
                 // Verificación efectiva ANTES de confirmar: la cuenta debe poder entrar (credencial, estatus, persona, rol y privilegio).
                 $cuenta = Cuenta::query()->where('usua_id_usuario', $usuarioId)->first();
                 if (!$cuenta || !(new ProveedorCuentas(app('hash'), Cuenta::class))->validateCredentials($cuenta, ['password' => $d['password']]) || !AutorizacionAdmin::puedeAcceder($cuenta)) {
                     throw new \RuntimeException('verificacion_de_acceso_fallida');
                 }
+                self::falla('verificacion');
+                self::falla('antes_commit');
+
                 return null;
             });
         } catch (\DomainException $rechazo) {
             return $rechazo->getMessage();   // rechazo de negocio: nada se escribió; el enlace y la ventana siguen vigentes
         } catch (\Throwable $ex) {
             // La transacción se revirtió completa (persona, usuario, comunicación y catálogo): el enlace y la ventana siguen vigentes para reintentar.
+            // COMPENSACIÓN: el vínculo JSON se escribe dentro de la transacción pero PostgreSQL no lo revierte; se resguarda aquí (y, si el proceso muriera antes, `reconciliar` lo hace).
+            $this->compensar();
             Log::warning('admin.inicializacion', ['accion' => 'activacion', 'resultado' => 'fallo', 'motivo' => $ex instanceof \RuntimeException ? $ex->getMessage() : class_basename($ex)]);
 
             return 'error_de_activacion';
         }
         if ($resultado === null) {
             try {
+                self::falla('marca_cierre');
                 $this->almacen->escribir($this->ruta('marca_cierre'), ['cerrada' => true, 'momento' => now()->toIso8601String(), 'autorizacion_id' => $this->autorizacion()['payload']['id']]);
                 $this->almacen->eliminar($this->ruta('marca_enlace'));
             } catch (\Throwable) {
