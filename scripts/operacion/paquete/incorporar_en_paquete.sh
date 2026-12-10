@@ -10,11 +10,39 @@ for a in "$@"; do case "$a" in --llave=*) LLAVE="${a#--llave=}";; --autorizacion
 [ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -f "$AUT" ] && [ -n "$SALIDA" ] || { sed -n 2,6p "$0" >&2; exit 2; }
 [ -e "$SALIDA" ] && { echo "La salida ya existe: $SALIDA" >&2; exit 2; }
 RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"
-W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
+umask 077
+W="$(mktemp -d)"
+TEMP_SALIDA=""
+trap 'rm -rf "$W"; if [ -n "$TEMP_SALIDA" ]; then rm -f -- "$TEMP_SALIDA"; fi' EXIT
+CATALOGO=database/referencia_institucional/catalogos_referencia.json
+SHA_CATALOGO=4547de8f1aad6a56fa1bbd3c311981f1c0ed8bc671cd1710e534f3c6ac79b405
+AJUSTE_CATALOGO=()
+python3 - "$TAR" <<'PYTAR'
+import pathlib, re, sys, tarfile
+vistos = set()
+with tarfile.open(sys.argv[1], "r:gz") as tar:
+    for miembro in tar:
+        ruta = pathlib.PurePosixPath(miembro.name)
+        if (ruta.is_absolute() or ".." in ruta.parts or ruta in vistos or
+            not (miembro.isreg() or miembro.isdir()) or
+            ruta.parts[:1] in [("storage",), ("vendor",), ("node_modules",), (".git",), ("scripts",), ("tests",)] or
+            any(re.match(r"^\.env(?:\.|$)", parte) or parte.lower().endswith((".sql", ".dump", ".pem", ".log")) for parte in ruta.parts)):
+            raise SystemExit("El TAR de origen contiene una entrada no permitida")
+        vistos.add(ruta)
+PYTAR
 tar -xzpf "$TAR" -C "$W"
 if [ -n "$INSTALADO" ]; then
     INSTALADO=$(realpath "$INSTALADO")
     test "$INSTALADO" = /var/www/ANFECA_8097
+    test -f "$W/$CATALOGO"
+    origen_catalogo=$(realpath -e "$INSTALADO/$CATALOGO")
+    case "$origen_catalogo" in "$INSTALADO/"*) ;; *) exit 2;; esac
+    cp -- "$origen_catalogo" "$W/$CATALOGO"
+    if ! printf '%s  %s\n' "$SHA_CATALOGO" "$W/$CATALOGO" | sha256sum -c --status; then
+        printf 'La referencia institucional consolidada del 8097 no coincide con su SHA-256 autorizado.\n' >&2
+        exit 3
+    fi
+    AJUSTE_CATALOGO+=("--ajuste=Referencia consolidada de catálogos preservada desde 8097: $SHA_CATALOGO")
     while IFS= read -r -d '' archivo; do
         rel=${archivo#"$W/"}
         case "$rel" in config/anfeca_institucional.php|VERSION_CANDIDATO.json) continue;; esac
@@ -27,10 +55,15 @@ if [ -n "$INSTALADO" ]; then
         cp "$origen" "$archivo"
     done < <(find "$W" -type f -print0)
 fi
-php "$RAIZ/scripts/operacion/paquete/incorporar_autorizacion.php" --llave="$LLAVE" --autorizacion="$AUT" --destino="$W"
+MODO=()
+if [ -n "$INSTALADO" ]; then MODO+=(--produccion); fi
+php "$RAIZ/scripts/operacion/paquete/incorporar_autorizacion.php" "${MODO[@]}" --llave="$LLAVE" --autorizacion="$AUT" --destino="$W"
 read -r NUM COM RAMA ESQ < <(php -r '$m=json_decode(file_get_contents($argv[1]),true); echo ($m["version"]??"")," ",($m["commit"]??"")," ",($m["rama"]??"-")," ",($m["referencia_esquema"]["sha256"]??"-"),"\n";' "$W/VERSION_CANDIDATO.json")
 EXTRA=(); [ "$ESQ" != "-" ] && EXTRA+=("--esquema-sha256=$ESQ"); [ "$RAMA" != "-" ] && EXTRA+=("--rama=$RAMA")
-php "$RAIZ/scripts/operacion/paquete/generar_version.php" "$W" --numero="$NUM" --commit="$COM" --origen=directorio "${EXTRA[@]}" --ajuste="Autorización/llave pública institucional incorporadas en config/anfeca_institucional.php (fuera de Git)"
+php "$RAIZ/scripts/operacion/paquete/generar_version.php" "$W" --numero="$NUM" --commit="$COM" --origen=directorio "${EXTRA[@]}" "${AJUSTE_CATALOGO[@]}" --ajuste="Autorización/llave pública institucional incorporadas en config/anfeca_institucional.php (fuera de Git)"
 bash "$RAIZ/scripts/operacion/paquete/normalizar_codigo.sh" "$W"
-( cd "$W" && find . -mindepth 1 -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner -T - -cf - ) | gzip -9 -n > "$SALIDA"
+TEMP_SALIDA=$(mktemp -- "${SALIDA}.tmp.XXXXXX")
+( cd "$W" && find . -mindepth 1 -printf '%P\0' | sort -z | tar --null --no-recursion --owner=0 --group=0 --numeric-owner -T - -cf - ) | gzip -9 -n > "$TEMP_SALIDA"
+# Publicar solo después de completar el TAR y sin reemplazar una entrega existente.
+ln -- "$TEMP_SALIDA" "$SALIDA"
 sha256sum "$SALIDA"

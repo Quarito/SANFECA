@@ -13,7 +13,7 @@ require_once __DIR__.'/../../../app/Services/Admin/AutorizacionInicialAdmin.php'
 
 use App\Services\Admin\AutorizacionInicialAdmin;
 
-$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion']);
+$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion', 'produccion']);
 $falla = function (string $m): never {
     fwrite(STDERR, "ERROR: $m\n");
     exit(1);
@@ -27,6 +27,10 @@ if (str_contains($llave, 'PRIVATE KEY')) {
 }
 $res = @openssl_pkey_get_public($llave);
 $res !== false || $falla('La llave pública no es válida.');
+$esProduccion = isset($o['produccion']);
+if ($esProduccion && isset($o['sin-autorizacion'])) {
+    $falla('Producción requiere una autorización firmada.');
+}
 $b64Doc = '';
 if (!isset($o['sin-autorizacion'])) {
     $texto = isset($o['autorizacion']) ? (string) @file_get_contents((string) $o['autorizacion']) : $falla('Indique --autorizacion (documento firmado) o --sin-autorizacion.');
@@ -34,6 +38,18 @@ if (!isset($o['sin-autorizacion'])) {
     is_array($doc) || $falla('El documento de autorización no es JSON válido.');
     $payload = AutorizacionInicialAdmin::payloadFirmado($doc, $llave) ?? $falla('La firma del documento NO es válida con la llave pública indicada.');
     AutorizacionInicialAdmin::estructura($payload) === null || $falla('La autorización no cumple la estructura institucional.');
+    $hostProduccion = 'certificacion.anfeca.unam.mx';
+    $hosts = array_map('strtolower', (array) ($payload['origen']['hosts'] ?? []));
+    $pareceProduccion = ($payload['ambiente'] ?? null) === 'produccion' || in_array($hostProduccion, $hosts, true);
+    if ($pareceProduccion || $esProduccion) {
+        $publica = openssl_pkey_get_details($res)['key'] ?? '';
+        $der = base64_decode((string) preg_replace('/-----[^-]+-----|\s+/', '', $publica), true);
+        if (!$esProduccion || ($payload['ambiente'] ?? null) !== 'produccion' || $hosts !== [$hostProduccion]
+            || ($payload['origen']['puertos'] ?? null) !== [443] || $der === false
+            || !hash_equals('8df24ad93273cf5b59830e46d90a194bdb80e1d119dd46a3b5d5fd1239b819ba', hash('sha256', $der))) {
+            $falla('La autorización de producción no coincide con el origen, llave o modo de empaquetado institucional.');
+        }
+    }
     $fac = $payload['facultades'];
     (in_array('tecnico', $fac, true) && in_array('usuarios', $fac, true)) || $falla('La autorización debe incluir las facultades `tecnico` y `usuarios`.');
     $b64Doc = base64_encode($texto);
