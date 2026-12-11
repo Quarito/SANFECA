@@ -75,14 +75,14 @@ foreach ([5, 6, 7] as $z) {   // Módulo Admin
     $cuentas[$z] = ['correo' => "f17rg.adm$z@lab.invalid", 'clave' => $pw, 'via' => 'Admin', 'cod' => isset($r['id']) ? 0 : 1];
 }
 $ver('F17G-03', 'Las siete cuentas regionales se crean (Artisan zonas 1–2, interfaz 3–4, módulo Admin 5–7)', collect($cuentas)->every(fn ($c) => $c['cod'] === 0 && $c['clave'] !== ''), collect($cuentas)->map(fn ($c, $z) => "$z:{$c['via']}")->implode(' '));
-$ver('F17G-04', 'TODAS usan el MISMO perfil: rol «coordinador» (nunca coordinador_zona_N) y la institución de su zona', collect($cuentas)->every(fn ($c, $z) => DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->join('persona as p', 'p.pers_id_persona', '=', 'u.usua_id_persona')->where('u.usua_nombre', $c['correo'])->where('r.rol_nombre', 'coordinador')->where('p.pers_id_institucion', $inst[$z])->exists()));
+$ver('F17G-04', 'TODAS usan el MISMO perfil: rol «coordinador» (nunca coordinador_zona_N) y la institución de su zona', collect($cuentas)->every(fn ($c, $z) => DB::table('usuario as u')->join('rol as r', 'r.rol_id_rol', '=', 'u.usua_id_rol')->join('persona as p', 'p.pers_id_persona', '=', 'u.usua_id_persona')->whereIn('u.usua_nombre', [$c['correo'], strstr($c['correo'], '@', true)])->where('r.rol_nombre', 'coordinador')->where('p.pers_id_institucion', $inst[$z])->exists()));
 $ver('F17G-05', 'Artisan rechaza una institución que no corresponde a la zona indicada y una zona sin institución', Artisan::call('anfeca:coordinador-alta', ['correo' => 'f17rg.mal@lab.invalid', 'rol' => 'coordinador_zona', '--zona' => 3, '--institucion' => $inst[5], '--nombre' => 'X', '--curp' => 'FRGB900101HDFRRN01', '--rfc' => 'FRGB900101AB1', '--credenciales' => sys_get_temp_dir().'/x.txt']) !== 0 && Artisan::call('anfeca:coordinador-alta', ['correo' => 'f17rg.mal2@lab.invalid', 'rol' => 'coordinador_zona', '--zona' => 3]) !== 0 && !DB::table('usuario')->where('usua_nombre', 'like', 'f17rg.mal%')->exists());
 
 echo "== Autenticación, alcance y middleware por zona\n";
 $cons = app(App\Services\Coordinacion\ConsultaSolicitudes::class);
 $tabla = [];
 foreach (range(1, 7) as $z) {
-    $c = $cuentas[$z]; $cuenta = Cuenta::whereRaw('lower(usua_nombre)=?', [$c['correo']])->first();
+    $c = $cuentas[$z]; $cuenta = Cuenta::whereRaw('lower(usua_nombre)=?', [$c['correo']])->first() ?? Cuenta::whereRaw('lower(usua_nombre)=?', [strstr($c['correo'], '@', true)])->first();
     $login = arnes_llamar(null, 'POST', '/login', ['email' => $c['correo'], 'password' => $c['clave']]);
     $inicio = arnes_llamar($cuenta, 'GET', '/coordinacion');
     $propios = $cons->base($cuenta)->pluck('s.id')->map(fn ($x) => (int) $x)->intersect(array_values($folio))->values()->all();

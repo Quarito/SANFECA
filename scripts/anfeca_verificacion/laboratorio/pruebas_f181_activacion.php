@@ -119,8 +119,8 @@ $rechazaAjeno = count($archivosTec()) === 1 && $enlace() === null;
 $svc()->solicitar(AUT); $t1 = ($enlace())[0] ?? null;
 $ver('F181-04', 'La directiva firmada permite solicitar el enlace y resguarda solo tras validar la identidad', $e1['abierta'] && $rechazaAjeno && $archivosTec() === [] && count($resguardos()) === 1 && in_array('recuperada', array_column($recup(), 'resultado'), true));
 $ok = $t1 !== null && $completar($t1) === null;
-$ver('F181-05', 'Se solicita una liga nueva, se recibe el correo y se completa el alta con la autorización renovada', $ok && DB::table('usuario')->where('usua_nombre', AUT)->exists(), (string) ($t1 === null ? 'sin liga' : ''));
-$c = Cuenta::where('usua_nombre', AUT)->first();
+$ver('F181-05', 'Se solicita una liga nueva, se recibe el correo y se completa el alta con la autorización renovada', $ok && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->exists(), (string) ($t1 === null ? 'sin liga' : ''));
+$c = Cuenta::whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->first();
 $ver('F181-06', 'La cuenta recibe un identificador NUEVO (nunca el del vínculo huérfano), es técnica y la activación queda cerrada de forma definitiva', $c && (int) $c->usua_id_usuario !== $uidH && $c->esAdminTecnico() && !$svc()->estado()['abierta'] && $svc()->estado()['motivo'] === 'inicializacion_cerrada');
 [$dTercera] = $emitir('tercera', ['--id=lab-tercera-0003']); $reinicio($dTercera); arnes_llamar(null, 'GET', '/login'); $e2 = $svc()->estado(); $nuevoCorreo(); $svc()->solicitar(AUT);
 $ver('F181-07', 'Una activación LEGÍTIMAMENTE concluida nunca se reabre con una autorización nueva', !$e2['abierta'] && $e2['motivo'] === 'inicializacion_cerrada' && $enlace() === null);
@@ -137,7 +137,7 @@ $casos = [
 foreach ($casos as [$id, $nom, $f, $motivoEsperado]) {
     $limpiar(); foreach (glob($marcas().'/resguardo/*') ?: [] as $x) { @unlink($x); } @unlink($marcas().'/ventanas_previas.json');
     $cfg = $f(); $reinicio($dOrig); Carbon::setTestNow(Carbon::now()); arnes_llamar(null, 'GET', '/login');
-    $dirFirma = isset($cfg['otra']) ? $emitir('otra'.$id, ['--id=lab-otra-'.$id.'-0001'], AUT, 'otra_privada.pem')[0] : $dOrig;
+    $dirFirma = isset($cfg['otra']) ? $emitir('otra'.$id, ['--id=lab-otra-'.strtolower($id).'-0001'], AUT, 'otra_privada.pem')[0] : $dOrig;
     $huerfano($dirFirma, $cfg['uid'], $cfg['xid'], $cfg['mod']); isset($cfg['seq']) && $seq($cfg['seq']);
     isset($cfg['revocar']) && AutorizacionTecnica::revocar($cfg['uid'], 'prueba');
     Carbon::setTestNow(Carbon::now()->addHours(30)); $reinicio($dNueva); arnes_llamar(null, 'GET', '/login'); $e = $svc()->estado();
@@ -150,7 +150,7 @@ $limpiar(); foreach (glob($marcas().'/resguardo/*') ?: [] as $x) { @unlink($x); 
 
 echo "== QA-01 · compatibilidad real con tres y cuatro roles (alta completa)\n";
 $limpiar(); $reinicio($dNueva);
-$t = $ini($dNueva); $r = $completar($t); $cA = Cuenta::where('usua_nombre', AUT)->first();
+$t = $ini($dNueva); $r = $completar($t); $cA = Cuenta::whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->first();
 $ver('F181-20', 'Cuatro roles: la activación completa crea la cuenta con el rol institucional admin (ID 4) y vínculo firmado', $r === null && $cA && $cA->rol === 'admin' && $cA->esAdminTecnico() && AutorizacionAdmin::puedeAcceder($cA) && count($archivosTec()) === 1, (string) $r);
 $ver('F181-21', 'Cuatro roles: sin facultades académicas ni de solicitante', !$cA->esCoordinadorNacional() && !$cA->puedeConsultarSolicitudes() && !$cA->tieneAlcanceNacional());
 $g = arnes_llamar($cA, 'GET', '/coordinacion'); $a = arnes_llamar($cA, 'GET', '/admin/usuarios');
@@ -164,7 +164,7 @@ $ver('F181-24', 'Inactivación: sin acceso administrativo', !AutorizacionAdmin::
 $limpiar(); $fila = (array) DB::table('rol_privilegio as rp')->join('privilegio as p', 'p.priv_id_privilegio', '=', 'rp.ropr_id_privilegio')->where('rp.ropr_id_rol', $rolId('admin'))->where('p.priv_nombre', 'admin_tecnico')->select('rp.*')->first();
 $t = $ini($dNueva); DB::table('rol_privilegio')->where('ropr_id_rol', $fila['ropr_id_rol'])->where('ropr_id_privilegio', $fila['ropr_id_privilegio'])->delete();
 $ca = $conteos(); $rp = $completar($t); $ee = $svc()->estado(); $cd = $conteos(); DB::table('rol_privilegio')->insert($fila);
-$ver('F181-25', 'Admin SIN el privilegio: se deniega con diagnóstico, sin registros parciales, sin vínculos y SIN usar superusuario para eludirlo', $rp === 'rol_admin_sin_privilegio' && $ee['escenario'] === 'A' && $archivosTec() === [] && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist() && $cd === $ca);
+$ver('F181-25', 'Admin SIN el privilegio: se deniega con diagnóstico, sin registros parciales, sin vínculos y SIN usar superusuario para eludirlo', $rp === 'rol_admin_sin_privilegio' && $ee['escenario'] === 'A' && $archivosTec() === [] && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->doesntExist() && $cd === $ca);
 // tres roles
 $limpiar(); $rolAdmin = (array) DB::table('rol')->where('rol_nombre', 'admin')->first(); $rpAdmin = DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin['rol_id_rol'])->get()->map(fn ($x) => (array) $x)->all();
 DB::table('rol_privilegio')->where('ropr_id_rol', $rolAdmin['rol_id_rol'])->delete(); DB::table('rol')->where('rol_id_rol', $rolAdmin['rol_id_rol'])->delete();
@@ -173,11 +173,11 @@ try {
     $r = $svc()->completar('token-invalido', AUT, []);
     $ver('F181-30', 'Tres roles: alta técnica bloqueada con diagnóstico y sin tocar catálogos', !$eb['abierta']
         && $eb['motivo'] === 'rol_admin_no_existe' && $r === 'rol_admin_no_existe' && $t === null
-        && $archivosTec() === [] && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist()
+        && $archivosTec() === [] && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->doesntExist()
         && [DB::table('rol')->count(), DB::table('privilegio')->count(), DB::table('rol_privilegio')->count()] === $antesCat);
 } finally {
     @unlink(rtrim((string) getenv('ANFECA_ALMACEN_PRIVADO'), '/').'/admin_tecnico/revocaciones.json');
-    $cB2 = Cuenta::where('usua_nombre', AUT)->first(); if ($cB2) { DB::table('comunicacion')->where('comu_id_persona', $cB2->usua_id_persona)->delete(); DB::table('usuario')->where('usua_id_usuario', $cB2->usua_id_usuario)->delete(); DB::table('persona')->where('pers_id_persona', $cB2->usua_id_persona)->delete(); }
+    $cB2 = Cuenta::whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->first(); if ($cB2) { DB::table('comunicacion')->where('comu_id_persona', $cB2->usua_id_persona)->delete(); DB::table('usuario')->where('usua_id_usuario', $cB2->usua_id_usuario)->delete(); DB::table('persona')->where('pers_id_persona', $cB2->usua_id_persona)->delete(); }
     DB::table('rol')->insert($rolAdmin); foreach ($rpAdmin as $x) { DB::table('rol_privilegio')->insert($x); }
 }
 $limpiar(); Carbon::setTestNow();

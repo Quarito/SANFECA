@@ -34,13 +34,14 @@ function normalizarCurp() {
         </div>
 
         <div class="campo-recuperacion">
-            <label for="email">Correo Electrónico</label>
+            <label for="email">Identificador de acceso (el mismo con el que inicias sesión: correo electrónico o identificador administrativo)</label>
             <input
                 id="email"
                 v-model="email"
                 name="email"
-                type="email"
-                autocomplete="email"
+                type="text"
+                autocomplete="username"
+                maxlength="150"
                 required
             >
         </div>

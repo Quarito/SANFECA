@@ -23,7 +23,8 @@ class RecuperacionPasswordController extends Controller
         ]);
         $datos = $request->validate([
             'curp' => ['required', 'string', 'size:18', 'regex:'.RecuperacionCuentas::PATRON_CURP],
-            'email' => ['required', 'email', 'max:255'],
+            // Identificador de acceso: correo completo (solicitante) o identificador/alias administrativo. Selecciona la CUENTA; el correo registrado de esa cuenta recibe el enlace.
+            'email' => ['required', 'string', 'max:150', $this->reglaIdentificador()],
         ], [
             'curp.regex' => 'La CURP no tiene un formato válido.',
             'curp.size' => 'La CURP debe tener 18 caracteres.',
@@ -58,7 +59,7 @@ class RecuperacionPasswordController extends Controller
     {
         $datos = $request->validate([
             'token' => ['required', 'string'],
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:150', $this->reglaIdentificador()],
             'password' => [
                 'required',
                 'confirmed',
@@ -67,6 +68,15 @@ class RecuperacionPasswordController extends Controller
         ]);
 
         return $this->resultado(app(RecuperacionCuentas::class)->restablecer($datos));
+    }
+
+    private function reglaIdentificador(): \Closure
+    {
+        return function (string $atributo, mixed $valor, \Closure $falla) {
+            if (!is_string($valor) || !\App\Services\Anfeca\Autenticacion\ResolucionIdentificador::esFormatoValido($valor)) {
+                $falla('El identificador de acceso no es válido.');
+            }
+        };
     }
 
     private function resultado(bool $restablecida)

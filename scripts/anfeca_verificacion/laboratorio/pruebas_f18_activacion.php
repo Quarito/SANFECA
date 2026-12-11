@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 require getcwd().'/scripts/anfeca_verificacion/laboratorio/arnes_http.php';
+// Reloj de la prueba anclado a «hace 3 horas» (la ventana de 24 h debe contener también el reloj REAL de los procesos hijos)
+define('T0', date('Y-m-d H:00:00', time() - 3 * 3600));
 const AUT = 'responsable.tecnico@lab.invalid';
 const HERR = 'scripts/operacion/autorizacion_admin/emitir_autorizacion.php';
 $TMP = ($argv[1] ?? '') === 'hijo' ? dirname((string) $argv[6]) : sys_get_temp_dir().'/f17in_'.bin2hex(random_bytes(4)); if (($argv[1] ?? '') !== 'hijo') { mkdir($TMP, 0700); }
@@ -75,7 +77,7 @@ $archivosTec = fn () => glob(rtrim((string) getenv('ANFECA_ALMACEN_PRIVADO'), '/
 $resguardos = fn () => glob($marcas().'/resguardo/*.json') ?: [];
 $recup = fn () => (json_decode((string) @file_get_contents($marcas().'/recuperaciones.json'), true)['eventos'] ?? []);
 $abrir = function () use ($limpiar, $reinicio, $svc, &$d, $nuevoCorreo, $enlace) {   // activación abierta con enlace vigente → [token]
-    $limpiar(); foreach (glob(rtrim((string) getenv('ANFECA_ALMACEN_PRIVADO'), '/').'/admin_inicializacion/resguardo/*') ?: [] as $f) { @unlink($f); } $reinicio($d); Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00')); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo(); $svc()->solicitar(AUT); $l = $enlace();
+    $limpiar(); foreach (glob(rtrim((string) getenv('ANFECA_ALMACEN_PRIVADO'), '/').'/admin_inicializacion/resguardo/*') ?: [] as $f) { @unlink($f); } $reinicio($d); Carbon::setTestNow(Carbon::parse(T0)->addMinutes(0)); arnes_llamar(null, 'GET', '/login'); $nuevoCorreo(); $svc()->solicitar(AUT); $l = $enlace();
     return $l[0] ?? null;
 };
 $rolAdmin = fn () => DB::table('rol')->where('rol_nombre', 'admin')->value('rol_id_rol');
@@ -102,9 +104,9 @@ $entorno(['ANFECA_AUTORIZACION_ADMIN_DIR' => $d]);
 echo "== INC-03 · fallos durante la activación: compensación y reintento\n";
 foreach (['antes_json' => 'F18A-10', 'despues_json' => 'F18A-11', 'verificacion' => 'F18A-12', 'antes_commit' => 'F18A-13'] as $punto => $id) {
     $t = $abrir(); InicializacionAdmin::$fallaPrueba = $punto; $r = $completar($t); InicializacionAdmin::$fallaPrueba = null;
-    $usuarios = DB::table('usuario')->where('usua_nombre', AUT)->count(); $abierta = $svc()->estado();
+    $usuarios = DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->count(); $abierta = $svc()->estado();
     $ver($id, "Falla «{$punto}»: sin usuario, sin vínculo huérfano activo, la activación SIGUE abierta y el enlace vigente", $r === 'error_de_activacion' && $usuarios === 0 && $archivosTec() === [] && $abierta['abierta'] && $svc()->enlaceVigente($t), "r=$r ab=".json_encode($abierta['motivo']).' arch='.count($archivosTec()));
-    $r2 = $completar($t); $ver($id.'b', "Tras «{$punto}» el reintento con el MISMO enlace activa la cuenta", $r2 === null && DB::table('usuario')->where('usua_nombre', AUT)->exists() && count($archivosTec()) === 1, (string) $r2);
+    $r2 = $completar($t); $ver($id.'b', "Tras «{$punto}» el reintento con el MISMO enlace activa la cuenta", $r2 === null && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->exists() && count($archivosTec()) === 1, (string) $r2);
 }
 $limpiar(); $reinicio($d);
 
@@ -122,7 +124,7 @@ $huerfano = function (int $uid, ?string $xid, array $mod = []) use ($d, $TMP) { 
 $xidAbortado = function () { DB::beginTransaction(); $x = (string) DB::selectOne('select pg_current_xact_id()::text as x')->x; DB::rollBack(); return $x; };
 $t = $abrir(); $huerfano(900001, $xidAbortado()); $e = $svc()->estado();
 $ver('F18A-20', 'Un vínculo huérfano INEQUÍVOCO (firma, HMAC, autorización vigente, sin usuario, transacción abortada) se RESGUARDA y la activación vuelve a estar abierta', $e['abierta'] && $archivosTec() === [] && count($resguardos()) === 1 && ($recup()[0]['resultado'] ?? '') === 'recuperada', json_encode($e['motivo']));
-$r = $completar($t); $ver('F18A-21', 'Tras la recuperación se activa la cuenta con el mismo enlace; el resguardo se conserva como evidencia', $r === null && count($resguardos()) === 1 && DB::table('usuario')->where('usua_nombre', AUT)->exists(), (string) $r);
+$r = $completar($t); $ver('F18A-21', 'Tras la recuperación se activa la cuenta con el mismo enlace; el resguardo se conserva como evidencia', $r === null && count($resguardos()) === 1 && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->exists(), (string) $r);
 $ver('F18A-22', 'La evidencia de recuperación no contiene secretos (sin token, contraseña, CURP ni RFC)', !preg_match('/Activacion#|FIRT9001|token/i', (string) file_get_contents($marcas().'/recuperaciones.json')));
 $e2 = $svc()->estado(); $r3 = $completar($t);
 $ver('F18A-23', 'Una activación legítima concluida NO se reabre (inicializacion_cerrada) aunque se vuelva a intentar', !$e2['abierta'] && $e2['motivo'] === 'inicializacion_cerrada' && $r3 !== null);
@@ -142,34 +144,34 @@ $ver('F18A-30', 'Una autorización revocada no se reactiva por recuperación', !
 
 echo "== Falla al escribir la marca de cierre y simultaneidad\n";
 $t = $abrir(); InicializacionAdmin::$fallaPrueba = 'marca_cierre'; $r = $completar($t); InicializacionAdmin::$fallaPrueba = null; $e = $svc()->estado();
-$ver('F18A-31', 'Si falla la marca de cierre la activación YA confirmada permanece y el cierre se deriva de la base (no queda abierta)', $r === null && !$e['abierta'] && $e['motivo'] === 'inicializacion_cerrada' && DB::table('usuario')->where('usua_nombre', AUT)->count() === 1);
+$ver('F18A-31', 'Si falla la marca de cierre la activación YA confirmada permanece y el cierre se deriva de la base (no queda abierta)', $r === null && !$e['abierta'] && $e['motivo'] === 'inicializacion_cerrada' && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->count() === 1);
 $t = $abrir(); Carbon::setTestNow(); $nuevoCorreo(); $svc()->solicitar(AUT); $t = ($enlace())[0]; $salidas = []; $hijos = [];   // los procesos hijos usan el reloj REAL: la liga se emite con él
 
 foreach ([1, 2, 3] as $n) { $hijos[$n] = proc_open([PHP_BINARY, __FILE__, 'hijo', $t, AUT, (string) $n, $d, "$TMP/llave_publica.pem"], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp[$n], getcwd()); }
 foreach ($hijos as $n => $h) { $salidas[$n] = trim((string) stream_get_contents($pp[$n][1])); proc_close($h); }
 $act = count(array_filter($salidas, fn ($x) => $x === 'ACTIVADA'));
-$ver('F18A-32', 'Tres activaciones SIMULTÁNEAS con el mismo enlace: exactamente una cuenta, un vínculo, sin huérfanos', $act === 1 && DB::table('usuario')->where('usua_nombre', AUT)->count() === 1 && count($archivosTec()) === 1, json_encode($salidas));
+$ver('F18A-32', 'Tres activaciones SIMULTÁNEAS con el mismo enlace: exactamente una cuenta, un vínculo, sin huérfanos', $act === 1 && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->count() === 1 && count($archivosTec()) === 1, json_encode($salidas));
 
 echo "== Renovación de ligas (dos vigencias independientes)\n";
 $marca = fn () => json_decode((string) @file_get_contents($marcas().'/enlace.json'), true);
 $t = $abrir(); $ee0 = $svc()->estadoEnlace($t, AUT);
-Carbon::setTestNow(Carbon::parse('2026-12-10 09:31:00')); $ee1 = $svc()->estadoEnlace($t, AUT); $e = $svc()->estado(); $rv = $completar($t);
-$ver('F18A-50', 'Enlace vigente → a los 31 min «vencido»; la ACTIVACIÓN NO se cierra (la autorización de 24 h sigue abierta) y completar responde enlace_vencido sin consumir nada', $ee0['estado'] === 'vigente' && $ee0['restante'] === 1800 && $ee1['estado'] === 'vencido' && $e['abierta'] && $rv === 'enlace_vencido' && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist() && $archivosTec() === []);
+Carbon::setTestNow(Carbon::parse(T0)->addMinutes(31)); $ee1 = $svc()->estadoEnlace($t, AUT); $e = $svc()->estado(); $rv = $completar($t);
+$ver('F18A-50', 'Enlace vigente → a los 31 min «vencido»; la ACTIVACIÓN NO se cierra (la autorización de 24 h sigue abierta) y completar responde enlace_vencido sin consumir nada', $ee0['estado'] === 'vigente' && $ee0['restante'] === 1800 && $ee1['estado'] === 'vencido' && $e['abierta'] && $rv === 'enlace_vencido' && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->doesntExist() && $archivosTec() === []);
 $g = arnes_llamar(null, 'POST', '/activacion-admin/validar', ['token' => $t, 'email' => AUT]); $j = json_decode($g['cuerpo'], true);
 $ver('F18A-51', 'El endpoint de validación entrega estado y hora del SERVIDOR (ahora/expira) para el contador; sin token no filtra nada', $g['estado'] === 200 && ($j['estado'] ?? '') === 'vencido' && ($j['valido'] ?? true) === false && isset($j['ahora']) && !str_contains($g['cuerpo'], $t));
 $nuevoCorreo(); $svc()->solicitar(AUT); $t2 = ($enlace())[0] ?? null; $ee2 = $svc()->estadoEnlace($t2, AUT); $ee3 = $svc()->estadoEnlace($t, AUT);
 $ver('F18A-52', 'Solicitar un enlace nuevo tras el vencimiento: el nuevo queda vigente y el anterior, que además estaba vencido, deja de ser utilizable', $t2 !== null && $t2 !== $t && $ee2['estado'] === 'vigente' && in_array($ee3['estado'], ['sustituido', 'vencido'], true) && !$svc()->enlaceVigente($t));
-Carbon::setTestNow(Carbon::parse('2026-12-10 09:33:00')); $nuevoCorreo(); $svc()->solicitar(AUT); $t3 = ($enlace())[0] ?? null; $ee4 = $svc()->estadoEnlace($t2, AUT); $rs = $completar($t2);
+Carbon::setTestNow(Carbon::parse(T0)->addMinutes(33)); $nuevoCorreo(); $svc()->solicitar(AUT); $t3 = ($enlace())[0] ?? null; $ee4 = $svc()->estadoEnlace($t2, AUT); $rs = $completar($t2);
 $ver('F18A-53', 'Una liga SUSTITUIDA por otra más reciente se distingue (sustituido) y se rechaza sin consumir la activación', $ee4['estado'] === 'sustituido' && $rs === 'enlace_sustituido' && $t3 !== null && $svc()->estadoEnlace($t3, AUT)['estado'] === 'vigente');
 $g2 = arnes_llamar(null, 'POST', '/activacion-admin/solicitar', ['email' => 'nadie@lab.invalid'], [], ['Accept' => 'application/json']); $g3 = arnes_llamar(null, 'POST', '/activacion-admin/solicitar', ['email' => AUT], [], ['Accept' => 'application/json']);
 $ver('F18A-54', 'La solicitud de un nuevo enlace responde IGUAL (JSON neutro) para un correo autorizado y uno ajeno: no enumera cuentas', $g2['estado'] === 200 && $g3['estado'] === 200 && json_decode($g2['cuerpo'], true) === json_decode($g3['cuerpo'], true));
-Carbon::setTestNow(Carbon::parse('2026-12-10 09:40:00')); $rD = (function () use ($completar, $t3, $cuentaSol) { $cuentaSol('responsable.tecnico@otra.lab.invalid', 'FICC900101HDFRRN02', 'FICC900101AB2', false, 'superusuario'); return $completar($t3); })();
-$ver('F18A-55', 'Un error de captura/duplicado NO consume ni cierra la activación y el enlace sigue vigente para corregir', $rD !== null && $svc()->estado()['abierta'] && $svc()->enlaceVigente($t3) && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist(), (string) $rD);
+Carbon::setTestNow(Carbon::parse(T0)->addMinutes(40)); $rD = (function () use ($completar, $t3, $cuentaSol) { $cuentaSol('responsable.tecnico@otra.lab.invalid', 'FICC900101HDFRRN02', 'FICC900101AB2', false, 'superusuario'); return $completar($t3); })();
+$ver('F18A-55', 'Un error de captura/duplicado NO consume ni cierra la activación y el enlace sigue vigente para corregir', $rD !== null && $svc()->estado()['abierta'] && $svc()->enlaceVigente($t3) && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->doesntExist(), (string) $rD);
 $pp2 = DB::table('usuario')->where('usua_nombre', 'responsable.tecnico@otra.lab.invalid')->value('usua_id_persona'); if ($pp2) { DB::table('comunicacion')->where('comu_id_persona', $pp2)->delete(); DB::table('usuario')->where('usua_id_persona', $pp2)->delete(); DB::table('persona')->where('pers_id_persona', $pp2)->delete(); }
-$rOk = $completar($t3); $ver('F18A-56', 'Tras corregir, la activación se concluye con el mismo enlace y solo entonces se cierra', $rOk === null && !$svc()->estado()['abierta'] && DB::table('usuario')->where('usua_nombre', AUT)->exists(), (string) $rOk);
-$t = $abrir(); Carbon::setTestNow(Carbon::parse('2026-12-11 09:01:00')); $ev = $svc()->estadoEnlace($t, AUT); $rvv = $completar($t);
+$rOk = $completar($t3); $ver('F18A-56', 'Tras corregir, la activación se concluye con el mismo enlace y solo entonces se cierra', $rOk === null && !$svc()->estado()['abierta'] && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->exists(), (string) $rOk);
+$t = $abrir(); Carbon::setTestNow(Carbon::parse(T0)->addMinutes(1441)); $ev = $svc()->estadoEnlace($t, AUT); $rvv = $completar($t);
 $ver('F18A-57', 'Autorización institucional de 24 h vencida: estado «autorizacion_vencida» (distinto de enlace vencido); no se extiende automáticamente', $ev['estado'] === 'autorizacion_vencida' && $rvv === 'ventana_vencida');
-$t = $abrir(); Carbon::setTestNow(Carbon::parse('2026-12-10 09:05:00')); InicializacionAdmin::$fallaPrueba = 'envio'; $nuevoCorreo(); $n0 = count($marca()['solicitudes'] ?? []); $svc()->solicitar(AUT); $correos(); InicializacionAdmin::$fallaPrueba = null; $m = $marca();
+$t = $abrir(); Carbon::setTestNow(Carbon::parse(T0)->addMinutes(5)); InicializacionAdmin::$fallaPrueba = 'envio'; $nuevoCorreo(); $n0 = count($marca()['solicitudes'] ?? []); $svc()->solicitar(AUT); $correos(); InicializacionAdmin::$fallaPrueba = null; $m = $marca();
 $evs = json_decode((string) @file_get_contents($marcas().'/eventos.json'), true)['eventos'] ?? [];
 $ver('F18A-58', 'Un FALLO de envío de correo se registra (Diagnóstico) y NO consume la cuota de solicitudes: se puede pedir otro enlace de inmediato', ($evs[0]['tipo'] ?? '') === 'fallo_correo' && count($m['solicitudes'] ?? []) === $n0, json_encode([$n0, count($m['solicitudes'] ?? []), $evs]));
 $t = $abrir(); $a = $marcas().'/enlace.json'; $ant = $svc()->estadoEnlace($t, AUT);
@@ -181,7 +183,7 @@ $t = $abrir(); $fila = (array) DB::table('rol_privilegio as rp')->join('privileg
 DB::table('rol_privilegio')->where('ropr_id_rol', $fila['ropr_id_rol'])->where('ropr_id_privilegio', $fila['ropr_id_privilegio'])->delete();
 try {
     $e = $svc()->estado(); $r = $completar($t);
-    $ver('F18A-40', 'Rol admin SIN el privilegio admin_tecnico: se diagnostica (rol_admin_sin_privilegio) y se DENIEGA sin escribir nada ni usar otro rol', !$e['abierta'] && $e['motivo'] === 'rol_admin_sin_privilegio' && $r === 'rol_admin_sin_privilegio' && $archivosTec() === [] && DB::table('usuario')->where('usua_nombre', AUT)->doesntExist());
+    $ver('F18A-40', 'Rol admin SIN el privilegio admin_tecnico: se diagnostica (rol_admin_sin_privilegio) y se DENIEGA sin escribir nada ni usar otro rol', !$e['abierta'] && $e['motivo'] === 'rol_admin_sin_privilegio' && $r === 'rol_admin_sin_privilegio' && $archivosTec() === [] && DB::table('usuario')->whereIn('usua_nombre', [AUT, 'responsable.tecnico'])->doesntExist());
 } finally { DB::table('rol_privilegio')->insert($fila); }
 $t = $abrir(); $e = $svc()->estado(); $ver('F18A-41', 'Restituida la asignación institucional la activación vuelve a estar abierta (la aplicación nunca inserta asignaciones)', $e['abierta'] && DB::table('rol_privilegio')->count() >= 1);
 $limpiar(); $reinicio($d);
@@ -194,7 +196,8 @@ $firmarCuenta = function (Cuenta $c) use ($TMP) { $puerto = (int) (parse_url((st
     app(App\Services\Anfeca\AlmacenPrivado::class)->escribir(App\Services\Admin\AutorizacionTecnica::archivoCuenta((int) $c->usua_id_usuario), ['tipo' => 'cuenta', 'usuario_id' => (int) $c->usua_id_usuario, 'persona_id' => (int) $c->usua_id_persona, 'autorizacion' => ['payload' => $pl, 'firma' => base64_encode($f)]]); App\Services\Admin\AutorizacionTecnica::olvidar(); };
 $ord = $crear('f18.coord@lab.invalid', 'superusuario', 'FIRU900101HDFRRN04', 'FIRU900101AB4'); $tec = $crear('f18.tec@lab.invalid', 'superusuario', 'FIRU900101HDFRRN05', 'FIRU900101AB5'); $firmarCuenta($tec); $ord = Cuenta::find($ord->usua_id_usuario); $tec = Cuenta::find($tec->usua_id_usuario);
 $ver('F18A-42', 'Escenario B: el superusuario ordinario es coordinación nacional y NUNCA adquiere acceso técnico', $ord->esCoordinadorNacional() && !$ord->esAdminTecnico() && !$ord->esPerfilTecnico());
-$ver('F18A-43', 'Escenario B: el superusuario técnico (autorización individual) tiene perfil técnico y NO es coordinación nacional ni tiene capacidades académicas', $tec->esAdminTecnico() && $tec->esPerfilTecnico() && !$tec->esCoordinadorNacional() && !$tec->puedeConsultarSolicitudes() && !$tec->tieneAlcanceNacional());
+// 1.1.0/1.1.1 (H-111-08): rol «admin» exclusivo; una autorización individual NO convierte a un superusuario en administrador técnico.
+$ver('F18A-43', 'Superusuario con registro técnico: NO es administrador técnico (rol admin exclusivo, sin acceso técnico efectivo) y queda fuera de la coordinación nacional y de capacidades académicas', !$tec->esAdminTecnico() && !$tec->esCoordinadorNacional() && !$tec->puedeConsultarSolicitudes() && !$tec->tieneAlcanceNacional());
 App\Services\Admin\AutorizacionTecnica::revocar((int) $tec->usua_id_usuario, 'prueba'); $tec = Cuenta::find($tec->usua_id_usuario);
 $ver('F18A-44', 'Una cuenta técnica REVOCADA queda sin acceso y NUNCA se vuelve coordinador nacional', !$tec->esAdminTecnico() && !$tec->esCoordinadorNacional() && !$tec->puedeConsultarSolicitudes());
 $m = new ReflectionMethod(App\Services\Admin\CuentasAdmin::class, 'esUltimoSuperusuarioActivo'); $m->setAccessible(true); $cu = app(App\Services\Admin\CuentasAdmin::class);

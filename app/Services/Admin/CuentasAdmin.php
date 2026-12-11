@@ -39,21 +39,23 @@ final class CuentasAdmin
     }
 
     /**
-     * Identificador de acceso (USUA_NOMBRE) disponible para un correo: el correo completo; si ya lo usa otra cuenta (p. ej. el solicitante de la misma persona), su PARTE LOCAL
-     * (identificador administrativo). null si el identificador o su parte local ya están en uso por otra cuenta administrativa (sería ambiguo).
+     * Identificador de acceso (USUA_NOMBRE) para una NUEVA cuenta administrativa (coordinador regional, coordinador nacional o administrador técnico): la PARTE LOCAL del correo
+     * institucional (regla funcional 1.1.1). El solicitante conserva el correo completo, de modo que una misma persona puede tener ambas cuentas, independientes.
+     * null si el identificador local ya lo usa OTRA cuenta (cualquier rol) o su parte local coincide con la de otra cuenta administrativa histórica (correo completo):
+     * la colisión se DENIEGA (no se elige una cuenta arbitraria ni se renombra nada). No se renombran cuentas existentes ni se deduce el rol por la presencia de «@».
      */
     public static function identificadorLibre(string $correo): ?string
     {
         $correo = mb_strtolower(trim($correo));
         $local = explode('@', $correo, 2)[0];
-        $admin = DB::table('rol')->whereIn('rol_nombre', [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_ADMIN])->pluck('rol_id_rol')->all();
-        $colisionLocal = fn (string $l) => $admin !== [] && DB::table('usuario')->whereIn('usua_id_rol', $admin)->whereRaw("lower(split_part(usua_nombre, '@', 1)) = ?", [$l])->exists();
-        $usado = fn (string $n) => DB::table('usuario')->whereRaw('lower(usua_nombre) = ?', [$n])->exists();
-        if (!$usado($correo) && !$colisionLocal($local)) {
-            return $correo;
+        if ($local === '' || preg_match(\App\Services\Anfeca\Autenticacion\ResolucionIdentificador::PATRON_LOCAL, $local) !== 1) {
+            return null;
         }
+        $admin = DB::table('rol')->whereIn('rol_nombre', [Cuenta::ROL_COORDINADOR_NACIONAL, Cuenta::ROL_COORDINADOR_REGIONAL, Cuenta::ROL_ADMIN])->pluck('rol_id_rol')->all();
+        $colisionLocal = $admin !== [] && DB::table('usuario')->whereIn('usua_id_rol', $admin)->whereRaw("lower(split_part(usua_nombre, '@', 1)) = ?", [$local])->exists();
+        $usado = DB::table('usuario')->whereRaw('lower(usua_nombre) = ?', [$local])->exists();
 
-        return str_contains($correo, '@') && !$usado($local) && !$colisionLocal($local) ? $local : null;
+        return $colisionLocal || $usado ? null : $local;
     }
 
     // ------------------------------------------------------------------------------------------------ consulta

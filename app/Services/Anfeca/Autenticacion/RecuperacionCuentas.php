@@ -35,17 +35,22 @@ final class RecuperacionCuentas
 
     public const PATRON_CURP = '/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]$/';
 
-    public function enviar(string $curp, string $email): void
+    /**
+     * 1.1.1: la cuenta a recuperar la determina el IDENTIFICADOR DE ACCESO (correo completo del solicitante o identificador/alias administrativo) más la CURP; el correo institucional
+     * confirmado de esa cuenta es solo el medio de comunicación. Una persona con perfil de solicitante y perfil administrativo recupera cada cuenta por separado.
+     */
+    public function enviar(string $curp, string $identificador): void
     {
-        $cuenta = $this->cuentaConCorreoConfirmado($email);
+        $identificador = ResolucionIdentificador::normalizar($identificador);
+        [$cuenta, $destino] = $this->cuentaYCorreo($identificador);
         if (!$cuenta || mb_strtoupper((string) $cuenta->persona?->pers_curp) !== $curp) {
             return;   // misma respuesta pública: no se revela si existe la cuenta
         }
-        $token = $this->emitir($cuenta, $email, now()->addMinutes(self::MINUTOS)->getTimestamp());
-        // Token y correo en el FRAGMENTO: el navegador no los envía al servidor (no quedan en registros ni en Referer).
-        $enlace = route('password.reset').'#'.http_build_query(['t' => $token, 'e' => $email], '', '&', PHP_QUERY_RFC3986);
-        // Se envía al terminar la respuesta: el tiempo de respuesta no distingue cuentas existentes de inexistentes.
-        \Illuminate\Support\defer(fn () => $cuenta->notify(new EnlaceRecuperacion($enlace, self::MINUTOS)));
+        $token = $this->emitir($cuenta, $identificador, now()->addMinutes(self::MINUTOS)->getTimestamp());
+        // Token e identificador en el FRAGMENTO: el navegador no los envía al servidor (no quedan en registros ni en Referer).
+        $enlace = route('password.reset').'#'.http_build_query(['t' => $token, 'e' => $identificador], '', '&', PHP_QUERY_RFC3986);
+        // Se envía al terminar la respuesta (tiempo de respuesta uniforme) y SIEMPRE al buzón confirmado de ESA cuenta.
+        \Illuminate\Support\defer(fn () => $this->notificar($cuenta, $destino, new EnlaceRecuperacion($enlace, self::MINUTOS)));
     }
 
     /**
@@ -62,23 +67,19 @@ final class RecuperacionCuentas
             return false;
         }
 
-        $email = mb_strtolower((string) $fila->usua_nombre);
-        if (!str_contains($email, '@')) {   // cuenta administrativa almacenada como identificador local: el buzón es el correo registrado en COMUNICACION de su persona
-            $correos = DB::table('comunicacion')->where('comu_id_persona', $fila->usua_id_persona)->where('comu_id_tipo_comunicacion', Catalogo::tipoComunicacion('CORREO'))
-                ->whereRaw("lower(split_part(comu_valor, '@', 1)) = ?", [$email])->pluck('comu_valor')->unique()->all();
-            $email = count($correos) === 1 ? mb_strtolower((string) $correos[0]) : $email;
-        }
-        $cuenta = $this->cuentaConCorreoConfirmado($email);
+        // 1.1.1: se activa EXACTAMENTE la cuenta del coordinador por su identificador (alias o correo), aunque la misma persona (o el mismo buzón) tenga una cuenta de solicitante.
+        $identificador = ResolucionIdentificador::normalizar((string) $fila->usua_nombre);
+        [$cuenta, $destino] = $this->cuentaYCorreo($identificador);
 
         if (!$cuenta || (int) $cuenta->usua_id_usuario !== $usuario || !$cuenta->esCoordinadorZona()) {
             return false;
         }
 
-        $token = $this->emitir($cuenta, $email, now()->addHours(self::HORAS_ACTIVACION)->getTimestamp());
-        $enlace = route('password.reset').'#'.http_build_query(['t' => $token, 'e' => $email], '', '&', PHP_QUERY_RFC3986);
+        $token = $this->emitir($cuenta, $identificador, now()->addHours(self::HORAS_ACTIVACION)->getTimestamp());
+        $enlace = route('password.reset').'#'.http_build_query(['t' => $token, 'e' => $identificador], '', '&', PHP_QUERY_RFC3986);
 
         try {
-            $cuenta->notify(new \App\Notifications\EnlaceActivacionCoordinador($enlace, self::HORAS_ACTIVACION));
+            $this->notificar($cuenta, $destino, new \App\Notifications\EnlaceActivacionCoordinador($enlace, self::HORAS_ACTIVACION));
         } catch (\Throwable $e) {
             report($e);
 
@@ -90,7 +91,7 @@ final class RecuperacionCuentas
 
     public function restablecer(#[\SensitiveParameter] array $datos): bool
     {
-        $email = mb_strtolower(trim((string) $datos['email']));
+        $email = ResolucionIdentificador::normalizar((string) $datos['email']);   // identificador de acceso (correo completo o alias)
 
         return DB::transaction(function () use ($datos, $email): bool {
             $cuenta = $this->validar((string) $datos['token'], $email, bloquear: true);
@@ -119,7 +120,8 @@ final class RecuperacionCuentas
             return null;
         }
         $cuenta = Cuenta::find((int) $c[1]);
-        if (!$cuenta || !$this->cuentaConCorreoConfirmado($email)) {
+        [$confirmada, ] = $this->cuentaYCorreo($email);
+        if (!$cuenta || !$confirmada || (int) $confirmada->usua_id_usuario !== (int) $cuenta->usua_id_usuario) {
             return null;
         }
         $esperado = $this->firma((int) $c[1], (int) $c[2], $email, (string) $fila->usua_contrasenia);
@@ -156,17 +158,38 @@ final class RecuperacionCuentas
     }
 
     /**
-     * Cuenta CORRECTA del correo: exactamente UNA cuenta habilitada coincide con el identificador (misma resolución que el acceso) y el correo está registrado en
-     * COMUNICACION de SU persona. Con coincidencias múltiples no se elige (respuesta pública idéntica y sin envío).
+     * Cuenta CORRECTA del identificador: exactamente UNA cuenta habilitada coincide (misma resolución que el acceso) y su persona tiene un correo institucional REGISTRADO que sirve de
+     * buzón: el propio identificador si es un correo; si es un alias administrativo, el ÚNICO correo registrado de su persona cuya parte local es ese alias. Con coincidencias
+     * múltiples o buzón ambiguo no se elige (respuesta pública idéntica y sin envío).
+     *
+     * @return array{0: ?Cuenta, 1: ?string} cuenta y correo de destino
      */
-    private function cuentaConCorreoConfirmado(string $email): ?Cuenta
+    private function cuentaYCorreo(string $identificador): array
     {
-        $habilitadas = ResolucionIdentificador::habilitadas(ResolucionIdentificador::candidatas($email));
+        $habilitadas = ResolucionIdentificador::habilitadas(ResolucionIdentificador::candidatas($identificador));
         $cuenta = $habilitadas->count() === 1 ? $habilitadas->first() : null;
-        $confirmado = $cuenta && DB::table('comunicacion')->where('comu_id_persona', $cuenta->usua_id_persona)
-            ->where('comu_id_tipo_comunicacion', Catalogo::tipoComunicacion('CORREO'))
-            ->whereRaw('lower(comu_valor) = ?', [$email])->exists();
+        if (!$cuenta) {
+            return [null, null];
+        }
+        $q = DB::table('comunicacion')->where('comu_id_persona', $cuenta->usua_id_persona)->where('comu_id_tipo_comunicacion', Catalogo::tipoComunicacion('CORREO'));
+        if (str_contains($identificador, '@')) {
+            $destino = (clone $q)->whereRaw('lower(comu_valor) = ?', [$identificador])->exists() ? $identificador : null;
+        } else {
+            $correos = (clone $q)->whereRaw("lower(split_part(comu_valor, '@', 1)) = ?", [$identificador])->pluck('comu_valor')->map(fn ($c) => mb_strtolower((string) $c))->unique()->values()->all();
+            $destino = count($correos) === 1 ? $correos[0] : null;
+        }
 
-        return $confirmado ? $cuenta : null;
+        return $destino === null ? [null, null] : [$cuenta, $destino];
+    }
+
+    /** Notifica a la cuenta cuando su identificador es el propio correo; si es alias administrativo, al buzón confirmado en COMUNICACION. */
+    private function notificar(Cuenta $cuenta, string $destino, $notificacion): void
+    {
+        if (mb_strtolower($destino) === mb_strtolower((string) $cuenta->email)) {
+            $cuenta->notify($notificacion);
+
+            return;
+        }
+        \Illuminate\Support\Facades\Notification::route('mail', $destino)->notify($notificacion);
     }
 }

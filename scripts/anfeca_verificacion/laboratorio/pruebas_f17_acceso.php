@@ -52,7 +52,7 @@ $cod = Artisan::call('anfeca:coordinador-alta', ['correo' => 'f17ac.artisan@lab.
 $clave = $cod === 0 && is_file($arch) ? trim(explode("\t", trim(file_get_contents($arch)))[1] ?? '') : '';
 $ra = $entrar('f17ac.artisan@lab.invalid', $clave);
 $ver('F17D-01', 'Alta por Artisan: la cuenta recién creada ingresa con la contraseña generada (302 a Coordinación)', $cod === 0 && $clave !== '' && $ra['estado'] === 302 && str_contains((string) $ra['ubicacion'], '/coordinacion'), (string) $ra['ubicacion']);
-$ver('F17D-02', 'Alta por Artisan: la contraseña no queda en la salida del comando ni en la base (solo hash $2y$)', !str_contains(Artisan::output(), $clave) && str_starts_with($hash('f17ac.artisan@lab.invalid'), '$2y$'));
+$ver('F17D-02', 'Alta por Artisan: la contraseña no queda en la salida del comando ni en la base (solo hash $2y$)', !str_contains(Artisan::output(), $clave) && str_starts_with($hash('f17ac.artisan'), '$2y$')  /* 1.1.1: las cuentas nuevas no solicitantes se guardan con alias (parte local) */);
 $ver('F17D-03', 'Alta por Artisan: la cuenta tiene persona activa, comunicación de correo y rol superusuario con privilegios', DB::table('comunicacion')->where('comu_valor', 'f17ac.artisan@lab.invalid')->exists() && (new DiagnosticoAcceso)->de('f17ac.artisan@lab.invalid')['datos']['es_coordinador'] === true);
 @unlink($arch); @rmdir($dir);
 

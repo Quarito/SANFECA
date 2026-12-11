@@ -127,12 +127,12 @@ $ver('F17D-04', 'Alta de superusuario con datos mínimos y contraseña elegida: 
 $login = fn (string $c, string $p) => arnes_llamar(null, 'POST', '/login', ['email' => $c, 'password' => $p]);
 $l = $login('f17ad.nuevo@lab.invalid', 'Nueva#Clave2026x');
 $ver('F17D-05', 'La cuenta recién creada inicia sesión efectivamente en Coordinación Nacional', $l['estado'] === 302 && str_contains((string) $l['ubicacion'], '/coordinacion'), (string) $l['ubicacion']);
-$ver('F17D-06', 'La contraseña se guarda solo como hash $2y$ y existe la fila de COMUNICACION del correo', str_starts_with((string) DB::table('usuario')->where('usua_nombre', 'f17ad.nuevo@lab.invalid')->value('usua_contrasenia'), '$2y$') && DB::table('comunicacion')->where('comu_valor', 'f17ad.nuevo@lab.invalid')->exists());
+$ver('F17D-06', 'La contraseña se guarda solo como hash $2y$ y existe la fila de COMUNICACION del correo', str_starts_with((string) DB::table('usuario')->whereIn('usua_nombre', ['f17ad.nuevo@lab.invalid','f17ad.nuevo'])->value('usua_contrasenia'), '$2y$') && DB::table('comunicacion')->where('comu_valor', 'f17ad.nuevo@lab.invalid')->exists());
 $ver('F17D-07', 'Contraseña débil: 422 sin crear cuenta', ($x = $llamar('POST', '/admin/usuarios', ['correo' => 'f17ad.debil@lab.invalid', 'password' => 'abc', 'password_confirmation' => 'abc'] + $alta))['estado'] === 422 && !DB::table('usuario')->where('usua_nombre', 'f17ad.debil@lab.invalid')->exists(), (string) $x['estado']);
 $ver('F17D-08', 'Correo duplicado, CURP con otro RFC y RFC con otra CURP se rechazan (422); la misma persona (CURP+RFC) NO se duplica (coexistencia)', $llamar('POST', '/admin/usuarios', $alta)['estado'] === 422 && ($llamar('POST', '/admin/usuarios', ['correo' => 'f17ad.otro@lab.invalid', 'rfc' => 'ZZZZ900101ZZ9'] + $alta)['estado'] === 422) && ($llamar('POST', '/admin/usuarios', ['correo' => 'f17ad.otro2@lab.invalid', 'curp' => 'ZZZZ900101HDFRRN09'] + $alta)['estado'] === 422));
 $ver('F17D-09', 'Manipulación de parámetros: no se puede dar de alta un perfil admin ni solicitante por la interfaz (422)', $llamar('POST', '/admin/usuarios', ['perfil' => 'admin', 'correo' => 'f17ad.m1@lab.invalid', 'curp' => 'MAAA900101HDFRRN01', 'rfc' => 'MAAA900101AB1'] + $alta)['estado'] === 422
     && $llamar('POST', '/admin/usuarios', ['perfil' => 'solicitante', 'correo' => 'f17ad.m2@lab.invalid', 'curp' => 'MBBB900101HDFRRN01', 'rfc' => 'MBBB900101AB1'] + $alta)['estado'] === 422);
-$nuevoId = (int) DB::table('usuario')->where('usua_nombre', 'f17ad.nuevo@lab.invalid')->value('usua_id_usuario');
+$nuevoId = (int) DB::table('usuario')->whereIn('usua_nombre', ['f17ad.nuevo@lab.invalid','f17ad.nuevo'])->value('usua_id_usuario');
 $ver('F17D-10', 'Restablecer contraseña: la contraseña anterior deja de servir y la nueva sirve', (function () use ($llamar, $nuevoId, $login) {
     $x = $llamar('POST', "/admin/usuarios/$nuevoId/restablecer", ['password' => 'Otra#Clave2026yz', 'password_confirmation' => 'Otra#Clave2026yz']);
 
@@ -152,7 +152,7 @@ $ver('F17D-16', 'Sin la facultad «usuarios» no se gestionan cuentas (403) aunq
 $ver('F17D-17', 'No se deja al sistema sin superusuario activo: la última cuenta activa no se desactiva (409)', (function () use ($admin, $rolDe) {
     DB::beginTransaction();
     try {
-        $ultimo = DB::table('usuario')->where('usua_id_rol', $rolDe('superusuario'))->where('usua_nombre', 'f17ad.nuevo@lab.invalid')->value('usua_id_usuario');
+        $ultimo = DB::table('usuario')->where('usua_id_rol', $rolDe('superusuario'))->whereIn('usua_nombre', ['f17ad.nuevo@lab.invalid','f17ad.nuevo'])->value('usua_id_usuario');
         DB::table('usuario')->where('usua_id_rol', $rolDe('superusuario'))->where('usua_id_usuario', '<>', $ultimo)->update(['usua_estatus' => 'INACTIVO']);
         $req = Illuminate\Http\Request::create('/x', 'POST'); $req->setUserResolver(fn () => Cuenta::find($admin->usua_id_usuario));
         try { app(CuentasAdmin::class)->desactivar($req, (int) $ultimo); return false; } catch (Symfony\Component\HttpKernel\Exception\HttpException $e) { return $e->getStatusCode() === 409; }
@@ -163,7 +163,7 @@ $zonaInst = DB::table('institucion')->whereNotNull('inst_zona')->get(['inst_id_i
 $ar = $llamar('POST', '/admin/usuarios', ['perfil' => 'coordinador', 'correo' => 'f17ad.regional@lab.invalid', 'curp' => 'REGA900101HDFRRN01', 'rfc' => 'REGA900101AB1', 'zona' => $zonaInst['zona'], 'institucion' => $zonaInst['id']] + $alta);
 $ver('F17D-18', 'Alta de coordinador regional con zona e institución (valida que la institución corresponda a la zona)', $ar['estado'] === 201, json_encode($ar['datos']));
 $ver('F17D-19', 'Alta regional con institución de otra zona: 422', $llamar('POST', '/admin/usuarios', ['perfil' => 'coordinador', 'correo' => 'f17ad.regional2@lab.invalid', 'curp' => 'REGB900101HDFRRN01', 'rfc' => 'REGB900101AB1', 'zona' => $zonaInst['zona'] % 7 + 1, 'institucion' => $zonaInst['id']] + $alta)['estado'] === 422);
-$regId = (int) DB::table('usuario')->where('usua_nombre', 'f17ad.regional@lab.invalid')->value('usua_id_usuario');
+$regId = (int) DB::table('usuario')->whereIn('usua_nombre', ['f17ad.regional@lab.invalid','f17ad.regional'])->value('usua_id_usuario');
 $lr = $login('f17ad.regional@lab.invalid', 'Nueva#Clave2026x');
 $ver('F17D-20', 'El coordinador regional recién creado ingresa (302 a Coordinación); su operación depende de los privilegios institucionales del rol «coordinador»', $lr['estado'] === 302 && str_contains((string) $lr['ubicacion'], '/coordinacion'), (string) $lr['ubicacion']);
 $d21 = $llamar('POST', "/admin/usuarios/$regId/desactivar"); $a21 = $llamar('POST', "/admin/usuarios/$regId/activar");
@@ -182,7 +182,7 @@ $c1 = Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.tecnica@lab.
 $ver('F17F-01', 'Recuperación de una cuenta técnica con autorización vigente: contraseña nueva y la cuenta ingresa efectivamente a su módulo', $c1 === 0 && $cl !== '' && str_contains((string) $login('f17ad.tecnica@lab.invalid', $cl)['ubicacion'], '/admin'), (string) $c1);
 $ver('F17F-02', 'La contraseña va a un archivo 0600 y nunca a la salida del comando', (fileperms($arch) & 0777) === 0600 && !str_contains(Artisan::output(), $cl));
 $ver('F17F-03', 'No crea cuentas ni convierte otras: un identificador inexistente o una cuenta SIN autorización técnica (superusuario académico, solicitante) se rechaza', Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.noexiste@lab.invalid', '--credenciales' => $arch]) !== 0 && Artisan::call('anfeca:admin-alta', ['identificador' => 'nacional@lab.invalid', '--credenciales' => $arch]) !== 0 && Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.sol@lab.invalid', '--credenciales' => $arch]) !== 0);
-DB::table('usuario')->where('usua_nombre', 'f17ad.tecnica@lab.invalid')->update(['usua_estatus' => 'INACTIVO']); AutorizacionTecnica::olvidar();
+DB::table('usuario')->whereIn('usua_nombre', ['f17ad.tecnica@lab.invalid','f17ad.tecnica'])->update(['usua_estatus' => 'INACTIVO']); AutorizacionTecnica::olvidar();
 $c2 = Artisan::call('anfeca:admin-alta', ['identificador' => 'f17ad.tecnica@lab.invalid', '--credenciales' => $arch, '--reactivar' => true]);
 $cl2 = trim(explode("\t", trim(explode("\n", trim(file_get_contents($arch)))[1] ?? ''))[1] ?? '');
 $ver('F17F-04', 'Recuperación con --reactivar: contraseña nueva, cuenta reactivada y acceso verificado; la contraseña anterior ya no sirve', $c2 === 0 && $cl2 !== '' && $cl2 !== $cl && str_contains((string) $login('f17ad.tecnica@lab.invalid', $cl2)['ubicacion'], '/admin') && str_contains((string) ($login('f17ad.tecnica@lab.invalid', $cl)['errores']['default'][0] ?? ''), 'incorrectos'));
