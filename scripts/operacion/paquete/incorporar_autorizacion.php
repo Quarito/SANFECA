@@ -13,10 +13,15 @@ require_once __DIR__.'/../../../app/Services/Admin/AutorizacionInicialAdmin.php'
 
 require_once __DIR__.'/../../../app/Services/Admin/PoliticaAltaAdmin.php';
 
+require_once __DIR__.'/../../../app/Services/Admin/AutorizacionAltaIndependiente.php';
+
+require_once __DIR__.'/../../../app/Services/Admin/AutorizacionRecuperacionCuenta.php';
+
 use App\Services\Admin\AutorizacionInicialAdmin;
+use App\Services\Admin\AutorizacionRecuperacionCuenta;
 use App\Services\Admin\PoliticaAltaAdmin;
 
-$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion', 'produccion', 'politica:']);
+$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion', 'produccion', 'politica:', 'recuperacion:']);
 $falla = function (string $m): never {
     fwrite(STDERR, "ERROR: $m\n");
     exit(1);
@@ -31,7 +36,8 @@ if (str_contains($llave, 'PRIVATE KEY')) {
 $res = @openssl_pkey_get_public($llave);
 $res !== false || $falla('La llave pública no es válida.');
 $esProduccion = isset($o['produccion']);
-if ($esProduccion && isset($o['sin-autorizacion'])) {
+$archivosRecuperacion = array_values(array_filter((array) ($o['recuperacion'] ?? []), 'is_string'));
+if ($esProduccion && isset($o['sin-autorizacion']) && $archivosRecuperacion === []) {
     $falla('Producción requiere una autorización firmada.');
 }
 $b64Doc = '';
@@ -69,6 +75,31 @@ if (isset($o['politica'])) {
     $b64Politica = base64_encode(json_encode($doc, JSON_THROW_ON_ERROR));
     fwrite(STDOUT, 'sha256_politica='.PoliticaAltaAdmin::huella($politica)."\n");
 }
-$contenido = "<?php\n\n// Generado al empaquetar (Fase 18). Material PÚBLICO/firmado: sin llaves privadas. No editar a mano.\nreturn [\n    'llave_publica_b64' => '".base64_encode($llave)."',\n    'autorizacion_inicial_b64' => '".$b64Doc."',\n    'politica_alta_b64' => '".$b64Politica."',\n];\n";
+$b64Recuperaciones = '';
+if ($archivosRecuperacion !== []) {
+    // ANFECA 1.1.1 · Escenario C: autorizaciones INDIVIDUALES de recuperación de cuentas administrativas existentes. Se verifican ANTES de escribir: firma con la raíz, estructura y
+    // finalidad exclusiva, vigencia, origen; en producción además la huella DER fijada, el origen exacto y que NO sea material de laboratorio. Solo se imprimen id y huella.
+    $publicaRec = openssl_pkey_get_details($res)['key'] ?? '';
+    $derRec = base64_decode((string) preg_replace('/-----[^-]+-----|\s+/', '', $publicaRec), true);
+    if ($esProduccion && ($derRec === false || !hash_equals(PoliticaAltaAdmin::RAIZ, hash('sha256', $derRec)))) {
+        $falla('La llave pública no es la raíz institucional original: no se incorporan recuperaciones en un paquete de producción.');
+    }
+    $lista = []; $ids = [];
+    foreach ($archivosRecuperacion as $ruta) {
+        $texto = @file_get_contents($ruta, false, null, 0, 16384);
+        $doc = is_string($texto) ? json_decode($texto, true, 16) : null;
+        $p = is_array($doc) && count($doc) === 2 ? AutorizacionInicialAdmin::payloadFirmado($doc, $llave) : null;
+        $p !== null || $falla('La firma de una autorización de recuperación NO es válida con la llave pública indicada.');
+        (AutorizacionRecuperacionCuenta::valida($p) && AutorizacionRecuperacionCuenta::vigente($p, time())) || $falla('Una autorización de recuperación no cumple la estructura/finalidad/vigencia institucional.');
+        if ($esProduccion && ($p['origen'] !== ['hosts' => [PoliticaAltaAdmin::HOST], 'puertos' => [443]] || ($p['ambiente'] ?? null) !== 'produccion' || str_starts_with((string) $p['id'], 'rcuenta-lab'))) {
+            $falla('Una autorización de recuperación no corresponde al origen de producción (o es material de laboratorio).');
+        }
+        isset($ids[$p['id']]) && $falla('Autorización de recuperación duplicada.');
+        $ids[$p['id']] = true; $lista[] = $doc;
+        fwrite(STDOUT, 'recuperacion_id='.$p['id'].' usuario_id='.$p['usuario_id'].' vence='.$p['vence'].' sha256_documento='.hash('sha256', $texto)."\n");
+    }
+    $b64Recuperaciones = base64_encode(json_encode($lista, JSON_THROW_ON_ERROR));
+}
+$contenido = "<?php\n\n// Generado al empaquetar (Fase 18). Material PÚBLICO/firmado: sin llaves privadas. No editar a mano.\nreturn [\n    'llave_publica_b64' => '".base64_encode($llave)."',\n    'autorizacion_inicial_b64' => '".$b64Doc."',\n    'politica_alta_b64' => '".$b64Politica."',\n    'recuperaciones_cuenta_b64' => '".$b64Recuperaciones."',\n];\n";
 file_put_contents($archivo, $contenido) !== false || $falla('No se pudo escribir el destino.');
 fwrite(STDOUT, 'sha256_llave_publica='.hash('sha256', preg_replace('/\s+/', '', $llave))."\nincorporado=ok\n");
