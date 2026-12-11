@@ -74,4 +74,11 @@ nueva; ANFECA_ETAPAS_JSON=true ANFECA_ALMACEN_PRIVADO="$T/h20a" ANFECA_DECLARACI
 ANFECA_ETAPAS_JSON=true ANFECA_ALMACEN_PRIVADO="$T/h20a" APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_h20_aceptacion.php | solo_res || rc=1
 echo "######## Cédula profesional · flujos HTTP reales y transferencia transparente (estructura institucional: cert_id_evaluacion NULL)"
 nueva; ANFECA_ALMACEN_PRIVADO="$T/ced2" ANFECA_VERIFICAR_TRANSFERENCIA=1 ANFECA_DECLARACION_POSGRADO=false APP_ENV=testing php scripts/anfeca_verificacion/laboratorio/pruebas_cedula_profesional.php 2>&1 | grep -a -E "^FALLA|RESUMEN|TT-" | filtro_na || rc=1
+echo "######## 1.1.1 · Escenario C (recuperación web de cuenta administrativa existente), coexistencia de perfiles (Grupo C) y alta autónoma A/B"
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f111c" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/pruebas_f111_recuperacion_cuenta.php | solo_res || rc=1
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f111k" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/pruebas_f111_coexistencia.php | solo_res || rc=1
+# La ruta QA de alta exige la base de pruebas «certificacion_anfeca_alta_qa» (el verificador compara el nombre de la base): se crea desde la misma plantilla y se elimina al terminar.
+$P -c "DROP DATABASE IF EXISTS certificacion_anfeca_alta_qa" -c "CREATE DATABASE certificacion_anfeca_alta_qa TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4p}" || rc=1
+DB_DATABASE=certificacion_anfeca_alta_qa APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f111a" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/pruebas_f111_alta_autonoma.php | solo_res || rc=1
+$P -c "DROP DATABASE IF EXISTS certificacion_anfeca_alta_qa"
 exit $rc
