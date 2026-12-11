@@ -353,7 +353,7 @@ const contenedorActivacionAdmin = document.getElementById('vue-admin-activacion'
 if (contenedorActivacionAdmin) {
     const d = contenedorActivacionAdmin.dataset;
     createApp(AdminActivacion, {
-        modo: d.modo || 'solicitud', abierta: d.abierta !== '0', motivo: d.motivo || '', vence: d.vence || '', urlSolicitar: d.urlSolicitar || '', urlSolicitarJson: d.urlSolicitarJson || '', urlValidar: d.urlValidar || '',
+        flujo: d.flujo || 'activacion', modo: d.modo || 'solicitud', abierta: d.abierta !== '0', motivo: d.motivo || '', vence: d.vence || '', urlSolicitar: d.urlSolicitar || '', urlSolicitarJson: d.urlSolicitarJson || '', urlValidar: d.urlValidar || '',
         urlGuardar: d.urlGuardar || '', urlLogin: d.urlLogin || '', csrf: d.csrf || ''
     }).mount(contenedorActivacionAdmin);
 }

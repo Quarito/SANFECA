@@ -702,6 +702,15 @@ Route::middleware('guest')->prefix('activacion-admin')->name('admin.activacion')
     Route::post('/completar', [\App\Http\Controllers\Admin\ActivacionAdminController::class, 'guardar'])->middleware('throttle:restablecer')->name('.guardar');
 });
 
+// ANFECA 1.1.1 · Recuperación web de una cuenta administrativa existente (autorización individual firmada e incorporada en el TAR).
+Route::middleware('guest')->prefix('activacion-admin/recuperar-cuenta')->name('admin.recuperar-cuenta')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\RecuperacionCuentaAdminController::class, 'inicio'])->name('');
+    Route::post('/solicitar', [\App\Http\Controllers\Admin\RecuperacionCuentaAdminController::class, 'solicitar'])->middleware('throttle:recuperacion')->name('.solicitar');
+    Route::get('/completar', [\App\Http\Controllers\Admin\RecuperacionCuentaAdminController::class, 'completar'])->name('.completar');
+    Route::post('/validar', [\App\Http\Controllers\Admin\RecuperacionCuentaAdminController::class, 'validar'])->middleware('throttle:restablecer')->name('.validar');
+    Route::post('/completar', [\App\Http\Controllers\Admin\RecuperacionCuentaAdminController::class, 'guardar'])->middleware('throttle:restablecer')->name('.guardar');
+});
+
 Route::middleware(['guest', 'throttle:5,1'])->group(function () {
     Route::get('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'inicio'])->name('admin.alta-qa');
     Route::post('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'enviar'])->name('admin.alta-qa.enviar');

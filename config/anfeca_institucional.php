@@ -14,4 +14,6 @@ return [
     'llave_publica_b64' => '',
     'autorizacion_inicial_b64' => '',
     'politica_alta_b64' => '',
+    // ANFECA 1.1.1 · lista JSON (Base64) de autorizaciones INDIVIDUALES de recuperación de cuentas administrativas existentes, firmadas fuera de línea con la raíz institucional.
+    'recuperaciones_cuenta_b64' => '',
 ];

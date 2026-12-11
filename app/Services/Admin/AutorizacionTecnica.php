@@ -136,6 +136,20 @@ final class AutorizacionTecnica
     }
 
     /**
+     * Registra la autorización INDIVIDUAL de una cuenta EXISTENTE (tipo «cuenta», la que valida calcular()). Debe escribirse dentro de la transacción de la recuperación, con su
+     * testigo, para poder resguardarse si la transacción se revierte.
+     */
+    public static function vincularCuenta(int $usuarioId, int $personaId, array $documentoFirmado, string $xid): void
+    {
+        if (!preg_match('/^[1-9][0-9]{0,19}$/D', $xid)) {
+            throw new \RuntimeException('testigo_transaccional_no_disponible');
+        }
+        app(AlmacenPrivado::class)->escribir(self::archivoCuenta($usuarioId), ['tipo' => 'cuenta', 'usuario_id' => $usuarioId, 'persona_id' => $personaId,
+            'autorizacion' => $documentoFirmado, 'vinculado' => now()->toIso8601String(), 'xid' => $xid]);
+        self::olvidar();
+    }
+
+    /**
      * ¿La cuenta es del perfil TÉCNICO (tiene o tuvo registro de autorización, vigente o revocado)? Una cuenta técnica nunca adquiere facultades académicas: si su
      * autorización se revoca, queda SIN acceso (no se convierte en coordinación nacional).
      */

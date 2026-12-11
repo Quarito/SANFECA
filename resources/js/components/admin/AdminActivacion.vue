@@ -7,6 +7,8 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 
 const props = defineProps({
+    // ANFECA 1.1.1: «recuperacion» = recuperar el acceso de una cuenta administrativa EXISTENTE (solo contraseña propia; CURP/RFC solo si la autorización firmada los exige).
+    flujo: { type: String, default: 'activacion' },
     modo: { type: String, default: 'solicitud' },
     abierta: { type: Boolean, default: true },
     motivo: { type: String, default: '' },
@@ -21,9 +23,11 @@ const props = defineProps({
 
 const fase = ref(props.modo === 'completar' ? 'verificando' : 'formulario');
 const token = ref(''); const email = ref('');
+const esRecuperacion = computed(() => props.flujo === 'recuperacion'); const requierePersona = ref(false);
 const nombre = ref(''); const apellido = ref(''); const materno = ref(''); const curp = ref(''); const rfc = ref('');
 const password = ref(''); const confirmacion = ref(''); const mostrar = ref(false);
 const textoNoDisponible = computed(() => ({
+    recuperacion_no_habilitada: 'La recuperación de acceso administrativo no está habilitada en esta instalación. Consulta a la institución.',
     inicializacion_cerrada: 'La activación inicial ya se realizó y está cerrada.',
     ventana_vencida: 'La ventana de activación inicial concluyó. Si necesita acceso técnico, solicite una nueva autorización institucional.',
   }[props.motivo] || 'La activación inicial no está disponible en este momento. Si necesita acceso técnico, consulte a la institución.'));
@@ -41,6 +45,7 @@ const mensajeEstado = computed(() => ({
     invalido: 'El enlace no es válido. Puedes solicitar uno nuevo.',
     autorizacion_vencida: 'La autorización institucional de activación concluyó. Solicita a la institución una nueva autorización para continuar.',
     cerrada: 'La activación inicial ya se realizó y está cerrada. Inicia sesión con tu cuenta.',
+    consumida: 'Esta autorización ya fue utilizada. Inicia sesión con tu cuenta administrativa.',
     almacen: 'El almacenamiento privado no está disponible en este momento; no se realizó ningún cambio. Intenta más tarde o consulta a la institución.',
     configuracion_incompleta: 'La activación no está disponible por una configuración incompleta de la instalación. Consulta a la institución.',
   }[fase.value] || ''));
@@ -75,7 +80,7 @@ onMounted(async () => {
             body: JSON.stringify({ token: token.value, email: email.value }) });
         const j = r.ok ? await r.json() : null;
         if (j && j.valido) {
-            desfase = j.ahora - Math.floor(Date.now() / 1000); expira.value = j.expira; fase.value = 'formulario'; tic(); reloj = setInterval(tic, 1000);
+            requierePersona.value = !!j.requiere_persona; desfase = j.ahora - Math.floor(Date.now() / 1000); expira.value = j.expira; fase.value = 'formulario'; tic(); reloj = setInterval(tic, 1000);
         } else { fase.value = j ? j.estado : 'invalido'; }
     } catch { fase.value = 'invalido'; }
 });
@@ -86,7 +91,7 @@ onMounted(async () => {
     <p v-if="!abierta" id="activacion-no-disponible" class="mensaje-recuperacion">{{ textoNoDisponible }}</p>
     <form v-else method="POST" :action="urlSolicitar" class="formulario-recuperacion" id="formulario-solicitud-activacion">
       <input type="hidden" name="_token" :value="csrf">
-      <h2>Activación inicial del perfil técnico</h2>
+      <h2>{{ esRecuperacion ? 'Recuperación de acceso administrativo' : 'Activación inicial del perfil técnico' }}</h2>
       <p class="nota-recuperacion">Indique el <strong>correo institucional previamente autorizado</strong>. Si corresponde, recibirá un enlace de un solo uso (vigencia de 30 minutos; uno nuevo invalida el anterior); el correo por sí solo no concede ningún acceso.</p>
       <p v-if="vence" id="activacion-vence" class="nota-recuperacion">La ventana de activación vence el <strong>{{ vence }}</strong>.</p>
       <div class="campo-recuperacion"><label for="email">Correo institucional</label>
@@ -111,12 +116,12 @@ onMounted(async () => {
     <form v-if="fase === 'formulario'" method="POST" :action="urlGuardar" class="formulario-recuperacion" id="formulario-activacion">
       <input type="hidden" name="_token" :value="csrf"><input type="hidden" name="token" :value="token"><input type="hidden" name="email" :value="email">
       <section class="recuperacion-formulario nueva-password">
-        <h2>Datos de la persona responsable</h2>
-        <div class="campo-recuperacion"><label for="nombre">Nombre(s)</label><input id="nombre" v-model="nombre" name="nombre" maxlength="100" required></div>
-        <div class="campo-recuperacion"><label for="apellido">Apellido paterno</label><input id="apellido" v-model="apellido" name="apellido" maxlength="100" required></div>
-        <div class="campo-recuperacion"><label for="apellido_materno">Apellido materno</label><input id="apellido_materno" v-model="materno" name="apellido_materno" maxlength="100"></div>
-        <div class="campo-recuperacion"><label for="curp">CURP</label><input id="curp" v-model="curp" name="curp" maxlength="18" minlength="18" autocomplete="off" required @input="curp = curp.toUpperCase().replace(/\s/g, '')"></div>
-        <div class="campo-recuperacion"><label for="rfc">RFC</label><input id="rfc" v-model="rfc" name="rfc" maxlength="13" minlength="12" autocomplete="off" required @input="rfc = rfc.toUpperCase().replace(/\s/g, '')"></div>
+        <h2>{{ esRecuperacion ? 'Establece tu contraseña' : 'Datos de la persona responsable' }}</h2>
+        <div v-if="!esRecuperacion" class="campo-recuperacion"><label for="nombre">Nombre(s)</label><input id="nombre" v-model="nombre" name="nombre" maxlength="100" required></div>
+        <div v-if="!esRecuperacion" class="campo-recuperacion"><label for="apellido">Apellido paterno</label><input id="apellido" v-model="apellido" name="apellido" maxlength="100" required></div>
+        <div v-if="!esRecuperacion" class="campo-recuperacion"><label for="apellido_materno">Apellido materno</label><input id="apellido_materno" v-model="materno" name="apellido_materno" maxlength="100"></div>
+        <div v-if="!esRecuperacion || requierePersona" class="campo-recuperacion"><label for="curp">CURP</label><input id="curp" v-model="curp" name="curp" maxlength="18" minlength="18" autocomplete="off" required @input="curp = curp.toUpperCase().replace(/\s/g, '')"></div>
+        <div v-if="!esRecuperacion || requierePersona" class="campo-recuperacion"><label for="rfc">RFC</label><input id="rfc" v-model="rfc" name="rfc" maxlength="13" minlength="12" autocomplete="off" required @input="rfc = rfc.toUpperCase().replace(/\s/g, '')"></div>
         <div class="campo-recuperacion"><label for="password">Contraseña (mínimo 12 caracteres)</label>
           <input id="password" v-model="password" name="password" :type="mostrar ? 'text' : 'password'" autocomplete="new-password" minlength="12" required></div>
         <div class="campo-recuperacion"><label for="password_confirmation">Confirmar contraseña</label>
@@ -124,7 +129,7 @@ onMounted(async () => {
         <label class="mostrar-password"><input v-model="mostrar" type="checkbox"> Mostrar contraseñas</label>
         <p v-if="confirmacion && !coinciden" class="error-password" role="alert">Las contraseñas no coinciden.</p>
       </section>
-      <div class="botones-recuperacion"><a :href="urlLogin" class="boton-rojo">Cancelar</a><button type="submit" class="boton-rojo" :disabled="!coinciden">Activar perfil técnico</button></div>
+      <div class="botones-recuperacion"><a :href="urlLogin" class="boton-rojo">Cancelar</a><button type="submit" class="boton-rojo" :disabled="!coinciden">{{ esRecuperacion ? 'Guardar contraseña' : 'Activar perfil técnico' }}</button></div>
     </form>
   </template>
 </template>
