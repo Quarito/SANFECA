@@ -1,0 +1,9 @@
+cuenta existente: usuario=398 persona=398
+id=rcuenta-1a0f188866f7dd5a044c791f9cbd573b
+sha256_payload=24ba46b71148618c4be7f66da9a4a0a1f603cde8d9a768acd682327ce4cf7dd7
+vence=2026-12-14T18:38:11+00:00
+recuperacion_id=rcuenta-1a0f188866f7dd5a044c791f9cbd573b usuario_id=398 vence=2026-12-14T18:38:11+00:00 sha256_documento=fe39c504baeab760c9fd51f84cac977b14aa42c509ffd4f4f6161b826da6957c
+sha256_llave_publica=d748f6f32cf47e2c8f6404ce8a4351912d376379bd0d50d815d4f5ff1e9ca84a
+incorporado=ok
+VERSION_CANDIDATO.json: 380 archivos · huella c8c174b74897d3ecb69d75bd3c90d9a076ef5b3551292503546a355bceb2d09b · correspondencia exacta con el commit: false
+5beca5380fb46392a9e37c641019719222cc0ffee4907ded13b7781db4ca3f98  /tmp/tmp.KA8nazKt30/paquete.tar.gz

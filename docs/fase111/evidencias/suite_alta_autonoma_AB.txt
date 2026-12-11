@@ -1,0 +1,25 @@
+NOTICE:  database "certificacion_anfeca_alta_qa" does not exist, skipping
+== A: persona y cuenta inexistentes
+OK    | A01a  | La pantalla de alta está disponible en el origen autorizado y no se almacena (no-store)                                           | 200
+OK    | A01b  | Se envía una liga de un solo uso al buzón autorizado (titularidad del correo)                                                    | 
+OK    | A01   | Alta A: se crea la persona y la cuenta admin con identificador ALIAS (parte local), rol existente `admin`, sin crear roles/privilegios | 302
+OK    | A04   | La contraseña es la PROPIA de la persona, guardada solo como hash bcrypt $2y$ (nunca en claro)                                    | 
+OK    | A05   | Autorización técnica efectiva: la cuenta recién creada es administrador técnico (rol + privilegio + autorización firmada vigente) | 
+OK    | A05b  | Login real con el alias y la contraseña propia                                                                                    | http://localhost/admin
+OK    | A06   | Acceso a Administración técnica y NO a Coordinación ni a Solicitantes                                                           | 200
+OK    | A07   | Gestión de usuarios con la facultad firmada `usuarios`                                                                            | 
+OK    | B09   | Reutilización del enlace/autorización: se rechaza y no se crea otra cuenta                                                       | 422
+== B: persona existente como solicitante
+OK    | A02   | Alta B: se REUTILIZA la persona (sin duplicar personas ni comunicación) y se crea una cuenta admin independiente con identificador diferenciado | 302
+OK    | B12   | Protección de la cuenta de solicitante: fila de usuario y de persona idénticas (hash, rol, estatus, nombre de acceso)            | 
+OK    | C03a  | Contraseñas independientes: la del solicitante sigue entrando con el correo completo y la del admin con el alias; no se cruzan    | 
+OK    | B13   | Las cuentas históricas y los cierres previos (roles/privilegios) no se alteran                                                    | 
+== Identidad, vigencia y origen
+OK    | B03   | Identidad incorrecta: CURP/RFC que no corresponden a la autorización → rechazo, sin persona ni cuenta                           | 
+OK    | B03b  | Correo distinto del autorizado: no se emite liga                                                                                   | 
+OK    | B02   | Firma inválida (payload alterado): no se emite liga ni se crea cuenta                                                             | 
+OK    | B07   | Autorización vencida: no se emite liga                                                                                            | 
+OK    | B14   | La contraseña débil/confirmación distinta se rechaza sin consumir la liga                                                       | 
+OK    | B06   | Otro origen: la ruta no existe (404)                                                                                               | 404
+OK    | B12b  | Una persona que YA tiene cuenta admin no recibe otra con otra autorización (no se duplica ni se sustituye la existente)           | 
+RESUMEN F111-ALTA-AUTONOMA: 20 verificaciones, 0 fallas

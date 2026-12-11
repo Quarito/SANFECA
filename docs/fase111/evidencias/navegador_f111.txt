@@ -1,0 +1,12 @@
+OK    | N01 | La pantalla de recuperación administrativa está disponible en el TAR desplegado (ruta + recursos Vite) | 2 campos
+OK    | N02 | Respuesta neutra tras solicitar la liga (sin revelar si la cuenta existe) | http://127.0.0.1:8099/activacion-admin/solicitud-recibida
+OK    | N03 | El correo (registro de laboratorio) contiene una liga de un solo uso con token hex64 en el fragmento | token presente
+OK    | N04 | Formulario de recuperación: solo contraseña (y confirmación); sin nombre/apellidos de persona nueva | pw=2 nombre=0
+OK    | N05 | Recuperación completada: redirige al inicio de sesión | http://127.0.0.1:8099/login
+OK    | N06 | Login con el alias y la contraseña propia: ingresa a Administración técnica | http://127.0.0.1:8099/admin/usuarios
+OK    | N07 | Gestión de usuarios (facultad `usuarios`) disponible | 200
+OK    | N08 | Sin acceso a Coordinación (facultades académicas) | http://127.0.0.1:8099/login 200
+OK    | N09 | La liga ya usada no vuelve a funcionar (mensaje de enlace no válido/ya utilizado) | 
+OK    | N10 | Sin errores de consola/JS durante el flujo | 
+RESUMEN F111-NAVEGADOR: 10 verificaciones, 0 fallas
+hash_en_bd: $2y$

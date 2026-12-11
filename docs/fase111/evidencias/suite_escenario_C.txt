@@ -1,0 +1,44 @@
+== A · recuperación de la cuenta administrativa existente (Escenario C)
+OK    | A00     | La herramienta institucional emite una autorización individual (firma de la raíz sintética; correo y persona por KDF, no en claro)   | 
+OK    | A01     | La ruta existe y SOLO se habilita (data-abierta="1") cuando el paquete incorpora una autorización válida; sin ella informa «no habilitada» | 
+OK    | A02     | La pantalla pública no contiene identidades, ids, correos ni la autorización                                                          | 
+OK    | A03     | Respuesta pública NEUTRA: un correo ajeno y el autorizado reciben exactamente la misma respuesta (sin enumeración)                    | 302/302
+OK    | A04     | Con la identidad autorizada se emite UNA liga (un solo uso, 30 min) y se envía al buzón; solo se guarda su hash                       | 
+OK    | A05     | La validación entrega estado y hora del SERVIDOR; el token del enlace no vuelve en la respuesta                                        | 
+OK    | A04b    | Establece su contraseña PROPIA: redirige al inicio de sesión con mensaje; la cuenta y la persona son LAS MISMAS (no se crean ni duplican; solo cambia el hash) | http://localhost/login
+OK    | A06     | La contraseña se guarda con hash compatible (bcrypt de Laravel/proveedor de cuentas), distinto del anterior, y nunca aparece en archivos ni registros | 
+OK    | A07     | Autorización técnica registrada por el mecanismo institucional (tipo «cuenta», firmada) y vigente con las facultades autorizadas    | {"ok":true,"motivo":"vigente","facultades":["tecnico","usuarios"],"id":"rcuenta-3faeb211be752c231654f348ddcf78f8","tipo":"cuenta"}
+OK    | A08     | Inicio de sesión REAL con el identificador administrativo y la contraseña nueva → módulo administrativo; la contraseña anterior ya no sirve | http://localhost/admin
+OK    | A09     | Acceso efectivo a Administración técnica (Usuarios, Diagnóstico) sin facultades académicas                                          | 
+OK    | A10     | Con la facultad «usuarios» autorizada puede gestionar cuentas; una facultad no autorizada se rechaza                                  | 
+OK    | A11     | Los cierres históricos de la activación inicial se conservan INTACTOS (marca de cierre idéntica)                                     | 
+== B · seguridad de la autorización, de la liga y de la identidad
+OK    | B09     | Reutilización de la liga consumida: rechazada; tampoco se emite otra liga con la misma autorización (consumida)                       | 
+OK    | B13     | Conservación de cierres históricos tras todo el procedimiento                                                                         | 
+OK    | B01     | Autorización válida de OTRA persona/cuenta no sirve para esta (usuario incorrecto): sin liga ni cambios                               | liga=false cambioHash=false
+OK    | B02     | Firma inválida (documento firmado con OTRA llave): sin liga ni cambios                                                                 | liga=false cambioHash=false
+OK    | B03     | Identidad incorrecta: el correo que solicita no es el autorizado (KDF): sin liga ni cambios                                             | liga=false cambioHash=false
+OK    | B04     | Usuario incorrecto: el identificador firmado no es el de la cuenta real (la base cambió): sin liga ni cambios                          | liga=false cambioHash=false
+OK    | B05     | Persona incorrecta: la cuenta real pertenece a otra persona que la firmada: sin liga ni cambios                                         | liga=false cambioHash=false
+OK    | B06     | Origen incorrecto (otro host/puerto): autorización descartada, sin liga ni cambios                                                     | liga=false cambioHash=false
+OK    | B07     | Autorización VENCIDA: descartada (sin liga ni cambios)                                                                                 | liga=false cambioHash=false
+OK    | B08     | Autorización REVOCADA: no se reactiva (sin liga ni cambios)                                                                            | liga=false cambioHash=false
+OK    | B12a    | Protección de cuentas existentes: una cuenta INACTIVA no se reactiva ni se recupera                                                    | liga=false cambioHash=false
+OK    | B12b    | Protección de cuentas existentes: una cuenta que NO es admin (p. ej. solicitante con ese id) no se recupera                            | liga=false cambioHash=false
+OK    | B12c    | Protección de cuentas existentes: el buzón NO está registrado en la persona real: sin liga                                           | liga=false cambioHash=false
+OK    | B12d    | Una autorización técnica YA registrada de la cuenta (otra id) NO se sustituye                                                         | liga=false cambioHash=false
+OK    | B12e    | Una autorización de ALTA/INICIAL (otra finalidad) no sirve para recuperar: se descarta                                                 | liga=false cambioHash=false
+OK    | B11     | Manipulación de token, correo, ids y contraseña débil: ningún intento cambia la cuenta ni consume la liga (los ids enviados desde el cliente se ignoran) | [[302,"ivacion-admin\/recuperar-cuenta"],[302,"ivacion-admin\/recuperar-cuenta"],[302,"ivacion-admin\/recuperar-cuenta"],[302,"http:\/\/localhost"],[302,
+OK    | B11b    | Tras los intentos manipulados la liga legítima SIGUE vigente y completa la recuperación (un error de captura no consume la autorización) | 302 [true,true,true,true]
+== B · consistencia transaccional, concurrencia y fallos
+OK    | B16     | Rollback de PostgreSQL (falla antes del COMMIT): la contraseña NO cambia, no queda vínculo activo (se resguarda), la liga sigue vigente y la autorización NO se consume | 
+OK    | B16b    | El vínculo del intento revertido se RESGUARDÓ (no se borró) y no bloquea la recuperación legítima                                  | 
+OK    | B17     | Reintento posterior a la operación interrumpida: se completa con la MISMA liga; contraseña nueva y autorización registrada           | 
+OK    | B17b    | Proceso interrumpido ANTES del commit (testigo abortado + vínculo huérfano): se reconcilia (resguardo) y la recuperación legítima se completa | 
+OK    | B17c    | Interrupción DESPUÉS del commit (sin marca de consumo): el testigo confirmado cuenta como consumida; no hay reutilización ni nueva liga y la marca se completa | 
+OK    | B14     | Fallo de correo: no se consume la cuota (se puede pedir otra liga de inmediato), no se cambia nada y la autorización queda vigente     | 
+OK    | B15     | Fallo de almacenamiento privado al escribir: se revierte PostgreSQL (contraseña sin cambio), no se simula éxito y la recuperación puede reintentarse | omitido_root
+OK    | B10     | Tres solicitudes SIMULTÁNEAS con la misma liga: exactamente una completa; una sola autorización registrada y una sola contraseña vigente | {"1":"NO:autorizacion_ya_utilizada","2":"NO:autorizacion_ya_utilizada","3":"OK"}
+OK    | B99     | El laboratorio queda como al inicio (sin cuentas, personas, roles, privilegios ni asignaciones nuevas)                                  | {"rol":4,"priv":5,"rp":6,"persona":49,"usuario":49,"solicitud":32,"comunicacion":38}
+
+RESUMEN F111-RECUPERACION-CUENTA: 39 verificaciones, 0 fallas
