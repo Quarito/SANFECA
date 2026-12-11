@@ -53,7 +53,11 @@ final class RecuperacionCuentaAdmin
         if ($produccion && !hash_equals(PoliticaAltaAdmin::RAIZ, PoliticaAltaAdmin::huellaPublica($pem) ?? '')) {
             return [];   // en producción solo la raíz institucional original (huella fijada) puede firmar
         }
-        $lista = json_decode((string) base64_decode((string) config('anfeca_institucional.recuperaciones_cuenta_b64'), true), true, 16);
+        $b64 = (string) config('anfeca_institucional.recuperaciones_cuenta_b64');
+        if ($b64 === '' && app()->environment(['local', 'testing'])) {
+            $b64 = (string) env('ANFECA_RECUPERACIONES_CUENTA_LAB_B64');   // SOLO laboratorio: en cualquier otro ambiente únicamente cuenta lo incorporado en el paquete
+        }
+        $lista = json_decode((string) base64_decode($b64, true), true, 16);
         if (!is_array($lista) || !array_is_list($lista) || count($lista) > 20) {
             return [];
         }
@@ -387,13 +391,14 @@ final class RecuperacionCuentaAdmin
                     throw new \DomainException('cuenta_no_verificable');
                 }
                 $rev = $this->revocaciones();
-                $previo = $this->registroPrevio($cuenta, $p, $rev);
-                if (in_array($previo, ['revocada', 'existente_distinta'], true)) {
-                    throw new \DomainException($previo === 'revocada' ? 'autorizacion_revocada' : 'autorizacion_previa_no_sustituible');
-                }
+                // Primero se reconcilia un intento anterior (resguarda el vínculo de una transacción abortada) y SOLO DESPUÉS se evalúa el registro previo de la cuenta.
                 $resolucion = $this->resolverIntento($p);
                 if ($resolucion === 'consumida' || $this->almacen->existe($this->ruta($p, 'consumida.json'))) {
                     throw new \DomainException('autorizacion_ya_utilizada');
+                }
+                $previo = $this->registroPrevio($cuenta, $p, $rev);
+                if (in_array($previo, ['revocada', 'existente_distinta'], true)) {
+                    throw new \DomainException($previo === 'revocada' ? 'autorizacion_revocada' : 'autorizacion_previa_no_sustituible');
                 }
                 $e = $this->almacen->leer($this->ruta($p, 'enlace.json'));
                 if (($e['huella'] ?? null) !== $this->huella($p) || (int) ($e['vence'] ?? 0) <= now()->getTimestamp() || !hash_equals((string) ($e['hash'] ?? ''), hash('sha256', $token))) {
