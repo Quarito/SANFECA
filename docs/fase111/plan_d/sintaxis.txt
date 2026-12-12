@@ -1,0 +1,14 @@
+No syntax errors detected in config/anfeca_institucional.php
+No syntax errors detected in routes/web.php
+No syntax errors detected in scripts/operacion/seguridad/emitir_mandato_admin.php
+No syntax errors detected in scripts/operacion/paquete/incorporar_autorizacion.php
+No syntax errors detected in resources/views/admin/invitacion.blade.php
+No syntax errors detected in resources/views/coordinacion/altas.blade.php
+No syntax errors detected in resources/views/coordinacion/partials/menu.blade.php
+No syntax errors detected in app/Http/Controllers/Admin/InvitacionAdminController.php
+No syntax errors detected in app/Services/Admin/RegistroAdmin.php
+No syntax errors detected in app/Services/Admin/MandatoAdmin.php
+No syntax errors detected in app/Services/Admin/AuditoriaAdmin.php
+No syntax errors detected in app/Services/Admin/AutorizacionTecnica.php
+No syntax errors detected in app/Services/Admin/InvitacionesAdmin.php
+No syntax errors detected in app/Services/Anfeca/Autenticacion/RecuperacionCuentas.php

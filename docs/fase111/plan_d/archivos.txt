@@ -1,0 +1,17 @@
+config/anfeca_institucional.php
+routes/web.php
+scripts/operacion/seguridad/emitir_mandato_admin.php
+scripts/operacion/paquete/incorporar_autorizacion.php
+scripts/operacion/paquete/incorporar_en_paquete.sh
+resources/js/app.js
+resources/views/admin/invitacion.blade.php
+resources/views/coordinacion/altas.blade.php
+resources/views/coordinacion/partials/menu.blade.php
+resources/js/components/admin/InvitacionAdmin.vue
+app/Http/Controllers/Admin/InvitacionAdminController.php
+app/Services/Admin/RegistroAdmin.php
+app/Services/Admin/MandatoAdmin.php
+app/Services/Admin/AuditoriaAdmin.php
+app/Services/Admin/AutorizacionTecnica.php
+app/Services/Admin/InvitacionesAdmin.php
+app/Services/Anfeca/Autenticacion/RecuperacionCuentas.php

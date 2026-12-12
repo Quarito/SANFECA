@@ -1,0 +1,6 @@
+PASS 453 archivos, 386 huellas internas, permisos, exclusiones y superposición con cuatro testigos sintéticos
+PASS sin_mandatos Falta mandato para Plan D
+PASS alterado ERROR: Mandato inválido, repetido, fuera de vigencia o de otro ambiente.
+PASS repetido ERROR: Mandato inválido, repetido, fuera de vigencia o de otro ambiente.
+Referencia 4795041c
+PASS S17 Rechazo de mandato propio sin aprobación y aceptación del control

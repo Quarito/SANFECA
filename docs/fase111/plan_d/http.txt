@@ -1,0 +1,85 @@
+PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Chromium 151.0.7922.34
+GET /login 200
+POST /login 302 redirect /coordinacion
+GET /coordinacion 200
+GET /coordinacion/api/indicadores 200
+login /coordinacion
+GET /coordinacion/altas-administrativas 200
+POST /coordinacion/altas-administrativas 419
+POST /coordinacion/altas-administrativas 403
+POST /coordinacion/altas-administrativas 200
+Invitación enviada.
+GET /invitacion-administrativa 200
+POST /invitacion-administrativa 200
+Operación completada. Tu identificador de acceso es admin.previo
+GET /login 200
+POST /login 302 redirect /admin
+GET /admin 302 redirect /admin/usuarios
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+login /admin/usuarios
+GET /admin/usuarios/datos 200
+GET /invitacion-administrativa 200
+POST /invitacion-administrativa 422
+No se pudo completar. Verifica los datos y la vigencia del enlace.
+POST /logout 302 redirect /login
+GET /login 200
+POST /login 302 redirect /coordinacion
+GET /coordinacion 200
+GET /coordinacion/api/indicadores 200
+login /coordinacion
+GET /coordinacion/altas-administrativas 200
+POST /coordinacion/altas-administrativas 200
+Invitación enviada.
+GET /invitacion-administrativa 200
+POST /invitacion-administrativa 200
+Operación completada. Tu identificador de acceso es segunda.admin
+GET /login 200
+POST /login 302 redirect /admin
+GET /admin 302 redirect /admin/usuarios
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+login /admin/usuarios
+GET /admin/usuarios/datos 200
+GET /invitacion-administrativa 200
+POST /invitacion-administrativa 422
+No se pudo completar. Verifica los datos y la vigencia del enlace.
+POST /coordinacion/altas-administrativas 200
+Invitación enviada.
+GET /invitacion-administrativa 200
+POST /invitacion-administrativa 200
+Operación completada. Tu identificador de acceso es tercera
+GET /login 200
+POST /login 302 redirect /admin
+GET /admin 302 redirect /admin/usuarios
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+login /admin/usuarios
+GET /admin/usuarios/datos 200
+GET /invitacion-administrativa 200
+POST /invitacion-administrativa 422
+No se pudo completar. Verifica los datos y la vigencia del enlace.
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+GET /login 200
+POST /login 302 redirect /coordinacion
+GET /coordinacion 200
+GET /coordinacion/api/indicadores 200
+login /coordinacion
+GET /coordinacion/altas-administrativas 403
+GET /admin/usuarios 401
+GET /login 200
+POST /login 302 redirect /admin
+GET /admin 302 redirect /admin/usuarios
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+login /admin/usuarios
+GET /admin/usuarios 200
+GET /admin/usuarios/datos 200
+PASS C12 Cambio de perfil tras invalidación de sesión
+PASS {'intactas': True, 'cuentas': [{'usua_id_usuario': 1, 'usua_nombre': 'operador', 'usua_id_persona': 1}, {'usua_id_usuario': 2, 'usua_nombre': 'admin.previo', 'usua_id_persona': 2}, {'usua_id_usuario': 3, 'usua_nombre': 'segunda@lab.invalid', 'usua_id_persona': 3}, {'usua_id_usuario': 4, 'usua_nombre': 'segunda', 'usua_id_persona': 3}, {'usua_id_usuario': 5, 'usua_nombre': 'nacional', 'usua_id_persona': 4}, {'usua_id_usuario': 100, 'usua_nombre': 'segunda.admin', 'usua_id_persona': 3}, {'usua_id_usuario': 101, 'usua_nombre': 'tercera', 'usua_id_persona': 100}], 'personas': 5, 'cierre': {'cerrada': True}, 'rev': {'cuentas': {'99': True}}, 'auditoria': {'ok': True, 'registros': 20, 'archivos': 1, 'error': None}}

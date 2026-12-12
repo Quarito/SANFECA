@@ -1,0 +1,35 @@
+PASS A02 Tres mandatos sintéticos reconocidos
+PASS S01 Sin delegación
+PASS S02 Sin delegación
+PASS S03 Sin delegación
+PASS S30 Facultad nacional sin acceso técnico
+PASS S06 Reautenticación obligatoria
+PASS S07 Destinatario diferente
+PASS S22 Almacén inaccesible impide la operación
+PASS S21 Transporte de correo indisponible conserva autorización
+PASS Intervalo mínimo entre envíos
+PASS S18 Sin secreto de correo no hay autorización
+PASS S10 Liga vencida rechazada
+PASS B12 Renovación revoca la liga anterior
+PASS S11 Liga cancelada
+PASS S13 Liga anterior inválida tras reenvío
+PASS S15 Identidad ajena rechazada
+PASS S14 Correo ajeno rechazado
+PASS S23 COMMIT rechazado, credencial intacta, vínculo ineficaz
+PASS S24 Reintento confirmado
+PASS S08 S09 S16 Identidad y facultades exclusivas del mandato
+PASS S12 Consumo único
+PASS S29 Sin privilegios académicos
+PASS Interrupción posterior al COMMIT, acceso comprobado y conciliación sin duplicar
+PASS S19 Renuncia del operador y acceso técnico separado
+PASS S25 Revocaciones preservadas
+PASS S26 Cierre preservado
+PASS C09 Cuentas ajenas intactas
+PASS B07 C13 Expediente, acuse sintético, solicitudes, comunicación, formación y evaluación intactos
+PASS C01-C06 Cuatro perfiles de la misma persona por el proveedor institucional
+PASS C07 Correo histórico de coordinación y alias
+PASS C11 Desactivar nacional preserva las otras tres cuentas
+PASS C10 Recuperación de contraseña mediante alias histórico y buzón firmado
+PASS S27 Auditoría y logs sin secretos de prueba
+PASS Revocación efectiva de acceso técnico
+PASS Integridad de la auditoría encadenada

@@ -1,0 +1,65 @@
+ID,Resultado,Alcance,Evidencia
+A01,PASS,Inicio nacional en Chromium,http.txt
+A02,PASS,Menú y tres opciones autorizadas,http.txt
+A03,PASS,Contraseña del operador por operación,http.txt
+A04,PASS,Emisión y correo capturado,http.txt
+A05,PASS,Consulta de estado en panel y servicio,servicios.txt
+A06,PASS,Nueva emisión tras vencimiento,servicios.txt
+A07,PASS,Cancelación y rechazo de la liga,servicios.txt
+A08,PASS,Perfil nacional conservado y sin acceso técnico,servicios.txt
+B01,PASS,Recuperación de admin.previo sin duplicar,http.txt
+B02,PASS,Correo de captura y confirmación con identidad,http.txt
+B03,PASS,Contraseña elegida por destinatario,http.txt
+B04,PASS,Ingreso en login común,http.txt
+B05,PASS,Usuarios y API de datos HTTP 200,http.txt
+B06,PASS,Reutilización de persona 3,http.txt
+B07,PASS,Instantánea de expediente sintético conservada,servicios.txt
+B08,PASS,Nueva persona y cuenta tercera,http.txt
+B09,PASS,Otra operación y secreto independiente,http.txt
+B10,PASS,Tres contextos activos y nueva consulta a Usuarios,http.txt
+B11,NO EJECUTADO,Administrador previamente autorizado por otro plan,Pendiente en QA
+B12,PASS,Renovación después de 1801 segundos simulados,servicios.txt
+C01,PASS,Solicitante y regional,servicios.txt
+C02,PASS,Solicitante y nacional,servicios.txt
+C03,PASS,Solicitante y administrador,servicios.txt
+C04,PASS,Nacional y administrador con cuentas distintas,servicios.txt
+C05,PASS,Regional y administrador,servicios.txt
+C06,PASS,Resolución de cuatro identificadores por el proveedor,servicios.txt
+C07,PASS,Coordinador histórico por alias y correo,servicios.txt
+C08,PASS,Alias ocupado resuelto con segunda.admin,http.txt
+C09,PASS,Credenciales independientes,servicios.txt
+C10,PASS,Restablecimiento de admin.previo y rechazo del enlace usado,servicios.txt
+C11,PASS,Desactivar nacional de prueba conserva otros tres ingresos,servicios.txt
+C12,PASS,Cambio de sesión entre perfiles en el mismo navegador,http.txt
+C13,PASS,Conservación de solicitudes y evidencia sintética,servicios.txt
+C14,PASS,Separación nacional y técnica,http.txt
+S01,PASS,Solicitante sin opciones en servicio,servicios.txt
+S02,PASS,Regional sin opciones en servicio,servicios.txt
+S03,PASS,"Nacional sin mandato, menú ausente y 403",http.txt
+S04,PASS,GET directo denegado,http.txt
+S05,PASS,POST con ID ajeno al panel y CSRF válido,http.txt
+S06,PASS,Contraseña ausente en el servicio,servicios.txt
+S07,PASS,Buzón distinto al firmado,servicios.txt
+S08,PASS,ID de usuario añadido sin efecto,servicios.txt
+S09,PASS,ID de persona añadido sin efecto,servicios.txt
+S10,PASS,Vencida,servicios.txt
+S11,PASS,Cancelada,servicios.txt
+S12,PASS,Consumida,http.txt
+S13,PASS,Anterior al reenvío,servicios.txt
+S14,PASS,Buzón incorrecto al completar,servicios.txt
+S15,PASS,Identidad ajena,servicios.txt
+S16,PASS,Inyección de facultad académica sin efecto,servicios.txt
+S17,PASS,Emisor fuera de línea rechaza operación propia sin aval,paquete.txt
+S18,PASS,Secreto equivocado sin acceso,servicios.txt
+S19,PASS,Renuncia seguida de intento de emisión,servicios.txt
+S20,NO EJECUTADO,Emisión y consumo concurrentes en conexiones distintas,Pendiente en QA
+S21,PASS,Transporte de correo no disponible simulado,servicios.txt
+S22,PASS,Almacenamiento inaccesible simulado,servicios.txt
+S23,PASS,Rechazo de COMMIT por restricción diferida temporal,servicios.txt
+S24,PASS,Reintento tras aborto verificado,servicios.txt
+S25,PASS,Conservación de revocación testigo y revocación de cuenta,servicios.txt
+S26,PASS,Cierre testigo intacto,servicios.txt
+S27,PASS,Búsqueda de secretos de prueba en auditoría y log de Laravel,servicios.txt
+S28,NO EJECUTADO,"Preservación de un vínculo técnico firmado previo de A, B o C",Pendiente en QA
+S29,PASS,Perfil técnico sin alcance académico,servicios.txt
+S30,PASS,Operador nacional recibe 401 en Usuarios,http.txt
