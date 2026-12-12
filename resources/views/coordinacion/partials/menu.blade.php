@@ -20,5 +20,11 @@
                 <span>{{ $opcion['etiqueta'] }}</span>
             </a>
         @endforeach
+        @if (app(\App\Services\Admin\InvitacionesAdmin::class)->opciones(auth()->user()))
+            <a href="{{ route('coordinacion.altas') }}" class="coord-menu-item {{ request()->routeIs('coordinacion.altas') ? 'activo' : '' }}">
+                <span class="coord-menu-icono" aria-hidden="true">✉</span>
+                <span>Altas administrativas</span>
+            </a>
+        @endif
     </nav>
 </aside>

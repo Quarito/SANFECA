@@ -357,3 +357,12 @@ if (contenedorActivacionAdmin) {
         urlGuardar: d.urlGuardar || '', urlLogin: d.urlLogin || '', csrf: d.csrf || ''
     }).mount(contenedorActivacionAdmin);
 }
+
+import InvitacionAdmin from './components/admin/InvitacionAdmin.vue';
+const invitacion = document.getElementById('plan-d');
+if (invitacion) {
+    createApp(InvitacionAdmin, {
+        opciones: JSON.parse(invitacion.dataset.opciones || 'null'),
+        csrf: invitacion.dataset.csrf,
+    }).mount(invitacion);
+}

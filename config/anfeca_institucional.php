@@ -11,6 +11,7 @@
 |   autorizacion_inicial_b64 documento firmado {payload, firma} (JSON) en Base64
 */
 return [
+    'invitaciones_b64' => '',
     'llave_publica_b64' => '',
     'autorizacion_inicial_b64' => '',
     'politica_alta_b64' => '',

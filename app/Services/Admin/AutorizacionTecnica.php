@@ -245,6 +245,18 @@ final class AutorizacionTecnica
         if (!DB::table('persona')->where('pers_id_persona', $c->usua_id_persona)->where('pers_activo', true)->exists()) {
             return self::res(false, 'persona_inactiva');
         }
+        if (($reg['autorizacion']['payload']['proposito'] ?? null) === MandatoAdmin::FIN) {
+            try {
+                if ($rev === null && $a->existe(self::REVOCACIONES)) return self::res(false, 'revocaciones_ilegibles');
+                $p = MandatoAdmin::vigente($c, $reg, $rev ?? []);
+                if ($p && app(InvitacionesAdmin::class)->confirmado($p, $reg)) {
+                    return self::res(true, 'vigente', $p['facultades'], $p['id'], 'vinculo');
+                }
+            } catch (\Throwable) {
+                return self::res(false, 'mandato_no_verificable');
+            }
+            return self::res(false, 'mandato_denegado');
+        }
         $qa = ($reg['autorizacion']['payload']['proposito'] ?? null) === AutorizacionAltaIndependiente::PROPOSITO;
         $independiente = ($reg['autorizacion']['payload']['proposito'] ?? null) === PoliticaAltaAdmin::ALTA;
         $pem = $independiente ? PoliticaAltaAdmin::raizConfigurada()

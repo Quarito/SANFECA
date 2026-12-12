@@ -17,7 +17,7 @@ final class AuditoriaAdmin
 {
     public const DIRECTORIO = 'auditoria_admin';
 
-    private const CAMPOS = ['rol', 'perfil', 'zona', 'operacion', 'estatus_anterior', 'estatus_nuevo', 'motivo', 'codigo'];
+    private const CAMPOS = ['rol', 'perfil', 'zona', 'operacion', 'estatus_anterior', 'estatus_nuevo', 'motivo', 'codigo', 'operador', 'destinatario', 'serie'];
 
     private static function archivo(?string $mes = null): string
     {

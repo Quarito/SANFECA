@@ -412,6 +412,9 @@ Route::middleware(['auth', 'coordinacion'])
     ->prefix('coordinacion')
     ->name('coordinacion.')
     ->group(function () {
+        Route::get('/altas-administrativas', [\App\Http\Controllers\Admin\InvitacionAdminController::class, 'panel'])->name('altas');
+        Route::post('/altas-administrativas', [\App\Http\Controllers\Admin\InvitacionAdminController::class, 'gestionar'])
+            ->middleware('throttle:5,1')->name('altas.gestionar');
         Route::get('/', [\App\Http\Controllers\Coordinacion\InicioController::class, 'index'])
             ->name('inicio');
         // Consulta de institución por clave de afiliación (misma lógica del solicitante; solo lectura).
@@ -712,6 +715,8 @@ Route::middleware('guest')->prefix('activacion-admin/recuperar-cuenta')->name('a
 });
 
 Route::middleware(['guest', 'throttle:5,1'])->group(function () {
+    Route::get('/invitacion-administrativa', [\App\Http\Controllers\Admin\InvitacionAdminController::class, 'formulario'])->name('invitacion.admin');
+    Route::post('/invitacion-administrativa', [\App\Http\Controllers\Admin\InvitacionAdminController::class, 'completar']);
     Route::get('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'inicio'])->name('admin.alta-qa');
     Route::post('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'enviar'])->name('admin.alta-qa.enviar');
     Route::get('/activacion-admin/alta-institucional', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'inicio'])->name('admin.alta-institucional');

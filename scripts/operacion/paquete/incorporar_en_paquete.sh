@@ -5,15 +5,17 @@
 # mismos permisos (750/640; public 755/644) y UID/GID 0. NUNCA acepta la llave privada. Imprime solo huellas (SHA-256), no el contenido.
 set -euo pipefail
 TAR="${1:?Indique el TAR de origen}"; shift
-LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""; POLITICA=""; RECUPERACIONES=(); REQUIERE_RECUPERACION=0
-for a in "$@"; do case "$a" in --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --politica=*) POLITICA="${a#--politica=}";; --salida=*) SALIDA="${a#--salida=}";; --recuperacion=*) RECUPERACIONES+=("${a#--recuperacion=}");; --requiere-recuperacion) REQUIERE_RECUPERACION=1;; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
+MANDATOS=(); PLAN_D=0; RATIFICACION=""; LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""; POLITICA=""; RECUPERACIONES=(); REQUIERE_RECUPERACION=0
+for a in "$@"; do case "$a" in --plan-d) PLAN_D=1;; --mandato=*) MANDATOS+=("$a");; --catalogo-ratificado=*) RATIFICACION="${a#*=}";; --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --politica=*) POLITICA="${a#--politica=}";; --salida=*) SALIDA="${a#--salida=}";; --recuperacion=*) RECUPERACIONES+=("${a#--recuperacion=}");; --requiere-recuperacion) REQUIERE_RECUPERACION=1;; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
 # ANFECA 1.1.1 · --recuperacion=<doc.json> (repetible): autorizaciones individuales de recuperación de cuentas administrativas EXISTENTES (Escenario C), firmadas fuera de línea.
 # --requiere-recuperacion: RECHAZA la liberación si no se entrega al menos una autorización de recuperación (el paquete de recuperación no se libera sin autorización institucional).
 if [ "$REQUIERE_RECUPERACION" = 1 ] && [ "${#RECUPERACIONES[@]}" -eq 0 ]; then
     echo "RECHAZADO: se solicitó un paquete de recuperación y falta la autorización institucional (--recuperacion=<doc.json>). No se genera el TAR." >&2; exit 4
 fi
 for r in "${RECUPERACIONES[@]}"; do [ -f "$r" ] || { echo "No existe la autorización de recuperación: $r" >&2; exit 2; }; done
-[ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -n "$SALIDA" ] && { [ -f "$AUT" ] || [ "${#RECUPERACIONES[@]}" -gt 0 ]; } || { sed -n 2,6p "$0" >&2; exit 2; }
+if (( PLAN_D && !${#MANDATOS[@]} )); then echo "Falta mandato para Plan D" >&2; exit 4; fi
+if (( ${#MANDATOS[@]} && !PLAN_D )); then exit 4; fi
+[ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -n "$SALIDA" ] && { [ -f "$AUT" ] || [ "${#RECUPERACIONES[@]}" -gt 0 ] || [ "$PLAN_D" = 1 ]; } || { sed -n 2,6p "$0" >&2; exit 2; }
 [ -e "$SALIDA" ] && { echo "La salida ya existe: $SALIDA" >&2; exit 2; }
 RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"
 umask 077
@@ -40,6 +42,10 @@ tar -xzpf "$TAR" -C "$W"
 if [ -n "$INSTALADO" ]; then
     INSTALADO=$(realpath "$INSTALADO")
     test "$INSTALADO" = /var/www/ANFECA_8097
+    if (( PLAN_D )); then
+        test "$RATIFICACION" = b0853998896d6f745bcfed565e36d05deadcfff9760c120d288d96b907891fca || exit 4
+        SHA_CATALOGO="$RATIFICACION"
+    fi
     test -f "$W/$CATALOGO"
     origen_catalogo=$(realpath -e "$INSTALADO/$CATALOGO")
     case "$origen_catalogo" in "$INSTALADO/"*) ;; *) exit 2;; esac
@@ -62,6 +68,14 @@ if [ -n "$INSTALADO" ]; then
     done < <(find "$W" -type f -print0)
 fi
 MODO=()
+if (( PLAN_D )); then
+    for f in app/Services/Admin/{MandatoAdmin,InvitacionesAdmin,AutorizacionTecnica}.php app/Http/Controllers/Admin/InvitacionAdminController.php routes/web.php resources/views/coordinacion/altas.blade.php resources/views/admin/invitacion.blade.php; do
+        cmp -s "$RAIZ/$f" "$W/$f" || exit 3
+    done
+    grep -rlq 'invitación' "$W/public/build/assets" || exit 3
+    MODO+=("${MANDATOS[@]}")
+    AJUSTE_CATALOGO+=("--ajuste=Plan D con mandatos de invitación verificados")
+fi
 if [ -n "$INSTALADO" ]; then MODO+=(--produccion); fi
 if [ -n "$POLITICA" ]; then
     test -n "$INSTALADO" && test -f "$POLITICA" || exit 2
