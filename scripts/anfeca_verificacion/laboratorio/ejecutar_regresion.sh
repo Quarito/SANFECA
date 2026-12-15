@@ -81,4 +81,7 @@ nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f111k" MAIL_MAILER=log php scr
 $P -c "DROP DATABASE IF EXISTS certificacion_anfeca_alta_qa" -c "CREATE DATABASE certificacion_anfeca_alta_qa TEMPLATE ${PLANTILLA:-certificacion_anfeca_lab_inst4p}" || rc=1
 DB_DATABASE=certificacion_anfeca_alta_qa APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f111a" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/pruebas_f111_alta_autonoma.php | solo_res || rc=1
 $P -c "DROP DATABASE IF EXISTS certificacion_anfeca_alta_qa"
+echo "######## Plan D · banco integrado de invitaciones administrativas (base poblada, conexiones PostgreSQL independientes) y flujo sin llaves"
+nueva; ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pdb" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php | solo_res || rc=1
+nueva; PLAND_MODO=sinllave ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pds" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php | solo_res || rc=1
 exit $rc

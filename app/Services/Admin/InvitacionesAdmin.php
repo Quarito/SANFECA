@@ -36,6 +36,16 @@ final class InvitacionesAdmin
 
     public const MAX_HORAS = 168;
 
+    /** Gancho de falla SOLO para pruebas (local/testing): 'escritura' | 'despues_vinculo' | 'antes_commit' | 'despues_commit'. */
+    public static ?string $fallaPrueba = null;
+
+    private static function falla(string $punto): void
+    {
+        if (self::$fallaPrueba === $punto && app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('falla_de_prueba:'.$punto);
+        }
+    }
+
     public function __construct(private readonly AlmacenPrivado $archivos)
     {
     }
@@ -507,13 +517,16 @@ final class InvitacionesAdmin
                 $s['estado'] = 'confirmando';
                 $s['objetivo'] = $id;
                 $s['xid'] = $xid;
+                self::falla('escritura');
                 $this->guardar($s);
                 AutorizacionTecnica::vincular($id, $personaId, ['payload' => ['proposito' => self::FIN, 'id' => $s['id'], 'facultades' => $s['facultades'], 'operacion' => $s['operacion'],
                     'operador' => (int) $s['operador'], 'usuario' => $id, 'persona' => $personaId]], $xid);
+                self::falla('despues_vinculo');
                 $cuenta = Cuenta::findOrFail($id);
                 if (!password_verify((string) $d['password'], (string) $cuenta->getAuthPassword())) {
                     throw new \DomainException('clave');
                 }
+                self::falla('antes_commit');
 
                 return ['identificador' => $cuenta->usua_nombre, 'id' => $id];
             }));
@@ -524,6 +537,7 @@ final class InvitacionesAdmin
             }
             throw $e;
         }
+        self::falla('despues_commit');   // simula la caída del proceso tras el COMMIT y antes de sellar el estado
         // La transacción ya confirmó: se sella «completada». Si se interrumpe aquí, el testigo (committed) impide cualquier reutilización.
         try {
             $this->conciliar($this->leer($d['id']));
