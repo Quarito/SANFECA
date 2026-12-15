@@ -17,7 +17,15 @@ case "$DB" in *8097*|*produccion*|certificacion_anfeca) echo "DETENIDO: nombre d
 W="$(mktemp -d)"; PID=""; trap '[ -n "$PID" ] && kill $PID 2>/dev/null || true' EXIT
 exec > >(tee "$EVID/validacion_plan_d.txt") 2>&1
 echo "== Candidato: $(sha256sum "$TAR" | cut -d' ' -f1)  PHP $(php -r 'echo PHP_VERSION;')  $(psql -At -d postgres -c 'show server_version')"
-psql -q -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB TEMPLATE $PLANT"
+# QA-007/008: never delete or reuse any existing database.
+[[ "$DB" =~ ^certificacion_anfeca_qa_pd_[a-f0-9]{16}$ ]] || { echo "DETENIDO: destino debe ser único, certificacion_anfeca_qa_pd_<16 hex>"; exit 2; }
+[[ "$PLANT" =~ ^certificacion_anfeca_copia_plan_d(_[a-f0-9]{16})?$ ]] || { echo "DETENIDO: plantilla no autorizada"; exit 2; }
+[[ "${ANFECA_QA_CLUSTER_ID:-}" =~ ^[0-9]+$ ]] || { echo "DETENIDO: falta identificador autorizado del cluster QA"; exit 2; }
+CLUSTER=$(psql -X -v ON_ERROR_STOP=1 -At -d postgres -c "select system_identifier from pg_control_system()")
+[[ "$CLUSTER" = "$ANFECA_QA_CLUSTER_ID" ]] || { echo "DETENIDO: cluster distinto"; exit 2; }
+# CREATE DATABASE is atomic with respect to an existing name; do not DROP on collision.
+psql -X -v ON_ERROR_STOP=1 -q -d postgres -c "CREATE DATABASE \"$DB\" TEMPLATE \"$PLANT\""
+echo "Base QA creada: $DB (se conserva para auditoría y limpieza controlada)"
 # 1) Empaquetado institucional: llave pública (histórica) y emisor inicial; no hay autorizaciones de invitación ni mandatos
 openssl genrsa -out "$W/raiz.pem" 2048 2>/dev/null; openssl rsa -in "$W/raiz.pem" -pubout -out "$W/pub.pem" 2>/dev/null
 bash "$REPO/scripts/operacion/paquete/incorporar_en_paquete.sh" "$TAR" --llave="$W/pub.pem" --emisor-inicial=nacional@lab.invalid --salida="$W/paquete.tar.gz" | sed 's/^/   empaquetador: /'
@@ -56,11 +64,12 @@ bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R1/.env" "$EVID/snap0"
 servir "$R1"; export REL="$R1" EVID BASE=http://127.0.0.1:8099 NODE_PATH="${NODE_PATH_PW:-/opt/node-tools/node_modules}:$LAB/node_modules"
 if [ -n "${BANCO_PLANTILLA:-}" ]; then   # opcional: banco PHP (HTTP + PostgreSQL, concurrencia con conexiones independientes) sobre una plantilla preparada para el banco
   DBP="${DB}_php"; case "$DBP" in *lab*|*_qa_*|*_qa|*copia*) ;; *) echo "DETENIDO: nombre de base del banco PHP"; exit 2;; esac
-  psql -q -d postgres -c "DROP DATABASE IF EXISTS $DBP" -c "CREATE DATABASE $DBP TEMPLATE $BANCO_PLANTILLA"
+  [[ "$BANCO_PLANTILLA" =~ ^certificacion_anfeca_copia_plan_d(_[a-f0-9]{16})?$ ]] || { echo "DETENIDO: plantilla PHP no autorizada"; exit 2; }
+  psql -X -v ON_ERROR_STOP=1 -q -d postgres -c "CREATE DATABASE \"$DBP\" TEMPLATE \"$BANCO_PLANTILLA\""
   mkdir -p "$R1/scripts/anfeca_verificacion/laboratorio/plan_d"; cp "$B/../arnes_http.php" "$R1/scripts/anfeca_verificacion/laboratorio/"; cp "$B/banco.php" "$R1/scripts/anfeca_verificacion/laboratorio/plan_d/"
   echo "== Banco PHP integrado (base $DBP)"; set +e; ( cd "$R1" && DB_DATABASE="$DBP" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$W/almacen_banco" MAIL_MAILER=log ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php ); RB=$?; set -e
-  psql -q -d postgres -c "DROP DATABASE IF EXISTS $DBP"
-else RB=0; echo "== Banco PHP: NO EJECUTADO (defina BANCO_PLANTILLA para incluirlo)"; fi
+  echo "Base PHP QA conservada: $DBP"
+else RB=1; echo "== Banco PHP: NO EJECUTADO (defina BANCO_PLANTILLA para incluirlo)"; fi
 echo "== Navegador (Chromium) sobre el release 1"; set +e; node "$B/navegador.cjs"; RN=$?; set -e
 bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R1/.env" "$EVID/snap1"
 echo "== Comparación ANTES/DESPUÉS de las operaciones de Plan D"; set +e; python3 -I "$B/comparar.py" "$EVID/snap0" "$EVID/snap1" --permitidas "usuario:$MANID"; RC1=$?; set -e
