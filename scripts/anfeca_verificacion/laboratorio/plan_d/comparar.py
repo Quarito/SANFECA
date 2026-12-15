@@ -17,7 +17,7 @@ def rd(r, f):
 for r in (a,d):
     for f in ('filas.txt','nucleo.txt','conteos.txt','estructura.sql','permisos.txt','secuencias.txt','config.txt','almacen.txt'):
         lines = rd(r,f)
-        if not lines and f != 'almacen.txt':
+        if not lines:
             raise SystemExit('FALLA: evidencia vacía: ' + f)
     if len(rd(r,'config.txt')) != 3:
         raise SystemExit('FALLA: configuración incompleta')
@@ -25,7 +25,9 @@ mal = []; info = []
 def nucleo(r):
     m = {}
     for l in rd(r, 'nucleo.txt'):
-        t, k, h = l.split('|'); m[(t, k)] = h
+        t, k, h = l.split('|')
+        if (t,k) in m: raise SystemExit('FALLA: clave duplicada en núcleo')
+        m[(t,k)] = h
     return m
 A, D = nucleo(a), nucleo(d)
 borradas = [k for k in A if k not in D]
