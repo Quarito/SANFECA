@@ -70,6 +70,15 @@ if [ -n "$POLITICA" ]; then
     AJUSTE_CATALOGO+=("--ajuste=Política firmada de alta administrativa y material público verificados e incorporados fuera de Git")
 fi
 AJUSTE_REC=(); [ "${#RECUPERACIONES[@]}" -gt 0 ] && AJUSTE_REC+=("--ajuste=Autorizaciones individuales de recuperación de cuentas administrativas (${#RECUPERACIONES[@]}) verificadas e incorporadas fuera de Git")
+# Plan D: el mecanismo de invitaciones desde el navegador debe viajar efectivamente en el TAR (código + rutas + recursos Vite) y NO debe depender de mandatos ni firmas externas.
+if [ "${#EMISORES[@]}" -gt 0 ]; then
+    for f in app/Services/Admin/InvitacionesAdmin.php app/Services/Admin/FacultadEmision.php app/Http/Controllers/Admin/InvitacionAdminController.php app/Http/Controllers/Admin/EmisoresAdminController.php resources/views/admin/invitacion.blade.php resources/views/coordinacion/altas.blade.php resources/views/admin/emisores.blade.php; do
+        [ -f "$W/$f" ] || { echo "RECHAZADO: el TAR de origen no contiene el mecanismo de invitaciones ($f)." >&2; exit 3; }
+    done
+    [ ! -e "$W/app/Services/Admin/MandatoAdmin.php" ] || { echo "RECHAZADO: el TAR contiene el mecanismo de mandatos firmados (retirado en Plan D)." >&2; exit 3; }
+    grep -q "invitacion-administrativa" "$W/routes/web.php" && grep -q "altas-administrativas" "$W/routes/web.php" || { echo "RECHAZADO: faltan las rutas de invitaciones en el TAR de origen." >&2; exit 3; }
+    grep -rlq "Altas administrativas" "$W/public/build/assets" 2>/dev/null || { echo "RECHAZADO: los recursos Vite de Altas administrativas no están en el TAR de origen." >&2; exit 3; }
+fi
 REC_ARGS=(); for r in "${RECUPERACIONES[@]}"; do REC_ARGS+=("--recuperacion=$r"); done
 if [ -n "$AUT" ]; then AUT_ARGS=(--autorizacion="$AUT"); else AUT_ARGS=(--sin-autorizacion); fi
 # El mecanismo de recuperación debe viajar efectivamente en el TAR de origen (código + ruta + recursos Vite) ANTES de incorporar nada.

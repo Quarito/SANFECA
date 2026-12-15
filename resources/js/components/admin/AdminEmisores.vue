@@ -14,7 +14,13 @@ async function cambiar(f, op) {
     if (ocupado.value) return;
     ocupado.value = true; aviso.value = '';
     try {
-        const r = await fetch(props.urls.cambiar.replace('{id}', f.id).replace('{op}', op), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': tokenCsrf() }, body: JSON.stringify({ password: pw[f.id] || '' }) });
+        const cab = { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': tokenCsrf() };
+        const llamar = () => fetch(props.urls.cambiar.replace('{id}', f.id).replace('{op}', op), { method: 'POST', credentials: 'same-origin', headers: cab, body: JSON.stringify({ password: pw[f.id] || '' }) });
+        let r = await llamar();
+        if (r.status === 423) {   // ventana de reautenticación del módulo técnico: se abre con la misma contraseña y se reintenta una vez
+            const ra = await fetch(props.urls.reautenticar, { method: 'POST', credentials: 'same-origin', headers: cab, body: JSON.stringify({ password: pw[f.id] || '' }) });
+            if (ra.ok) r = await llamar();
+        }
         const d = await r.json();
         aviso.value = r.ok ? 'Cambio registrado.' : (d.message || 'Operación rechazada.');
         pw[f.id] = ''; await cargar();

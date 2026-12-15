@@ -14,7 +14,7 @@ final class EmisoresAdminController extends Controller
     {
         AutorizacionAdmin::exigir($r->user(), AutorizacionAdmin::PRIVILEGIO_USUARIOS);
 
-        return response()->view('admin.emisores', ['titulo' => 'Emisores de invitaciones', 'props' => ['urls' => ['datos' => route('admin.emisores.datos'), 'cambiar' => url('/admin/emisores/{id}/{op}')]]]);
+        return response()->view('admin.emisores', ['titulo' => 'Emisores de invitaciones', 'props' => ['urls' => ['datos' => route('admin.emisores.datos'), 'cambiar' => url('/admin/emisores/{id}/{op}'), 'reautenticar' => route('admin.reautenticar')]]]);
     }
 
     public function datos(Request $r)

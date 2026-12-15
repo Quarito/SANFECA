@@ -736,9 +736,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/auditoria', [\App\Http\Controllers\Admin\PanelAdminController::class, 'auditoria'])->name('auditoria');
     Route::get('/emisores', [\App\Http\Controllers\Admin\EmisoresAdminController::class, 'pagina'])->name('emisores');
     Route::get('/emisores/datos', [\App\Http\Controllers\Admin\EmisoresAdminController::class, 'datos'])->name('emisores.datos');
-    Route::post('/emisores/{id}/{op}', [\App\Http\Controllers\Admin\EmisoresAdminController::class, 'cambiar'])->whereNumber('id')->middleware('throttle:10,1')->name('emisores.cambiar');
     Route::post('/reautenticar', [\App\Http\Controllers\Admin\PanelAdminController::class, 'reautenticar'])->middleware('throttle:reautenticacion')->name('reautenticar');
     Route::middleware(['admin.reauth', 'throttle:30,1'])->group(function () {
+        Route::post('/emisores/{id}/{op}', [\App\Http\Controllers\Admin\EmisoresAdminController::class, 'cambiar'])->whereNumber('id')->middleware('throttle:10,1')->name('emisores.cambiar');
         Route::post('/usuarios', [\App\Http\Controllers\Admin\UsuariosAdminController::class, 'alta'])->name('usuarios.alta');
         Route::post('/usuarios/{id}/{op}', [\App\Http\Controllers\Admin\UsuariosAdminController::class, 'operacion'])->whereNumber('id')->name('usuarios.operacion');
     });
