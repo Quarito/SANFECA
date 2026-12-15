@@ -349,13 +349,14 @@ final class InvitacionesAdmin
         }
         $token = bin2hex(random_bytes(32));
         $nuevo = array_replace($s, ['serie' => $s['serie'] + 1, 'token' => hash('sha256', $token), 'emitida' => $ahora, 'vence' => $vence, 'envio' => 'ok']);
+        // El estado nuevo se guarda ANTES de enviar: quien reciba el correo encontrará siempre la invitación vigente. Si el envío falla se restituye el estado anterior (su enlace vigente se conserva).
+        $this->guardar($nuevo);
         try {
             Notification::route('mail', $correo)->notify(new InvitacionAdministrativa(route('invitacion.admin').'#'.$s['id'].'.'.$token, $vence, $s['operacion']));
         } catch (\Throwable) {
             $this->guardar(array_replace($s, ['envio' => 'fallido']));
             throw new \DomainException('correo');
         }
-        $this->guardar($nuevo);
 
         return $nuevo;
     }

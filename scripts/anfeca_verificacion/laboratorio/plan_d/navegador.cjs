@@ -55,8 +55,10 @@ async function enviarForm(p, datos, boton) {
   ver('W10', 'Recuperación controlada: solo se ofrecen cuentas admin existentes sin vínculo (la histórica no aparece; la manual sí)', opciones.some(t => /manual\.web/.test(t)) && !opciones.some(t => /hist\.web/.test(t)), opciones.join(' | '));
   await op.selectOption('select[name=usuario]', { label: opciones.find(t => /manual\.web/.test(t)) }); await op.fill('input[name=email]', 'manual.web@lab.invalid'); await op.fill('input[name=horas]', '24'); await op.fill('input[name=password]', PWO); await op.check('input[name=confirmar]');
   await op.click('button:has-text("Enviar invitación")'); await op.waitForTimeout(1500);
+  console.log('AVISO4:', JSON.stringify(await op.locator('[data-aviso]').allTextContents())); await shot(op, 'w10_recuperacion');
   const l4 = await esperarLiga('manual.web@lab.invalid');
   const d4 = await nuevo(); await d4.goto(`${BASE}/invitacion-administrativa#${l4.id}.${l4.token}`); await d4.waitForTimeout(1200);
+  console.log('D4:', ((await d4.textContent('body')) || '').replace(/\s+/g, ' ').slice(0, 200)); await shot(d4, 'w11_destinatario_recuperacion');
   ver('W11', 'La pantalla del destinatario distingue la recuperación (no pide nombre) y exige CURP/RFC de la persona', (await d4.locator('input[name=nombre]').count()) === 0 && (await d4.locator('input[name=curp]').count()) === 1);
   await d4.fill('input[name=email]', 'manual.web@lab.invalid'); await d4.fill('input[name=curp]', 'PWMA900101HDFRRN02'); await d4.fill('input[name=rfc]', 'PWMA900101AB2'); await d4.fill('input[name=password]', 'Manual-Web#2026-pd'); await d4.fill('input[name=password_confirmation]', 'Manual-Web#2026-pd');
   await d4.click('button[type=submit]'); await d4.waitForTimeout(2000);
