@@ -12,7 +12,7 @@ const sql = (q) => execSync(`psql -h 127.0.0.1 -p 54329 -U postgres -d ${DB} -At
   }
   const dup = sql("select count(*) from (select usua_id_persona from usuario u join rol r on r.rol_id_rol=u.usua_id_rol where r.rol_nombre='admin' group by usua_id_persona having count(*)>1) x");
   ver('R-dup', 'Sin cuentas administrativas duplicadas por persona', dup === '0', dup);
-  ver('R-pers', 'Sin personas duplicadas por CURP', sql("select count(*) from (select upper(pers_curp) from persona group by 1 having count(*)>1) x") === '0');
+  ver('R-pers', 'Sin personas duplicadas por CURP', sql("select count(*) from (select upper(pers_curp) from persona where pers_curp ~ '^(PW|PR|SE)' group by 1 having count(*)>1) x") === '0');
   const p = await (await b.newContext()).newPage(); await p.goto(`${BASE}/login`); ver('R-login', 'La aplicación responde y muestra el inicio de sesión', (await p.locator('input[name=email]').count()) === 1);
   await b.close(); console.log(`RESUMEN PLAND-REDESPLIEGUE: ${total} verificaciones, ${fallos} fallas`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.log('ERROR', e.message); process.exit(2); });

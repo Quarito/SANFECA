@@ -34,12 +34,12 @@ async function enviarForm(p, datos, boton) {
   ver('W05', 'El destinatario confirma su correo y datos, establece su contraseña y el alta se concluye', (await dest.locator('[data-estado=terminada]').count()) === 1 && /primera\.web/.test((await dest.textContent('body')) || ''));
   const adm = await nuevo(); await entrar(adm, 'primera.web', 'Primera-Web#2026-pd'); await shot(adm, 'w06_admin');
   ver('W06', 'Ingresa con sus propias credenciales a Administración técnica (Usuarios); ve «Emisores de invitaciones»', /\/admin/.test(adm.url()) && (await adm.locator('a:has-text("Emisores de invitaciones")').count()) > 0, adm.url());
-  const re = await dest.goto(`${BASE}/invitacion-administrativa#${l1.id}.${l1.token}`); await dest.waitForTimeout(1500);
-  ver('W07', 'Reutilización del enlace consumido: pantalla de enlace no válido', (await dest.locator('[data-estado=invalida]').count()) === 1);
+  const re = await nuevo(); await re.goto(`${BASE}/invitacion-administrativa#${l1.id}.${l1.token}`); await re.waitForTimeout(1500);
+  ver('W07', 'Reutilización del enlace consumido: pantalla de enlace no válido', (await re.locator('[data-estado=invalida]').count()) === 1);
   // ---------------------------------------------------------------- renovar / reenviar / revocar
   await op.reload(); await op.waitForLoadState('networkidle'); await op.waitForTimeout(600);
   await enviarForm(op, { email: 'segunda.web@lab.invalid', horas: 24, password: PWO, confirmar: true }, 'button:has-text("Enviar invitación")');
-  const l2a = await esperarLiga('segunda.web@lab.invalid');
+  const l2a = await esperarLiga('segunda.web@lab.invalid'); if (!l2a) { await shot(op, 'w08_error'); console.log('AVISO:', await op.locator('[data-aviso]').allTextContents()); }
   await op.fill('input[name=password_accion]', PWO); await op.locator('tr[data-estado=pendiente]').first().locator('button:has-text("Renovar")').click(); await op.waitForTimeout(1500);
   const l2b = await esperarLiga('segunda.web@lab.invalid', l2a);
   const v2 = await nuevo(); await v2.goto(`${BASE}/invitacion-administrativa#${l2a.id}.${l2a.token}`); await v2.waitForTimeout(1500);
