@@ -245,17 +245,33 @@ final class AutorizacionTecnica
         if (!DB::table('persona')->where('pers_id_persona', $c->usua_id_persona)->where('pers_activo', true)->exists()) {
             return self::res(false, 'persona_inactiva');
         }
-        if (($reg['autorizacion']['payload']['proposito'] ?? null) === MandatoAdmin::FIN) {
+        if (($reg['autorizacion']['payload']['proposito'] ?? null) === InvitacionesAdmin::FIN) {
+            // ANFECA 1.1.1 · Plan D: vínculo INTERNO (invitación administrativa desde el navegador). Sin firmas: testigo de transacción + HMAC con APP_KEY + estado confirmado en PostgreSQL.
             try {
-                if ($rev === null && $a->existe(self::REVOCACIONES)) return self::res(false, 'revocaciones_ilegibles');
-                $p = MandatoAdmin::vigente($c, $reg, $rev ?? []);
-                if ($p && app(InvitacionesAdmin::class)->confirmado($p, $reg)) {
-                    return self::res(true, 'vigente', $p['facultades'], $p['id'], 'vinculo');
+                if ($rev === null && $a->existe(self::REVOCACIONES)) {
+                    return self::res(false, 'revocaciones_ilegibles');
                 }
+                $p = (array) ($reg['autorizacion']['payload'] ?? []);
+                $f = (array) ($p['facultades'] ?? []);
+                if (($reg['usuario_id'] ?? null) !== (int) $c->usua_id_usuario || ($reg['persona_id'] ?? null) !== (int) $c->usua_id_persona
+                    || ($p['usuario'] ?? null) !== (int) $c->usua_id_usuario || ($p['persona'] ?? null) !== (int) $c->usua_id_persona
+                    || ($reg['tipo'] ?? '') !== 'vinculo' || $c->rol !== Cuenta::ROL_ADMIN) {
+                    return self::res(false, 'registro_de_otra_cuenta');
+                }
+                if ($f === [] || array_diff($f, AutorizacionInicialAdmin::FACULTADES) !== [] || !self::vinculoAutentico($reg, $p, rtrim((string) config('app.url'), '/'))) {
+                    return self::res(false, 'vinculo_alterado');
+                }
+                if (isset($rev['autorizaciones'][(string) ($p['id'] ?? '')])) {
+                    return self::res(false, 'autorizacion_revocada');
+                }
+                if (!app(InvitacionesAdmin::class)->confirmado($p, $reg)) {
+                    return self::res(false, 'invitacion_no_confirmada');
+                }
+
+                return self::res(true, 'vigente', array_values($f), (string) $p['id'], 'vinculo');
             } catch (\Throwable) {
-                return self::res(false, 'mandato_no_verificable');
+                return self::res(false, 'vinculo_no_verificable');
             }
-            return self::res(false, 'mandato_denegado');
         }
         $qa = ($reg['autorizacion']['payload']['proposito'] ?? null) === AutorizacionAltaIndependiente::PROPOSITO;
         $independiente = ($reg['autorizacion']['payload']['proposito'] ?? null) === PoliticaAltaAdmin::ALTA;

@@ -358,11 +358,11 @@ if (contenedorActivacionAdmin) {
     }).mount(contenedorActivacionAdmin);
 }
 
-import InvitacionAdmin from './components/admin/InvitacionAdmin.vue';
+import InvitacionDestinatario from './components/admin/InvitacionDestinatario.vue';
+import InvitacionesOperador from './components/admin/InvitacionesOperador.vue';
+import AdminEmisores from './components/admin/AdminEmisores.vue';
+montarComponentes({ InvitacionesOperador, AdminEmisores });
 const invitacion = document.getElementById('plan-d');
 if (invitacion) {
-    createApp(InvitacionAdmin, {
-        opciones: JSON.parse(invitacion.dataset.opciones || 'null'),
-        csrf: invitacion.dataset.csrf,
-    }).mount(invitacion);
+    createApp(InvitacionDestinatario, { csrf: invitacion.dataset.csrf }).mount(invitacion);
 }

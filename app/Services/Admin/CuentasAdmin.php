@@ -46,8 +46,13 @@ final class CuentasAdmin
      */
     public static function identificadorLibre(string $correo): ?string
     {
-        $correo = mb_strtolower(trim($correo));
-        $local = explode('@', $correo, 2)[0];
+        return self::aliasLibre(explode('@', mb_strtolower(trim($correo)), 2)[0]);
+    }
+
+    /** Alias administrativo (parte local) disponible: formato válido, sin uso por ninguna cuenta y sin colisión con la parte local de una cuenta administrativa histórica. */
+    public static function aliasLibre(string $alias): ?string
+    {
+        $local = mb_strtolower(trim($alias));
         if ($local === '' || preg_match(\App\Services\Anfeca\Autenticacion\ResolucionIdentificador::PATRON_LOCAL, $local) !== 1) {
             return null;
         }

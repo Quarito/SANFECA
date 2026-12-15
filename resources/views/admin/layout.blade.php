@@ -39,6 +39,11 @@
                         <span class="coord-menu-icono" aria-hidden="true">{{ $opcion['icono'] }}</span><span>{{ $opcion['etiqueta'] }}</span>
                     </a>
                 @endforeach
+                @if (\App\Services\Admin\AutorizacionAdmin::administraUsuarios(auth()->user()))
+                    <a href="{{ route('admin.emisores') }}" class="coord-menu-item {{ request()->routeIs('admin.emisores*') ? 'activo' : '' }}" @if (request()->routeIs('admin.emisores*')) aria-current="page" @endif>
+                        <span class="coord-menu-icono" aria-hidden="true">✉</span><span>Emisores de invitaciones</span>
+                    </a>
+                @endif
             </nav>
         </aside>
         <main class="coord-contenido">@yield('contenido')</main>

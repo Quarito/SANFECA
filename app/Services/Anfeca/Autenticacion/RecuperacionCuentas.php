@@ -3,10 +3,6 @@
 namespace App\Services\Anfeca\Autenticacion;
 
 use App\Models\Cuenta;
-use App\Services\Admin\AutorizacionInicialAdmin;
-use App\Services\Admin\AutorizacionTecnica;
-use App\Services\Admin\MandatoAdmin;
-use App\Services\Anfeca\AlmacenPrivado;
 use App\Notifications\EnlaceRecuperacion;
 use App\Services\Anfeca\Catalogo;
 use Illuminate\Support\Facades\DB;
@@ -177,15 +173,11 @@ final class RecuperacionCuentas
         }
         $q = DB::table('comunicacion')->where('comu_id_persona', $cuenta->usua_id_persona)->where('comu_id_tipo_comunicacion', Catalogo::tipoComunicacion('CORREO'));
         if ($cuenta->rol === Cuenta::ROL_ADMIN) {
-            $archivo = AutorizacionTecnica::archivoCuenta($cuenta->id);
-            $registro = app(AlmacenPrivado::class)->leer($archivo);
-            $p = $registro['autorizacion']['payload'] ?? [];
-            if (($p['proposito'] ?? null) === MandatoAdmin::FIN) {
-                if (!AutorizacionTecnica::vigente($cuenta)
-                    || $identificador !== ResolucionIdentificador::normalizar($cuenta->usua_nombre)) return [null, null];
-                $buzones = $q->pluck('comu_valor')->filter(fn ($email) =>
-                    AutorizacionInicialAdmin::identidadCoincide($p, (string) $email))->unique();
-                return $buzones->count() === 1 ? [$cuenta, $buzones->first()] : [null, null];
+            // Plan D: el alias administrativo puede no derivarse del correo (p. ej. «usuario.admin»): se usa el ÚNICO buzón registrado de la persona, solo si el identificador es exactamente el de la cuenta.
+            $buzones = (clone $q)->pluck('comu_valor')->map(fn ($c) => mb_strtolower((string) $c))->unique()->values();
+            if ($identificador === ResolucionIdentificador::normalizar($cuenta->usua_nombre) && !str_contains($identificador, '@') && $buzones->count() === 1
+                && ResolucionIdentificador::normalizar(explode('@', $buzones->first(), 2)[0]) !== $identificador) {
+                return [$cuenta, $buzones->first()];
             }
         }
         if (str_contains($identificador, '@')) {

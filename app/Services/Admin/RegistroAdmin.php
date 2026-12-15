@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Hash;
 final class RegistroAdmin
 {
     /** El llamador debe mantener la transacción y el bloqueo de inicialización. */
-    public static function crear(string $correo, #[\SensitiveParameter] array $d, bool $independiente = false, bool $aliasTecnico = false): array
+    public static function crear(string $correo, #[\SensitiveParameter] array $d, bool $independiente = false, bool $aliasTecnico = false, ?string $alias = null): array
     {
         $curp = mb_strtoupper(trim($d['curp']));
         $rfc = mb_strtoupper(trim($d['rfc']));
@@ -31,7 +31,7 @@ final class RegistroAdmin
             ->where('usua_id_rol', $rolId)->exists()) {
             throw new \DomainException('cuenta_admin_existente');
         }
-        $identificador = CuentasAdmin::identificadorLibre($correo);
+        $identificador = $alias !== null ? CuentasAdmin::aliasLibre($alias) : CuentasAdmin::identificadorLibre($correo);
         if ($aliasTecnico && $identificador === null) {
             $local = explode('@', $correo, 2)[0];
             $identificador = CuentasAdmin::identificadorLibre(substr($local, 0, 58).'.admin@alias.invalid');

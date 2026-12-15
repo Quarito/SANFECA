@@ -21,10 +21,7 @@ use App\Services\Admin\AutorizacionInicialAdmin;
 use App\Services\Admin\AutorizacionRecuperacionCuenta;
 use App\Services\Admin\PoliticaAltaAdmin;
 
-require_once __DIR__.'/../../../app/Services/Admin/MandatoAdmin.php';
-use App\Services\Admin\MandatoAdmin;
-
-$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion', 'produccion', 'politica:', 'recuperacion:', 'mandato:']);
+$o = getopt('', ['llave:', 'autorizacion:', 'destino:', 'sin-autorizacion', 'produccion', 'politica:', 'recuperacion:', 'emisor-inicial:']);
 $falla = function (string $m): never {
     fwrite(STDERR, "ERROR: $m\n");
     exit(1);
@@ -40,8 +37,13 @@ $res = @openssl_pkey_get_public($llave);
 $res !== false || $falla('La llave pública no es válida.');
 $esProduccion = isset($o['produccion']);
 $archivosRecuperacion = array_values(array_filter((array) ($o['recuperacion'] ?? []), 'is_string'));
-if ($esProduccion && isset($o['sin-autorizacion']) && $archivosRecuperacion === [] && !isset($o['mandato'])) {
+if ($esProduccion && isset($o['sin-autorizacion']) && $archivosRecuperacion === [] && !isset($o['emisor-inicial'])) {
     $falla('Producción requiere una autorización firmada.');
+}
+if ($esProduccion && isset($o['sin-autorizacion'])) {
+    // Plan D sin autorizaciones nuevas: la llave pública que se conserva (necesaria para los vínculos HISTÓRICOS de los planes A, B y C) debe ser la raíz institucional original.
+    $derRaiz = base64_decode((string) preg_replace('/-----[^-]+-----|\s+/', '', openssl_pkey_get_details($res)['key'] ?? ''), true);
+    ($derRaiz !== false && hash_equals(PoliticaAltaAdmin::RAIZ, hash('sha256', $derRaiz))) || $falla('La llave pública no es la raíz institucional original: se perderían los vínculos históricos.');
 }
 $b64Doc = '';
 if (!isset($o['sin-autorizacion'])) {
@@ -103,25 +105,15 @@ if ($archivosRecuperacion !== []) {
     }
     $b64Recuperaciones = base64_encode(json_encode($lista, JSON_THROW_ON_ERROR));
 }
-$mandatos = [];
-foreach ((array) ($o['mandato'] ?? []) as $ruta) {
-    $documento = json_decode(file_get_contents($ruta), true, 12, JSON_THROW_ON_ERROR);
-    $p = MandatoAdmin::verificar($documento, $llave, $esProduccion);
-    if (!$p || $p['desde'] > time() || $p['hasta'] <= time() || isset($mandatos[$p['id']]) || count($mandatos) >= 20) {
-        $falla('Mandato inválido, repetido, fuera de vigencia o de otro ambiente.');
-    }
-    $mandatos[$p['id']] = $documento;
+$emisores = [];
+foreach ((array) ($o['emisor-inicial'] ?? []) as $nombre) {
+    // Plan D: superusuarios designados como emisores INICIALES de invitaciones (solo su huella SHA-256; sin firmas ni llaves).
+    $nombre = mb_strtolower(trim((string) $nombre));
+    preg_match('/^[a-z0-9][a-z0-9._%+@\-]{0,149}$/D', $nombre) === 1 || $falla('Identificador de emisor inicial no válido.');
+    $emisores[hash('sha256', $nombre)] = true;
 }
-if ($esProduccion && $mandatos) {
-    $payloads = array_column($mandatos, 'payload');
-    $operaciones = array_column($payloads, 'operacion');
-    if (count(array_unique(array_column($payloads, 'base'))) !== 1
-        || !in_array('alta', $operaciones, true) || !in_array('recuperar', $operaciones, true)
-        || hash_file('sha256', $destino.'/database/referencia_institucional/catalogos_referencia.json') !== MandatoAdmin::CATALOGO) {
-        $falla('El candidato requiere catálogo ratificado, una sola base, recuperación y segunda alta aprobadas.');
-    }
-}
-$b64Mandatos = $mandatos ? base64_encode(json_encode(array_values($mandatos), JSON_THROW_ON_ERROR)) : '';
-$contenido = "<?php\n\n// Generado al empaquetar (Fase 18). Material PÚBLICO/firmado: sin llaves privadas. No editar a mano.\nreturn [\n    'invitaciones_b64' => '".$b64Mandatos."',\n    'llave_publica_b64' => '".base64_encode($llave)."',\n    'autorizacion_inicial_b64' => '".$b64Doc."',\n    'politica_alta_b64' => '".$b64Politica."',\n    'recuperaciones_cuenta_b64' => '".$b64Recuperaciones."',\n];\n";
+count($emisores) <= 5 || $falla('Máximo 5 emisores iniciales.');
+$b64Emisores = $emisores ? base64_encode(json_encode(array_keys($emisores), JSON_THROW_ON_ERROR)) : '';
+$contenido = "<?php\n\n// Generado al empaquetar (Fase 18). Material PÚBLICO/firmado: sin llaves privadas. No editar a mano.\nreturn [\n    'llave_publica_b64' => '".base64_encode($llave)."',\n    'autorizacion_inicial_b64' => '".$b64Doc."',\n    'politica_alta_b64' => '".$b64Politica."',\n    'recuperaciones_cuenta_b64' => '".$b64Recuperaciones."',\n    'emisores_iniciales_b64' => '".$b64Emisores."',\n];\n";
 file_put_contents($archivo, $contenido) !== false || $falla('No se pudo escribir el destino.');
 fwrite(STDOUT, 'sha256_llave_publica='.hash('sha256', preg_replace('/\s+/', '', $llave))."\nincorporado=ok\n");

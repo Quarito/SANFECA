@@ -5,17 +5,15 @@
 # mismos permisos (750/640; public 755/644) y UID/GID 0. NUNCA acepta la llave privada. Imprime solo huellas (SHA-256), no el contenido.
 set -euo pipefail
 TAR="${1:?Indique el TAR de origen}"; shift
-MANDATOS=(); PLAN_D=0; RATIFICACION=""; LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""; POLITICA=""; RECUPERACIONES=(); REQUIERE_RECUPERACION=0
-for a in "$@"; do case "$a" in --plan-d) PLAN_D=1;; --mandato=*) MANDATOS+=("$a");; --catalogo-ratificado=*) RATIFICACION="${a#*=}";; --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --politica=*) POLITICA="${a#--politica=}";; --salida=*) SALIDA="${a#--salida=}";; --recuperacion=*) RECUPERACIONES+=("${a#--recuperacion=}");; --requiere-recuperacion) REQUIERE_RECUPERACION=1;; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
+LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""; POLITICA=""; RECUPERACIONES=(); REQUIERE_RECUPERACION=0; EMISORES=()
+for a in "$@"; do case "$a" in --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --politica=*) POLITICA="${a#--politica=}";; --salida=*) SALIDA="${a#--salida=}";; --recuperacion=*) RECUPERACIONES+=("${a#--recuperacion=}");; --requiere-recuperacion) REQUIERE_RECUPERACION=1;; --emisor-inicial=*) EMISORES+=("$a");; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
 # ANFECA 1.1.1 · --recuperacion=<doc.json> (repetible): autorizaciones individuales de recuperación de cuentas administrativas EXISTENTES (Escenario C), firmadas fuera de línea.
 # --requiere-recuperacion: RECHAZA la liberación si no se entrega al menos una autorización de recuperación (el paquete de recuperación no se libera sin autorización institucional).
 if [ "$REQUIERE_RECUPERACION" = 1 ] && [ "${#RECUPERACIONES[@]}" -eq 0 ]; then
     echo "RECHAZADO: se solicitó un paquete de recuperación y falta la autorización institucional (--recuperacion=<doc.json>). No se genera el TAR." >&2; exit 4
 fi
 for r in "${RECUPERACIONES[@]}"; do [ -f "$r" ] || { echo "No existe la autorización de recuperación: $r" >&2; exit 2; }; done
-if (( PLAN_D && !${#MANDATOS[@]} )); then echo "Falta mandato para Plan D" >&2; exit 4; fi
-if (( ${#MANDATOS[@]} && !PLAN_D )); then exit 4; fi
-[ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -n "$SALIDA" ] && { [ -f "$AUT" ] || [ "${#RECUPERACIONES[@]}" -gt 0 ] || [ "$PLAN_D" = 1 ]; } || { sed -n 2,6p "$0" >&2; exit 2; }
+[ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -n "$SALIDA" ] && { [ -f "$AUT" ] || [ "${#RECUPERACIONES[@]}" -gt 0 ] || [ "${#EMISORES[@]}" -gt 0 ]; } || { sed -n 2,6p "$0" >&2; exit 2; }
 [ -e "$SALIDA" ] && { echo "La salida ya existe: $SALIDA" >&2; exit 2; }
 RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"
 umask 077
@@ -42,10 +40,6 @@ tar -xzpf "$TAR" -C "$W"
 if [ -n "$INSTALADO" ]; then
     INSTALADO=$(realpath "$INSTALADO")
     test "$INSTALADO" = /var/www/ANFECA_8097
-    if (( PLAN_D )); then
-        test "$RATIFICACION" = b0853998896d6f745bcfed565e36d05deadcfff9760c120d288d96b907891fca || exit 4
-        SHA_CATALOGO="$RATIFICACION"
-    fi
     test -f "$W/$CATALOGO"
     origen_catalogo=$(realpath -e "$INSTALADO/$CATALOGO")
     case "$origen_catalogo" in "$INSTALADO/"*) ;; *) exit 2;; esac
@@ -68,14 +62,6 @@ if [ -n "$INSTALADO" ]; then
     done < <(find "$W" -type f -print0)
 fi
 MODO=()
-if (( PLAN_D )); then
-    for f in app/Services/Admin/{MandatoAdmin,InvitacionesAdmin,AutorizacionTecnica}.php app/Http/Controllers/Admin/InvitacionAdminController.php routes/web.php resources/views/coordinacion/altas.blade.php resources/views/admin/invitacion.blade.php; do
-        cmp -s "$RAIZ/$f" "$W/$f" || exit 3
-    done
-    grep -rlq 'invitación' "$W/public/build/assets" || exit 3
-    MODO+=("${MANDATOS[@]}")
-    AJUSTE_CATALOGO+=("--ajuste=Plan D con mandatos de invitación verificados")
-fi
 if [ -n "$INSTALADO" ]; then MODO+=(--produccion); fi
 if [ -n "$POLITICA" ]; then
     test -n "$INSTALADO" && test -f "$POLITICA" || exit 2
@@ -94,7 +80,7 @@ if [ "${#RECUPERACIONES[@]}" -gt 0 ]; then
     grep -q "activacion-admin/recuperar-cuenta" "$W/routes/web.php" || { echo "RECHAZADO: la ruta de recuperación no está en el TAR de origen." >&2; exit 3; }
     grep -rlq "recuperacion" "$W/public/build/assets" 2>/dev/null || { echo "RECHAZADO: los recursos Vite del flujo de recuperación no están en el TAR de origen." >&2; exit 3; }
 fi
-php "$RAIZ/scripts/operacion/paquete/incorporar_autorizacion.php" "${MODO[@]}" --llave="$LLAVE" "${AUT_ARGS[@]}" "${REC_ARGS[@]}" --destino="$W"
+php "$RAIZ/scripts/operacion/paquete/incorporar_autorizacion.php" "${MODO[@]}" --llave="$LLAVE" "${AUT_ARGS[@]}" "${REC_ARGS[@]}" "${EMISORES[@]}" --destino="$W"
 read -r NUM COM RAMA ESQ < <(php -r '$m=json_decode(file_get_contents($argv[1]),true); echo ($m["version"]??"")," ",($m["commit"]??"")," ",($m["rama"]??"-")," ",($m["referencia_esquema"]["sha256"]??"-"),"\n";' "$W/VERSION_CANDIDATO.json")
 EXTRA=(); [ "$ESQ" != "-" ] && EXTRA+=("--esquema-sha256=$ESQ"); [ "$RAMA" != "-" ] && EXTRA+=("--rama=$RAMA")
 php "$RAIZ/scripts/operacion/paquete/generar_version.php" "$W" --numero="$NUM" --commit="$COM" --origen=directorio "${EXTRA[@]}" "${AJUSTE_CATALOGO[@]}" --ajuste="Autorización/llave pública institucional incorporadas en config/anfeca_institucional.php (fuera de Git)" "${AJUSTE_REC[@]}"
