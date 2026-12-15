@@ -14,7 +14,7 @@ function arnes_arrancar()
 {
     $a = require getcwd().'/bootstrap/app.php';
     $a->make(ConsolaKernel::class)->bootstrap();
-    if (!$a->environment('local', 'testing') || !(str_contains((string) config('database.connections.pgsql.database'), 'lab') || (string) config('database.connections.pgsql.database') === 'certificacion_anfeca_alta_qa')) {
+    if (!$a->environment('local', 'testing') || !(preg_match('/(lab|_qa|copia)/', (string) config('database.connections.pgsql.database')) === 1 && !preg_match('/(8097|produccion)/', (string) config('database.connections.pgsql.database')))) {
         fwrite(STDERR, "DETENIDO: solo laboratorio.\n");
         exit(1);
     }

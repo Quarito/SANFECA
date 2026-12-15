@@ -12,6 +12,9 @@ $mk = function (string $k, string $r, string $curp, string $rfc, string $correo,
     $u = DB::table('usuario')->insertGetId(['usua_id_persona' => $p, 'usua_id_rol' => $rol($r), 'usua_nombre' => $login, 'usua_contrasenia' => Hash::make($pw), 'usua_estatus' => 'ACTIVO'], 'usua_id_usuario');
     return ['u' => $u, 'p' => $p];
 };
+if (!DB::table('usuario')->where('usua_nombre', 'nacional@lab.invalid')->exists()) {   // copia institucional sin cuentas de laboratorio: se crea el operador de prueba (alta autorizada en la copia aislada)
+    $mk('Operador', 'superusuario', 'PWOP900101HDFRRN00', 'PWOP900101AB0', 'nacional@lab.invalid', 'Operador#2026-Lab', 'nacional@lab.invalid');
+}
 DB::table('usuario')->where('usua_nombre', 'nacional@lab.invalid')->update(['usua_contrasenia' => Hash::make('Operador#2026-Lab')]);
 $hist = $mk('HistC', 'admin', 'PWHC900101HDFRRN01', 'PWHC900101AB1', 'hist.web@lab.invalid', 'Historica#2026-Lab', 'hist.web@lab.invalid');
 $manual = $mk('Manual', 'admin', 'PWMA900101HDFRRN02', 'PWMA900101AB2', 'manual.web@lab.invalid', 'Previa#2026-Lab-xx', 'manual.web');

@@ -23,7 +23,8 @@ openssl genrsa -out "$W/raiz.pem" 2048 2>/dev/null; openssl rsa -in "$W/raiz.pem
 bash "$REPO/scripts/operacion/paquete/incorporar_en_paquete.sh" "$TAR" --llave="$W/pub.pem" --emisor-inicial=nacional@lab.invalid --salida="$W/paquete.tar.gz" | sed 's/^/   empaquetador: /'
 # 2) Almacenamiento y configuración PERSISTENTES (independientes de cada release, como en un despliegue)
 PER="$W/persistente"; mkdir -p "$PER/storage/framework/"{sessions,views,cache/data} "$PER/storage/logs" "$PER/almacen"
-KEY=$(grep '^APP_KEY=' "$LAB/.env" | cut -d= -f2-)
+# APP_KEY propia y desechable de la validación (nunca la institucional)
+KEY=$( [ -f "$LAB/.env" ] && grep '^APP_KEY=' "$LAB/.env" | cut -d= -f2- || true ); [ -n "$KEY" ] || KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
 cat > "$PER/.env" <<EOF
 APP_NAME=ANFECA
 APP_ENV=local
@@ -42,7 +43,7 @@ ANFECA_ALMACEN_PRIVADO=$PER/almacen
 EOF
 desplegar() {   # release nuevo a partir del MISMO TAR; vendor, .env y storage vienen de fuera del TAR
   local R="$W/$1"; mkdir -p "$R"; tar -xzf "$W/paquete.tar.gz" --no-same-owner -C "$R"
-  cp -al "$LAB/vendor" "$R/vendor"; cp "$PER/.env" "$R/.env"; ln -s "$PER/storage" "$R/storage"; mkdir -p "$R/bootstrap/cache"
+  { cp -al "$LAB/vendor" "$R/vendor" 2>/dev/null || cp -a "$LAB/vendor" "$R/vendor"; }; cp "$PER/.env" "$R/.env"; ln -s "$PER/storage" "$R/storage"; mkdir -p "$R/bootstrap/cache"
   cp "$B/router_php_s.php" "$R/router.php"; echo "$R"
 }
 servir() { ( cd "$1" && php -S 127.0.0.1:8099 -t public router.php > "$W/servidor.log" 2>&1 & echo $! > "$W/pid" ); PID=$(cat "$W/pid"); sleep 2; }
@@ -53,6 +54,13 @@ echo "== Preparación de cuentas PREEXISTENTES (administrador histórico, cuenta
 OPID=$(psql -d "$DB" -At -c "select usua_id_usuario from usuario where usua_nombre='nacional@lab.invalid'"); MANID=$(psql -d "$DB" -At -c "select usua_id_usuario from usuario where usua_nombre='manual.web'")
 bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R1/.env" "$EVID/snap0"
 servir "$R1"; export REL="$R1" EVID BASE=http://127.0.0.1:8099 NODE_PATH="${NODE_PATH_PW:-/opt/node-tools/node_modules}:$LAB/node_modules"
+if [ -n "${BANCO_PLANTILLA:-}" ]; then   # opcional: banco PHP (HTTP + PostgreSQL, concurrencia con conexiones independientes) sobre una plantilla preparada para el banco
+  DBP="${DB}_php"; case "$DBP" in *lab*|*_qa_*|*_qa|*copia*) ;; *) echo "DETENIDO: nombre de base del banco PHP"; exit 2;; esac
+  psql -q -d postgres -c "DROP DATABASE IF EXISTS $DBP" -c "CREATE DATABASE $DBP TEMPLATE $BANCO_PLANTILLA"
+  mkdir -p "$R1/scripts/anfeca_verificacion/laboratorio/plan_d"; cp "$B/../arnes_http.php" "$R1/scripts/anfeca_verificacion/laboratorio/"; cp "$B/banco.php" "$R1/scripts/anfeca_verificacion/laboratorio/plan_d/"
+  echo "== Banco PHP integrado (base $DBP)"; set +e; ( cd "$R1" && DB_DATABASE="$DBP" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$W/almacen_banco" MAIL_MAILER=log ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php ); RB=$?; set -e
+  psql -q -d postgres -c "DROP DATABASE IF EXISTS $DBP"
+else RB=0; echo "== Banco PHP: NO EJECUTADO (defina BANCO_PLANTILLA para incluirlo)"; fi
 echo "== Navegador (Chromium) sobre el release 1"; set +e; node "$B/navegador.cjs"; RN=$?; set -e
 bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R1/.env" "$EVID/snap1"
 echo "== Comparación ANTES/DESPUÉS de las operaciones de Plan D"; set +e; python3 -I "$B/comparar.py" "$EVID/snap0" "$EVID/snap1" --permitidas "usuario:$MANID"; RC1=$?; set -e
@@ -61,4 +69,4 @@ R2=$(desplegar rel2); servir "$R2"; export DB; echo "   (se espera 65 s: límite
 bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R2/.env" "$EVID/snap2"
 set +e; python3 -I "$B/comparar.py" "$EVID/snap1" "$EVID/snap2" --crecen ""; RC2=$?; set -e
 cp "$PER/storage/logs/laravel.log" /dev/null 2>/dev/null || true
-if [ $RN -eq 0 ] && [ $RC1 -eq 0 ] && [ $RR -eq 0 ] && [ $RC2 -eq 0 ]; then echo "PASS Banco de validación Plan D (navegador, preservación y redespliegue)"; else echo "FALLA Banco de validación Plan D (navegador=$RN preservación=$RC1 redespliegue=$RR preservación2=$RC2)"; exit 1; fi
+if [ $RB -eq 0 ] && [ $RN -eq 0 ] && [ $RC1 -eq 0 ] && [ $RR -eq 0 ] && [ $RC2 -eq 0 ]; then echo "PASS Banco de validación Plan D (navegador, preservación y redespliegue)"; else echo "FALLA Banco de validación Plan D (navegador=$RN preservación=$RC1 redespliegue=$RR preservación2=$RC2)"; exit 1; fi
