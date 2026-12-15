@@ -2,12 +2,25 @@
 # ANFECA 1.1.1 · Plan D · compara dos snapshots de una base poblada y distingue ALTAS NUEVAS AUTORIZADAS de ALTERACIONES INDEBIDAS.
 # uso: comparar.py <antes> <despues> [--permitidas usuario:ID,...] [--crecen persona,usuario,comunicacion]  (salida 0 = sin alteraciones indebidas)
 import sys, os, re
+from collections import Counter
 a, d = sys.argv[1], sys.argv[2]
 perm = set(); crecen = {'persona', 'usuario', 'comunicacion'}
 for i, x in enumerate(sys.argv[3:]):
     if x == '--permitidas': perm = set(sys.argv[4 + i].split(','))
     if x == '--crecen': crecen = set(sys.argv[4 + i].split(','))
-rd = lambda r, f: [l.rstrip('\n') for l in open(os.path.join(r, f))] if os.path.exists(os.path.join(r, f)) else []
+def rd(r, f):
+    p = os.path.join(r, f)
+    if not os.path.isfile(p):
+        raise SystemExit('FALLA: evidencia ausente: ' + p)
+    with open(p, encoding='utf-8') as fh:
+        return [l.rstrip('\n') for l in fh]
+for r in (a,d):
+    for f in ('filas.txt','nucleo.txt','conteos.txt','estructura.sql','permisos.txt','secuencias.txt','config.txt','almacen.txt'):
+        lines = rd(r,f)
+        if not lines and f != 'almacen.txt':
+            raise SystemExit('FALLA: evidencia vacía: ' + f)
+    if len(rd(r,'config.txt')) != 3:
+        raise SystemExit('FALLA: configuración incompleta')
 mal = []; info = []
 def nucleo(r):
     m = {}
@@ -28,6 +41,23 @@ if indebidas_nuevas: mal.append(f'filas nuevas en tablas que no deben crecer: { 
 info.append(f'altas nuevas autorizadas: { {t: len(v) for t, v in nuevas.items()} }; alteraciones autorizadas: {[f"{t}:{k}" for t, k in autorizadas]}')
 # conteos de TODAS las tablas: solo pueden crecer las permitidas
 ca = dict(l.split('|') for l in rd(a, 'conteos.txt')); cd = dict(l.split('|') for l in rd(d, 'conteos.txt'))
+if set(ca) != set(cd) or len(ca) != 38:
+    mal.append('inventario de 38 tablas incompleto o distinto')
+# Comprobar todas las filas fuera del núcleo, incluso si los conteos coinciden.
+# El núcleo se valida por clave y admite únicamente las excepciones explícitas.
+nombres_nucleo = {'persona','usuario','comunicacion','rol','privilegio','rol_privilegio','solicitud'}
+for r, conteos in ((a,ca),(d,cd)):
+    filas = rd(r,'filas.txt')
+    inventario = Counter(l.split('|',1)[0] for l in filas)
+    if set(inventario) - set(conteos) or any(inventario[t] != int(n) for t,n in conteos.items()):
+        mal.append('huellas de filas incompletas o incongruentes: ' + r)
+    for t in nombres_nucleo:
+        if sum(1 for l in rd(r,'nucleo.txt') if l.startswith(t+'|')) != int(conteos.get(t,-1)):
+            mal.append('huellas del núcleo incompletas: '+t)
+def fuera_nucleo(r):
+    return Counter(l for l in rd(r,'filas.txt') if l.split('|',1)[0] not in nombres_nucleo)
+if fuera_nucleo(a) != fuera_nucleo(d):
+    mal.append('contenido de tablas fuera del núcleo alterado')
 for t, n in ca.items():
     if cd.get(t) != n and t not in crecen: mal.append(f'conteo de {t} cambió {n}->{cd.get(t)}')
 # estructura, permisos
