@@ -1,0 +1,3 @@
+OK    | SL0   | No hay llave pública institucional ni autorización incorporada (config vacía, sin variables de llave)               | 
+OK    | SL1   | Alta completa sin firmas ni llaves: la cuenta queda como administrador técnico efectivo y entra a Administración técnica | 200
+RESUMEN PLAND-SINLLAVE: 2 verificaciones, 0 fallas

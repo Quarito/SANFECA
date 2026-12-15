@@ -1,0 +1,75 @@
+OK    | P0    | Base de laboratorio POBLADA (personas, usuarios y solicitudes preexistentes)                                           | {"persona":49,"solicitud":32,"usuario":49}
+OK    | P1    | Administrador HISTÓRICO (plan C) habilitado y con acceso antes de Plan D                                              | 
+OK    | T23a  | Ausencia de dependencias operativas de firmas: ni InvitacionesAdmin, FacultadEmision, controladores ni vistas usan RSA, llaves, JSON firmados o mandatos | 
+OK    | T23b  | Se retiró la emisión de mandatos y MandatoAdmin; la configuración ya no admite invitaciones_b64                     | 
+OK    | T17a  | Solicitante, coordinador regional y superusuario SIN facultad: panel 403 y servicio denegado (sin_facultad)            | 
+OK    | T17b  | Una cuenta administrativa técnica tampoco puede emitir (la facultad es del superusuario nacional), ni el administrador histórico | 
+OK    | T17c  | Sin sesión: el panel redirige a acceso y la acción no se ejecuta                                                     | 
+OK    | T26a  | El emisor INICIAL (designado al armar el paquete) tiene la facultad; nac2 no                                           | 
+OK    | T26b  | El operador no puede otorgarse la facultad ni a otra cuenta: no hay ruta de otorgamiento en Coordinación y /admin/emisores le es inaccesible | 
+OK    | T01a  | Primera alta: la invitación se crea y el correo llega al destinatario con enlace de un solo uso                       | 
+OK    | T01b  | El token solo se guarda como hash; el correo, cifrado; no hay contraseñas en el estado                                | 
+OK    | T01c  | La pantalla pública valida el enlace sin revelar identidades; un enlace falso responde igual de neutro                | 
+OK    | T01d  | Confirmación del correo: otro correo distinto del invitado se rechaza y no consume la invitación                     | 
+OK    | T01e  | Contraseña débil o sin confirmar: 422 y la invitación sigue vigente                                                 | 
+OK    | T01f  | La persona recibe el alta: cuenta rol «admin» con alias, persona nueva, contraseña PROPIA (bcrypt), vínculo técnico interno y acceso efectivo | 200
+OK    | T01g  | Ingreso con sus propias credenciales a Administración técnica; sin acceso a Coordinación                            | 
+OK    | T01h  | El superusuario operador NO adquirió facultades técnicas (sigue sin acceso a Administración técnica) y el alta quedó en la auditoría con operador y resultado | 
+OK    | T10   | Reutilización del enlace consumido: rechazada (422) y no se crea otra cuenta                                          | 
+OK    | T02a  | Segunda alta (persona ya registrada como solicitante): se reutiliza la persona, cuenta admin independiente con alias y vínculo técnico; sin duplicar personas | 200
+OK    | T02b  | La cuenta de solicitante y la persona quedan idénticas (hash, rol, estatus) y siguen funcionando; contraseñas independientes | 
+OK    | T20a  | Acceso posterior con alias; un alias personalizado no se deduce del correo (no se mezclan cuentas)                     | 
+OK    | T20b  | Alias por omisión (parte local): también entra con el correo completo (resolución común de identificadores)        | 
+OK    | T03   | Tercera alta sin nuevo TAR, mandato ni configuración: la configuración institucional no cambió y la cuenta es técnica efectiva | 
+OK    | T04a  | Solo se ofrecen para recuperar las cuentas admin SIN vínculo técnico (la histórica y las nuevas no aparecen); la operación es distinta de una alta | 
+OK    | T04b  | Hasta que el titular confirme NO se modifica la cuenta existente (hash intacto)                                        | 
+OK    | T04c  | Identidad incorrecta (CURP distinta): rechazada sin modificar la cuenta                                                | 
+OK    | T04d  | Recuperación completada: MISMA cuenta y persona (sin recrear), contraseña nueva propia, vínculo técnico interno y acceso efectivo; la anterior ya no sirve | 200
+OK    | T05   | Administradores habilitados por planes anteriores: la histórica (plan C) conserva contraseña, vínculo (byte a byte) y permisos tras las altas y la recuperación de Plan D | 
+OK    | T06   | Los vínculos de Plan D y los históricos coexisten: cada cuenta usa su propio registro y los de otras cuentas no la habilitan | 
+OK    | T07a  | La invitación vencida se muestra como vencida, no se puede completar ni reenviar (hay que renovar)                    | 
+OK    | T07b  | Renovación de enlace vencido: nueva vigencia y nuevo correo con enlace distinto                                       | 
+OK    | T08   | El enlace anterior queda INVALIDADO por el nuevo (aunque la invitación esté vigente)                                 | 
+OK    | T08b  | Frecuencia: no se reenvía antes de un minuto                                                                          | 
+OK    | T08c  | Reenvío tras el intervalo: nuevo enlace; los dos anteriores ya no sirven                                              | 
+OK    | T07c  | Con el enlace vigente la invitación renovada se completa                                                              | 
+OK    | T09a  | Revocar exige reautenticación (contraseña incorrecta se rechaza y no revoca)                                         | 
+OK    | T09b  | Invitación revocada: el enlace deja de funcionar, no se crea cuenta, no puede renovarse ni revocarse de nuevo         | 
+OK    | T09c  | Tras revocar, el mismo correo puede invitarse de nuevo (no queda bloqueado)                                            | 
+OK    | T11a  | Fallo de SMTP: la invitación se crea SIN enlace, se informa el fallo y no cambia ninguna cuenta                       | 
+OK    | T11b  | Reintento (reenviar): el correo sale y la invitación se completa                                                      | 
+OK    | T11c  | Si falla el reenvío, el enlace vigente anterior se conserva (no se invalida sin entregar el nuevo)                    | 
+OK    | T12a  | Fallo de escritura en el almacén privado: ROLLBACK de PostgreSQL (sin persona, usuario ni comunicación), sin vínculo, enlace vigente | 
+OK    | T12b  | Fallo tras escribir el vínculo (antes del COMMIT): rollback total en PostgreSQL; el vínculo huérfano queda identificado por el testigo | 
+OK    | T14a  | Interrupción antes del COMMIT: nada persistente en PostgreSQL; el intento quedó «confirmando» con testigo abortado | 
+OK    | T14b  | La conciliación reconoce el aborto: la invitación vuelve a «pendiente» (no bloquea una recuperación legítima)    | pendiente
+OK    | T14c  | Reintento con el MISMO enlace: se completa; el vínculo huérfano se resguardó (aborto-*.json) y el definitivo es del intento confirmado | 
+OK    | T13a  | Interrupción POSTERIOR al COMMIT (sin sellar): la cuenta existe y el estado sigue «confirmando», pero el testigo confirmado habilita el acceso | 422
+OK    | T13b  | Conciliación: la lista muestra «completada»; el mismo enlace ya no se reutiliza (consumo efectivo tras el COMMIT) y no se duplica la cuenta | 
+OK    | T14d  | Tras la conciliación el estado queda sellado como completada y no hay invitaciones en estado intermedio               | 
+OK    | T15a  | Cuatro emisiones CONCURRENTES (4 conexiones PostgreSQL) para el mismo correo: exactamente una invitación              | ["NO duplicada","NO duplicada","OK inv-ef9d6e1f344986075905a9cf1dfa1fea","NO duplicada"]
+OK    | T15b  | Emisiones concurrentes para correos distintos: todas se crean, sin pérdidas ni corrupción de estado                  | ["OK inv-81abbccfc738ff2162d0f1dd012c39b8","OK inv-7e41ce7a968fed3e6204c1c936ec9eea","OK inv-bf333bb6360860fc5d97fceeb800087a"]
+OK    | T16   | Cuatro consumos CONCURRENTES del mismo enlace (4 conexiones PostgreSQL): una sola cuenta, un solo vínculo, una sola contraseña vigente y un único resultado efectivo | ["NO consumida","NO consumida","NO consumida","OK conc.consumo"]
+OK    | T26c  | Un administrador técnico (otra persona) otorga la facultad al superusuario nac2: ahora puede emitir; queda auditado   | 
+OK    | T26d  | Reautenticación obligatoria al otorgar y NO puede otorgarse a la propia persona (autootorgamiento)                    | 
+OK    | T26e  | El superusuario con facultad otorgada emite invitaciones (panel 200); el administrador técnico retira la facultad y la pierde | 
+OK    | T18a  | Operador REVOCADO: renuncia/retiro (el retiro prevalece sobre la designación inicial) → no puede crear ni gestionar y sus enlaces pendientes no se completan | 
+OK    | T18b  | Revocación de la CUENTA del operador en admin_tecnico/revocaciones.json también lo deniega (aunque conserve la designación) | 
+OK    | T18c  | El administrador técnico (otra persona) restituye la facultad al operador retirado desde el navegador: vuelve a poder emitir | 
+OK    | T19a  | CURP de OTRA persona ya registrada (con correo distinto): rechazada, sin mezclar ni apropiar identidades               | 
+OK    | T19b  | Alta para un correo de persona que ya tiene cuenta admin / recuperación de cuenta con vínculo / alias en uso / correo ambiguo: todos denegados | 
+OK    | T19c  | El operador no puede invitar a su propia persona (autoinvitación) ni recuperar una cuenta con el buzón de otra persona | 
+OK    | T19d  | Un enlace no sirve para otro correo ni para otra invitación; el id/token manipulado no revela nada                    | 
+OK    | T19e  | Una cuenta ADMIN de Plan D con revocación técnica queda sin acceso (la revocación existente se respeta) y las de los planes anteriores no se alteran | 
+OK    | T19f  | Adulterar el estado de una invitación (MAC) la inutiliza: el enlace no se acepta y la lista la marca con error de integridad | 
+OK    | T21a  | Recuperación ordinaria de contraseña de una cuenta administrativa de Plan D por su alias: cambia solo esa cuenta     | 
+OK    | T21b  | Cuenta admin y cuenta de solicitante de la misma persona: la recuperación de una NO modifica la otra; se envía al buzón confirmado de esa persona | 
+OK    | T27a  | Ninguna contraseña, token en claro ni correo de invitación aparece en el almacén privado (estados, vínculos, auditoría) | 
+OK    | T27b  | Throttle y CSRF declarados: panel del operador (10/min), pantalla pública (10/min y 30/min en la validación), emisores (10/min); rutas POST bajo el grupo web (CSRF) | 
+OK    | T24a  | BASE POBLADA: ninguna fila preexistente fue borrada y solo cambiaron las autorizadas (operador de prueba y la cuenta recuperada); roles/privilegios/asignaciones intactos | {"borradas":[],"alteradas":[]}
+OK    | T24b  | Las altas nuevas autorizadas se distinguen de alteraciones indebidas: solo hay filas NUEVAS de persona/usuario/comunicación; los conteos coinciden con las operaciones realizadas | {"persona":7,"usuario":10,"comunicacion":7}
+OK    | T24c  | Solicitudes, evaluaciones, certificados y demás tablas del expediente: mismos conteos (el módulo no las toca)        | 
+OK    | T24d  | Secuencias: solo avanzan las de persona, usuario y comunicación (las demás no cambian)                               | 
+OK    | T24e  | Estructura: sin tablas, columnas ni roles/privilegios nuevos (el modelo sigue en 38 tablas)                            | 
+OK    | T25   | Redespliegue del mismo candidato (nueva instancia de la aplicación sobre el mismo almacén y la misma base): invitaciones y cuentas idénticas, completadas siguen consumidas, sin duplicados ni reinicialización | 
+RESUMEN PLAND-BANCO: 74 verificaciones, 0 fallas

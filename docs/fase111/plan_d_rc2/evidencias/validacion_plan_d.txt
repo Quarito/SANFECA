@@ -1,0 +1,54 @@
+== Candidato: a5d2ab0f561b34c5c7febe2fdcaaceba643779fe08bde56a9a732b54e5aa5b97  PHP 8.3.6  16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+   empaquetador: sha256_llave_publica=19c03b8ad9d6aeeb4c46e99018ddaa064c83ef661d7a9e8ebd7473643c76aa4e
+   empaquetador: incorporado=ok
+   empaquetador: VERSION_CANDIDATO.json: 391 archivos · huella 660dc47a10d0b8eac0820078dd01b7fac376105ad3ef40c80b0d420d0a4f7296 · correspondencia exacta con el commit: false
+   empaquetador: d67fa62d552e3e97992e5d020cc618d1bbd423ebb77e278128974a8848a764ed  /tmp/tmp.O9l9xMrWor/paquete.tar.gz
+== Preparación de cuentas PREEXISTENTES (administrador histórico, cuenta admin creada a mano, superusuarios) sobre la base poblada
+{"hist":{"u":398,"p":398},"manual":{"u":399,"p":399},"nac2":{"u":400,"p":400},"hist_admin_tecnico":true}
+snapshot en /tmp/claude-0/evid_pland/snap0: 192 filas del núcleo, 1 archivos privados
+== Navegador (Chromium) sobre el release 1
+OK    | W01 | El superusuario emisor inicia sesión; en Coordinación aparece «Altas administrativas» en el menú | http://127.0.0.1:8099/coordinacion
+OK    | W02 | Panel Altas administrativas: formulario con correo, alias, vigencia y confirmación con su contraseña | 
+OK    | W03 | Se envía automáticamente el correo con el enlace y la invitación aparece en la lista como pendiente | enlace recibido
+OK    | W04 | Destinatario: pantalla pública válida; el secreto se retira de la URL/historial | http://127.0.0.1:8099/invitacion-administrativa
+OK    | W05 | El destinatario confirma su correo y datos, establece su contraseña y el alta se concluye | 
+OK    | W06 | Ingresa con sus propias credenciales a Administración técnica (Usuarios); ve «Emisores de invitaciones» | http://127.0.0.1:8099/admin/usuarios
+OK    | W07 | Reutilización del enlace consumido: pantalla de enlace no válido | ido, ya fue utilizado o venció. Solicita una invitación nueva a la Coordinación Nacional. Hecho en MéxicoD.R. © 2026 Sistema de Certificación Académica ANFECA. 
+AVISO: ["Invitación renovada y enlace reenviado."] l2a= true l2b= true
+OK    | W08 | Renovación: llega un enlace nuevo y el anterior queda invalidado | 
+OK    | W09 | Revocación desde el navegador: el enlace deja de funcionar y la invitación se muestra revocada | 
+OK    | W10 | Recuperación controlada: solo se ofrecen cuentas admin existentes sin vínculo (la histórica no aparece; la manual sí) | Selecciona la cuenta | manual.web · PW Manual
+AVISO4: ["Invitación creada y enviada."]
+ESTADO4: 200 {"valida":true,"operacion":"recuperar","vence":1797402608}
+D4:  RECUPERACIÓN DE ACCESO ADMINISTRATIVO Coordinación Nacional deCertificación Académica Recuperación controlada de tu cuenta administrativa. Confirma tu correo y tus datos institucionales.Correo instit
+OK    | W11 | La pantalla del destinatario distingue la recuperación (no pide nombre) y exige CURP/RFC de la persona | 
+OK    | W12 | Cuenta existente recuperada: la MISMA cuenta ingresa con la contraseña nueva a Administración técnica | http://127.0.0.1:8099/admin/usuarios
+OK    | W13 | El administrador técnico ve a los superusuarios nacionales y su situación (nac2 sin facultad) | 
+OK    | W14 | Con la facultad otorgada por el administrador (otra persona), nac2 abre Altas administrativas | http://127.0.0.1:8099/coordinacion/altas-administrativas
+OK    | W15 | Al retirar la facultad, nac2 pierde el acceso (403) | 403
+OK    | W16 | Sin sesión no se accede al panel (redirige a acceso) | http://127.0.0.1:8099/login
+OK    | W17 | CSRF: una operación sin token se rechaza (419) | 419
+OK    | W18 | Limitación de intentos: tras 10 operaciones por minuto el panel responde 429 | 7
+OK    | W19 | La pantalla pública también limita intentos (o exige token CSRF) | 5
+OK    | W20 | Administrador histórico (plan C): conserva su acceso a Administración técnica tras todo el ciclo | http://127.0.0.1:8099/admin/usuarios
+OK    | W21 | Sin errores de consola/JS durante todo el recorrido | 
+RESUMEN PLAND-NAVEGADOR: 21 verificaciones, 0 fallas
+snapshot en /tmp/claude-0/evid_pland/snap1: 195 filas del núcleo, 9 archivos privados
+== Comparación ANTES/DESPUÉS de las operaciones de Plan D
+INFO altas nuevas autorizadas: {'persona': 1, 'usuario': 1, 'comunicacion': 1}; alteraciones autorizadas: ['usuario:399']
+INFO archivos privados nuevos: 8
+RESULTADO PRESERVACIÓN: PASS
+== REDESPLIEGUE del mismo candidato (release 2, misma base y almacén)
+   (se espera 65 s: límite de intentos de acceso por minuto)
+OK    | R-primera.web | Tras redesplegar el mismo TAR, primera.web sigue ingresando a Administración técnica con su contraseña | http://127.0.0.1:8099/admin/usuarios
+OK    | R-manual.web | Tras redesplegar el mismo TAR, manual.web sigue ingresando a Administración técnica con su contraseña | http://127.0.0.1:8099/admin/usuarios
+OK    | R-hist.web@lab.invalid | Tras redesplegar el mismo TAR, hist.web@lab.invalid sigue ingresando a Administración técnica con su contraseña | http://127.0.0.1:8099/admin/usuarios
+OK    | R-dup | Sin cuentas administrativas duplicadas por persona | 0
+OK    | R-pers | Sin personas duplicadas por CURP | 
+OK    | R-login | La aplicación responde y muestra el inicio de sesión | 
+RESUMEN PLAND-REDESPLIEGUE: 6 verificaciones, 0 fallas
+snapshot en /tmp/claude-0/evid_pland/snap2: 195 filas del núcleo, 9 archivos privados
+INFO altas nuevas autorizadas: {}; alteraciones autorizadas: []
+INFO archivos privados nuevos: 0
+RESULTADO PRESERVACIÓN: PASS
+PASS Banco de validación Plan D (navegador, preservación y redespliegue)
