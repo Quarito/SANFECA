@@ -13,7 +13,12 @@ test -r "$VEN/autoload.php"; test -z "$(find "$VEN" -type l -print -quit)" || { 
 echo "PHP: $(php -r 'echo PHP_VERSION;')  (versiones objetivo: 8.3.37 y 8.5.12 — repetir con cada CLI; cualquier otra queda como NO PROBADA)"
 php -r 'exit(extension_loaded("pdo_pgsql") ? 0 : 2);' || { echo "Falta pdo_pgsql"; exit 2; }
 command -v node >/dev/null && command -v openssl >/dev/null && command -v psql >/dev/null && command -v pg_dump >/dev/null
-[ -f "$TAR.sha256" ] && (cd "$(dirname "$TAR")" && sha256sum -c "$(basename "$TAR").sha256")
+# QA-004: la huella es obligatoria y debe corresponder al archivo recibido.
+test -f "$TAR.sha256" || { echo "DETENIDO: falta SHA-256"; exit 2; }
+read -r ESPERADA RESTO < "$TAR.sha256"
+[[ "$ESPERADA" =~ ^[a-fA-F0-9]{64}$ ]] || { echo "DETENIDO: SHA-256 inválido"; exit 2; }
+REAL=$(sha256sum "$TAR" | cut -d' ' -f1)
+[[ "${ESPERADA,,}" = "$REAL" ]] || { echo "DETENIDO: SHA-256 no coincide"; exit 2; }
 mkdir -p "$EV"; MIN=$(mktemp -d)   # el vendor se copia a un directorio temporal propio; el original no se toca
 cp -a "$VEN" "$MIN/vendor"; mkdir -p "$MIN/node_modules"; [ -d "${NODE_PATH_PW:-/opt/node-tools/node_modules}" ] || echo "AVISO: no se encontró Playwright en NODE_PATH_PW; el banco de navegador no podrá ejecutarse"
 trap 'rm -rf "$MIN"' EXIT
