@@ -57,7 +57,7 @@ echo "== Navegador (Chromium) sobre el release 1"; set +e; node "$B/navegador.cj
 bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R1/.env" "$EVID/snap1"
 echo "== Comparación ANTES/DESPUÉS de las operaciones de Plan D"; set +e; python3 -I "$B/comparar.py" "$EVID/snap0" "$EVID/snap1" --permitidas "usuario:$MANID"; RC1=$?; set -e
 echo "== REDESPLIEGUE del mismo candidato (release 2, misma base y almacén)"; kill $PID; wait $PID 2>/dev/null || true; PID=""
-R2=$(desplegar rel2); servir "$R2"; export DB; set +e; node "$B/redespliegue.cjs"; RR=$?; set -e
+R2=$(desplegar rel2); servir "$R2"; export DB; echo "   (se espera 65 s: límite de intentos de acceso por minuto)"; sleep 65; set +e; node "$B/redespliegue.cjs"; RR=$?; set -e
 bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R2/.env" "$EVID/snap2"
 set +e; python3 -I "$B/comparar.py" "$EVID/snap1" "$EVID/snap2" --crecen ""; RC2=$?; set -e
 cp "$PER/storage/logs/laravel.log" /dev/null 2>/dev/null || true

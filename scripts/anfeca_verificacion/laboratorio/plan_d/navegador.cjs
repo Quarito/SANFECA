@@ -78,7 +78,7 @@ async function enviarForm(p, datos, boton) {
   // ---------------------------------------------------------------- denegaciones, CSRF y limitación de intentos
   const s = await nuevo(); const rs = await s.goto(`${BASE}/coordinacion/altas-administrativas`);
   ver('W16', 'Sin sesión no se accede al panel (redirige a acceso)', /\/login/.test(s.url()), s.url());
-  const csrf = await op.evaluate(async () => { const r = await fetch('/coordinacion/altas-administrativas', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ accion: 'crear' }) }); return r.status; });
+  const rcsrf = await op.context().request.post(`${BASE}/coordinacion/altas-administrativas`, { data: { accion: 'crear' }, headers: { Accept: 'application/json' }, failOnStatusCode: false }); const csrf = rcsrf.status();   // misma sesión y cookies, SIN token CSRF
   ver('W17', 'CSRF: una operación sin token se rechaza (419)', csrf === 419, String(csrf));
   const cod = await op.evaluate(async () => { const t = document.querySelector('meta[name=csrf-token]')?.content; let n429 = 0; for (let i = 0; i < 14; i++) { const r = await fetch('/coordinacion/altas-administrativas', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': t }, body: JSON.stringify({ accion: 'crear', operacion: 'alta', email: `thr${i}@lab.invalid`, password: 'mala', confirmar: true }) }); if (r.status === 429) n429++; } return n429; });
   ver('W18', 'Limitación de intentos: tras 10 operaciones por minuto el panel responde 429', cod > 0, String(cod));
