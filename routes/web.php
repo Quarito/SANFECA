@@ -715,10 +715,14 @@ Route::middleware('guest')->prefix('activacion-admin/recuperar-cuenta')->name('a
     Route::post('/completar', [\App\Http\Controllers\Admin\RecuperacionCuentaAdminController::class, 'guardar'])->middleware('throttle:restablecer')->name('.guardar');
 });
 
-Route::middleware(['guest', 'throttle:5,1'])->group(function () {
+// ANFECA 1.1.1 · Plan D · pantalla pública del destinatario de una invitación administrativa (cubetas de intentos propias; no comparten el límite de las demás pantallas).
+Route::middleware('guest')->group(function () {
     Route::get('/invitacion-administrativa', [\App\Http\Controllers\Admin\InvitacionAdminController::class, 'formulario'])->name('invitacion.admin');
     Route::post('/invitacion-administrativa/estado', [\App\Http\Controllers\Admin\InvitacionAdminController::class, 'estado'])->middleware('throttle:invitacion-estado')->name('invitacion.admin.estado');
     Route::post('/invitacion-administrativa', [\App\Http\Controllers\Admin\InvitacionAdminController::class, 'completar'])->middleware('throttle:invitacion-completar');
+});
+
+Route::middleware(['guest', 'throttle:5,1'])->group(function () {
     Route::get('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'inicio'])->name('admin.alta-qa');
     Route::post('/activacion-admin/alta-qa', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'enviar'])->name('admin.alta-qa.enviar');
     Route::get('/activacion-admin/alta-institucional', [\App\Http\Controllers\Admin\AltaIndependienteQaController::class, 'inicio'])->name('admin.alta-institucional');
