@@ -92,7 +92,7 @@ $sinReg = lab_admin_tecnico('f172s.sinvinculo@lab.invalid'); lab_limpiar_tecnico
 $ver('F172S-15', 'Sin registro de autorización, un superusuario nunca es técnico (denegación por defecto)', !$vig($sinReg));
 // Vínculo de la autorización inicial: el HMAC depende de APP_KEY; un registro trasladado a otro servidor/clave no vale
 $p = lab_firmar(['version' => 2, 'id' => 'lab-vinculo-0001', 'ambiente' => 'pruebas-lab', 'origen' => ['puertos' => [(int) (parse_url((string) config('app.url'), PHP_URL_PORT) ?: 80)]], 'ventana_horas' => 24, 'facultades' => ['tecnico'], 'correo_kdf' => ['salt' => base64_encode(random_bytes(24)), 'iteraciones' => 600000, 'hash' => str_repeat('a', 64)], 'emitido' => gmdate('c')]);
-$vinc = lab_admin_tecnico('f172s.vinculo@lab.invalid'); AutorizacionTecnica::vincular((int) $vinc->usua_id_usuario, (int) $vinc->usua_id_persona, $p); $reg = $almacen->leer(AutorizacionTecnica::archivoCuenta((int) $vinc->usua_id_usuario));
+$vinc = lab_admin_tecnico('f172s.vinculo@lab.invalid'); AutorizacionTecnica::vincular((int) $vinc->usua_id_usuario, (int) $vinc->usua_id_persona, $p, '4294967295'); $reg = $almacen->leer(AutorizacionTecnica::archivoCuenta((int) $vinc->usua_id_usuario));
 $ver('F172S-16', 'El vínculo de la autorización inicial incluye un HMAC con clave derivada de APP_KEY (no se puede trasladar ni fabricar sin la clave)', is_string($reg['hmac'] ?? null) && strlen($reg['hmac']) === 64 && ($reg['tipo'] ?? '') === 'vinculo');
 $reg['hmac'] = str_repeat('0', 64); $almacen->escribir(AutorizacionTecnica::archivoCuenta((int) $vinc->usua_id_usuario), $reg);
 $ver('F172S-17', 'Un vínculo con HMAC alterado no habilita', !$vig($vinc));
@@ -125,7 +125,7 @@ $cor = 'conc.alta@lab.invalid'; $procs = []; $pipes = [];
 foreach (range(1, 4) as $n) { $procs[$n] = proc_open([PHP_BINARY, __FILE__, 'hijo', (string) $tec->usua_id_usuario, $cor], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes[$n], getcwd(), array_merge(getenv(), ['ANFECA_LLAVE_PUBLICA_LAB' => $_SERVER['ANFECA_LLAVE_PUBLICA_LAB'] ?? getenv('ANFECA_LLAVE_PUBLICA_LAB')])); }
 $sal = []; foreach ($procs as $n => $pr) { $sal[$n] = trim(stream_get_contents($pipes[$n][1])); proc_close($pr); }
 $creadas = count(array_filter($sal, fn ($s) => $s === 'CREADA'));
-$ver('F172S-23', 'Cuatro altas simultáneas de la MISMA identidad: exactamente una cuenta, una persona (sin duplicar identidad ni identificador)', DB::table('usuario')->whereRaw('lower(usua_nombre)=?', [$cor])->count() === 1 && DB::table('persona')->where('pers_curp', 'COAL900101HDFRRN01')->count() === 1 && $creadas >= 1, json_encode(array_values($sal)));
+$ver('F172S-23', 'Cuatro altas simultáneas de la MISMA identidad: exactamente una cuenta, una persona (sin duplicar identidad ni identificador)', DB::table('usuario')->whereRaw('lower(usua_nombre) in (?,?)', [$cor, 'conc.alta'])->count() === 1 && DB::table('persona')->where('pers_curp', 'COAL900101HDFRRN01')->count() === 1 && $creadas >= 1, json_encode(array_values($sal)));
 $ver('F172S-24', 'Ninguna operación de esta suite escribió en rol, privilegio ni rol_privilegio', $cat() === $cat0, json_encode($cat()));
 $limpiar(); exec('rm -rf '.escapeshellarg($tmp));
 echo "\nRESUMEN F172-SEGURIDAD-FINAL: $total verificaciones, $fallos fallas\n";
