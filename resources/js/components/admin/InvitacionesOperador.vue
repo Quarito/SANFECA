@@ -7,7 +7,7 @@ const lista = ref([]); const candidatos = ref([]);
 const aviso = ref({ tipo: '', texto: '' }); const ocupado = ref(false);
 const f = reactive({ operacion: 'alta', email: '', alias: '', usuario: '', horas: 72, facultades: 'tecnico_usuarios', password: '', confirmar: false });
 const accion = reactive({ password: '', horas: 72 });
-const estados = { pendiente: 'Pendiente (enlace enviado)', sin_enlace: 'Creada, sin enlace (reenviar)', vencida: 'Vencida (renovar)', confirmando: 'Confirmando…', completada: 'Completada', revocada: 'Revocada', integridad: 'Error de integridad' };
+const estados = { pendiente: 'Pendiente (enlace enviado)', sin_enlace: 'Creada, sin enlace (reenviar)', vencida: 'Vencida (renovar)', invalidada: 'Invalidada: su emisor perdió la facultad (renovar o reenviar genera un enlace nuevo)', confirmando: 'Confirmando…', completada: 'Completada', revocada: 'Revocada', integridad: 'Error de integridad' };
 const hayElegido = computed(() => f.operacion === 'alta' || !!f.usuario);
 const cab = () => ({ 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': tokenCsrf() });
 async function cargar() {
@@ -69,7 +69,7 @@ onMounted(cargar);
                 <tbody>
                     <tr v-for="i in lista" :key="i.id" :data-invitacion="i.id" :data-estado="i.estado">
                         <td>{{ i.referencia }}</td><td>{{ i.operacion === 'alta' ? 'Alta' : 'Recuperación' }}</td><td>{{ i.correo }}</td><td>{{ i.alias }}</td><td>{{ estados[i.estado] || i.estado }}</td><td>{{ i.vence }}</td>
-                        <td v-if="['pendiente', 'sin_enlace', 'vencida'].includes(i.estado)">
+                        <td v-if="['pendiente', 'sin_enlace', 'vencida', 'invalidada'].includes(i.estado)">
                             <button v-if="i.estado !== 'vencida'" class="coord-boton" :disabled="ocupado || !accion.password" @click="sobre(i, 'reenviar', 'Enlace reenviado (el anterior quedó invalidado).')">Reenviar</button>
                             <button class="coord-boton" :disabled="ocupado || !accion.password" @click="sobre(i, 'renovar', 'Invitación renovada y enlace reenviado.', { horas: Number(accion.horas) })">Renovar</button>
                             <button class="coord-boton" :disabled="ocupado || !accion.password" @click="sobre(i, 'revocar', 'Invitación revocada.')">Revocar</button></td>

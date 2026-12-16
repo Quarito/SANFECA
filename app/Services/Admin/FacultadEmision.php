@@ -69,6 +69,16 @@ final class FacultadEmision
         return array_values(array_unique($h));
     }
 
+    /**
+     * GENERACIÓN de la facultad de un emisor (OBS-E01): 0 mientras no haya registro; se incrementa en CADA otorgamiento, retiro o renuncia. Toda invitación guarda la generación vigente al emitir su
+     * enlace: al retirar la facultad la generación cambia y los enlaces emitidos antes quedan inutilizables PARA SIEMPRE (rehabilitar al emisor no los reactiva; solo una renovación autorizada
+     * genera un token nuevo con la generación vigente).
+     */
+    public static function generacion(int $usuarioId): int
+    {
+        return (int) (self::registro()['emisores'][(string) $usuarioId]['gen'] ?? 0);
+    }
+
     public static function huella(Cuenta $c): string
     {
         return hash('sha256', mb_strtolower((string) $c->usua_nombre));
@@ -139,8 +149,11 @@ final class FacultadEmision
         AuditoriaAdmin::exigirDisponible();
         $accion = $otorgar ? 'plan_d_otorgar_emision' : 'plan_d_retirar_emision';
         try {
-            app(AlmacenPrivado::class)->bloqueado(self::RUTA, function () use ($admin, $objetivo, $otorgar, $clave) {
+            // ORDEN ÚNICO DE BLOQUEOS (igual que InvitacionesAdmin): 1) cerradura del almacén `admin_invitaciones/cerrojo` → 2) transacción PostgreSQL → 3) advisory `anfeca:invitaciones`
+            // → 4) advisory `anfeca:emisores` → 5) filas de cuenta. Así un retiro y la conclusión/emisión/renovación de una invitación se SERIALIZAN: no hay interbloqueo ni TOCTOU.
+            app(AlmacenPrivado::class)->bloqueado(InvitacionesAdmin::CERROJO, function () use ($admin, $objetivo, $otorgar, $clave) {
                 DB::transaction(function () use ($admin, $objetivo, $otorgar, $clave) {
+                    DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:invitaciones'))");
                     DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:emisores'))");
                     $a = Cuenta::query()->whereKey($admin->id)->lockForUpdate()->firstOrFail();
                     if (!AutorizacionAdmin::administraUsuarios($a) || !self::claveValida($a, $clave)) {
@@ -159,7 +172,7 @@ final class FacultadEmision
                         throw new \DomainException('sin_cambio');
                     }
                     $r['emisores'][(string) $c->id] = ['estado' => $otorgar ? 'otorgada' : 'retirada', 'ident' => self::huella($c), 'persona' => (int) $c->usua_id_persona,
-                        'por' => (int) $a->id, 'momento' => now()->toIso8601String()];
+                        'por' => (int) $a->id, 'momento' => now()->toIso8601String(), 'gen' => (int) ($r['emisores'][(string) $c->id]['gen'] ?? 0) + 1];
                     self::guardar($r);
                 });
             });
@@ -176,15 +189,17 @@ final class FacultadEmision
     public static function renunciar(Request $r, Cuenta $emisor, #[\SensitiveParameter] string $clave): void
     {
         AuditoriaAdmin::exigirDisponible();
-        app(AlmacenPrivado::class)->bloqueado(self::RUTA, function () use ($emisor, $clave) {
+        app(AlmacenPrivado::class)->bloqueado(InvitacionesAdmin::CERROJO, function () use ($emisor, $clave) {
             DB::transaction(function () use ($emisor, $clave) {
+                DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:invitaciones'))");
                 DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:emisores'))");
                 $c = Cuenta::query()->whereKey($emisor->id)->lockForUpdate()->firstOrFail();
                 if (!self::claveValida($c, $clave) || !in_array(self::origen($c), ['inicial', 'otorgada'], true)) {
                     throw new \DomainException('no_autorizado');
                 }
                 $reg = self::registro();
-                $reg['emisores'][(string) $c->id] = ['estado' => 'retirada', 'ident' => self::huella($c), 'persona' => (int) $c->usua_id_persona, 'por' => (int) $c->id, 'momento' => now()->toIso8601String()];
+                $reg['emisores'][(string) $c->id] = ['estado' => 'retirada', 'ident' => self::huella($c), 'persona' => (int) $c->usua_id_persona, 'por' => (int) $c->id, 'momento' => now()->toIso8601String(),
+                    'gen' => (int) ($reg['emisores'][(string) $c->id]['gen'] ?? 0) + 1];
                 self::guardar($reg);
             });
         });

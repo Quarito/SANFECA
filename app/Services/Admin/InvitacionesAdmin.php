@@ -32,6 +32,9 @@ final class InvitacionesAdmin
 
     private const DIR = 'admin_invitaciones';
 
+    /** Cerradura única del almacén para invitaciones Y facultad de emisión (ver el orden de bloqueos en FacultadEmision::cambiar). */
+    public const CERROJO = 'admin_invitaciones/cerrojo';
+
     private const ESPERA = 60;
 
     public const MAX_HORAS = 168;
@@ -148,6 +151,21 @@ final class InvitacionesAdmin
         }
     }
 
+    /**
+     * OBS-E01: el enlace de una invitación solo vale mientras su EMISOR conserve la facultad Y la generación de esa facultad sea la misma con la que se emitió el enlace. Retirar la facultad
+     * (retiro por administrador o renuncia) cambia la generación: rehabilitar después NO reactiva enlaces anteriores. Se aplica en la validación del enlace y en la conclusión del alta.
+     */
+    private function emisorVigente(array $s): bool
+    {
+        try {
+            $emisor = Cuenta::find((int) ($s['operador'] ?? 0));
+
+            return FacultadEmision::tiene($emisor) && (int) ($s['emisor_gen'] ?? -1) === FacultadEmision::generacion((int) $s['operador']);
+        } catch (\Throwable) {
+            return false;   // falla cerrado
+        }
+    }
+
     private function exigirOperador(Cuenta $c): void
     {
         if (!FacultadEmision::tiene($c) || !InicializacionAdmin::rolAdminConPrivilegio()) {
@@ -168,7 +186,7 @@ final class InvitacionesAdmin
         AuditoriaAdmin::exigirDisponible();
         $s = ['id' => $id, 'operador' => (int) $actor->id];
         try {
-            $r = $this->archivos->bloqueado(self::DIR.'/cerrojo', fn () => DB::transaction(function () use ($actor, $clave, $fn, &$s) {
+            $r = $this->archivos->bloqueado(self::CERROJO, fn () => DB::transaction(function () use ($actor, $clave, $fn, &$s) {
                 DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:invitaciones'))");
                 $op = Cuenta::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
                 $this->exigirOperador($op);
@@ -208,7 +226,11 @@ final class InvitacionesAdmin
                 return 'vencida';
             }
 
-            return ($s['token'] ?? null) === null ? 'sin_enlace' : 'pendiente';
+            if (($s['token'] ?? null) === null) {
+                return 'sin_enlace';
+            }
+
+            return $this->emisorVigente($s) ? 'pendiente' : 'invalidada';   // «invalidada»: su emisor perdió la facultad; solo una renovación autorizada la revive
         }
 
         return $e;
@@ -348,7 +370,8 @@ final class InvitacionesAdmin
             throw new \DomainException('vencida');
         }
         $token = bin2hex(random_bytes(32));
-        $nuevo = array_replace($s, ['serie' => $s['serie'] + 1, 'token' => hash('sha256', $token), 'emitida' => $ahora, 'vence' => $vence, 'envio' => 'ok']);
+        $nuevo = array_replace($s, ['serie' => $s['serie'] + 1, 'token' => hash('sha256', $token), 'emitida' => $ahora, 'vence' => $vence, 'envio' => 'ok',
+            'emisor_gen' => FacultadEmision::generacion((int) $s['operador'])]);
         // El estado nuevo se guarda ANTES de enviar: quien reciba el correo encontrará siempre la invitación vigente. Si el envío falla se restituye el estado anterior (su enlace vigente se conserva).
         $this->guardar($nuevo);
         try {
@@ -438,7 +461,7 @@ final class InvitacionesAdmin
         try {
             $s = $this->leer($id);
             $e = $this->estadoVisible($s);
-            if ($e === 'pendiente' && is_string($s['token'] ?? null) && hash_equals($s['token'], hash('sha256', $token)) && FacultadEmision::tiene(Cuenta::find($s['operador']))) {
+            if ($e === 'pendiente' && is_string($s['token'] ?? null) && hash_equals($s['token'], hash('sha256', $token)) && $this->emisorVigente($s)) {
                 return ['valida' => true, 'operacion' => $s['operacion'], 'vence' => $s['vence']];
             }
         } catch (\Throwable) {
@@ -453,7 +476,7 @@ final class InvitacionesAdmin
         AuditoriaAdmin::exigirDisponible();
         $s = ['id' => (string) $d['id'], 'serie' => 0];
         try {
-            $resultado = $this->archivos->bloqueado(self::DIR.'/cerrojo', fn () => DB::transaction(function () use ($d, &$s) {
+            $resultado = $this->archivos->bloqueado(self::CERROJO, fn () => DB::transaction(function () use ($d, &$s) {
                 DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:invitaciones'))");
                 DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:inicializacion-admin'))");
                 $s = $this->conciliar($this->leer((string) $d['id']));
@@ -465,8 +488,7 @@ final class InvitacionesAdmin
                     || !hash_equals($s['token'], hash('sha256', (string) $d['token'])) || !hash_equals($s['correo_h'], hash('sha256', $correo))) {
                     throw new \DomainException('invitacion');
                 }
-                $emisor = Cuenta::find($s['operador']);
-                if (!FacultadEmision::tiene($emisor) || !InicializacionAdmin::rolAdminConPrivilegio()) {
+                if (!$this->emisorVigente($s) || !InicializacionAdmin::rolAdminConPrivilegio()) {
                     throw new \DomainException('operador_revocado');   // un operador retirado no puede dejar invitaciones activas
                 }
                 $rev = $this->revocaciones();
