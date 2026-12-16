@@ -32,8 +32,10 @@ if (($argv[1] ?? '') === 'hijo') {   // ----------------------------------------
         elseif ($accion === 'revocar') { $svc()->revocar(Cuenta::find($a['op']), $a['id'], $PWO); $out = ['ok' => true]; }
         elseif ($accion === 'retirar' || $accion === 'otorgar') { $adm = Cuenta::find($a['admin']); FacultadEmision::cambiar($peticion($adm), $adm, $a['objetivo'], $accion === 'otorgar', $PWA); $out = ['ok' => true]; }
         elseif ($accion === 'renunciar') { FacultadEmision::renunciar($peticion(Cuenta::find($a['op'])), Cuenta::find($a['op']), $PWO); $out = ['ok' => true]; }
+        elseif ($accion === 'desactivar' || $accion === 'activar') { $adm = Cuenta::find($a['admin']); $rq = $peticion($adm); $cu = app(App\Services\Admin\CuentasAdmin::class);
+            $accion === 'desactivar' ? $cu->desactivar($rq, $a['objetivo']) : $cu->activar($rq, $a['objetivo'], 'NuevaClave#2026-pd'); $out = ['ok' => true]; }
         elseif ($accion === 'listar') { $out = ['ok' => true, 'n' => count($svc()->listar(Cuenta::find($a['op'])))]; }
-    } catch (Throwable $e) { $out = ['ok' => false, 'err' => $e instanceof DomainException ? $e->getMessage() : get_class($e).':'.$e->getMessage()]; }
+    } catch (Throwable $e) { $out = ['ok' => false, 'err' => $e instanceof DomainException ? $e->getMessage() : ($e instanceof Symfony\Component\HttpKernel\Exception\HttpException ? 'http'.$e->getStatusCode().':'.$e->getMessage() : get_class($e).':'.$e->getMessage())]; }
     echo json_encode($out), "\n"; exit(0);
 }
 
@@ -66,7 +68,7 @@ DB::table('usuario')->where('usua_id_usuario', 6)->update(['usua_contrasenia' =>
 $svc()->completar($datos($l0, 'adm.obs@lab.invalid', 'OBAD900101HDFRRN00', $PWA)); AutorizacionTecnica::olvidar(); $adm = Cuenta::where('usua_nombre', 'adm.obs')->first();
 $pre = $persona('Previa', 'admin', 'OBPR900101HDFRRN01', 'OBPR900101AB1', 'previa.obs@lab.invalid'); $hash0 = (string) DB::table('usuario')->where('usua_id_usuario', $pre['u'])->value('usua_contrasenia');
 $ver('E00', 'Preparación: operador inicial con facultad, administrador técnico (otra persona) con la facultad `usuarios`', $tiene() && $adm && $adm->esAdminTecnico() && FacultadEmision::generacion(6) === 0);
-$retirar = fn () => ['retirar', ['admin' => $adm->id, 'objetivo' => 6]]; $otorgar = fn () => ['otorgar', ['admin' => $adm->id, 'objetivo' => 6]];
+$retirar = fn (int $o = 6) => ['retirar', ['admin' => $adm->id, 'objetivo' => $o]]; $otorgar = fn (int $o = 6) => ['otorgar', ['admin' => $adm->id, 'objetivo' => $o]];
 $rehabilitar = function () use ($ronda, $otorgar, $tiene) { if (!$tiene()) { $ronda([$otorgar()]); } };
 
 // -------- E01 · dos consumos simultáneos de la misma invitación
@@ -148,5 +150,44 @@ for ($i = 1; $i <= $rondas; $i++) {
     if ($colgado || !$unaCuenta || !$integra) { $mal[] = [$i, $r]; }
 }
 $ver('E09', "Tormenta de operaciones mezcladas ($rondas rondas × 7 procesos): ningún proceso se cuelga ni falla por interbloqueo, una sola cuenta por CURP y estados íntegros (MAC)", $mal === [], $mal ? json_encode($mal) : 'plazo por proceso: 90 s');
+
+// -------- E11 · cuenta emisora DESHABILITADA y REHABILITADA desde Administración técnica (CuentasAdmin): las invitaciones pendientes no recuperan vigencia
+$emi = $persona('Emi2', 'superusuario', $curp('OBEM'), 'OBEM900101AB9', 'emi2.obs@lab.invalid'); $ronda([$otorgar($emi['u'])]); $PWE = 'Previa#2026-Lab-xx';
+$crearPorEmi = function (string $correo) use ($svc, $nuevoCorreo, $enlace, $emi, &$PWE) { $nuevoCorreo(); $c = $svc()->crear(Cuenta::find($emi['u']), ['operacion' => 'alta', 'email' => $correo, 'horas' => 24, 'password' => $PWE]); return [$c, $enlace()]; };
+// (al enlazar la petición, el proveedor de autenticación restablece su resolutor de usuario: se fija DESPUÉS)
+$reqAdm = function () use ($adm) { $r = Illuminate\Http\Request::create('/'); app()->instance('request', $r); $u = Cuenta::find($adm->id); $r->setUserResolver(fn () => $u); return $r; };
+$cuentas = fn () => app(App\Services\Admin\CuentasAdmin::class);
+$deniega = function (callable $f) { try { $f(); } catch (Throwable) { return true; } return false; };
+[$c11, $l11] = $crearPorEmi('emisora.deshabilitada@lab.invalid'); $g11 = FacultadEmision::generacion($emi['u']);
+$ver('E11a', 'Emisora (superusuario con facultad otorgada) emite una invitación; está vigente', $tiene2 = (FacultadEmision::tiene(Cuenta::find($emi['u'])) && $valido($l11)));
+$cuentas()->desactivar($reqAdm(), $emi['u']);
+$ver('E11b', 'DESHABILITAR la cuenta emisora desde la aplicación: el enlace pendiente queda inutilizable (validación y conclusión) y la generación avanza', !$valido($l11) && FacultadEmision::generacion($emi['u']) === $g11 + 1 && $deniega(fn () => $svc()->completar($datos($l11, 'emisora.deshabilitada@lab.invalid', 'OBEA900101HDFRRN30', 'Habil#2026-pd-xx'))) && DB::table('persona')->where('pers_curp', 'OBEA900101HDFRRN30')->doesntExist());
+$cuentas()->activar($reqAdm(), $emi['u'], 'NuevaClave#2026-pd'); AutorizacionTecnica::olvidar();
+$ver('E11c', 'REHABILITAR la cuenta NO reactiva el enlace anterior (la facultad sigue vigente, pero el enlace emitido antes ya no vale: «invalidada»)', FacultadEmision::tiene(Cuenta::find($emi['u'])) && !$valido($l11) && $estadoDe($c11['id']) === 'invalidada' && FacultadEmision::generacion($emi['u']) === $g11 + 2);
+$PWE = 'NuevaClave#2026-pd'; $nuevoCorreo(); Carbon\Carbon::setTestNow(Carbon\Carbon::now()->addSeconds(70)); $svc()->reenviar(Cuenta::find($emi['u']), $c11['id'], $PWE); $l11b = $enlace(); Carbon\Carbon::setTestNow();
+$ver('E11d', 'Renovación autorizada de la emisora rehabilitada: token nuevo vigente; el anterior sigue inutilizable; el alta concluye', $l11b && $l11b['token'] !== $l11['token'] && $valido($l11b) && !$valido($l11) && (function () use ($svc, $datos, $l11b) { $svc()->completar($datos($l11b, 'emisora.deshabilitada@lab.invalid', 'OBEA900101HDFRRN30', 'Habil#2026-pd-xx')); return Cuenta::where('usua_nombre', 'emisora.deshabilitada')->exists(); })());
+// concurrencia: deshabilitar la cuenta emisora a la vez que se concluye el alta
+$mal = []; $ord = ['alta_primero' => 0, 'deshabilitar_primero' => 0];
+for ($i = 1; $i <= $rondas; $i++) {
+    [$cz, $lz] = $crearPorEmi("deshab.concluye$i@lab.invalid"); $cuZ = $curp('OBDH');
+    $r = $ronda([['completar', ['datos' => $datos($lz, "deshab.concluye$i@lab.invalid", $cuZ, 'Deshab#2026-pd-aa'), 'jitter_us' => 30000]], ['desactivar', ['admin' => $adm->id, 'objetivo' => $emi['u']]]]); AutorizacionTecnica::olvidar();
+    $cuenta = Cuenta::where('usua_nombre', "deshab.concluye$i")->first(); $fin = $r[0]['ok'];
+    $coh = $r[1]['ok'] && (($fin && $cuenta && $cuenta->esAdminTecnico()) || (!$fin && !$cuenta && DB::table('persona')->where('pers_curp', $cuZ)->doesntExist()));
+    $ord[$fin ? 'alta_primero' : 'deshabilitar_primero']++; $ronda([['activar', ['admin' => $adm->id, 'objetivo' => $emi['u']]]]);
+    if (!$coh || (!$fin && ($valido($lz) || $estadoDe($lz['id']) !== 'invalidada'))) { $mal[] = [$i, $r]; }
+}
+$ver('E11e', "Deshabilitación CONCURRENTE con la conclusión del alta ($rondas rondas): alta íntegra O ninguna escritura; tras rehabilitar, el enlace no concluido sigue muerto; sin interbloqueos", $mal === [], json_encode($ord).($mal ? ' '.json_encode($mal) : ''));
+$ver('E11f', 'Las altas concluidas por la emisora y las cuentas ajenas no se alteran por deshabilitar/rehabilitar (acceso técnico efectivo)', Cuenta::where('usua_nombre', 'emisora.deshabilitada')->first()?->esAdminTecnico() === true && $tiene() && Cuenta::find($adm->id)->esAdminTecnico());
+
+// -------- E13 · deshabilitación EXTERNA directa en PostgreSQL (fuera de la aplicación): limitación documentada y procedimiento preventivo
+[$c13, $l13] = $crearPorEmi('externa.sql@lab.invalid');
+DB::table('usuario')->where('usua_id_usuario', $emi['u'])->update(['usua_estatus' => 'INACTIVO']); $durante = $valido($l13); DB::table('usuario')->where('usua_id_usuario', $emi['u'])->update(['usua_estatus' => 'ACTIVO']); AutorizacionTecnica::olvidar();
+$ver('E13a', 'LIMITACIÓN DOCUMENTADA: mientras la cuenta está INACTIVA el enlace no vale; si se rehabilita con SQL externo directo (sin pasar por la aplicación) recupera vigencia — por eso el procedimiento preventivo es obligatorio', !$durante && $valido($l13));
+[$c13b, $l13b] = $crearPorEmi('preventivo.sql@lab.invalid');
+$ronda([$retirar($emi['u'])]);   // PROCEDIMIENTO PREVENTIVO: antes de cualquier intervención externa, retirar la facultad desde Administración técnica
+DB::table('usuario')->where('usua_id_usuario', $emi['u'])->update(['usua_estatus' => 'INACTIVO']); DB::table('usuario')->where('usua_id_usuario', $emi['u'])->update(['usua_estatus' => 'ACTIVO']); AutorizacionTecnica::olvidar();
+$ronda([$otorgar($emi['u'])]);
+$ver('E13b', 'Procedimiento preventivo: retirar la facultad ANTES de la intervención externa deja inutilizables los enlaces pendientes aunque después se rehabilite la cuenta y la facultad', !$valido($l13b) && $estadoDe($c13b['id']) === 'invalidada');
+
 $ver('E10', 'Estado final consistente: registro de emisores legible (MAC), facultad del operador rehabilitada y administrador técnico intacto', FacultadEmision::registro() !== null && $tiene() && Cuenta::find($adm->id)->esAdminTecnico());
 printf("RESUMEN PLAND-CONCURRENCIA-OBS-E01: %d verificaciones, %d fallas\n", $total, $fallos); exit($fallos ? 1 : 0);

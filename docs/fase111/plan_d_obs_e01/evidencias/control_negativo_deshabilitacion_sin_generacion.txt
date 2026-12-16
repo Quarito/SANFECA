@@ -1,0 +1,3 @@
+FALLA  | E11b   | DESHABILITAR la cuenta emisora desde la aplicación: el enlace pendiente queda inutilizable (validación y conclusión) y la generación avanza | 
+FALLA  | E11c   | REHABILITAR la cuenta NO reactiva el enlace anterior (la facultad sigue vigente, pero el enlace emitido antes ya no vale: «invalidada») | 
+RESUMEN PLAND-CONCURRENCIA-OBS-E01: 25 verificaciones, 2 fallas

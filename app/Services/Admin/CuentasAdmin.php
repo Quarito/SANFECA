@@ -287,7 +287,7 @@ final class CuentasAdmin
         if ($c->rol === Cuenta::ROL_COORDINADOR_REGIONAL) {
             $res = $this->coordinadores->ejecutar($r->user(), $id, ['operacion' => 'desactivar', 'motivo' => self::MOTIVO]);
         } else {
-            DB::transaction(function () use ($id) {
+            FacultadEmision::protegiendoEmision($id, function () use ($id) {   // OBS-E01: avanza la generación de la facultad de emisión (orden único de bloqueos)
                 $u = DB::table('usuario')->where('usua_id_usuario', $id)->lockForUpdate()->first();
                 abort_unless($u && Cuenta::estatusHabilitado((string) $u->usua_estatus), 409, 'La cuenta no se encuentra activa.');
                 abort_if(Cuenta::estatusHistorico((string) $u->usua_estatus), 409, 'La cuenta conserva el valor histórico DATOS_AUTORIZADOS: no se sobrescribe (se perdería la evidencia de la autorización personal). Requiere una operación institucional expresa.');
@@ -307,7 +307,7 @@ final class CuentasAdmin
             $res = $this->coordinadores->ejecutar($r->user(), $id, ['operacion' => 'activar', 'motivo' => self::MOTIVO]);
         } else {
             abort_unless(filled($contrasena), 422, 'Indique una contraseña para reactivar la cuenta.');
-            DB::transaction(function () use ($id, $contrasena) {
+            FacultadEmision::protegiendoEmision($id, function () use ($id, $contrasena) {   // OBS-E01: rehabilitar tampoco reactiva invitaciones anteriores
                 $u = DB::table('usuario')->where('usua_id_usuario', $id)->lockForUpdate()->first();
                 abort_unless($u && $u->usua_estatus === config('anfeca_8088.estatus_usuario.INACTIVO'), 409, 'La cuenta no se encuentra inactiva.');
                 DB::table('usuario')->where('usua_id_usuario', $id)->update(['usua_estatus' => config('anfeca_8088.estatus_usuario.ACTIVO'), 'usua_contrasenia' => Hash::make($contrasena)]);

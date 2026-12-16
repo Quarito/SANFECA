@@ -93,7 +93,7 @@ final class FacultadEmision
     public static function origen(Cuenta $c): string
     {
         $e = self::registro()['emisores'][(string) $c->id] ?? null;
-        if (is_array($e)) {
+        if (is_array($e) && ($e['estado'] ?? '') !== 'gen') {   // «gen»: solo avanzó la generación (deshabilitación de la cuenta); no altera el origen de la facultad
             return $e['estado'] === 'otorgada' && ($e['ident'] ?? null) === self::huella($c) && ($e['persona'] ?? null) === (int) $c->usua_id_persona ? 'otorgada' : 'retirada';
         }
 
@@ -185,6 +185,30 @@ final class FacultadEmision
             throw $e;
         }
     }
+    /**
+     * OBS-E01 (cuenta emisora deshabilitada y rehabilitada): ejecuta la operación que cambia el estatus de una cuenta DENTRO del orden único de bloqueos (cerradura del almacén → transacción →
+     * advisory `invitaciones` → advisory `emisores` → filas) y, si la cuenta es de superusuario, AVANZA la generación de su facultad. Así las invitaciones emitidas antes de deshabilitarla
+     * no recuperan vigencia al rehabilitarla (solo una renovación autorizada las revive con un enlace nuevo). No cambia el origen ni el estado de la facultad, ni toca cuentas ajenas.
+     */
+    public static function protegiendoEmision(int $usuarioId, callable $operacion): mixed
+    {
+        return app(AlmacenPrivado::class)->bloqueado(InvitacionesAdmin::CERROJO, fn () => DB::transaction(function () use ($usuarioId, $operacion) {
+            DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:invitaciones'))");
+            DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:emisores'))");
+            $resultado = $operacion();
+            $c = Cuenta::query()->whereKey($usuarioId)->first();
+            if ($c && $c->rol === Cuenta::ROL_COORDINADOR_NACIONAL) {
+                $r = self::registro();
+                $e = $r['emisores'][(string) $usuarioId] ?? ['estado' => 'gen', 'ident' => self::huella($c), 'persona' => (int) $c->usua_id_persona, 'por' => 0, 'momento' => now()->toIso8601String()];
+                $e['gen'] = (int) ($e['gen'] ?? 0) + 1;
+                $r['emisores'][(string) $usuarioId] = $e;
+                self::guardar($r);
+            }
+
+            return $resultado;
+        }));
+    }
+
     /** El propio emisor puede renunciar a su facultad (solo la quita: no escala privilegios). */
     public static function renunciar(Request $r, Cuenta $emisor, #[\SensitiveParameter] string $clave): void
     {
