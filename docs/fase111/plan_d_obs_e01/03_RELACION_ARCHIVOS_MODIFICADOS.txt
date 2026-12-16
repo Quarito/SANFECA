@@ -1,0 +1,14 @@
+M	app/Services/Admin/CuentasAdmin.php
+M	app/Services/Admin/FacultadEmision.php
+M	app/Services/Admin/InvitacionesAdmin.php
+M	resources/js/components/admin/InvitacionesOperador.vue
+M	scripts/anfeca_verificacion/laboratorio/ejecutar_regresion.sh
+A	scripts/anfeca_verificacion/laboratorio/plan_d/concurrencia.php
+M	scripts/anfeca_verificacion/laboratorio/plan_d/navegador.cjs
+M	scripts/anfeca_verificacion/laboratorio/pruebas_f172_seguridad_final.php
+M	scripts/anfeca_verificacion/laboratorio/pruebas_f18_reportes.php
+M	scripts/anfeca_verificacion/laboratorio/pruebas_r04_coordinacion.php
+e19f987 Pruebas heredadas: corrección de los tres defectos de prueba del RC2 (R04, f172_seguridad_final, f18_reportes) sin cambios de código de aplicación
+b6f9dba OBS-E01 · Cuenta emisora deshabilitada y rehabilitada: la deshabilitación/rehabilitación desde la aplicación avanza la generación de la facultad (orden único de bloqueos); banco ampliado a 25 verificaciones
+031403a OBS-E01 · Banco concurrente reutilizable (17 verificaciones), paso de navegador y entrada en la regresión
+73bca31 OBS-E01 · Implementación: generación de la facultad de emisión; el retiro invalida enlaces pendientes y rehabilitar no los reactiva
