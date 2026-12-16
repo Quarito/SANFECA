@@ -71,10 +71,24 @@ async function enviarForm(p, datos, boton) {
   await filaN2.locator('input[type=password]').fill('Primera-Web#2026-pd'); await filaN2.locator('button:has-text("Otorgar")').click(); await adm.waitForTimeout(1500);
   const n2 = await nuevo(); await entrar(n2, 'nac2.web@lab.invalid', 'Nac2-Pass#2026-Lab'); await n2.goto(`${BASE}/coordinacion/altas-administrativas`); await n2.waitForTimeout(800);
   ver('W14', 'Con la facultad otorgada por el administrador (otra persona), nac2 abre Altas administrativas', (await n2.locator('input[name=email]').count()) === 1, n2.url());
+  // OBS-E01: invitación emitida por nac2 ANTES del retiro; el retiro la invalida y rehabilitar NO la reactiva; solo una renovación autorizada genera un enlace nuevo
+  await enviarForm(n2, { email: 'obs.web@lab.invalid', horas: 24, password: 'Nac2-Pass#2026-Lab', confirmar: true }, 'button:has-text("Enviar invitación")');
+  const lObs = await esperarLiga('obs.web@lab.invalid');
+  ver('W14b', 'nac2 emite una invitación antes de perder la facultad', !!lObs);
   await adm.reload(); await adm.waitForTimeout(800); const fN2 = adm.locator('tr[data-emisor]', { hasText: 'nac2.web@lab.invalid' });
   await fN2.locator('input[type=password]').fill('Primera-Web#2026-pd'); await fN2.locator('button:has-text("Retirar")').click(); await adm.waitForTimeout(1500);
   const r403 = await n2.goto(`${BASE}/coordinacion/altas-administrativas`);
   ver('W15', 'Al retirar la facultad, nac2 pierde el acceso (403)', r403.status() === 403, String(r403.status()));
+  const fR = adm.locator('tr[data-emisor]', { hasText: 'nac2.web@lab.invalid' }); await adm.reload(); await adm.waitForTimeout(800);
+  await adm.locator('tr[data-emisor]', { hasText: 'nac2.web@lab.invalid' }).locator('input[type=password]').fill('Primera-Web#2026-pd'); await adm.locator('tr[data-emisor]', { hasText: 'nac2.web@lab.invalid' }).locator('button:has-text("Otorgar")').click(); await adm.waitForTimeout(1500);
+  const vObs = await nuevo(); await vObs.goto(`${BASE}/invitacion-administrativa#${lObs.id}.${lObs.token}`); await vObs.waitForTimeout(1500);
+  ver('W15b', 'OBS-E01: tras RETIRAR y REHABILITAR al emisor, el enlace anterior NO se reactiva (pantalla de enlace no válido)', (await vObs.locator('[data-estado=invalida]').count()) === 1);
+  await n2.goto(`${BASE}/coordinacion/altas-administrativas`); await n2.waitForTimeout(1200); await shot(n2, 'w15c_invalidada');
+  ver('W15c', 'La lista del emisor rehabilitado muestra la invitación «invalidada» (puede renovarse; no está vigente)', (await n2.locator('tr[data-estado=invalidada]').count()) === 1);
+  await n2.waitForTimeout(61000); await n2.fill('input[name=password_accion]', 'Nac2-Pass#2026-Lab'); await n2.locator('tr[data-estado=invalidada]').first().locator('button:has-text("Renovar")').click(); await n2.waitForTimeout(1500);
+  const lObs2 = await esperarLiga('obs.web@lab.invalid', lObs); const vObs2 = await nuevo(); await vObs2.goto(`${BASE}/invitacion-administrativa#${lObs2.id}.${lObs2.token}`); await vObs2.waitForTimeout(1500);
+  const vObs3 = await nuevo(); await vObs3.goto(`${BASE}/invitacion-administrativa#${lObs.id}.${lObs.token}`); await vObs3.waitForTimeout(1500);
+  ver('W15d', 'La renovación autorizada genera un token NUEVO que sí vale; el anterior sigue inutilizable', !!lObs2 && lObs2.token !== lObs.token && (await vObs2.locator('form[data-estado=valida]').count()) === 1 && (await vObs3.locator('[data-estado=invalida]').count()) === 1);
   // ---------------------------------------------------------------- denegaciones, CSRF y limitación de intentos
   const s = await nuevo(); const rs = await s.goto(`${BASE}/coordinacion/altas-administrativas`);
   ver('W16', 'Sin sesión no se accede al panel (redirige a acceso)', /\/login/.test(s.url()), s.url());

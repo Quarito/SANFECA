@@ -1,0 +1,5 @@
+FALLA  | E02    | Retiro CONCURRENTE con la conclusión del alta (3 rondas): resultado atómico (alta íntegra O ninguna escritura) y nunca un alta con facultad ya retirada | {"alta_primero":2,"retiro
+FALLA  | E03    | Retiro CONCURRENTE con emisión y renovación (3 rondas): toda emisión posterior queda denegada y todo enlace emitido antes queda inutilizable tras rehabilitar | enlaces emitidos en
+FALLA  | E04c   | REHABILITAR al emisor NO reactiva el enlace anterior (ni en la validación ni en la conclusión); la generación cambió | 
+FALLA  | E08b   | El administrador facultado lo rehabilita: el enlace anterior sigue muerto; con renovación autorizada concluye           | 
+RESUMEN PLAND-CONCURRENCIA-OBS-E01: 17 verificaciones, 4 fallas
