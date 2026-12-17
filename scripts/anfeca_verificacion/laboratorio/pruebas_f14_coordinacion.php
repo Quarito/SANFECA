@@ -25,7 +25,7 @@ $ini = arnes_llamar($nac, 'GET', '/coordinacion');
 $menu = $ini['cuerpo'];
 preg_match('/<aside class="coord-menu">.*?<\/aside>/s', $menu, $m); $aside = $m[0] ?? '';
 preg_match_all('/<a [^>]*coord-menu-item[^>]*>.*?<span>([^<]+)<\/span>/s', $aside, $mm); $etiquetas = array_map('trim', $mm[1]);
-$ver('F14-01', 'El superusuario ve exactamente 7 opciones: Inicio, Seguimiento, Solicitudes, Evaluaciones, Reportes (Fase 18), Certificados y refrendos, Coordinadores', $etiquetas === ['Inicio', 'Seguimiento de registros', 'Solicitudes', 'Evaluaciones', 'Reportes', 'Certificados y refrendos', 'Coordinadores de zona'], implode(' | ', $etiquetas));
+$ver('F14-01', 'El superusuario ve las 7 opciones de coordinación (Inicio, Seguimiento, Solicitudes, Evaluaciones, Reportes, Certificados y refrendos, Coordinadores) y, desde RC4 (OBS-D02), «Altas administrativas» por su rol nacional', in_array('Altas administrativas', $etiquetas, true) && array_values(array_diff($etiquetas, ['Altas administrativas'])) === ['Inicio', 'Seguimiento de registros', 'Solicitudes', 'Evaluaciones', 'Reportes', 'Certificados y refrendos', 'Coordinadores de zona'], implode(' | ', $etiquetas));
 $ver('F14-02', 'No hay opciones deshabilitadas ni etiqueta «Pendiente» ni las 7 opciones retiradas', !str_contains($aside, 'aria-disabled') && !str_contains($aside, 'Pendiente')
     && !preg_match('/>(Expedientes|Nuevo registro|Actas|Certificados|Historial|Configuración)</', $aside));
 if ($regA) {

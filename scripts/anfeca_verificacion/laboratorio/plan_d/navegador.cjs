@@ -99,6 +99,8 @@ async function enviarForm(p, datos, boton) {
   ver('W19', 'La pantalla pública también limita intentos (o exige token CSRF)', p429 !== 0, String(p429));
   const h = await nuevo(); await entrar(h, 'hist.web@lab.invalid', 'Historica#2026-Lab');
   ver('W20', 'Administrador histórico (plan C): conserva su acceso a Administración técnica tras todo el ciclo', /\/admin/.test(h.url()), h.url());
+  const rv = await nuevo(); await entrar(rv, 'rev.web@lab.invalid', 'Historica#2026-Lab'); const rrv = await rv.goto(`${BASE}/admin/usuarios`);
+  ver('W20b', 'Revocación HISTÓRICA respetada: el administrador revocado (plan C) sigue SIN acceso tras todo el ciclo de Plan D; el cierre del Plan A permanece', (rrv.status() >= 300 || !/\/admin\/usuarios$/.test(rv.url())) && fs.existsSync(`${process.env.ALM}/admin_inicializacion/cierre.json`), `${rrv.status()} ${rv.url()}`);
   ver('W21', 'Sin errores de consola/JS durante todo el recorrido', errs.length === 0, errs.slice(0, 2).join(' | '));
   await b.close(); console.log(`RESUMEN PLAND-NAVEGADOR: ${total} verificaciones, ${fallos} fallas`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.log('ERROR', e.message); process.exit(2); });

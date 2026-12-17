@@ -56,7 +56,7 @@ echo "== Preparación de cuentas PREEXISTENTES (administrador histórico, cuenta
 ( cd "$R1" && php "$B/prep_web.php" "$W/raiz.pem" ) | tee "$EVID/preparacion.json"
 OPID=$(psql -d "$DB" -At -c "select usua_id_usuario from usuario where usua_nombre='nacional@lab.invalid'"); MANID=$(psql -d "$DB" -At -c "select usua_id_usuario from usuario where usua_nombre='manual.web'")
 bash "$B/snapshot.sh" "$DB" "$PER/almacen" "$R1/.env" "$EVID/snap0"
-servir "$R1"; export REL="$R1" EVID BASE=http://127.0.0.1:8099 NODE_PATH="${NODE_PATH_PW:-/opt/node-tools/node_modules}:$LAB/node_modules"
+servir "$R1"; export ALM="$PER/almacen" REL="$R1" EVID BASE=http://127.0.0.1:8099 NODE_PATH="${NODE_PATH_PW:-/opt/node-tools/node_modules}:$LAB/node_modules"
 if [ -n "${BANCO_PLANTILLA:-}" ]; then   # opcional: banco PHP (HTTP + PostgreSQL, concurrencia con conexiones independientes) sobre una plantilla preparada para el banco
   DBP="${DB}_php"; case "$DBP" in *lab*|*_qa_*|*_qa|*copia*) ;; *) echo "DETENIDO: nombre de base del banco PHP"; exit 2;; esac
   psql -q -d postgres -c "DROP DATABASE IF EXISTS $DBP" -c "CREATE DATABASE $DBP TEMPLATE $BANCO_PLANTILLA"

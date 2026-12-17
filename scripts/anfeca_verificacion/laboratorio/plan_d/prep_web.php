@@ -19,10 +19,17 @@ DB::table('usuario')->where('usua_nombre', 'nacional@lab.invalid')->update(['usu
 $hist = $mk('HistC', 'admin', 'PWHC900101HDFRRN01', 'PWHC900101AB1', 'hist.web@lab.invalid', 'Historica#2026-Lab', 'hist.web@lab.invalid');
 $manual = $mk('Manual', 'admin', 'PWMA900101HDFRRN02', 'PWMA900101AB2', 'manual.web@lab.invalid', 'Previa#2026-Lab-xx', 'manual.web');
 $nac2 = $mk('Nac2', 'superusuario', 'PWNB900101HDFRRN03', 'PWNB900101AB3', 'nac2.web@lab.invalid', 'Nac2-Pass#2026-Lab', 'nac2.web@lab.invalid');
+// Históricos que RC4 NO debe alterar: cierre del Plan A y un administrador (plan C) con vínculo cuya cuenta fue REVOCADA expresamente
+app(App\Services\Anfeca\AlmacenPrivado::class)->escribir('admin_inicializacion/cierre.json', ['cerrada' => true, 'motivo' => 'activacion_inicial_concluida_historica']);
+$revocada = $mk('Revocada', 'admin', 'PWRV900101HDFRRN04', 'PWRV900101AB4', 'rev.web@lab.invalid', 'Historica#2026-Lab', 'rev.web@lab.invalid');
 $c = Cuenta::find($hist['u']);
 $pl = ['version' => 2, 'tipo' => 'cuenta', 'id' => 'lab-hist-web', 'usuario_id' => (int) $c->id, 'persona_id' => (int) $c->usua_id_persona, 'correo_sha256' => hash('sha256', mb_strtolower((string) $c->usua_nombre)), 'facultades' => ['tecnico', 'usuarios'],
     'origen' => ['hosts' => [(string) parse_url(config('app.url'), PHP_URL_HOST)], 'puertos' => [(int) parse_url(config('app.url'), PHP_URL_PORT)]], 'emitido' => gmdate('c')];
 openssl_sign(App\Services\Admin\AutorizacionInicialAdmin::canonico($pl), $f, openssl_pkey_get_private((string) file_get_contents($argv[1])), OPENSSL_ALGO_SHA256);
 app(App\Services\Anfeca\AlmacenPrivado::class)->escribir(App\Services\Admin\AutorizacionTecnica::archivoCuenta((int) $c->id), ['tipo' => 'cuenta', 'usuario_id' => (int) $c->id, 'persona_id' => (int) $c->usua_id_persona, 'autorizacion' => ['payload' => $pl, 'firma' => base64_encode($f)]]);
+$cr = Cuenta::find($revocada['u']); $plr = $pl; $plr['id'] = 'lab-hist-rev'; $plr['usuario_id'] = (int) $cr->id; $plr['persona_id'] = (int) $cr->usua_id_persona; $plr['correo_sha256'] = hash('sha256', mb_strtolower((string) $cr->usua_nombre));
+openssl_sign(App\Services\Admin\AutorizacionInicialAdmin::canonico($plr), $f2, openssl_pkey_get_private((string) file_get_contents($argv[1])), OPENSSL_ALGO_SHA256);
+app(App\Services\Anfeca\AlmacenPrivado::class)->escribir(App\Services\Admin\AutorizacionTecnica::archivoCuenta((int) $cr->id), ['tipo' => 'cuenta', 'usuario_id' => (int) $cr->id, 'persona_id' => (int) $cr->usua_id_persona, 'autorizacion' => ['payload' => $plr, 'firma' => base64_encode($f2)]]);
+App\Services\Admin\AutorizacionTecnica::revocar((int) $cr->id, 'revocacion historica de prueba');
 App\Services\Admin\AutorizacionTecnica::olvidar();
 echo json_encode(['hist' => $hist, 'manual' => $manual, 'nac2' => $nac2, 'hist_admin_tecnico' => Cuenta::find($hist['u'])->esAdminTecnico()]), "\n";
