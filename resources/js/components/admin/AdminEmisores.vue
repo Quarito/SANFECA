@@ -4,7 +4,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { tokenCsrf } from '../../composables/useEnvioAdministrativo.js';
 const props = defineProps({ urls: { type: Object, required: true } });
 const filas = ref([]); const aviso = ref(''); const ocupado = ref(false);
-const etq = { inicial: 'Emisor inicial (designado en el paquete)', otorgada: 'Facultad otorgada', retirada: 'Facultad retirada', ninguna: 'Sin facultad', integridad: 'Registro con error de integridad' };
+const etq = { nacional: 'Facultad por rol de superusuario nacional', otorgada: 'Facultad otorgada por un administrador técnico', retirada: 'Facultad retirada (solo un administrador técnico puede otorgarla de nuevo)', integridad: 'Registro con error de integridad' };
 const pw = reactive({});
 async function cargar() {
     const r = await fetch(props.urls.datos, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -32,13 +32,13 @@ onMounted(cargar);
 <template>
     <section class="adm" aria-labelledby="em-t">
         <h1 id="em-t">Emisores de invitaciones administrativas</h1>
-        <p class="adm-nota">Un superusuario nacional con esta facultad puede invitar a nuevos administradores técnicos y recuperar cuentas administrativas existentes desde Coordinación Nacional → Altas administrativas. La facultad no concede acceso técnico. No puedes otorgártela a ti ni a otra cuenta de tu propia persona. Cada cambio pide tu contraseña y queda en la auditoría.</p>
+        <p class="adm-nota">Todo superusuario nacional legítimo puede invitar (facultad por rol, desde su primer acceso; no requiere administrador técnico previo). Aquí un administrador técnico puede RETIRARLE la facultad a otra persona y volver a otorgarla. Con ella puede invitar a nuevos administradores técnicos y recuperar cuentas administrativas existentes desde Coordinación Nacional → Altas administrativas. La facultad no concede acceso técnico. No puedes otorgártela a ti ni a otra cuenta de tu propia persona. Cada cambio pide tu contraseña y queda en la auditoría.</p>
         <p role="status" v-if="aviso">{{ aviso }}</p>
         <div class="adm-scroll"><table class="coord-tabla"><thead><tr><th>Superusuario</th><th>Situación</th><th>Tu contraseña</th><th>Acción</th></tr></thead>
             <tbody>
                 <tr v-for="f in filas" :key="f.id" :data-emisor="f.id"><td>{{ f.identificador }}</td><td>{{ etq[f.estado] }}</td>
                     <td><input type="password" v-model="pw[f.id]" autocomplete="current-password" :aria-label="'Contraseña para ' + f.identificador"></td>
-                    <td><button v-if="['inicial', 'otorgada'].includes(f.estado)" class="coord-boton" :disabled="ocupado" @click="cambiar(f, 'retirar')">Retirar</button>
+                    <td><button v-if="['nacional', 'otorgada'].includes(f.estado)" class="coord-boton" :disabled="ocupado" @click="cambiar(f, 'retirar')">Retirar</button>
                         <button v-else class="coord-boton" :disabled="ocupado" @click="cambiar(f, 'otorgar')">Otorgar</button></td></tr>
                 <tr v-if="!filas.length"><td colspan="4">No hay superusuarios nacionales elegibles.</td></tr>
             </tbody></table></div>

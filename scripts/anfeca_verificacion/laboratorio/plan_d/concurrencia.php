@@ -2,7 +2,7 @@
 // ANFECA 1.1.1 · Plan D · BANCO CONCURRENTE REUTILIZABLE (OBS-E01).  Procesos PHP independientes = conexiones PostgreSQL independientes sobre la MISMA base y el MISMO almacén privado.
 // Cubre: consumo simultáneo, retiro de facultad concurrente con conclusión / emisión / renovación, rehabilitación sin reactivar tokens, renovación deliberada, revocación definitiva,
 // renuncia voluntaria, conservación de cuentas, y ausencia de interbloqueos (todo proceso termina dentro del plazo). Sin firmas ni llaves. Solo laboratorio (@lab.invalid).
-// Ejecución (laboratorio):  ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid APP_ENV=testing ANFECA_ALMACEN_PRIVADO=<dir> php plan_d/concurrencia.php        (RONDAS=n para repetir)
+// Ejecución (laboratorio):  APP_ENV=testing ANFECA_ALMACEN_PRIVADO=<dir> php plan_d/concurrencia.php        (RONDAS=n para repetir)
 use App\Models\Cuenta;
 use App\Services\Admin\AutorizacionTecnica;
 use App\Services\Admin\FacultadEmision;
@@ -44,7 +44,7 @@ $fallos = 0; $total = 0;
 $ver = function (string $id, string $nombre, bool $ok, string $detalle = '') use (&$fallos, &$total) { $total++; $fallos += $ok ? 0 : 1; printf("%-6s | %-6s | %-120s | %s\n", $ok ? 'OK' : 'FALLA', $id, $nombre, $detalle); };
 $rondas = max(1, (int) (getenv('RONDAS') ?: 6)); $contador = 0;
 $rol = fn (string $n) => (int) DB::table('rol')->where('rol_nombre', $n)->value('rol_id_rol');
-$lanzar = function (string $accion, array $a) use (&$go) { $env = array_merge($_ENV, ['APP_ENV' => 'testing', 'ANFECA_ALMACEN_PRIVADO' => getenv('ANFECA_ALMACEN_PRIVADO'), 'MAIL_MAILER' => 'log', 'ANFECA_EMISORES_INICIALES_LAB' => getenv('ANFECA_EMISORES_INICIALES_LAB')]);
+$lanzar = function (string $accion, array $a) use (&$go) { $env = array_merge($_ENV, ['APP_ENV' => 'testing', 'ANFECA_ALMACEN_PRIVADO' => getenv('ANFECA_ALMACEN_PRIVADO'), 'MAIL_MAILER' => 'log']);
     $h = proc_open([PHP_BINARY, __FILE__, 'hijo', $accion, json_encode($a + ['go' => $go])], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp, getcwd(), $env); return [$h, $pp, microtime(true)]; };
 $esperar = function (array $procs, int $plazo = 90) { $res = []; foreach ($procs as $i => [$h, $pp, $t0]) { stream_set_blocking($pp[1], false); $buf = ''; while (true) { $buf .= stream_get_contents($pp[1]); $st = proc_get_status($h); if (!$st['running']) { $buf .= stream_get_contents($pp[1]); break; }
         if (microtime(true) - $t0 > $plazo) { proc_terminate($h, 9); $buf = json_encode(['ok' => false, 'err' => 'INTERBLOQUEO_O_COLGADO']); break; } usleep(5000); } proc_close($h); $j = json_decode(trim($buf), true); $res[$i] = is_array($j) ? $j : ['ok' => false, 'err' => 'SALIDA_INVALIDA:'.substr($buf, 0, 80)]; } return $res; };

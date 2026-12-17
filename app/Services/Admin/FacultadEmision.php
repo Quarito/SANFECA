@@ -9,14 +9,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ANFECA 1.1.1 · Plan D · FACULTAD INSTITUCIONAL DE EMISIÓN DE INVITACIONES ADMINISTRATIVAS (control interno, sin firmas ni mandatos externos).
+ * ANFECA 1.1.1 · Plan D (RC4) · FACULTAD INSTITUCIONAL DE EMISIÓN DE INVITACIONES ADMINISTRATIVAS (control interno, sin firmas, mandatos, variables de entorno ni emisores preconfigurados).
  *
- * Quién puede emitir invitaciones: una cuenta con rol superusuario (coordinación nacional), alcance nacional, cuenta habilitada y persona activa que ADEMÁS tenga la facultad de emisión.
- * La facultad se concede por dos vías, ninguna de las cuales está en manos del propio operador:
- *   1. INICIAL: huellas SHA-256 de los identificadores de acceso designados por la institución al armar el TAR (config/anfeca_institucional.php: emisores_iniciales_b64).
- *   2. POSTERIOR: la otorga/retira un administrador técnico con la facultad `usuarios` desde Administración técnica (navegador). El otorgante y el beneficiario deben ser personas
- *      distintas: nadie puede otorgarse la facultad a sí mismo ni a otra cuenta de su propia persona.
- * El registro (almacén privado) lleva MAC con APP_KEY. Un retiro prevalece sobre la designación inicial. Falla cerrada: registro ilegible → sin facultad.
+ * HABILITACIÓN POR ROL (OBS-D02): el superusuario NACIONAL legítimo — rol superusuario, alcance nacional, cuenta habilitada, persona activa y sin revocación técnica de cuenta — tiene la
+ * facultad desde su primer inicio de sesión tras instalar el TAR. NO depende de un administrador técnico previo, de otorgamientos, de configuración inicial ni de variables de entorno: la
+ * ausencia de registro significa «facultad por rol», nunca «revocación». Así se elimina la dependencia circular (el primer administrador técnico lo crea un superusuario).
+ *
+ * REVOCACIONES (prevalecen siempre sobre la facultad por rol):
+ *   · RETIRO por un administrador técnico con la facultad `usuarios` de OTRA persona, o RENUNCIA voluntaria: quedan en el registro de emisores (almacén privado, MAC con APP_KEY) como
+ *     «retirada». Esa entrada NO se borra al no haber administradores ni al reiniciar; solo un administrador técnico (otra persona) puede otorgarla de nuevo.
+ *   · Revocación de la cuenta en `admin_tecnico/revocaciones.json` (mecanismo existente): deniega siempre.
+ *   · El propio operador no puede otorgarse ni restituirse la facultad (no existe ruta para ello); nadie puede otorgársela a su propia persona.
+ * GENERACIONES (OBS-E01): cada otorgamiento, retiro, renuncia y deshabilitación/rehabilitación de la cuenta desde la aplicación avanza la generación del emisor; los enlaces emitidos en una
+ * generación anterior quedan inutilizables para siempre (rehabilitar no los reactiva).
  * El superusuario NO adquiere facultades técnicas: la facultad solo permite invitar; la cuenta técnica del invitado es otra cuenta, con otra contraseña.
  */
 final class FacultadEmision
@@ -55,20 +60,6 @@ final class FacultadEmision
         app(AlmacenPrivado::class)->escribir(self::RUTA, $r);
     }
 
-    /** @return list<string> huellas SHA-256 (hex64) de identificadores de acceso designados al armar el paquete. */
-    public static function iniciales(): array
-    {
-        $lista = json_decode((string) base64_decode((string) config('anfeca_institucional.emisores_iniciales_b64'), true), true, 4);
-        $h = is_array($lista) && array_is_list($lista) ? array_values(array_filter($lista, fn ($x) => is_string($x) && preg_match('/^[a-f0-9]{64}$/D', $x))) : [];
-        if (app()->environment(['local', 'testing']) && ($lab = (string) env('ANFECA_EMISORES_INICIALES_LAB')) !== '') {
-            foreach (explode(',', $lab) as $nombre) {   // SOLO laboratorio: identificadores en claro
-                $h[] = hash('sha256', mb_strtolower(trim($nombre)));
-            }
-        }
-
-        return array_values(array_unique($h));
-    }
-
     /**
      * GENERACIÓN de la facultad de un emisor (OBS-E01): 0 mientras no haya registro; se incrementa en CADA otorgamiento, retiro o renuncia. Toda invitación guarda la generación vigente al emitir su
      * enlace: al retirar la facultad la generación cambia y los enlaces emitidos antes quedan inutilizables PARA SIEMPRE (rehabilitar al emisor no los reactiva; solo una renovación autorizada
@@ -89,7 +80,7 @@ final class FacultadEmision
         return $c->esCoordinadorNacional() && $c->tieneAlcanceNacional() && $c->cuentaHabilitada() && $c->personaActiva();
     }
 
-    /** @return 'inicial'|'otorgada'|'retirada'|'ninguna' */
+    /** @return 'nacional'|'otorgada'|'retirada' ('nacional' = facultad por rol, sin registro previo) */
     public static function origen(Cuenta $c): string
     {
         $e = self::registro()['emisores'][(string) $c->id] ?? null;
@@ -97,7 +88,7 @@ final class FacultadEmision
             return $e['estado'] === 'otorgada' && ($e['ident'] ?? null) === self::huella($c) && ($e['persona'] ?? null) === (int) $c->usua_id_persona ? 'otorgada' : 'retirada';
         }
 
-        return in_array(self::huella($c), self::iniciales(), true) ? 'inicial' : 'ninguna';
+        return 'nacional';   // sin registro (o solo con la generación): facultad por rol del superusuario nacional legítimo
     }
 
     public static function tiene(?Cuenta $c): bool
@@ -110,7 +101,7 @@ final class FacultadEmision
                 return false;
             }
 
-            return in_array(self::origen($c), ['inicial', 'otorgada'], true);
+            return in_array(self::origen($c), ['nacional', 'otorgada'], true);
         } catch (\Throwable) {
             return false;
         }
@@ -168,7 +159,7 @@ final class FacultadEmision
                     }
                     $r = self::registro();
                     $actual = self::origen($c);
-                    if ($otorgar === in_array($actual, ['inicial', 'otorgada'], true)) {
+                    if ($otorgar === in_array($actual, ['nacional', 'otorgada'], true)) {
                         throw new \DomainException('sin_cambio');
                     }
                     $r['emisores'][(string) $c->id] = ['estado' => $otorgar ? 'otorgada' : 'retirada', 'ident' => self::huella($c), 'persona' => (int) $c->usua_id_persona,
@@ -218,7 +209,7 @@ final class FacultadEmision
                 DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:invitaciones'))");
                 DB::selectOne("select pg_advisory_xact_lock(hashtext('anfeca:emisores'))");
                 $c = Cuenta::query()->whereKey($emisor->id)->lockForUpdate()->firstOrFail();
-                if (!self::claveValida($c, $clave) || !in_array(self::origen($c), ['inicial', 'otorgada'], true)) {
+                if (!self::claveValida($c, $clave) || !in_array(self::origen($c), ['nacional', 'otorgada'], true)) {
                     throw new \DomainException('no_autorizado');
                 }
                 $reg = self::registro();

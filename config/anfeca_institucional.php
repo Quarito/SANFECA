@@ -16,7 +16,4 @@ return [
     'politica_alta_b64' => '',
     // ANFECA 1.1.1 · lista JSON (Base64) de autorizaciones INDIVIDUALES de recuperación de cuentas administrativas existentes, firmadas fuera de línea con la raíz institucional.
     'recuperaciones_cuenta_b64' => '',
-    // ANFECA 1.1.1 · Plan D: lista JSON (Base64) de huellas SHA-256 de los identificadores de acceso de los superusuarios designados como emisores INICIALES de invitaciones (sin firmas;
-    // el resto de designaciones se hacen desde Administración técnica). Se arma con `incorporar_en_paquete.sh --emisor-inicial=<identificador>`.
-    'emisores_iniciales_b64' => '',
 ];

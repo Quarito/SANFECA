@@ -5,15 +5,16 @@
 # mismos permisos (750/640; public 755/644) y UID/GID 0. NUNCA acepta la llave privada. Imprime solo huellas (SHA-256), no el contenido.
 set -euo pipefail
 TAR="${1:?Indique el TAR de origen}"; shift
-LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""; POLITICA=""; RECUPERACIONES=(); REQUIERE_RECUPERACION=0; EMISORES=()
-for a in "$@"; do case "$a" in --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --politica=*) POLITICA="${a#--politica=}";; --salida=*) SALIDA="${a#--salida=}";; --recuperacion=*) RECUPERACIONES+=("${a#--recuperacion=}");; --requiere-recuperacion) REQUIERE_RECUPERACION=1;; --emisor-inicial=*) EMISORES+=("$a");; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
+LLAVE=""; AUT=""; SALIDA=""; INSTALADO=""; POLITICA=""; RECUPERACIONES=(); REQUIERE_RECUPERACION=0; SOLO_LLAVE=0
+for a in "$@"; do case "$a" in --llave=*) LLAVE="${a#--llave=}";; --autorizacion=*) AUT="${a#--autorizacion=}";; --politica=*) POLITICA="${a#--politica=}";; --salida=*) SALIDA="${a#--salida=}";; --recuperacion=*) RECUPERACIONES+=("${a#--recuperacion=}");; --requiere-recuperacion) REQUIERE_RECUPERACION=1;; --solo-llave) SOLO_LLAVE=1;; --instalado=*) INSTALADO="${a#--instalado=}";; *) exit 2;; esac; done
 # ANFECA 1.1.1 · --recuperacion=<doc.json> (repetible): autorizaciones individuales de recuperación de cuentas administrativas EXISTENTES (Escenario C), firmadas fuera de línea.
+# --solo-llave (Plan D RC4): sin autorizaciones nuevas; conserva la llave pública histórica. No hay emisores que designar: el superusuario nacional tiene la facultad por rol.
 # --requiere-recuperacion: RECHAZA la liberación si no se entrega al menos una autorización de recuperación (el paquete de recuperación no se libera sin autorización institucional).
 if [ "$REQUIERE_RECUPERACION" = 1 ] && [ "${#RECUPERACIONES[@]}" -eq 0 ]; then
     echo "RECHAZADO: se solicitó un paquete de recuperación y falta la autorización institucional (--recuperacion=<doc.json>). No se genera el TAR." >&2; exit 4
 fi
 for r in "${RECUPERACIONES[@]}"; do [ -f "$r" ] || { echo "No existe la autorización de recuperación: $r" >&2; exit 2; }; done
-[ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -n "$SALIDA" ] && { [ -f "$AUT" ] || [ "${#RECUPERACIONES[@]}" -gt 0 ] || [ "${#EMISORES[@]}" -gt 0 ]; } || { sed -n 2,6p "$0" >&2; exit 2; }
+[ -f "$TAR" ] && [ -f "$LLAVE" ] && [ -n "$SALIDA" ] && { [ -f "$AUT" ] || [ "${#RECUPERACIONES[@]}" -gt 0 ] || [ "$SOLO_LLAVE" = 1 ]; } || { sed -n 2,6p "$0" >&2; exit 2; }
 [ -e "$SALIDA" ] && { echo "La salida ya existe: $SALIDA" >&2; exit 2; }
 RAIZ="$(cd "$(dirname "$0")/../../.." && pwd)"
 umask 077
@@ -71,7 +72,7 @@ if [ -n "$POLITICA" ]; then
 fi
 AJUSTE_REC=(); [ "${#RECUPERACIONES[@]}" -gt 0 ] && AJUSTE_REC+=("--ajuste=Autorizaciones individuales de recuperación de cuentas administrativas (${#RECUPERACIONES[@]}) verificadas e incorporadas fuera de Git")
 # Plan D: el mecanismo de invitaciones desde el navegador debe viajar efectivamente en el TAR (código + rutas + recursos Vite) y NO debe depender de mandatos ni firmas externas.
-if [ "${#EMISORES[@]}" -gt 0 ]; then
+if [ "$SOLO_LLAVE" = 1 ]; then
     for f in app/Services/Admin/InvitacionesAdmin.php app/Services/Admin/FacultadEmision.php app/Http/Controllers/Admin/InvitacionAdminController.php app/Http/Controllers/Admin/EmisoresAdminController.php resources/views/admin/invitacion.blade.php resources/views/coordinacion/altas.blade.php resources/views/admin/emisores.blade.php; do
         [ -f "$W/$f" ] || { echo "RECHAZADO: el TAR de origen no contiene el mecanismo de invitaciones ($f)." >&2; exit 3; }
     done
@@ -89,7 +90,7 @@ if [ "${#RECUPERACIONES[@]}" -gt 0 ]; then
     grep -q "activacion-admin/recuperar-cuenta" "$W/routes/web.php" || { echo "RECHAZADO: la ruta de recuperación no está en el TAR de origen." >&2; exit 3; }
     grep -rlq "recuperacion" "$W/public/build/assets" 2>/dev/null || { echo "RECHAZADO: los recursos Vite del flujo de recuperación no están en el TAR de origen." >&2; exit 3; }
 fi
-php "$RAIZ/scripts/operacion/paquete/incorporar_autorizacion.php" "${MODO[@]}" --llave="$LLAVE" "${AUT_ARGS[@]}" "${REC_ARGS[@]}" "${EMISORES[@]}" --destino="$W"
+php "$RAIZ/scripts/operacion/paquete/incorporar_autorizacion.php" "${MODO[@]}" --llave="$LLAVE" "${AUT_ARGS[@]}" "${REC_ARGS[@]}" $( [ "$SOLO_LLAVE" = 1 ] && echo --solo-llave ) --destino="$W"
 read -r NUM COM RAMA ESQ < <(php -r '$m=json_decode(file_get_contents($argv[1]),true); echo ($m["version"]??"")," ",($m["commit"]??"")," ",($m["rama"]??"-")," ",($m["referencia_esquema"]["sha256"]??"-"),"\n";' "$W/VERSION_CANDIDATO.json")
 EXTRA=(); [ "$ESQ" != "-" ] && EXTRA+=("--esquema-sha256=$ESQ"); [ "$RAMA" != "-" ] && EXTRA+=("--rama=$RAMA")
 php "$RAIZ/scripts/operacion/paquete/generar_version.php" "$W" --numero="$NUM" --commit="$COM" --origen=directorio "${EXTRA[@]}" "${AJUSTE_CATALOGO[@]}" --ajuste="Autorización/llave pública institucional incorporadas en config/anfeca_institucional.php (fuera de Git)" "${AJUSTE_REC[@]}"

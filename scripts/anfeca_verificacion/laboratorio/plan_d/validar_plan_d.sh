@@ -58,7 +58,7 @@ if [ -n "${BANCO_PLANTILLA:-}" ]; then   # opcional: banco PHP (HTTP + PostgreSQ
   DBP="${DB}_php"; case "$DBP" in *lab*|*_qa_*|*_qa|*copia*) ;; *) echo "DETENIDO: nombre de base del banco PHP"; exit 2;; esac
   psql -q -d postgres -c "DROP DATABASE IF EXISTS $DBP" -c "CREATE DATABASE $DBP TEMPLATE $BANCO_PLANTILLA"
   mkdir -p "$R1/scripts/anfeca_verificacion/laboratorio/plan_d"; cp "$B/../arnes_http.php" "$R1/scripts/anfeca_verificacion/laboratorio/"; cp "$B/banco.php" "$R1/scripts/anfeca_verificacion/laboratorio/plan_d/"
-  echo "== Banco PHP integrado (base $DBP)"; set +e; ( cd "$R1" && DB_DATABASE="$DBP" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$W/almacen_banco" MAIL_MAILER=log ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php ); RB=$?; set -e
+  echo "== Banco PHP integrado (base $DBP)"; set +e; ( cd "$R1" && DB_DATABASE="$DBP" APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$W/almacen_banco" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php ); RB=$?; set -e
   psql -q -d postgres -c "DROP DATABASE IF EXISTS $DBP"
 else RB=0; echo "== Banco PHP: NO EJECUTADO (defina BANCO_PLANTILLA para incluirlo)"; fi
 echo "== Navegador (Chromium) sobre el release 1"; set +e; node "$B/navegador.cjs"; RN=$?; set -e

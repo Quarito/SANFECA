@@ -82,8 +82,8 @@ $P -c "DROP DATABASE IF EXISTS certificacion_anfeca_alta_qa" -c "CREATE DATABASE
 DB_DATABASE=certificacion_anfeca_alta_qa APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/f111a" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/pruebas_f111_alta_autonoma.php | solo_res || rc=1
 $P -c "DROP DATABASE IF EXISTS certificacion_anfeca_alta_qa"
 echo "######## Plan D · banco integrado de invitaciones administrativas (base poblada, conexiones PostgreSQL independientes) y flujo sin llaves"
-nueva; ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pdb" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php | solo_res || rc=1
-nueva; PLAND_MODO=sinllave ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pds" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php | solo_res || rc=1
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pdb" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php | solo_res || rc=1
+nueva; PLAND_MODO=sinllave APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pds" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php | solo_res || rc=1
 echo "######## Plan D · OBS-E01 · banco CONCURRENTE (procesos con conexión PostgreSQL propia): retiro/rehabilitación de la facultad, renovación, revocación, consumo simultáneo, sin interbloqueos"
-nueva; ANFECA_EMISORES_INICIALES_LAB=nacional@lab.invalid APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pdc" MAIL_MAILER=log RONDAS="${RONDAS:-6}" php scripts/anfeca_verificacion/laboratorio/plan_d/concurrencia.php | solo_res || rc=1
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pdc" MAIL_MAILER=log RONDAS="${RONDAS:-6}" php scripts/anfeca_verificacion/laboratorio/plan_d/concurrencia.php | solo_res || rc=1
 exit $rc
