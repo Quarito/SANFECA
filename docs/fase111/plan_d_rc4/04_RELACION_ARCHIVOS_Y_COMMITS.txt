@@ -1,0 +1,26 @@
+# Archivos modificados respecto a RC3 (integracion/anfeca-1.1.1-plan-d-obs-e01 @ 001d1c7), sin docs
+M	app/Services/Admin/FacultadEmision.php
+M	config/anfeca_institucional.php
+M	resources/js/components/admin/AdminEmisores.vue
+M	scripts/anfeca_verificacion/laboratorio/ejecutar_regresion.sh
+A	scripts/anfeca_verificacion/laboratorio/plan_d/aceptacion_cero_admin.cjs
+A	scripts/anfeca_verificacion/laboratorio/plan_d/aceptacion_produccion.sh
+M	scripts/anfeca_verificacion/laboratorio/plan_d/banco.php
+A	scripts/anfeca_verificacion/laboratorio/plan_d/cero_admin.php
+M	scripts/anfeca_verificacion/laboratorio/plan_d/concurrencia.php
+M	scripts/anfeca_verificacion/laboratorio/plan_d/navegador.cjs
+A	scripts/anfeca_verificacion/laboratorio/plan_d/prep_produccion.php
+M	scripts/anfeca_verificacion/laboratorio/plan_d/prep_web.php
+M	scripts/anfeca_verificacion/laboratorio/plan_d/validar_plan_d.sh
+M	scripts/anfeca_verificacion/laboratorio/pruebas_f14_coordinacion.php
+M	scripts/anfeca_verificacion/laboratorio/pruebas_f16_dictamenes.php
+M	scripts/operacion/paquete/incorporar_autorizacion.php
+M	scripts/operacion/paquete/incorporar_en_paquete.sh
+A	scripts/operacion/paquete/verificar_despliegue_http.sh
+A	scripts/operacion/paquete/verificar_manifiesto.php
+
+# Commits RC4
+559c463 RC4 · Preservación de OBS-E01 y de históricos: menú del superusuario con «Altas administrativas» en las pruebas F14/F16; cierre del Plan A y revocación histórica en el banco de preservación
+1043e29 RC4 · Pruebas funcionales y de seguridad: banco de cero administradores (B01–B10, D01, D02, D09, D10, C10), ajustes del banco de navegador y regresión
+427b9a8 RC4 · Prueba principal de aceptación (escenario de producción con cero administradores) — arnés
+578d9b2 RC4 · Corrección de autorización autónoma OBS-D02: facultad de emisión POR ROL del superusuario nacional legítimo (sin administrador técnico previo, emisores preconfigurados, hashes ni variables de entorno)

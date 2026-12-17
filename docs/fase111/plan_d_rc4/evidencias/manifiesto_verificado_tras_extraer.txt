@@ -1,0 +1,4 @@
+version=1.1.1-plan-d-rc4-qa commit=559c463a54ddea3bd2b409208d1fa506d29dbb1e rama=integracion/anfeca-1.1.1-plan-d-rc4 origen=git-archive exacto_con_git=true archivos=391
+huella_declarada=5e5d47b9c453d318f0bfb0ae5ea068fd7188e05143ce88ac56d1da35bb76fea2
+huella_recalculada=5e5d47b9c453d318f0bfb0ae5ea068fd7188e05143ce88ac56d1da35bb76fea2
+MANIFIESTO VERIFICADO

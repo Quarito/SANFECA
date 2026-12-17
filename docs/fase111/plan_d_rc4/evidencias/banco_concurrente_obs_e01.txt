@@ -1,0 +1,26 @@
+OK     | E00    | Preparación: operador inicial con facultad, administrador técnico (otra persona) con la facultad `usuarios`            | 
+OK     | E01    | Dos consumos SIMULTÁNEOS de la misma invitación (2 conexiones PostgreSQL): exactamente uno concluye; una cuenta, un vínculo, una contraseña vigente | [{"ok":false,"err":"consumida"},{"ok":true,"ident":"dos.consumos"}]
+OK     | E02    | Retiro CONCURRENTE con la conclusión del alta (6 rondas): resultado atómico (alta íntegra O ninguna escritura) y nunca un alta con facultad ya retirada | {"alta_primero":3,"retiro_primero":3}
+OK     | E03    | Retiro CONCURRENTE con emisión y renovación (6 rondas): toda emisión posterior queda denegada y todo enlace emitido antes queda inutilizable tras rehabilitar | enlaces emitidos en carrera: 1
+OK     | E04a   | Antes del retiro el enlace pendiente es vigente                                                                          | 
+OK     | E04b   | Retirada la facultad: el enlace pendiente queda invalidado (validación) y su conclusión se deniega                     | 
+OK     | E04c   | REHABILITAR al emisor NO reactiva el enlace anterior (ni en la validación ni en la conclusión); la generación cambió | 
+OK     | E05    | La renovación autorizada genera un token NUEVO: el nuevo vale; el anterior (y el original) siguen inutilizables         | 
+OK     | E05b   | Con el token renovado el alta concluye                                                                                   | 
+OK     | E06    | Invitación REVOCADA: permanece cerrada tras retiro y rehabilitación; renovar, reenviar o revocar de nuevo se rechazan y el enlace no vale | 
+OK     | E07a   | Retiro y rehabilitación NO alteran a los administradores concluidos (acceso técnico efectivo y contraseña intactos)   | 
+OK     | E07b   | Las invitaciones consumidas siguen «completada» (íntegras) y no pueden reutilizarse; no hay invitaciones con error de integridad | 
+OK     | E07c   | El administrador previamente autorizado (cuenta preexistente) conserva su contraseña y sus datos                        | 
+OK     | E08a   | Renuncia voluntaria del emisor: la facultad se pierde y su enlace pendiente queda invalidado                             | 
+OK     | E08b   | El administrador facultado lo rehabilita: el enlace anterior sigue muerto; con renovación autorizada concluye           | 
+OK     | E09    | Tormenta de operaciones mezcladas (6 rondas × 7 procesos): ningún proceso se cuelga ni falla por interbloqueo, una sola cuenta por CURP y estados íntegros (MAC) | plazo por proceso: 90 s
+OK     | E11a   | Emisora (superusuario con facultad otorgada) emite una invitación; está vigente                                        | 
+OK     | E11b   | DESHABILITAR la cuenta emisora desde la aplicación: el enlace pendiente queda inutilizable (validación y conclusión) y la generación avanza | 
+OK     | E11c   | REHABILITAR la cuenta NO reactiva el enlace anterior (la facultad sigue vigente, pero el enlace emitido antes ya no vale: «invalidada») | 
+OK     | E11d   | Renovación autorizada de la emisora rehabilitada: token nuevo vigente; el anterior sigue inutilizable; el alta concluye | 
+OK     | E11e   | Deshabilitación CONCURRENTE con la conclusión del alta (6 rondas): alta íntegra O ninguna escritura; tras rehabilitar, el enlace no concluido sigue muerto; sin interbloqueos | {"alta_primero":5,"deshabilitar_primero":1}
+OK     | E11f   | Las altas concluidas por la emisora y las cuentas ajenas no se alteran por deshabilitar/rehabilitar (acceso técnico efectivo) | 
+OK     | E13a   | LIMITACIÓN DOCUMENTADA: mientras la cuenta está INACTIVA el enlace no vale; si se rehabilita con SQL externo directo (sin pasar por la aplicación) recupera vigencia — por eso el procedimiento preventivo es obligatorio | 
+OK     | E13b   | Procedimiento preventivo: retirar la facultad ANTES de la intervención externa deja inutilizables los enlaces pendientes aunque después se rehabilite la cuenta y la facultad | 
+OK     | E10    | Estado final consistente: registro de emisores legible (MAC), facultad del operador rehabilitada y administrador técnico intacto | 
+RESUMEN PLAND-CONCURRENCIA-OBS-E01: 25 verificaciones, 0 fallas

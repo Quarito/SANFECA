@@ -1,0 +1,1 @@
+a528720ed94b046f930ac3544d2cfb9b41f1587d49b84c298917e51cd09edb9e  /tmp/claude-0/entrega_rc4/certificacion_anfeca-1.1.1-plan-d-rc4-qa.tar.gz

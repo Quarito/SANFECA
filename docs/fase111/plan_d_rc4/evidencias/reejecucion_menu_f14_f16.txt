@@ -1,0 +1,17 @@
+# Re-ejecución dirigida tras actualizar las expectativas de menú (el superusuario nacional ve «Altas administrativas» por su rol)
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN F16 (bandera INACTIVA): 10 verificaciones, 0 fallas
+RESUMEN F16 (bandera ACTIVA): 18 verificaciones, 0 fallas
+RESUMEN F17-JSON-EFECTIVO[E=false A=false]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
+RESUMEN F17-JSON-EFECTIVO[E=false A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN F17-JSON-EFECTIVO[E=true A=false]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera INACTIVA): 7 verificaciones, 0 fallas
+RESUMEN F17-JSON-EFECTIVO[E=true A=true]: 7 verificaciones, 0 fallas
+RESUMEN F17 (bandera ACTIVA): 37 verificaciones, 0 fallas
+RESUMEN F14: 31 verificaciones, 0 fallas
+RESUMEN (bandera INACTIVA): 63 verificaciones, 0 fallas
+RESUMEN H20-ACEPTACION: 37 verificaciones, 0 fallas

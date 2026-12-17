@@ -1,0 +1,19 @@
+OK    | Z0    | Escenario de producción: 0 administradores técnicos, 0 vínculos, sin registro de emisores, sin variables ni configuración de emisores | 
+OK    | B01   | Superusuario nacional activo: tiene la facultad por rol y abre Altas administrativas SIN administrador previo (panel 200, origen «nacional») | 200
+OK    | B02   | Coordinador regional denegado (panel y servicio)                                                                              | 
+OK    | B03   | Solicitante denegado (panel y servicio)                                                                                       | 
+OK    | B04   | Usuario no autenticado denegado (panel y acción)                                                                             | 
+OK    | B05   | Superusuario INACTIVO denegado (sin facultad por rol; el servicio y el panel lo rechazan)                                     | 
+OK    | B06   | Contraseña incorrecta denegada (reautenticación): no se crea invitación                                                    | 
+OK    | B07   | Autoinvitación denegada (la persona del operador)                                                                            | 
+OK    | B10   | El superusuario NO adquiere privilegios técnicos (ni acceso a /admin ni administrador técnico) por tener la facultad de emisión | 
+OK    | B08   | Revocación expresa respetada: tras RENUNCIAR (o retiro), el superusuario queda denegado en panel y servicio y la generación avanza | 
+OK    | B09   | Con CERO administradores técnicos: la AUSENCIA de un administrador que restituya no permite eludir la revocación: tras reiniciar la aplicación sigue denegado y no existe ruta para restituirse; el otro superusuario no se afecta | 
+OK    | D09a  | Tres PRIMERAS altas concurrentes sin administradores existentes (3 conexiones PostgreSQL): las tres concluyen, cada una con su cuenta técnica efectiva y sin cruces | [{"ok":true,"ident":"pa.rc4"},{"ok":true,"ident":"pb.rc4"},{"ok":true,"ident":"pc.rc4"}]
+OK    | D09b  | Dos invitaciones a correos distintos con la MISMA CURP concluidas a la vez: una sola persona y una sola cuenta (sin duplicar identidad) | [{"ok":true,"ident":"mismo.a"},{"ok":false,"err":"persona_ya_existe"}]
+OK    | D01   | Dos consumos simultáneos de la misma invitación: exactamente uno concluye                                                   | [{"ok":true,"ident":"unico"},{"ok":false,"err":"consumida"}]
+OK    | D02   | Dos invitaciones simultáneas para el mismo destinatario: se crea exactamente una                                             | [{"ok":true,"link":{"id":"inv-c447cb23554b8aa8c3fdd083bcdf8098","token":"5788cd242695f0822af6ad0d19b1de1c17fb545c8cf8d5f92fe8a61793e9ee36"}},{"ok":false,"err":"duplicada"}]
+OK    | B08b  | Revocación de la cuenta en admin_tecnico/revocaciones.json (mecanismo existente) deniega al superusuario aunque tenga el rol nacional | 
+OK    | C10   | Rehabilitar al superusuario NO reactiva enlaces anteriores (generaciones OBS-E01 conservadas en el escenario sin administradores) | 
+OK    | D10   | Integridad: todas las invitaciones y el registro de emisores se leen con su MAC; los vínculos técnicos son los de las altas concluidas | 
+RESUMEN RC4-CERO-ADMIN: 18 verificaciones, 0 fallas

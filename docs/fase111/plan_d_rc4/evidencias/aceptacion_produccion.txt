@@ -1,9 +1,8 @@
-== Candidato: a9a32f39933d61774db3b450cdff5aa5b0755abb6d06b03f39d8f2d98bea210b  PHP 8.3.6  PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
-NOTICE:  database "certificacion_anfeca_lab_aprod" does not exist, skipping
-   empaquetador: sha256_llave_publica=3028833baeda6f072d70f364a87221ee2bf08a4f3c85249a6674dcffae5bd3fe
+== Candidato: a528720ed94b046f930ac3544d2cfb9b41f1587d49b84c298917e51cd09edb9e  PHP 8.3.6  PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+   empaquetador: sha256_llave_publica=27772a07fe920229f45b0630d3be5664c4e58dc0bfada897b1ee3b325f3e5c79
    empaquetador: incorporado=ok
-   empaquetador: VERSION_CANDIDATO.json: 391 archivos · huella 79404323007bd74488c3f226e17c80540c3692e3a502eca80ef39002226ecd11 · correspondencia exacta con el commit: false
-   empaquetador: f0a617ecb38a9a1e714768a36a8027d220cf141b7a114617541a97f2199a7ca5  /tmp/tmp.GaoOdJB3b4/paquete.tar.gz
+   empaquetador: VERSION_CANDIDATO.json: 391 archivos · huella e53bbeaf1b7b9bb468311aef01b81c1432f5bb013c8891748a17f72e1ea96b4b · correspondencia exacta con el commit: false
+   empaquetador: ed23fd98e7674e060ccf25fc263d118f355b3bb7e5f0f82bda9e860439f07f40  /tmp/tmp.LYQVko2eQd/paquete.tar.gz
 == Preparación del escenario real (solo contraseña del superusuario de la copia aislada y marca del Plan A cerrado)
 {"superusuario":"nacional@lab.invalid","administradores":0,"emisores_json":false,"vinculos":0,"plan_a_cerrado":true,"env":"production","debug":false}
 == Recorrido de aceptación en Chromium (HTTP real, APP_ENV=production)
