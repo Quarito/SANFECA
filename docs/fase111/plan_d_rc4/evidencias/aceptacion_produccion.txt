@@ -1,0 +1,27 @@
+== Candidato: a9a32f39933d61774db3b450cdff5aa5b0755abb6d06b03f39d8f2d98bea210b  PHP 8.3.6  PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+NOTICE:  database "certificacion_anfeca_lab_aprod" does not exist, skipping
+   empaquetador: sha256_llave_publica=3028833baeda6f072d70f364a87221ee2bf08a4f3c85249a6674dcffae5bd3fe
+   empaquetador: incorporado=ok
+   empaquetador: VERSION_CANDIDATO.json: 391 archivos · huella 79404323007bd74488c3f226e17c80540c3692e3a502eca80ef39002226ecd11 · correspondencia exacta con el commit: false
+   empaquetador: f0a617ecb38a9a1e714768a36a8027d220cf141b7a114617541a97f2199a7ca5  /tmp/tmp.GaoOdJB3b4/paquete.tar.gz
+== Preparación del escenario real (solo contraseña del superusuario de la copia aislada y marca del Plan A cerrado)
+{"superusuario":"nacional@lab.invalid","administradores":0,"emisores_json":false,"vinculos":0,"plan_a_cerrado":true,"env":"production","debug":false}
+== Recorrido de aceptación en Chromium (HTTP real, APP_ENV=production)
+OK    | P0 | Escenario: superusuario nacional operativo, 0 administradores técnicos, 0 vínculos, 0 facultades de emisión (sin emisores.json), Plan A cerrado, destinatario inexistente | 
+OK    | P1 | Configuración equivalente a producción: APP_ENV=production, APP_DEBUG=false, sin variables ni facilidades de laboratorio (ANFECA_*_LAB, llaves de prueba, emisores) | 
+OK    | A1 | Paso 1–3: autenticación real del superusuario y acceso a Coordinación Nacional | http://127.0.0.1:8099/coordinacion
+OK    | A2 | Paso 4: aparece «Altas administrativas» en el menú sin administrador técnico previo | 
+OK    | A3 | Paso 5: la pantalla Altas administrativas abre y ofrece generar invitación | 
+OK    | A4 | Pasos 6–8: invitación generada con la contraseña del superusuario; el correo (transporte de prueba) contiene el enlace | 
+OK    | A5 | Pasos 9–11: el destinatario (inexistente como persona y usuario) abre el enlace, registra sus datos y establece su contraseña | 
+OK    | A6 | Pasos 12–13: el nuevo administrador inicia sesión y accede efectivamente a Administración técnica (Usuarios y Diagnóstico) | http://127.0.0.1:8099/admin/diagnostico
+OK    | A7 | Paso 14: el superusuario conserva rol, contraseña, estatus y datos; NO adquirió acceso a Administración técnica | 200 http://127.0.0.1:8099/login
+OK    | A8 | Paso 15: el superusuario inicia sesión de nuevo y sigue viendo Altas administrativas | 
+OK    | A9 | Paso 16: segunda invitación generada desde el mismo superusuario, sin intervención del primer administrador | 
+OK    | A10 | Paso 17: alta del segundo administrador completada | 
+OK    | A11 | Paso 18: ambas cuentas funcionan de forma independiente (cada una con su contraseña; no se cruzan) y el superusuario conserva la facultad | 
+OK    | A12 | Consumo único: los dos enlaces ya no pueden reutilizarse | 
+OK    | A13 | Sin comandos, scripts ni archivos manuales: no existen mandatos, JSON de autorización ni emisores preconfigurados; solo los vínculos y estados generados por la aplicación | 
+OK    | A14 | Sin errores de JavaScript relevantes durante todo el recorrido | 
+RESUMEN RC4-ACEPTACION-PRODUCCION: 16 verificaciones, 0 fallas
+PASS Aceptación RC4: escenario de producción con cero administradores técnicos

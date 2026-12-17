@@ -1,6 +1,6 @@
 #!/bin/bash
 # ANFECA 1.1.1 · Plan D · BANCO DE VALIDACIÓN EN AMBIENTE AISLADO (no usa ni modifica ambientes operativos).
-# Flujo: candidato QA (sin autorizaciones) → empaquetado institucional (llave pública histórica + emisor inicial, SIN firmas de invitación) → release nuevo sobre una BASE POBLADA + almacén privado
+# Flujo: candidato QA (sin autorizaciones) → empaquetado institucional (llave pública histórica SOLAMENTE, SIN emisores ni firmas de invitación) → release nuevo sobre una BASE POBLADA + almacén privado
 # persistentes → navegador (Chromium) → comparación antes/después → REDESPLIEGUE del mismo candidato en otro release → comparación otra vez.
 # uso: validar_plan_d.sh <certificacion_anfeca-...-qa.tar.gz> <directorio_con_vendor_y_node_modules> <directorio_de_evidencias>
 # Requiere: PostgreSQL de laboratorio (PGHOST/PGPORT/PGUSER), plantilla poblada ${PLANTILLA}, PHP con pdo_pgsql, Node con Playwright y Chromium.  NO es despliega-app.
@@ -18,18 +18,21 @@ W="$(mktemp -d)"; PID=""; trap '[ -n "$PID" ] && kill $PID 2>/dev/null || true' 
 exec > >(tee "$EVID/validacion_plan_d.txt") 2>&1
 echo "== Candidato: $(sha256sum "$TAR" | cut -d' ' -f1)  PHP $(php -r 'echo PHP_VERSION;')  $(psql -At -d postgres -c 'show server_version')"
 psql -q -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB TEMPLATE $PLANT"
-# 1) Empaquetado institucional: llave pública (histórica) y emisor inicial; no hay autorizaciones de invitación ni mandatos
+# 1) Empaquetado institucional: solo la llave pública (histórica); no hay autorizaciones de invitación ni mandatos
 openssl genrsa -out "$W/raiz.pem" 2048 2>/dev/null; openssl rsa -in "$W/raiz.pem" -pubout -out "$W/pub.pem" 2>/dev/null
-bash "$REPO/scripts/operacion/paquete/incorporar_en_paquete.sh" "$TAR" --llave="$W/pub.pem" --emisor-inicial=nacional@lab.invalid --salida="$W/paquete.tar.gz" | sed 's/^/   empaquetador: /'
+bash "$REPO/scripts/operacion/paquete/incorporar_en_paquete.sh" "$TAR" --llave="$W/pub.pem" --solo-llave --salida="$W/paquete.tar.gz" | sed 's/^/   empaquetador: /'
 # 2) Almacenamiento y configuración PERSISTENTES (independientes de cada release, como en un despliegue)
 PER="$W/persistente"; mkdir -p "$PER/storage/framework/"{sessions,views,cache/data} "$PER/storage/logs" "$PER/almacen"
 # APP_KEY propia y desechable de la validación (nunca la institucional)
 KEY=$( [ -f "$LAB/.env" ] && grep '^APP_KEY=' "$LAB/.env" | cut -d= -f2- || true ); [ -n "$KEY" ] || KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
 cat > "$PER/.env" <<EOF
 APP_NAME=ANFECA
-APP_ENV=local
+APP_ENV=production
 APP_KEY=$KEY
 APP_DEBUG=false
+LOG_CHANNEL=single
+LOG_LEVEL=debug
+SESSION_SECURE_COOKIE=false
 APP_URL=http://127.0.0.1:8099
 DB_CONNECTION=pgsql
 DB_HOST=$PGHOST

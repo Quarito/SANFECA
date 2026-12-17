@@ -3,7 +3,7 @@
 // uso: php prep_web.php <llave_privada_lab.pem>     (cwd = release; imprime JSON con ids)
 use App\Models\Cuenta; use Illuminate\Support\Facades\DB; use Illuminate\Support\Facades\Hash;
 require getcwd().'/vendor/autoload.php'; $app = require getcwd().'/bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-if (!$app->environment('local', 'testing') || !preg_match('/(lab|_qa|copia)/', (string) config('database.connections.pgsql.database'))) { fwrite(STDERR, "DETENIDO: solo laboratorio\n"); exit(2); }
+if (!preg_match('/(lab|_qa|copia)/', (string) config('database.connections.pgsql.database'))) { fwrite(STDERR, "DETENIDO: solo laboratorio\n"); exit(2); }
 $rol = fn (string $n) => (int) DB::table('rol')->where('rol_nombre', $n)->value('rol_id_rol');
 $tc = App\Services\Anfeca\Catalogo::tipoComunicacion('CORREO');
 $mk = function (string $k, string $r, string $curp, string $rfc, string $correo, string $pw, string $login) use ($rol, $tc) {

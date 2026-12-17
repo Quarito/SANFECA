@@ -67,10 +67,9 @@ async function enviarForm(p, datos, boton) {
   // ---------------------------------------------------------------- facultad de emisión desde Administración técnica
   await adm.goto(`${BASE}/admin/emisores`); await adm.waitForLoadState('networkidle'); await adm.waitForTimeout(800); await shot(adm, 'w13_emisores');
   const filaN2 = adm.locator('tr[data-emisor]', { hasText: 'nac2.web@lab.invalid' });
-  ver('W13', 'El administrador técnico ve a los superusuarios nacionales y su situación (nac2 sin facultad)', (await filaN2.count()) === 1 && /Sin facultad/.test((await filaN2.textContent()) || ''));
-  await filaN2.locator('input[type=password]').fill('Primera-Web#2026-pd'); await filaN2.locator('button:has-text("Otorgar")').click(); await adm.waitForTimeout(1500);
+  ver('W13', 'El administrador técnico ve a los superusuarios nacionales y su situación (nac2 con facultad por rol, sin que nadie se la haya otorgado)', (await filaN2.count()) === 1 && /por rol/.test((await filaN2.textContent()) || ''));
   const n2 = await nuevo(); await entrar(n2, 'nac2.web@lab.invalid', 'Nac2-Pass#2026-Lab'); await n2.goto(`${BASE}/coordinacion/altas-administrativas`); await n2.waitForTimeout(800);
-  ver('W14', 'Con la facultad otorgada por el administrador (otra persona), nac2 abre Altas administrativas', (await n2.locator('input[name=email]').count()) === 1, n2.url());
+  ver('W14', 'OBS-D02: nac2 (superusuario nacional) abre Altas administrativas por su rol, sin otorgamiento previo', (await n2.locator('input[name=email]').count()) === 1, n2.url());
   // OBS-E01: invitación emitida por nac2 ANTES del retiro; el retiro la invalida y rehabilitar NO la reactiva; solo una renovación autorizada genera un enlace nuevo
   await enviarForm(n2, { email: 'obs.web@lab.invalid', horas: 24, password: 'Nac2-Pass#2026-Lab', confirmar: true }, 'button:has-text("Enviar invitación")');
   const lObs = await esperarLiga('obs.web@lab.invalid');

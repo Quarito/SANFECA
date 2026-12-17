@@ -86,4 +86,6 @@ nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pdb" MAIL_MAILER=log php scrip
 nueva; PLAND_MODO=sinllave APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pds" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/banco.php | solo_res || rc=1
 echo "######## Plan D · OBS-E01 · banco CONCURRENTE (procesos con conexión PostgreSQL propia): retiro/rehabilitación de la facultad, renovación, revocación, consumo simultáneo, sin interbloqueos"
 nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/pdc" MAIL_MAILER=log RONDAS="${RONDAS:-6}" php scripts/anfeca_verificacion/laboratorio/plan_d/concurrencia.php | solo_res || rc=1
+echo "######## RC4 · OBS-D02 · escenario de CERO administradores técnicos: autorización del superusuario por rol, revocaciones, primera alta concurrente (procesos con conexión PostgreSQL propia)"
+nueva; APP_ENV=testing ANFECA_ALMACEN_PRIVADO="$T/rc4c" MAIL_MAILER=log php scripts/anfeca_verificacion/laboratorio/plan_d/cero_admin.php | solo_res || rc=1
 exit $rc
